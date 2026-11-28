@@ -94,6 +94,11 @@ export class UI {
   objective(info, visible) {
     const el = this.$('obj'); if (!info) { el.hidden = true; return; }
     el.hidden = false; el.classList.toggle('off', !visible); if (!visible) return;
+    if (info.side) { // en attendant le niveau : l'objectif bonus prend la place, le niveau visé reste visible
+      const sd = info.side; const name = L(sd.o.name); const sub = t('objWhile', { n: info.need }) + (sd.n > 1 ? ` · ${sd.v} / ${sd.n}` : '');
+      const key = name + sub; if (key !== this._objKey) { this._objKey = key; this.$('objT').textContent = name; this.$('objS').textContent = sub; }
+      this.$('objB').style.width = Math.round(Math.min(1, this.s.level / info.need) * 100) + '%'; el.classList.remove('ready'); return;
+    }
     const name = L(info.o.name); let sub, k;
     if (info.locked) { sub = t('objLevel', { n: info.need }); k = Math.min(1, this.s.level / info.need); }
     else if (info.o.kind === 'sky') { sub = info.ready ? t('objTap') : `${this.fmt(this.s.light)} / ${this.fmt(info.cost)} ${t('light').toLowerCase()}`; k = info.ready ? 1 : Math.min(1, this.s.light / info.cost); }

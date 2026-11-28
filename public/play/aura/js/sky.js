@@ -23,13 +23,13 @@ export const SKY = [
     'Une clé ouvrait une porte que personne n’avait encore vue.', 'A key opened a door no one had seen yet.'),
   C('arbre', 23, [[.5, .9], [.5, .6], [.3, .45], [.7, .45], [.2, .3], [.4, .25], [.6, .25], [.8, .3], [.5, .35]], [[0, 1, 8], [1, 2, 4], [2, 5], [1, 3, 7], [3, 6]], 'L’Arbre', 'The Tree',
     'Derrière la porte, un arbre poussait vers le haut, sans jamais se presser.', 'Behind the door, a tree grew upwards, never in a hurry.'),
-  C('cerf', 28, [[.3, .7], [.35, .5], [.6, .5], [.7, .7], [.6, .35], [.65, .2], [.55, .13], [.78, .12], [.72, .3]], [[0, 1, 2, 3], [2, 4, 5, 6], [5, 7], [4, 8]], 'Le Cerf', 'The Stag',
+  C('cerf', 26, [[.3, .7], [.35, .5], [.6, .5], [.7, .7], [.6, .35], [.65, .2], [.55, .13], [.78, .12], [.72, .3]], [[0, 1, 2, 3], [2, 4, 5, 6], [5, 7], [4, 8]], 'Le Cerf', 'The Stag',
     'Un cerf s’arrêta sous l’arbre. Il n’avait plus peur du silence.', 'A stag stopped beneath the tree. It was no longer afraid of silence.'),
-  C('harpe', 33, [[.3, .8], [.3, .2], [.75, .35], [.6, .8], [.45, .25], [.6, .3], [.4, .8], [.5, .8]], [[0, 1, 4, 5, 2, 3, 7, 6, 0], [4, 6], [5, 7]], 'La Harpe', 'The Harp',
+  C('harpe', 29, [[.3, .8], [.3, .2], [.75, .35], [.6, .8], [.45, .25], [.6, .3], [.4, .8], [.5, .8]], [[0, 1, 4, 5, 2, 3, 7, 6, 0], [4, 6], [5, 7]], 'La Harpe', 'The Harp',
     'Le vent toucha la harpe. Pour la première fois, le ciel chanta.', 'The wind touched the harp. For the first time, the sky sang.'),
-  C('baleine', 40, [[.1, .55], [.25, .4], [.55, .35], [.8, .45], [.9, .35], [.95, .55], [.8, .55], [.5, .65], [.2, .62], [.45, .2]], [[0, 1, 2, 3, 4], [3, 5, 6, 7, 8, 0], [2, 9]], 'La Baleine', 'The Whale',
+  C('baleine', 32, [[.1, .55], [.25, .4], [.55, .35], [.8, .45], [.9, .35], [.95, .55], [.8, .55], [.5, .65], [.2, .62], [.45, .2]], [[0, 1, 2, 3, 4], [3, 5, 6, 7, 8, 0], [2, 9]], 'La Baleine', 'The Whale',
     'Une baleine nagea entre les étoiles et emporta les chagrins très loin.', 'A whale swam between the stars and carried the sorrows far away.'),
-  C('coeur', 48, [[.5, .35], [.35, .22], [.18, .3], [.18, .5], [.5, .82], [.82, .5], [.82, .3], [.65, .22], [.5, .55]], [[0, 1, 2, 3, 4, 5, 6, 7, 0], [0, 8], [8, 4]], 'Le Cœur du ciel', 'The Heart of the Sky',
+  C('coeur', 36, [[.5, .35], [.35, .22], [.18, .3], [.18, .5], [.5, .82], [.82, .5], [.82, .3], [.65, .22], [.5, .55]], [[0, 1, 2, 3, 4, 5, 6, 7, 0], [0, 8], [8, 4]], 'Le Cœur du ciel', 'The Heart of the Sky',
     'Et le ciel se souvint : sa lumière, c’était toi.', 'And the sky remembered: its light was you.'),
 ];
 export const edgesOf = (c) => { const e = []; for (const ch of c.chains) for (let i = 1; i < ch.length; i++) e.push([ch[i - 1], ch[i]]); return e; };

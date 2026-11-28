@@ -103,7 +103,7 @@ export class Reaction {
     }
   }
   draw(ctx) {
-    const G = this.G; const a = this.age; const e = smooth(0, 0.4, a) * (1 - smooth(this.life * 0.7, this.life, a));
+    const G = this.G; const a = this.age; const e = smooth(0, 0.4, a) * (1 - smooth(this.life * 0.7, this.life, a)) * (0.4 + 0.6 * G.exposure);
     switch (this.id) {
       case 'cosmic': { for (let i = 0; i < 3; i++) { const R = this.r * (0.6 + easeOut(a / 2.5) * (2.5 + i)); ctx.globalAlpha = 0.3 * e * (1 - i * 0.25); ctx.strokeStyle = `hsl(${(this.h0 + i * 70 + a * 40) % 360 | 0},${sat()}%,75%)`; ctx.lineWidth = 3 - i * 0.7; ctx.beginPath(); ctx.arc(this.cx, this.cy, R, 0, TAU); ctx.stroke(); } glow(ctx, this.cx, this.cy, this.r * 2.2 * (1 + a * 0.2), this.h0 + a * 50, 0.35 * e); break; }
       case 'vortex': { for (let arm = 0; arm < 4; arm++) { ctx.globalAlpha = 0.25 * e; ctx.strokeStyle = `hsl(${(G.t * 60 + arm * 90) % 360 | 0},${sat()}%,72%)`; ctx.lineWidth = 3; ctx.beginPath(); for (let j = 0; j < 40; j++) { const t = j / 39; const ang = arm * TAU / 4 + t * 4 - a * 2.2; const R = t * this.r * 3; const x = this.cx + Math.cos(ang) * R, y = this.cy + Math.sin(ang) * R; j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); } glow(ctx, this.cx, this.cy, 60 + 20 * Math.sin(a * 4), G.t * 80, 0.6 * e); break; }
