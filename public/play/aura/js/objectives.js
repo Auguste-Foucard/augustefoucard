@@ -41,9 +41,9 @@ export const OBJECTIVES = [
   SK('cerf'),
   F('mandala', 1, 'Dessine une forme fermée avec le Kaléidoscope', 'Draw a closed shape with the Kaleidoscope'),
   SK('harpe'),
-  X('dawn', 1, (s) => s.dawns || 0, 'Fais une Nouvelle aube', 'Do a New dawn', 'evolve', true, { fr: 'Touche ici pour ouvrir Évolution', en: 'Tap here to open Evolve' }),
   SK('baleine'),
   SK('coeur'),
+  X('dawn', 1, (s) => s.dawns || 0, 'Fais une Nouvelle aube', 'Do a New dawn', 'evolve', true, { fr: 'Touche ici pour ouvrir Évolution', en: 'Tap here to open Evolve' }),
 ];
 
 /** Le pouvoir qu'il faut pour réussir l'objectif (null : peu importe). */

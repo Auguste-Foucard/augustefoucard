@@ -8,6 +8,7 @@ import { Universe } from './universe.js';
 import { Charge, Ripples, Sand } from './powers.js';
 import { audio } from './audio.js';
 import { haptic, setHaptics } from './haptics.js';
+import { xpFor, COMBOS } from './economy.js';
 import { FORM, FORMS, POWER, POWERS, newState, earn as earnState, formValue, gainMult, comboMult, passiveRate, UPGRADE, upCost, reqMet, QUESTS, questReward, PALETTE_UNLOCK, dawnGain, DAWN_LEVEL } from './economy.js';
 import { PALETTES } from './fx.js';
 import { t, L, setLang, lang } from './i18n.js';
@@ -194,22 +195,55 @@ function checkSky(dt) {
 
 // ---------- Le fil des objectifs ----------
 const objLevel = (o) => o.kind === 'form' ? FORM[o.type]?.level ?? 1 : o.kind === 'power' ? POWER[o.id]?.level ?? 1 : o.kind === 'sky' ? SKY.find((c) => c.id === o.id).gate : o.kind === 'cosmic' ? FORM.star.level : o.kind === 'garden' ? FORM.flower.level : o.kind === 'dawn' ? DAWN_LEVEL : o.kind === 'level' ? 1 : 1;
+/** Ce qu'il manque de Lumière pour passer le niveau en cours. */
+const levelGap = () => Math.max(1, xpFor(state.level + 1) - xpFor(state.level));
+// En attendant un niveau : une harmonie à découvrir (ordre pensé pour apprendre), puis des harmonies à refaire.
+const SIDE = [
+  { id: 'aurora', demo: 'wave', fr: 'Dessine 3 vagues à la suite', en: 'Draw 3 waves in a row', hfr: 'Une vague après l’autre, où tu veux', hen: 'One wave after another, anywhere' },
+  { id: 'rainbow', demo: 'triangle', fr: 'Dessine un triangle, puis barre-le d’un trait', en: 'Draw a triangle, then cross it with a line', hfr: 'Le trait doit traverser le triangle', hen: 'The line must go through the triangle' },
+  { id: 'vortex', demo: 'spiral', fr: 'Dessine 2 spirales côte à côte', en: 'Draw 2 spirals side by side', hfr: 'Assez près l’une de l’autre', hen: 'Close to each other' },
+  { id: 'starburst', demo: 'star', fr: 'Dessine une étoile, puis barre-la d’un trait', en: 'Draw a star, then cross it with a line', hfr: 'Le trait doit traverser l’étoile', hen: 'The line must go through the star' },
+  { id: 'constellation', demo: 'star', fr: 'Dessine 3 étoiles à la suite', en: 'Draw 3 stars in a row', hfr: 'Une étoile après l’autre, où tu veux', hen: 'One star after another, anywhere' },
+  { id: 'pulse', demo: 'heart', fr: 'Dessine un cœur et un cercle côte à côte', en: 'Draw a heart and a circle side by side', hfr: 'L’un près de l’autre', hen: 'Close to each other' },
+  { id: 'eternal', demo: 'infinity', fr: 'Dessine un cœur et un infini côte à côte', en: 'Draw a heart and an infinity sign side by side', hfr: 'L’un près de l’autre', hen: 'Close to each other' },
+];
+const harmonies = () => Object.values(state.combos || {}).reduce((a, b) => a + b, 0);
+function sideObjective() {
+  const ok = (id) => { const c = COMBOS.find((x) => x.id === id); return Object.keys(c.need).every((f) => state.level >= FORM[f].level); };
+  const cur = SIDE.find((x) => x.id === state.obj.sk);
+  if (cur && state.combos[cur.id]) return { key: cur.id, o: { kind: 'side', name: { fr: cur.fr, en: cur.en } }, done: true, v: 1, n: 1 }; // l'harmonie demandée vient d'être trouvée
+  const sd = cur || SIDE.find((x) => !state.combos[x.id] && ok(x.id));
+  if (sd) state.obj.sk = sd.id;
+  if (sd) return { key: sd.id, o: { kind: 'side', name: { fr: sd.fr, en: sd.en }, hint: { fr: sd.hfr, en: sd.hen } }, demo: sd.demo, v: 0, n: 1, done: !!state.combos[sd.id] };
+  // Toutes découvertes : faire 3 harmonies, encore et encore.
+  const so = state.obj.side || (state.obj.side = { base: harmonies() }); const v = harmonies() - so.base;
+  return { key: 'more' + so.base, o: { kind: 'side', name: { fr: 'Fais 3 harmonies', en: 'Make 3 harmonies' }, hint: { fr: 'N’importe lesquelles (Collection > Harmonies)', en: 'Any of them (Collection > Harmonies)' } }, demo: null, v: Math.min(3, v), n: 3, done: v >= 3, more: true };
+}
 function objectiveInfo() {
   const cur = currentObjective(state); if (!cur) return null;
   const need = objLevel(cur.o); const info = { ...cur, need, locked: state.level < need };
+  if (info.locked && G.mode === 'play') info.side = sideObjective();
   if (cur.o.kind === 'sky') { const c = SKY.find((x) => x.id === cur.o.id); info.cost = skyCost(c); info.ready = !info.locked && nextSky(state)?.id === c.id && state.light >= info.cost; }
   const pw = objPower(cur.o); if (pw && !info.locked && pw !== state.power && state.level >= POWER[pw].level) info.switchTo = L(POWER[pw].name);
   return info;
 }
 if (!state.obj) { state.obj = { i: 0, base: 0 }; let guard = 0; while (currentObjective(state)?.done && guard++ < 60) { const i = state.obj.i + 1; state.obj = { i, base: 0 }; } } // déjà accomplis : validés en silence
-let objT = 0.5, objGuided = -1;
+let objT = 0.5, objGuided = -1, sideGuided = null;
 function checkObjective(dt) {
   objT -= dt; if (objT > 0) return; objT = 0.5;
   let info = objectiveInfo();
   if (info && !info.done && !info.locked && G.mode === 'play' && objGuided !== info.i) { objGuided = info.i; guideObjective(info); info = objectiveInfo(); }
+  if (info?.side && G.mode === 'play') {
+    const sd = info.side;
+    if (sd.done) { // objectif « en attendant » réussi : une belle part de niveau
+      earn(levelGap() * (sd.more ? 0.25 : 0.4), 60, 60, 'objective'); audio.note(9, { kind: 'bell', vel: 0.3 }); haptic('soft'); ui.objectiveDone();
+      if (sd.more) state.obj.side = { base: harmonies() }; else delete state.obj.sk; dirty = true; sideGuided = null; return;
+    }
+    if (sideGuided !== sd.key) { sideGuided = sd.key; if (state.power !== 'filaments' && sd.demo) { state.power = 'filaments'; ui.render(); ui.flashPower(); } ui.toast(L(sd.o.name), t('objWhile', { n: info.need }), 4200, 3); if (sd.demo) setTimeout(() => G.mode === 'play' && G.effects.push(new Ghost(G, sd.demo)), 1200); }
+  }
   ui.objective(info, G.mode === 'play');
   if (!info || !info.done || G.mode !== 'play') return;
-  const r = Math.round(20 * Math.pow(info.i + 1, 1.3)) * gainMult(state); earn(r, 60, 60, 'objective');
+  const r = Math.max(Math.round(20 * Math.pow(info.i + 1, 1.3)) * gainMult(state), levelGap() * 0.3); earn(r, 60, 60, 'objective');
   audio.note(9, { kind: 'bell', vel: 0.32 }); audio.note(14, { kind: 'crystal', vel: 0.25, delay: 0.12 }); haptic('soft');
   ui.objectiveDone(); advanceObjective(state); dirty = true;
   if (!currentObjective(state)) ui.toast(t('objAll'), t('objAll2'), 5000, 4);
@@ -245,6 +279,7 @@ function objectiveStroke(type) {
 function objectiveTap() {
   const info = objectiveInfo(); if (!info) return;
   if (info.o.kind === 'sky' && info.ready) { awakenSky(); return; }
+  if (info.side) { const sd = info.side; ui.toast(L(sd.o.name), L(sd.o.hint), 3200, 3); if (sd.demo) { if (state.power !== 'filaments') setPower('filaments'); G.effects.push(new Ghost(G, sd.demo)); } return; }
   if (info.locked) { ui.toast(L(info.o.name), t('objLevel', { n: info.need }), 2600, 3); return; }
   if (info.switchTo) { setPower(objPower(info.o)); ui.toast(L(info.o.name), objHint(info.o), 3200, 3); return; }
   if (info.o.tab && info.o.kind !== 'power') { ui.openSheet(info.o.tab); return; }
@@ -322,7 +357,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (p.power === 'filaments' || p.power === 'kaleido') {
       if (G.mode === 'sky') skyP?.trace(x, y);
       // Particules qui naissent du geste.
-      const n = d * 0.05 * G.pm; for (let i = 0; i < n || Math.random() < n; i++) { if (i > 8) break; const a = rand(TAU); const v = rand(10, 40) + speed * 25; G.P.add(x, y, Math.cos(a) * v, Math.sin(a) * v, { k: Math.random() < 0.3 + G.trailMult * 0.05 ? 1 : 0, life: rand(0.8, 1.8) * (0.8 + G.trailMult * 0.2), s: rand(2, 4.5), h: p.h + rand(-20, 20) + G.t * 30, grav: -8, tur: 16 }); }
+      const n = G.mode === 'sky' ? 0 : d * 0.05 * G.pm; for (let i = 0; i < n || Math.random() < n; i++) { if (i > 8) break; const a = rand(TAU); const v = rand(10, 40) + speed * 25; G.P.add(x, y, Math.cos(a) * v, Math.sin(a) * v, { k: Math.random() < 0.3 + G.trailMult * 0.05 ? 1 : 0, life: rand(0.8, 1.8) * (0.8 + G.trailMult * 0.2), s: rand(2, 4.5), h: p.h + rand(-20, 20) + G.t * 30, grav: -8, tur: 16 }); }
       if (melodyOwner === p.id) audio.gesture(y / G.H, speed, (x / G.W) * 2 - 1, p.power, dyMove);
       if (p.primary && G.mode !== 'sky') earn(d * 0.0016 * gainMult(state), x, y, 'stroke', true);
     } else if (p.power === 'fireworks' && p.charge) p.charge.move(x, y);
@@ -343,7 +378,7 @@ function addVis(p, x, y, speed) {
 function endPointer(e) {
   const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId); if (!ptrs.size) ui.drawing(false);
   if (melodyOwner === e.pointerId) { melodyOwner = null; audio.strokeEnd(); } // la phrase se pose (ou une seule note pour une touche)
-  if (G.mode === 'sky') { skyP?.endStroke(); if (p.vis.length > 2) G.filaments.push(new Filament(G, p.vis)); return; }
+  if (G.mode === 'sky') { skyP?.endStroke(); return; } // pendant le défi, le trait disparaît : seules les liaisons réussies restent
   if (p.power === 'fireworks') { p.charge.release(); if (p.primary) usePower('fireworks'); return; }
   if (p.power === 'magnet') { if (p.primary && sand.gathered > 20) usePower('magnet'); sand.release(p); return; }
   if (p.power === 'water') { ripples.release(p); if (p.primary) usePower('water'); return; }
@@ -408,6 +443,19 @@ function autoCreate() {
 }
 
 // ---------- Boucle ----------
+// Garde-fou anti-éblouissement : on mesure vraiment l'écran (en tout petit) et on baisse l'éclat
+// dès qu'il tend vers le blanc, quelle que soit la cause (Kaléidoscope, gribouillis, harmonies…).
+const glareCv = document.createElement('canvas'); glareCv.width = 12; glareCv.height = 24; const glareCtx = glareCv.getContext('2d', { willReadFrequently: true });
+let glareT = 0.3; G.glare = 1;
+function measureGlare() {
+  try {
+    glareCtx.globalCompositeOperation = 'copy'; glareCtx.drawImage(canvas, 0, 0, 12, 24); const d = glareCtx.getImageData(0, 0, 12, 24).data;
+    let lum = 0, hot = 0; for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; lum += l; if (l > 200) hot++; }
+    lum /= d.length / 4; hot /= d.length / 4;
+    if (hot > 0.06 || lum > 70) G.glare = Math.max(0.3, G.glare * (hot > 0.15 || lum > 100 ? 0.75 : 0.88));
+    else if (hot < 0.02 && lum < 50) G.glare = Math.min(1, G.glare * 1.06 + 0.01);
+  } catch { G.glare = 1; }
+}
 let last = performance.now(); let perfAcc = 0, perfN = 0, perfGood = 0, workAvg = 6; let hudT = 0, saveT = 0, passiveVisT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -459,10 +507,11 @@ function tick(now) {
   if (kalCr > 4) { const old = G.creations.find((c) => c.sym && !c.reacted && c.life > c.age + 0.8); if (old) old.life = old.age + 0.8; }
   if (kalFl > 5) { const old = G.filaments.find((f) => f.sym && f.life > G.t - f.born + 0.5); if (old) old.life = G.t - old.born + 0.5; }
   { const load = crW + G.effects.length * 2 + flW * 1.25 + G.P.n / 600; G.lod = clamp(1.25 - load * 0.05, 0.4, 1); G.pm = G.pmBase * G.lod; }
-  if (G.filaments.length > 14) { const old = G.filaments.find((f) => f.life > G.t - f.born + 0.6); if (old) old.life = G.t - old.born + 0.6; }
+  if (G.filaments.length > Math.round(6 + 8 * G.quality)) { const old = G.filaments.find((f) => f.life > G.t - f.born + 0.6); if (old) old.life = G.t - old.born + 0.6; }
   // Exposition automatique : beaucoup de lumière superposée ne doit jamais éblouir.
-  const live = crW + G.effects.length * 2 + flW + G.P.n / 300; G.exposure += (clamp(1.5 / Math.sqrt(Math.max(1, live / 3)), 0.3, 1) * (sleep ? 0.45 : 1) - G.exposure) * Math.min(1, dt * 2);
-  if (G.creations.length > 12) { const old = G.creations.find((c) => !c.reacted && c.life > c.age + 1); if (old) old.life = old.age + 1; } G.effects = G.effects.filter((o) => !o.dead); G.filaments = G.filaments.filter((o) => !o.dead);
+  glareT -= dt; if (glareT < 0) { glareT = 0.3; measureGlare(); }
+  const live = crW + G.effects.length * 2 + flW + G.P.n / 300; G.exposure += (clamp(1.5 / Math.sqrt(Math.max(1, live / 3)), 0.3, 1) * G.glare * (sleep ? 0.45 : 1) - G.exposure) * Math.min(1, dt * 2);
+  if (G.creations.length > Math.round(6 + 6 * G.quality)) { const old = G.creations.find((c) => !c.reacted && c.life > c.age + 1); if (old) old.life = old.age + 1; } G.effects = G.effects.filter((o) => !o.dead); G.filaments = G.filaments.filter((o) => !o.dead);
   ripples.update(dt);
   checkQuests(dt); checkSky(dt); checkObjective(dt);
   if (breath) breath.update(dt);
@@ -481,11 +530,13 @@ function tick(now) {
   for (let i = glowsQ.length - 1; i >= 0; i--) if (G.t - glowsQ[i].t > 1.6) glowsQ.splice(i, 1);
   sand.draw(ctx);
   ripples.draw(ctx);
-  for (const o of G.filaments) o.draw(ctx);
-  for (const o of G.creations) o.draw(ctx); mark('creations');
-  for (const o of G.effects) o.draw(ctx); mark('effects');
+  if (!skyP) { // défi du ciel : rien d'autre ne vient brouiller la figure
+    for (const o of G.filaments) o.draw(ctx);
+    for (const o of G.creations) o.draw(ctx); mark('creations');
+    for (const o of G.effects) o.draw(ctx); mark('effects');
+  }
   drawLive();
-  G.P.draw(ctx, G.intensity * clamp(1.4 / Math.sqrt(Math.max(1, G.P.n / 450)), 0.45, 1)); // beaucoup de particules : chacune plus discrète, pas de blanc mark('particles.draw');
+  G.P.draw(ctx, G.intensity * clamp(1.4 / Math.sqrt(Math.max(1, G.P.n / 450)), 0.45, 1) * (0.35 + 0.65 * G.glare) * (skyP ? 0.45 : 1)); // beaucoup de particules : chacune plus discrète, pas de blanc mark('particles.draw');
   if (skyP) { skyP.draw(ctx); ui.skyCount(t('skyCount', { a: skyP.lit.size, b: skyP.edges.length })); }
   if (breath) breath.draw(ctx);
   if (sleep) sleep.draw(ctx);
@@ -502,13 +553,19 @@ function drawLive() {
   for (const p of ptrs.values()) {
     if (p.power === 'fireworks') { p.charge?.draw(ctx); continue; }
     if (p.power !== 'filaments' && p.power !== 'kaleido') { glow(ctx, p.x, p.y, 30, p.h, 0.5); continue; }
+    if (G.mode === 'sky') { // trait fin et net qui suit le doigt, sans effets
+      const v = p.vis; while (v.length > 2 && G.t - v[0].t > 0.9) v.shift(); if (v.length < 2) continue;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'hsl(220,60%,88%)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); for (let i = 1; i < v.length; i++) { ctx.globalAlpha = 1; ctx.lineTo(v[i].x, v[i].y); } ctx.globalAlpha = 0.55; ctx.stroke();
+      glow(ctx, p.x, p.y, 14, 220, 0.5); ctx.globalAlpha = 1; continue;
+    }
     const tail = 1.5 + 0.35 * (G.trailMult - 1) * 4; const v = p.vis;
     for (const q of v) q.f = smooth(0, 0.6, 1 - (G.t - q.t) / tail);
     let cut = 0; while (cut < v.length - 2 && G.t - v[cut].t > tail) cut++; if (cut) v.splice(0, cut);
     const copies = p.power === 'kaleido' ? symCount() : 1; const c = kCenter();
     for (let k = 0; k < copies; k++) {
       if (k) { const half = k % 2 === 1; const ang = Math.floor(k / 2) * (TAU / (copies / 2)); ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); ctx.translate(c.x, c.y); ctx.rotate(half ? -ang : ang); if (half) ctx.scale(1, -1); ctx.translate(-c.x, -c.y); }
-      const ka = symAlpha(copies);
+      const ka = symAlpha(copies) * (0.55 + 0.45 * G.glare);
       ribbon(ctx, v, { width: 2.4, alpha: ka, t: G.t, strands: copies > 1 ? 1 : G.strands, glowK: (1 + G.state.up.gain * 0.04) * (copies > 1 ? 0.5 : 1) });
       glow(ctx, p.x, p.y, 22, p.h + G.t * 30, 0.7 * ka);
     }
