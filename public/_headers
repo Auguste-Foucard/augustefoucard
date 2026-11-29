@@ -14,3 +14,7 @@
 # AURA : toujours vérifier qu'une version plus récente existe (mises à jour de l'app installée).
 /play/aura/*
   Cache-Control: no-cache
+
+# LITTLE MONSTER : même principe que AURA (mise à jour automatique de l'app installée).
+/play/little-monster/*
+  Cache-Control: no-cache
