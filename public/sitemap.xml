@@ -97,18 +97,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://augustefoucard.fr/en/contact"/>
   </url>
   <url>
-    <loc>https://augustefoucard.fr/games/little-monster</loc>
-    <lastmod>2026-11-29</lastmod>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://augustefoucard.fr/games/little-monster"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://augustefoucard.fr/en/games/little-monster"/>
-  </url>
-  <url>
-    <loc>https://augustefoucard.fr/en/games/little-monster</loc>
-    <lastmod>2026-11-29</lastmod>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://augustefoucard.fr/games/little-monster"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://augustefoucard.fr/en/games/little-monster"/>
-  </url>
-  <url>
     <loc>https://augustefoucard.fr/games/aura</loc>
     <lastmod>2026-11-29</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://augustefoucard.fr/games/aura"/>
@@ -119,6 +107,18 @@
     <lastmod>2026-11-29</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://augustefoucard.fr/games/aura"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://augustefoucard.fr/en/games/aura"/>
+  </url>
+  <url>
+    <loc>https://augustefoucard.fr/games/little-monster</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://augustefoucard.fr/games/little-monster"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://augustefoucard.fr/en/games/little-monster"/>
+  </url>
+  <url>
+    <loc>https://augustefoucard.fr/en/games/little-monster</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://augustefoucard.fr/games/little-monster"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://augustefoucard.fr/en/games/little-monster"/>
   </url>
   <url>
     <loc>https://augustefoucard.fr/lab/voice-move</loc>
