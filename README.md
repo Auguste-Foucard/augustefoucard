@@ -131,25 +131,25 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 
 ### LITTLE MONSTER · Hardcore (3D)
 
-Jeu web autonome en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/little-monster-hardcore/`,
+Bac à sable physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/little-monster-hardcore/`,
 rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/little-monster-hardcore/`, s'installe et fonctionne hors connexion.
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : 7 paliers, 25 pouvoirs (coûts, points), combinaisons, pièces, esprits et fusions |
-| `js/story.js` | 30 journées (récit, objectifs, récompenses) et dialogues contextuels avec mémoire |
-| `js/game.js` | Règles : points, achats, énergie quotidienne, découvertes, combos, effets différés, Néant |
-| `js/powers.js` | Les 25 animations de pouvoir (anticipation → action → retombée) |
-| `js/creature.js` | Créature 3D, visage peint en direct (expressions), oreilles/queue à ressorts, transformations |
-| `js/world.js` | Les trois pièces, objets interactifs, anomalies, désagrégation des murs |
-| `js/spirits.js` | Palier 7 : esprits à déplacer, fusionner, transmuter (revenu passif) |
-| `js/engine.js` | Rendu, caméra cadrée dans la zone libre de l'écran, passe de distorsion plein écran, particules |
-| `js/dread.js` | **Effroi** : événements aléatoires (murmures, noir total, regard fixe, faux plantage, coups sur la vitre, sursauts) et mise en scène de chaque palier. Réglage « Intensité de l'horreur » dans les paramètres |
-| `js/ui.js` · `hc.css` | Interface : un bloc haut centré, un bloc bas, une seule file de messages ; pouvoirs à charger en maintenant (bonus « Parfait ») |
+| `js/data.js` | **Équilibrage** : 6 stades (seuils de choc), niveaux, boutique (prix, niveaux requis), mini-jeux (conversion score → points) |
+| `js/physics.js` | Physique 2D du plan de jeu : cercles, segments, gravité, rebonds, frottements, roulement, prise au doigt par ressort |
+| `js/creature.js` | Créature 3D : six modèles, bosses élastiques (shader), squash & stretch, visage peint en direct, forme « balle » |
+| `js/sandbox.js` | Gestes (attraper, lancer, tapoter, pichenette, souffle), IA selon l'humeur et le stade, combos, chaînes, records |
+| `js/props.js` | Objets physiques : balle, cube, trampoline, ventilateur, canon, aimant, gravité, potions, morceaux détachés |
+| `js/minigames.js` | Boxe, Baseball, Basketball |
+| `js/game.js` | Économie (une monnaie), stades et transformations, potions, game feel (arrêt sur image, ralenti, particules) |
+| `js/world.js` | La chambre (reste chaleureuse ; seuls le ciel et le dessin d'enfant suivent les stades) |
+| `js/engine.js` | Rendu, caméra cadrée sur le plan de jeu (sol juste au-dessus des boutons), passe d'effets, particules |
+| `js/ui.js` · `hc.css` | Interface minimale : niveau, points, trois boutons ; messages et feuilles seulement quand il le faut |
 
-- Sauvegarde : `localStorage` (`lmhc.save.v1`), réglages dans `lmhc.meta.v1`.
-- Captures et tests : `/play/little-monster-hardcore/?demo&xp=2600&day=16&room=serre&feat=cornes,oeil&cracks=1&crystals=5`
-  (`xp` fixe le palier : 100, 500, 1500, 5000, 15000, 50000 ; `all` = tous les pouvoirs ; `power=eclats` lance un pouvoir (`charge=1` pour le bonus) ; `dread=scare|blackout|tilt|uifault|freeze|knock|shadow|whisper` déclenche un événement d'effroi ; `tier=5` rejoue la scène d'un palier ; `spirits` = esprits du Néant).
+- Sauvegarde : `localStorage` (`lmhc.save.v2`), réglages dans `lmhc.meta.v1`.
+- Captures et tests : `/play/little-monster-hardcore/?demo&stage=4&pts=3000&own=all&place=balle,cube,trampoline,ventilo`
+  (`stage` 1 à 6 ; `own=all` ou une liste d'ids ; `place` pose des objets ; `mini=boxe|baseball|basket` lance un mini-jeu ; `sheet=shop&tab=objet` ouvre une feuille ; `intro` rejoue l'arrivée).
 
 ### Ajouter une expérimentation au LAB
 

@@ -354,6 +354,25 @@ class Audio {
       case 'perfect': [79, 84, 88, 91, 96, 100].forEach((m, i) => this.bell(m, t + i * 0.05, 0.1, 1.8)); this.swell(t, 0.3, 0.05, 200, 'sawtooth', 5000); break;
       case 'chain': { const n = Math.min(8, opt.n || 2); for (let i = 0; i < n; i++) this.bell(84 + i * 2 + dark * 2, t + i * 0.05, 0.07, 0.6); break; }
       case 'lamp': this.blip(2200, t, 0.04, 0.05, 'square', 0.3); this.noise(t, 0.08, 0.06, 4000, 1, 'highpass'); break;
+      // ---------- Chocs physiques (varient avec la force k et le stade) ----------
+      case 'thud': { const k = opt.k ?? 0.5, st = opt.st ?? 1; const f = lerp(260, 70, k) * (st >= 5 ? 0.7 : 1);
+        this.blip(f, t, 0.12 + k * 0.3, 0.12 + k * 0.25, 'sine', 0.45); this.noise(t, 0.05 + k * 0.12, 0.05 + k * 0.22, st >= 5 ? 500 : 1400 - k * 600, 0.8, 'lowpass', 120);
+        if (st <= 2) this.blip(rand(500, 800), t + 0.01, 0.05 + k * 0.06, 0.12, 'triangle', rand(1.5, 2.2)); // « pouic » de peluche
+        if (st >= 3 && st <= 4 && k > 0.35) for (let i = 0; i < 4; i++) this.noise(t + 0.02 + i * 0.035, 0.03, 0.08 * k, 3500 + rand(1500), 2);
+        if (st >= 5) { this.noise(t, 0.25, 0.12 * k + 0.04, 700, 3, 'bandpass', 250); this.blip(90, t + 0.03, 0.08, 0.3, 'sine', 1.6); } break; }
+      case 'squish': { const k = opt.k ?? 0.3; this.noise(t, 0.18, 0.05 + k * 0.1, 900, 4, 'bandpass', 300); this.blip(200, t, 0.05, 0.15, 'sine', 1.8); break; }
+      case 'punch': { const k = opt.k ?? 0.5; this.noise(t, 0.08, 0.25 + k * 0.2, 2500, 0.7, 'lowpass', 300); this.blip(140 - k * 50, t, 0.3 + k * 0.2, 0.18 + k * 0.1, 'sine', 0.4); this.noise(t, 0.03, 0.15, 5000, 1, 'highpass'); break; }
+      case 'swing': this.noise(t, 0.22, 0.1, 500, 1.2, 'bandpass', 3000); break;
+      case 'smack': { const k = opt.k ?? 0.8; this.blip(900, t, 0.25, 0.05, 'square', 0.3); this.noise(t, 0.12, 0.35 * k + 0.1, 3000, 0.6, 'highpass'); this.blip(180, t, 0.3, 0.35, 'sine', 0.5); this.bell(96, t + 0.02, 0.06 * k, 0.5); break; }
+      case 'swish': this.noise(t, 0.35, 0.12, 6000, 0.5, 'highpass', 2000); [84, 88, 91].forEach((m, i) => this.bell(m, t + 0.1 + i * 0.06, 0.07, 1)); break;
+      case 'rim': this.blip(520, t, 0.14, 0.35, 'triangle', 0.98); this.blip(1310, t, 0.05, 0.3, 'sine'); break;
+      case 'board': this.blip(160, t, 0.18, 0.15, 'square', 0.7); this.noise(t, 0.08, 0.1, 900, 1, 'lowpass'); break;
+      case 'crowd': this.noise(t, 1.6, 0.06 + (opt.k || 0.5) * 0.08, 1100, 0.6, 'bandpass', 1500); for (let i = 0; i < 6; i++) this.blip(rand(800, 1400), t + rand(0.6), 0.02, 0.15, 'triangle', rand(1.2, 1.6)); break;
+      case 'whistle': this.blip(2100, t, 0.08, 0.25, 'sine', 1.02); this.blip(2100, t + 0.3, 0.08, 0.45, 'sine', 1.02); break;
+      case 'glass': for (let i = 0; i < 10; i++) this.blip(rand(2500, 6000), t + rand(0.15), 0.05, rand(0.05, 0.3), 'sine', rand(0.6, 0.9)); this.noise(t, 0.2, 0.12, 5000, 0.6, 'highpass'); break;
+      case 'tick': this.blip(1500, t, 0.05, 0.03, 'square', 0.8); break;
+      case 'super': this.swell(t, 0.35, 0.12, 120, 'sawtooth', 4000); this.blip(60, t + 0.35, 0.5, 1.2, 'sine', 0.4); this.noise(t + 0.35, 0.8, 0.3, 2000, 0.6, 'lowpass', 80); break;
+      case 'stage': this.swell(t, 1.2, 0.1, 70, 'sawtooth', 2400); this.noise(t + 1.1, 1.4, 0.2, 2500, 0.6, 'highpass', 400); this.chord(t + 1.2, opt.n <= 2 ? [60, 64, 67, 71] : [49, 55, 58, 62], 0.07, 3, 'triangle', 0.02); this.blip(55, t + 1.2, 0.4, 1.6, 'sine', 0.5); break;
       case 'lullaby': [72, 76, 79, 76, 72, 74, 76, 72].forEach((m, i) => this.bell(m + dark * 3, t + i * 0.42, 0.08, 1.6)); break;
     }
   }

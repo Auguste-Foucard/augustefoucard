@@ -1,6 +1,14 @@
 // Icônes SVG arrondies (trait), une par interaction et par bouton de l'interface.
 const W = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const ICON = {
+  glove: W('<path d="M7 10.5V8a5 5 0 0 1 10 0v4.5a4.5 4.5 0 0 1-4.5 4.5H10a3 3 0 0 1-3-3v-3.5z"/><path d="M7 11.5H5.8a1.8 1.8 0 0 1 0-3.6H7"/><path d="M8.5 17v3.5h7V17"/><path d="M10 8.5h4"/>'),
+  bat: W('<path d="M14.5 4.2l5.3 5.3c.6.6.6 1.5 0 2.1L9.6 21.8a1.5 1.5 0 0 1-2.1 0l-.8-.8a1.5 1.5 0 0 1 0-2.1l10.2-10.2"/><path d="M5 19l-1.5 1.5"/><circle cx="18.5" cy="18.5" r="2"/>'),
+  hoop: W('<path d="M4 4.5h16v7H4z"/><ellipse cx="12" cy="12.5" rx="5" ry="1.6"/><path d="M7.5 13l1.5 7M16.5 13l-1.5 7M10 13.5l.5 6.5M14 13.5l-.5 6.5"/>'),
+  box: W('<rect x="4.5" y="4.5" width="15" height="15" rx="4"/><circle cx="9.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="14.5" cy="10.5" r=".8" fill="currentColor"/><path d="M9.5 14c1.4 1.3 3.6 1.3 5 0"/>'),
+  spring: W('<ellipse cx="12" cy="6" rx="8" ry="2"/><path d="M6 9.5c0 1.2 12 1.2 12 0M6 13c0 1.2 12 1.2 12 0M6 16.5c0 1.2 12 1.2 12 0"/><path d="M6 6v12M18 6v12"/><path d="M5 20.5h14"/>'),
+  fan: W('<circle cx="12" cy="10" r="7"/><path d="M12 10c0-3 1-4.5 3-4.5M12 10c2.6 1.5 3.4 3 2.4 4.8M12 10c-2.6 1.5-4.4 1.4-5.4-.4"/><path d="M12 17v3.5M8 21h8"/>'),
+  cannon: W('<path d="M3.5 14.5l11-8 3 4.2-11 8z"/><circle cx="8" cy="18" r="2.5"/><path d="M17.5 5.5l1.5-2M19.5 8l2.5-.8M18.5 3l.4-1"/>'),
+  magnet: W('<path d="M6 4.5v7a6 6 0 0 0 12 0v-7"/><path d="M6 4.5h3.5v7a2.5 2.5 0 0 0 5 0v-7H18"/><path d="M6 8h3.5M14.5 8H18"/>'),
   hand: W('<path d="M7 12.5V7a1.5 1.5 0 0 1 3 0v4"/><path d="M10 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M13 11V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.6a6 6 0 0 1-4.6-2.2L4 15.2a1.6 1.6 0 0 1 2.4-2.1L8 14.5"/>'),
   food: W('<path d="M12 3.5l2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.6 5.2-.8z"/>'),
   ball: W('<circle cx="12" cy="12" r="8.5"/><path d="M3.8 10.5c3 1.6 13.4 1.6 16.4 0M3.8 13.5c3 1.6 13.4 1.6 16.4 0"/>'),
