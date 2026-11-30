@@ -129,28 +129,25 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 - Captures et tests : `/play/aura/?demo=30&up=5` lance une démo sans sauvegarde (niveau 30, améliorations au niveau 5, formes qui se dessinent seules ;
   ajoute `&still` pour dessiner soi-même, `&clean` pour masquer l'interface).
 
-### LITTLE MONSTER (Tamagotchi d'horreur psychologique)
+### LITTLE MONSTER · Hardcore (3D)
 
-Jeu web autonome (aucune dépendance, aucun build) dans `public/play/little-monster/`, publié dans « Mes créations »
-via l'entrée `little-monster` de `games.json`. Il s'ouvre seul sur `/play/little-monster/`, s'installe sur le téléphone
-et fonctionne hors connexion. La version est calculée au build (`scripts/aura-version.mjs`) : rien à changer à la main.
+Jeu web autonome en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/little-monster-hardcore/`,
+rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/little-monster-hardcore/`, s'installe et fonctionne hors connexion.
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : niveaux de corruption, interactions, pouvoirs (effets, coûts), arbre, boutique |
-| `js/days.js` | Les 20 journées (récit, objectif, événements à choix), conséquences différées, souvenirs cachés |
-| `js/lines.js` | Dialogues par contexte et par niveau, répliques qui font appel à la mémoire |
-| `js/game.js` | Règles : statistiques, actions, anomalies, objectifs, fin de journée, conditions des 5 fins |
-| `js/creature.js` · `js/brain.js` | Dessin/animation de la créature · son comportement autonome |
-| `js/room.js` · `js/items.js` | La chambre et sa dégradation · les objets (boutique, cadeaux, jouets) |
-| `js/audio.js` | Boîte à musique et effets 100 % synthétisés, dégradés selon la corruption |
-| `js/ui.js` · `lm.css` | Interface (HUD, boutique, arbre, journal, réglages, cartes) |
-| `js/endings.js` | Mises en scène des fins (fragmentation de la créature) |
+| `js/data.js` | **Équilibrage** : 7 paliers, 25 pouvoirs (coûts, points), combinaisons, pièces, esprits et fusions |
+| `js/story.js` | 30 journées (récit, objectifs, récompenses) et dialogues contextuels avec mémoire |
+| `js/game.js` | Règles : points, achats, énergie quotidienne, découvertes, combos, effets différés, Néant |
+| `js/powers.js` | Les 25 animations de pouvoir (anticipation → action → retombée) |
+| `js/creature.js` | Créature 3D, visage peint en direct (expressions), oreilles/queue à ressorts, transformations |
+| `js/world.js` | Les trois pièces, objets interactifs, anomalies, désagrégation des murs |
+| `js/spirits.js` | Palier 7 : esprits à déplacer, fusionner, transmuter (revenu passif) |
+| `js/engine.js` | Rendu, caméra, passe de distorsion plein écran, particules |
 
-- Sauvegarde dans le navigateur (`localStorage`, clé `littlemonster.save.v1`) ; fins découvertes et réglages dans `littlemonster.meta.v1` (conservés après « Recommencer »).
-- Captures et tests : `/play/little-monster/?demo&cor=45&day=11&hour=17&feat=horns,eye3&alt=2` (sans sauvegarde).
-  `cor` = corruption 0–100, `feat=all` = toutes les transformations, `tree=all` = pouvoirs débloqués, `shadows`, `mirror`, `worn`,
-  `cine=innocence|corruption|abandon|redemption|secret` pour voir une fin.
+- Sauvegarde : `localStorage` (`lmhc.save.v1`), réglages dans `lmhc.meta.v1`.
+- Captures et tests : `/play/little-monster-hardcore/?demo&xp=2600&day=16&room=serre&feat=cornes,oeil&cracks=1&crystals=5`
+  (`xp` fixe le palier : 100, 500, 1500, 5000, 15000, 50000 ; `all` = tous les pouvoirs ; `power=eclats` lance un pouvoir ; `spirits` = esprits du Néant).
 
 ### Ajouter une expérimentation au LAB
 
