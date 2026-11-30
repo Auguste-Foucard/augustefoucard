@@ -4,6 +4,8 @@ import { World } from './world.js';
 import { Creature } from './creature.js';
 import { Spirits } from './spirits.js';
 import { Game } from './game.js';
+import { Dread } from './dread.js';
+import { metaLine } from './story.js';
 import { UI } from './ui.js';
 import { audio } from './audio.js';
 import { setHaptics, haptic } from './haptics.js';
@@ -22,7 +24,7 @@ G.saveMeta = () => { if (!DEMO) saveMeta(meta); };
 G.applySettings = () => { const m = meta.settings; audio.setVolumes(m.music, m.sfx); setHaptics(m.haptics); engine.motion = m.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches; engine.fixedQuality = m.quality; if (m.quality === 'low') { engine.quality = 0.6; engine.renderer.shadowMap.enabled = false; } else if (m.quality === 'high') { engine.quality = 1; engine.renderer.shadowMap.enabled = true; } resize(); };
 G.restart = () => { wipe(); document.body.classList.add('leaving'); setTimeout(() => location.reload(), 500); };
 G.newGame = (keep) => { const n = freshSave(); Object.assign(n, keep); n.warned = true; G.s = s = n; saveState(n, true); document.body.classList.add('leaving'); setTimeout(() => location.reload(), 700); };
-G.spirits = new Spirits(G); G.ui = new UI(G); G.game = new Game(G);
+G.spirits = new Spirits(G); G.ui = new UI(G); G.game = new Game(G); G.dread = new Dread(G);
 
 // ---------- Écran ----------
 function resize() { const w = innerWidth, h = innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); engine.resize(w, h); }
@@ -75,6 +77,7 @@ function behave(dt, t) {
   const joy = clamp(1 - lp / 4), fear = clamp((lp - 1.5) / 2.5) * (lp < 4.8 ? 1 : 0.3);
   cre.target = { eyeOpen: 1 + fear * 0.15, happy: 0, pupil: lerp(1.1, 0.75, clamp(lp / 5)), smile: lp < 4.5 ? lerp(0.6, -0.35, clamp(lp / 4)) : 1.15, mouth: lp > 5.5 ? 0.1 : 0, brow: lp < 4.5 ? -fear * 0.8 : 0.5, blush: lerp(0.8, 0, clamp(lp / 4.5)), tears: lp > 2.6 && lp < 4 ? (Math.sin(t * 0.3) > 0.6 ? 0.6 : 0) : 0, sweat: fear > 0.6 && lp < 4.5 ? 0.6 : 0, cat: joy > 0.6 ? 1 : 0, squint: lp > 4.8 ? 0.25 : 0 };
   cre.slump = clamp((lp - 2) / 3) * (lp < 4.8 ? 1 : 0.2);
+  const hz = clamp(cre.horror + cre.horrorBoost); cre.target.eyeOpen += hz * 0.28; if (cre.stare > 0 && !busy) { cre.lookAt.set(0, 0.02); cre.target.smile = Math.max(cre.target.smile, 0.9 + hz * 0.5); cre.target.eyeOpen += 0.15; cre.target.brow = 0; }
   // Petites actions spontanées
   if (busy || !cre.root.visible) return; idleT -= dt;
   if (walkTarget) { const d = walkTarget.clone().sub(cre.pos); d.y = 0; if (d.length() < 0.08) { walkTarget = null; cre.vel.set(0, 0, 0); } else cre.vel.copy(d.normalize().multiplyScalar(L >= 5 ? 0.6 : 1.3)); }
@@ -95,7 +98,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; const dw = dt * G.timeScale;
   if (pointerT > 0) { pointerT -= dt; if (pointerT <= 0 && !press) pointer = null; }
-  G.TW.update(dt); behave(dt, T);
+  G.TW.update(dt); G.dread.update(dt); behave(dt, T);
   const lp = G.game.lp; const mood = { fear: clamp((lp - 1.5) / 3), joy: clamp(1 - lp / 4), droop: clamp((lp - 1.8) / 2.5) * (lp < 4.8 ? 1 : 0.2) };
   if (cre.hueAnim) cre.setLook(lp, G.s.hue + cre.hueAnim);
   cre.update(G.creatureFree ? dt : dw, T, mood); cre.pos.x = clamp(cre.pos.x, -2.4, 2.4); cre.pos.z = clamp(cre.pos.z, -1.5, 1);
@@ -107,8 +110,8 @@ function frame(now) {
 
 function boot() {
   resize(); document.body.classList.remove('entering'); G.ui.render(); requestAnimationFrame(frame);
-  if (DEMO) { G.ui.render(); if (Q.has('neant')) { s.neant = false; G.game.neant(); } if (Q.get('power')) setTimeout(() => G.game.use(Q.get('power')), 900); if (Q.has('day')) setTimeout(() => G.game.say(G.game.objText()), 600); return; }
-  const go = () => { if (!s.today.introSeen) G.game.startDay(); else setTimeout(() => { cre.jump(0.6); G.game.say(G.game.s.neant ? null : (Date.now() - s.lastSeen > 60000 ? 'Coucou ! Tu es revenu !' : null)); }, 800); };
+  if (DEMO) { G.ui.render(); if (Q.has('neant')) { s.neant = false; G.game.neant(); } if (Q.get('power')) setTimeout(() => G.game.use(Q.get('power'), { charge: +(Q.get('charge') || 0) }), 900); if (Q.get('dread')) setTimeout(() => G.dread.run(Q.get('dread')), +(Q.get('at') || 1200)); if (Q.get('tier')) setTimeout(() => G.game.levelUp(+Q.get('tier')), 1200); if (Q.get('say')) setTimeout(() => G.game.say(Q.get('say'), Q.get('mood') || 'neutral'), 900); if (Q.get('cracks2')) G.ui.setCracks(+Q.get('cracks2')); if (Q.has('day')) setTimeout(() => G.game.say(G.game.objText()), 600); return; }
+  const go = () => { if (!s.today.introSeen) G.game.startDay(); else setTimeout(() => { cre.jump(0.6); const away = (Date.now() - s.lastSeen) / 1000; if (s.neant) return; if (G.dread.lp >= 2 && away > 1800) G.game.say(metaLine(s, G.game.L, away), 'creepy'); else if (away > 60) G.game.say('Coucou ! Tu es revenu !'); }, 800); };
   if (!meta.warned && !s.warned) G.ui.warning(() => { meta.warned = true; s.warned = true; G.saveMeta(); go(); }); else go();
 }
 boot();

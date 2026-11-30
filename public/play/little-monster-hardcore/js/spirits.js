@@ -4,15 +4,22 @@ import { THREE } from './engine.js';
 import { TAU, clamp, lerp, rand, pick, damp } from './util.js';
 import { SPIRITS, fuse, TRANSMUTE } from './data.js';
 
-function faceTex(kind) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#2b1d3a';
-  const eye = (x, y, r, sq = 1) => { g.beginPath(); g.ellipse(x, y, r, r * 1.3 * sq, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.5, r * 0.35, 0, TAU); g.fill(); g.fillStyle = '#2b1d3a'; };
-  const sq = kind === 'colere' ? 0.6 : kind === 'memoire' ? 0.5 : 1; eye(44, 62, 9, sq); eye(84, 62, 9, sq);
-  g.strokeStyle = '#2b1d3a'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath();
-  if (kind === 'peur') { g.moveTo(52, 92); g.quadraticCurveTo(64, 84, 76, 92); } else if (kind === 'colere') { g.moveTo(52, 90); g.lineTo(76, 90); g.moveTo(32, 44); g.lineTo(54, 52); g.moveTo(96, 44); g.lineTo(74, 52); } else { g.moveTo(52, 86); g.quadraticCurveTo(64, 98, 76, 86); }
-  g.stroke(); if (kind === 'peur') { g.beginPath(); g.moveTo(32, 46); g.lineTo(52, 40); g.moveTo(96, 46); g.lineTo(76, 40); g.stroke(); }
-  if (kind === 'tendresse' || kind === 'lumiere' || kind === 'pardon' || kind === 'coeur') { g.fillStyle = 'rgba(255,110,150,0.6)'; g.beginPath(); g.ellipse(32, 80, 9, 6, 0, 0, TAU); g.ellipse(96, 80, 9, 6, 0, 0, TAU); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+const FT = new Map();
+/** Visage d'un esprit selon son humeur : calme, cri, pleurs ou regard fixe. Les textures sont mises en cache. */
+function faceTex(kind, mood = 'calm') {
+  const key = kind + mood; if (FT.has(key)) return FT.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#2b1d3a'; g.strokeStyle = '#2b1d3a'; g.lineCap = 'round';
+  const eye = (x, y, r, sq = 1) => { g.fillStyle = '#2b1d3a'; g.beginPath(); g.ellipse(x, y, r, r * 1.3 * sq, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.5, r * 0.35, 0, TAU); g.fill(); };
+  if (mood === 'stare') { for (const x of [42, 86]) { g.fillStyle = '#05020a'; g.beginPath(); g.arc(x, 62, 17, 0, TAU); g.fill(); g.fillStyle = '#ff2d7a'; g.beginPath(); g.arc(x, 62, 4, 0, TAU); g.fill(); } g.lineWidth = 4; g.beginPath(); g.moveTo(36, 96); g.quadraticCurveTo(64, 112, 92, 96); g.stroke(); }
+  else if (mood === 'scream') { eye(42, 56, 12); eye(86, 56, 12); g.lineWidth = 5; g.beginPath(); g.moveTo(26, 34); g.lineTo(52, 40); g.moveTo(102, 34); g.lineTo(76, 40); g.stroke(); g.fillStyle = '#1a0612'; g.beginPath(); g.ellipse(64, 98, 15, 22, 0, 0, TAU); g.fill(); }
+  else if (mood === 'cry') { eye(44, 62, 9, 0.7); eye(84, 62, 9, 0.7); g.lineWidth = 4; g.beginPath(); g.moveTo(52, 98); g.quadraticCurveTo(64, 86, 76, 98); g.stroke(); g.fillStyle = 'rgba(120,200,255,0.85)'; for (const x of [40, 88]) { g.beginPath(); g.moveTo(x - 4, 74); g.quadraticCurveTo(x, 110, x + 2, 120); g.lineTo(x + 6, 74); g.fill(); } }
+  else {
+    const sq = kind === 'colere' ? 0.6 : kind === 'memoire' ? 0.5 : 1; eye(44, 62, 9, sq); eye(84, 62, 9, sq); g.lineWidth = 5; g.beginPath();
+    if (kind === 'peur') { g.moveTo(52, 92); g.quadraticCurveTo(64, 84, 76, 92); } else if (kind === 'colere') { g.moveTo(52, 90); g.lineTo(76, 90); g.moveTo(32, 44); g.lineTo(54, 52); g.moveTo(96, 44); g.lineTo(74, 52); } else { g.moveTo(52, 86); g.quadraticCurveTo(64, 98, 76, 86); }
+    g.stroke(); if (kind === 'peur') { g.beginPath(); g.moveTo(32, 46); g.lineTo(52, 40); g.moveTo(96, 46); g.lineTo(76, 40); g.stroke(); }
+    if (kind === 'tendresse' || kind === 'lumiere' || kind === 'pardon' || kind === 'coeur') { g.fillStyle = 'rgba(255,110,150,0.6)'; g.beginPath(); g.ellipse(32, 80, 9, 6, 0, 0, TAU); g.ellipse(96, 80, 9, 6, 0, 0, TAU); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; FT.set(key, t); return t;
 }
 let haloT = null;
 function halo() { if (haloT) return haloT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); haloT = new THREE.CanvasTexture(c); return haloT; }
@@ -28,6 +35,8 @@ export class Spirits {
     const sp = { kind, g, body, halo: h, face, r, vel: new THREE.Vector3(), t: rand(10), home: new THREE.Vector3(x, 0, z), bob: 0, born: 0 };
     this.list.push(sp); return sp;
   }
+  /** Tous les esprits crient, pleurent ou te fixent pendant quelques secondes. */
+  setMood(mood, sec) { for (const sp of this.list) { sp.mood = mood; sp.moodT = sec + rand(0, 0.6); sp.face.material.map = faceTex(sp.kind, mood); sp.face.material.needsUpdate = true; } }
   remove(sp) { this.group.remove(sp.g); this.list = this.list.filter((x) => x !== sp); if (this.selected === sp) this.selected = null; }
   /** La grande fragmentation : la créature éclate en cinq esprits. */
   burstFrom(pos) {
@@ -41,7 +50,7 @@ export class Spirits {
 
   pick(ray) { const hits = ray.intersectObjects(this.list.map((s) => s.body), false); return hits.length ? this.list.find((s) => s.body === hits[0].object) : null; }
   floorPoint(ray) { const p = new THREE.Vector3(); return ray.ray.intersectPlane(this.plane, p) ? p : null; }
-  startDrag(sp) { this.drag = sp; this.select(sp); sp.dragging = true; this.G.audio.play('spirit'); }
+  startDrag(sp) { this.drag = sp; this.select(sp); sp.dragging = true; this.G.audio.play('spirit'); sp.mood = 'scream'; sp.moodT = 0.9; sp.face.material.map = faceTex(sp.kind, 'scream'); }
   moveDrag(ray) { if (!this.drag) return; const p = this.floorPoint(ray); if (p) { p.x = clamp(p.x, -4.5, 4.5); p.z = clamp(p.z, -3.5, 2.5); this.drag.target = p; } }
   endDrag() {
     const a = this.drag; if (!a) return; this.drag = null; a.dragging = false; a.target = null;
@@ -66,6 +75,7 @@ export class Spirits {
     if (!this.list.length) return; const G = this.G;
     for (const s of this.list) {
       s.t += dt; const p = s.g.position; s.born = Math.max(0, s.born - dt);
+      if (s.moodT > 0) { s.moodT -= dt; if (s.moodT <= 0) { s.mood = 'calm'; s.face.material.map = faceTex(s.kind); s.face.material.needsUpdate = true; } if (s.mood === 'scream') p.x += Math.sin(s.t * 70) * 0.012; if (s.mood === 'stare') s.g.lookAt?.(0, 0, 0); }
       if (s.locked) continue;
       if (s.dragging && s.target) { p.x = damp(p.x, s.target.x, 18, dt); p.z = damp(p.z, s.target.z, 18, dt); p.y = damp(p.y, 1.6, 10, dt); s.body.scale.setScalar(1.15); continue; }
       s.body.scale.setScalar(damp(s.body.scale.x, 1, 8, dt));

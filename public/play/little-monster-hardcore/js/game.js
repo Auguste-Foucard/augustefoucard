@@ -2,8 +2,8 @@
 // objectifs, journées et effets différés, mémoire de la créature, et passage au Néant (esprits).
 import { THREE } from './engine.js';
 import { clamp, rand, pick, chance, fill } from './util.js';
-import { LEVELS, levelOf, levelPos, levelProgress, POWERS, powerById, FAMILIES, upCost, powerPts, MAX_UP, comboFor, COMBOS, ROOMS, chargesFor, SPIRITS, TRANSMUTE_COST } from './data.js';
-import { dayDef, OBJ, objReward, line, memoryLine } from './story.js';
+import { LEVELS, levelOf, levelPos, levelProgress, POWERS, powerById, FAMILIES, upCost, powerPts, MAX_UP, comboFor, COMBOS, ROOMS, chargesFor, SPIRITS, TRANSMUTE_COST, PACE } from './data.js';
+import { dayDef, OBJ, objReward, line, memoryLine, DAY_DREAD, metaLine } from './story.js';
 import { ANIMS, comboFx } from './powers.js';
 import { freshToday, save } from './state.js';
 import { haptic } from './haptics.js';
@@ -33,13 +33,14 @@ export class Game {
     setTimeout(() => this.levelUp(L), 900);
   }
   levelUp(L) {
-    const G = this.G; const d = LEVELS[L - 1]; G.audio.play('levelup'); G.audio.duck(0.15, 0.5); setTimeout(() => G.audio.duck(1, 3), 3500);
-    G.engine.flash(L >= 5 ? 0x1a0028 : 0xffffff, 0.9); G.engine.shake(16); haptic('strong'); G.cre.kick(-8); G.cre.jump(1);
-    this.journal('level', `Palier ${L} — ${d.name}. ${d.news}`);
-    G.ui.levelUp(L, d.name, d.news, () => { this.refreshLook(true); if (L === 7 && !this.s.neant) this.neant(); else setTimeout(() => this.say(line('level', L, String(L)) || line('level', L)), 600); });
-    this.refreshLook(true);
+    const G = this.G; const d = LEVELS[L - 1]; this.journal('level', `Palier ${L} — ${d.name}. ${d.news}`);
+    // Chaque palier a sa propre scène d'horreur ; la carte n'apparaît qu'après, et la transformation visible arrive au sommet de la scène.
+    G.dread.tierEvent(L, () => { this.refreshLook(true); G.cre.kick(-8); G.cre.jump(1); }, () => {
+      G.audio.play('levelup'); G.audio.duck(0.15, 0.5); setTimeout(() => G.audio.duck(1, 3), 3500); G.engine.flash(L >= 5 ? 0x1a0028 : 0xffffff, 0.7); haptic('strong');
+      G.ui.levelUp(L, d.name, d.news, () => { this.refreshLook(true); if (L === 7 && !this.s.neant) this.neant(); else setTimeout(() => this.say(line('level', L, String(L)) || line('level', L), 'creepy'), 600); });
+    });
   }
-  refreshLook(anim) { const G = this.G, s = this.s; const lp = this.lp; G.audio.setLevel(lp); G.cre.setLook(lp, s.hue); G.cre.setFeatures(s.features, anim); G.cre.cracks = s.cracks; G.cre.sigil = s.sigil; G.world.setLevel(lp, s); G.ui.render(); }
+  refreshLook(anim) { const G = this.G, s = this.s; const lp = this.lp; G.audio.setLevel(lp); G.cre.setLook(lp, s.hue); G.cre.setFeatures(s.features, anim); G.cre.cracks = s.cracks; G.cre.sigil = s.sigil; G.world.setLevel(lp, s); const dl = G.dread ? G.dread.lp : lp; const cn = dl >= 6.5 ? 3 : dl >= 5.9 ? 2 : dl >= 5.1 ? 1 : 0; if (cn > G.ui.crackN) G.ui.setCracks(cn); G.ui.render(); }
   journal(kind, text) { this.s.journal.push({ day: this.s.day, kind, text }); if (this.s.journal.length > 400) this.s.journal.shift(); }
 
   // ---------- Pouvoirs ----------
@@ -49,10 +50,14 @@ export class Game {
     else { const up = s.owned[id]; if (up >= MAX_UP) return false; const c = upCost(p, up); if (s.pts < c) return false; s.pts -= c; s.owned[id] = up + 1; s.today.ups++; this.journal('buy', `${p.name} — puissance ${up + 2}.`); this.checkObjective(); }
     this.G.audio.play('buy'); haptic('strong'); save(s); this.G.ui.render(); return true;
   }
-  use(id) {
+  use(id, opts = {}) {
     const G = this.G, s = this.s, p = powerById(id); if (!this.owned(id) || G.ui.blocking()) return;
     if (this.busy > 0) { G.audio.play('deny'); G.cre.kick(1.5); return; }
     if (this.charges() <= 0) { G.ui.toast('Plus d\'énergie occulte aujourd\'hui. Passe à la journée suivante.', 'moon'); G.audio.play('deny'); G.ui.pulseNext(); return; }
+    const ch = clamp(opts.charge ?? 0); const perfect = ch >= 0.98; const now = performance.now() / 1000;
+    this.chain = this.chainAt && now - this.chainAt < 18 ? this.chain + 1 : 1; this.chainAt = now; const cm = 1 + 0.1 * Math.min(this.chain - 1, 5);
+    this.cur = { ch, perfect, chain: this.chain, mult: (1 + 0.35 * ch + (perfect ? 0.15 : 0)) * cm }; if (this.chain > 1) G.ui.chain(this.chain, cm);
+    G.dread.plead();
     s.today.charges--; const up = s.owned[id]; const k = 1 + up * 0.35;
     let impacted = false;
     G.impact = () => { if (impacted) return; impacted = true; this.onImpact(p, up); };
@@ -76,8 +81,8 @@ export class Game {
     }
     if (first) { s.discovered[p.id] = s.day; t.newPowers++; if (!s.mem.first) s.mem.first = p.name.toLowerCase(); this.journal('discover', `Découverte : ${p.name}. ${p.desc}`); G.ui.discovery(p.name, this.famName(p.fam)); }
     s.mem.uses[p.id] = (s.mem.uses[p.id] || 0) + 1; t.uses++; t.fams[p.fam] = (t.fams[p.fam] || 0) + 1;
-    let pts = powerPts(p, up); if (first) pts *= 2;
-    this.award(pts, pos, first ? 'Découverte !' : null);
+    let pts = powerPts(p, up); if (first) pts *= 2; pts *= this.cur?.mult ?? 1; this.chainAt = performance.now() / 1000; const perfect = this.cur?.perfect; if (perfect) { G.audio.play('perfect'); G.engine.flash(0xffe36b, 0.25); }
+    this.award(pts, pos, first ? 'Découverte !' : perfect ? 'Parfait ×1,5' : null);
     // Combinaison avec un pouvoir déjà utilisé aujourd'hui
     for (const other of t.used) { const c = comboFor(other, p.id); if (c && !t.usedCombos?.includes(c.id)) { (t.usedCombos ||= []).push(c.id); const firstC = !s.combos[c.id]; s.combos[c.id] = s.combos[c.id] || s.day; t.combos++; setTimeout(() => { comboFx(G); G.ui.combo(c.name, firstC); this.award((powerPts(powerById(c.a), s.owned[c.a] || 0) + powerPts(p, up)) * (firstC ? 2.5 : 1.2), pos, firstC ? 'Combinaison !' : 'Combo'); if (firstC) this.journal('combo', `Combinaison découverte : ${c.name}.`); this.maybeSay('combo', null, 0.8); }, 700); break; } }
     t.used.push(p.id); this.refreshLook(true); this.checkObjective();
@@ -91,7 +96,8 @@ export class Game {
     if (rub) { cre.express({ happy: this.L < 5 ? 1 : 0, smile: 1, blush: 1, eyeOpen: this.L < 5 ? 1 : 1.2 }, 0.6); G.engine.particles.burst(cre.headWorld().clone().add(new THREE.Vector3(rand(-0.5, 0.5), 0, 0.5)), 1, { shape: 'heart', color: this.L >= 5 ? 0x8a3aa8 : 0xff8fb4, speed: 0.4, up: 1, life: 1.2, size: 0.3, additive: false }); if (chance(0.3)) G.audio.play('pet'); cre.kick(1); cre.earL.kick(-2); cre.earR.kick(2); return; }
     cre.kick(5); cre.jump(0.35); G.audio.play('touch'); haptic('soft'); cre.express(this.L >= 5 ? { eyeOpen: 1.2, pupil: 0.5, smile: 1.1, mouth: 0.1 } : { happy: 1, smile: 1, mouth: 0.5, blush: 1 }, 0.8);
     G.engine.particles.burst(cre.headWorld(), 8, { shape: 'sparkle', color: 0xffffff, speed: 1.6, life: 0.6, size: 0.2 });
-    if (s.mem.touches % 6 === 0) this.award(1 + this.L, cre.headWorld()); this.maybeSay('touch', null, 0.25);
+    s.today.tapN = (s.today.tapN || 0) + 1; if (s.today.tapN <= 40) this.award(Math.max(1, Math.round((1 + this.L * this.L * 1.5) * PACE)), cre.headWorld());
+    G.dread.tapReact(); this.maybeSay('touch', null, 0.25);
   }
   touchProp(prop) {
     const G = this.G, s = this.s; G.world.tapProp(prop, G.engine.particles, G.audio); s.today.touches++; haptic('soft'); this.checkObjective();
@@ -102,7 +108,7 @@ export class Game {
   absorb(a) {
     const G = this.G, s = this.s; const pos = a.g.getWorldPosition(new THREE.Vector3()); G.world.removeAnomaly(a); G.audio.play('absorb'); haptic('strong'); G.engine.shake(4);
     G.engine.particles.burst(pos, 30, { shape: 'shard', color: [0xb06cff, 0x2a1640, 0xffffff], speed: 4, life: 0.9, size: 0.22 });
-    const L = this.L; const gap = (LEVELS[L] ? LEVELS[L].min : LEVELS[L - 1].min * 2) - LEVELS[L - 1].min; this.award(Math.max(5, gap * 0.012), pos, null);
+    const L = this.L; const gap = (LEVELS[L] ? LEVELS[L].min : LEVELS[L - 1].min * 2) - LEVELS[L - 1].min; this.award(Math.max(4, gap * 0.012 * PACE) * (a.gold ? 5 : 1), pos, a.gold ? 'Anomalie dorée !' : null);
     s.today.anoms++; s.anomTotal = (s.anomTotal || 0) + 1; if (s.anomTotal === 1) this.journal('discover', 'Première anomalie absorbée : un éclat froid qui bourdonne.'); this.checkObjective(); this.maybeSay('anom', null, 0.4);
   }
   goRoom(id) {
@@ -118,7 +124,7 @@ export class Game {
   objProgress() { const o = this.objective(), t = this.s.today; switch (o.type) { case 'use': return [t.uses, o.n]; case 'fam': return [t.fams[o.fam] ? 1 : 0, 1]; case 'new': return [t.newPowers, 1]; case 'combo': return [t.combos, 1]; case 'anom': return [t.anoms, o.n]; case 'up': return [t.ups, 1]; case 'touch': return [t.touches, o.n]; case 'room': return [t.rooms[o.room] || this.s.room === o.room ? 1 : 0, 1]; } return [0, 1]; }
   checkObjective() {
     const t = this.s.today; if (t.objDone) return this.G.ui.objective(); const [a, b] = this.objProgress(); this.G.ui.objective();
-    if (a >= b) { t.objDone = true; const r = objReward(this.s.day); this.G.audio.play('objective'); haptic('strong'); this.G.ui.banner('Objectif accompli', this.objText(), 'gold'); setTimeout(() => this.award(r, null, 'Objectif'), 400); this.journal('objective', `Objectif accompli : ${this.objText().toLowerCase()}.`); }
+    if (a >= b) { t.objDone = true; const r = Math.round(objReward(this.s.day) * PACE); this.G.audio.play('objective'); haptic('strong'); this.G.ui.banner('Objectif accompli', this.objText(), 'gold'); setTimeout(() => this.award(r, null, 'Objectif'), 400); this.journal('objective', `Objectif accompli : ${this.objText().toLowerCase()}.`); }
   }
 
   // ---------- Journées ----------
@@ -132,14 +138,14 @@ export class Game {
       const due = s.later.filter((l) => l.day <= s.day); s.later = s.later.filter((l) => l.day > s.day); const notes = [];
       for (const l of due) { if (l.id === 'cristal') { s.crystals = Math.min(10, s.crystals + l.n); notes.push('Des cristaux ont poussé pendant la nuit.'); } if (l.id === 'sceau') { s.sigil = 1; notes.push('Le sceau de lune s\'est allumé sur son front. Il brille dans le noir.'); } }
       // Transformations : chaque trait rapporte un peu chaque matin
-      const passive = s.features.length * 5 * Math.pow(1.5, this.L - 1);
+      const passive = s.features.length * 5 * Math.pow(1.5, this.L - 1) * PACE;
       s.dayStartXp = s.xp; this.refreshLook(true); this.startDay(notes, passive);
     });
   }
   startDay(notes = [], passive = 0) {
     const G = this.G, s = this.s; const d = dayDef(s.day); s.today.charges = chargesFor(this.L); s.today.introSeen = true; s.dayStartXp ??= s.xp;
     if (s.neant) this.spawnDailySpirit();
-    G.ui.dayIntro({ day: s.day, title: d.t, text: d.text(s, this.L), notes, objective: this.objText(), level: LEVELS[this.L - 1].name }, () => {
+    G.ui.dayIntro({ day: s.day, title: d.t, text: d.text(s, this.L) + (this.L >= 3 ? ' ' + pick(DAY_DREAD[Math.min(6, this.L)] || ['']) : ''), notes, objective: this.objText(), level: LEVELS[this.L - 1].name }, () => {
       if (passive > 0) setTimeout(() => this.award(passive, G.cre.headWorld(), 'Transformations'), 500);
       G.audio.play('day'); G.cre.jump(0.6); setTimeout(() => this.say(s.neant ? line('greet', 7) : (d.greet || line('greet', this.L))), 600);
     });

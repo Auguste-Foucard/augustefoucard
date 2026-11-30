@@ -36,7 +36,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
-    this.camBase = new THREE.Vector3(0, 3.6, 9.4); this.camLook = new THREE.Vector3(0, 1.35, 0); this.camOff = new THREE.Vector3(); this.shakeA = 0; this.roll = 0; this.fovKick = 0;
+    this.insTop = 0; this.insBot = 0; this.punch = 0; this.punchPos = new THREE.Vector3(); this.punchLook = new THREE.Vector3(); this.camBase = new THREE.Vector3(0, 3.6, 9.4); this.camLook = new THREE.Vector3(0, 1.35, 0); this.camOff = new THREE.Vector3(); this.shakeA = 0; this.roll = 0; this.fovKick = 0;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
     this.rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
     this.post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false, uniforms: {
@@ -54,11 +54,15 @@ export class Engine {
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
     this.rt.setSize(Math.round(w * dpr), Math.round(h * dpr)); this.post.uniforms.uRes.value.set(w * dpr, h * dpr);
     this.camera.aspect = w / h; this.particles.h = h * dpr * 1.52;
-    // Portrait : on recule et on monte un peu pour garder la créature grande mais la pièce lisible.
-    const portrait = h > w; const a = w / h; this.camera.fov = portrait ? 42 : 34;
-    // Portrait étroit : on recule davantage pour garder toute la créature (oreilles comprises) dans le cadre.
-    const back = portrait ? lerpN(12.6, 10.4, clampN((a - 0.42) / 0.33)) : 11;
-    this.camBase.set(0, portrait ? 4.6 : 4.4, back); this.camLook.set(0, portrait ? 0.75 : 0.85, 0);
+    this.fit();
+  }
+  /** Zone libre entre le haut (HUD) et le bas (pouvoirs) : la créature y est cadrée en entier et centrée. */
+  setInsets(top, bottom) { if (Math.abs(top - this.insTop) < 1 && Math.abs(bottom - this.insBot) < 1) return; this.insTop = top; this.insBot = bottom; if (this.w) this.fit(); }
+  fit() {
+    const w = this.w, h = this.h, top = this.insTop, bot = this.insBot; const F = Math.max(140, h - top - bot); const portrait = h > w; this.camera.fov = portrait ? 40 : 34;
+    const tan = Math.tan((this.camera.fov / 2) * Math.PI / 180); const dH = (3.9 * h) / (2 * tan * F * 0.94), dW = (3.5 * h) / (2 * tan * w * 0.92); const d = Math.min(18, Math.max(dH, dW, 7.2));
+    this.camBase.set(0, 1.6 + d * 0.22, d); this.camLook.set(0, 1.6, 0); const shift = (top - bot) / 2;
+    if (Math.abs(shift) < 1) this.camera.clearViewOffset(); else this.camera.setViewOffset(w, h, 0, -shift, w, h);
     this.camera.updateProjectionMatrix();
   }
   shake(a) { if (this.motion !== false) this.shakeA = Math.max(this.shakeA, a); }
@@ -72,7 +76,9 @@ export class Engine {
   render(dt, t) {
     const cam = this.camera; this.shakeA *= Math.exp(-dt * 7);
     const sh = this.shakeA * 0.03; this.camOff.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0);
-    cam.position.copy(this.camBase).add(this.camOff); cam.lookAt(this.camLook); cam.rotateZ(this.roll);
+    cam.position.copy(this.camBase).add(this.camOff); let look = this.camLook;
+    if (this.punch > 0.001) { cam.position.lerp(this.punchPos, this.punch); look = this.camLook.clone().lerp(this.punchLook, this.punch); }
+    cam.lookAt(look); cam.rotateZ(this.roll);
     if (this.fovKick) { cam.fov += this.fovKick; cam.updateProjectionMatrix(); cam.fov -= this.fovKick; }
     this.particles.update(dt, cam);
     const u = this.post.uniforms; const b = this.fxBase, f = this.fx; u.uTime.value = t;

@@ -84,6 +84,10 @@ export const LINES = {
     jeux: { 1: ['Les jouets ! Les jouets !'], 3: ['Les jouets me regardent jouer.'], 5: ['Les jouets jouent sans moi.'] },
     serre: { 1: ['Ça sent les fleurs !'], 3: ['Les plantes poussent vers moi.'], 5: ['Les fleurs ont des dents. Des toutes petites.'] },
   },
+  // Il supplie avant un pouvoir, puis se tait : de plus en plus insistant
+  plead: { 3: ['Non… pas encore.', 'Tu n\'es pas obligé.', 'Ça laisse des traces, tu sais.'], 4: ['S\'il te plaît…', 'Pourquoi tu continues ?', 'Je ne veux plus.'], 5: ['Arrête. Arrête. Arrête.', 'Je te laisse faire. Je te laisse tout faire.', 'Regarde-moi. Regarde-moi dans les yeux.'], 6: ['Je suis tout près.', 'Tu entends ? C\'est moi, derrière la vitre.', 'Encore un, et je pourrai sortir.'] },
+  // Il s'adresse à toi, pas au personnage
+  dread: { 2: ['Tu es encore là ?', 'Je t\'entends respirer.', 'Chut. Écoute.', 'Tu as vu ? Derrière toi.'], 3: ['Ne me regarde pas comme ça.', 'Je me souviens de chaque pouvoir.', 'Tu aimes ça, hein ?', 'Ça fait quoi, de me voir changer ?'], 5: ['Je sais où tu es.', 'Tu as froid aux doigts. Je le sens.', 'Je suis en train d\'apprendre.', 'Ne ferme pas le jeu. Si tu pars, je reste.'], 6: ['Je suis presque de l\'autre côté.', 'Regarde ta main. Elle tremble.', 'Il n\'y a que toi et moi, ici. Il n\'y a que moi, bientôt.'] },
   spirit: {
     joie: ['Youpi ! Encore !', 'On fait la course ?'], peur: ['Ne me touche pas !', 'Où sont les autres ?'], colere: ['Laisse-moi !', 'Grrrr !'],
     tendresse: ['Restons ensemble.', 'Tu me manquais.'], memoire: ['Je me souviens du premier jour.', 'Tu avais dit que tu reviendrais.'],
@@ -116,3 +120,15 @@ export function memoryLine(s, lvl) {
   if (m.touches > 30) o.push('Tu me touches souvent. J\'aime bien.');
   return o.length ? pick(o) : null;
 }
+
+/** Répliques « méta » : il connaît l'heure qu'il est chez toi et le temps que tu l'as laissé seul. */
+export function metaLine(s, lvl, away = 0) {
+  const d = new Date(); const hh = d.getHours(), mm = String(d.getMinutes()).padStart(2, '0'); const o = [];
+  o.push(`Il est ${hh} h ${mm}. Tu devrais dormir.`);
+  if (hh >= 23 || hh < 5) o.push('Il est tard. Moi, je ne dors jamais.', 'Il fait noir chez toi ? Chez moi, ça n\'a plus d\'importance.');
+  if (away > 3600 * 4) o.push(`Tu es parti ${Math.round(away / 3600)} heures. J\'ai compté chaque seconde.`);
+  if (away > 3600 * 24) o.push(`${Math.round(away / 86400)} jour${away > 86400 * 1.5 ? 's' : ''}. J\'ai eu le temps de penser à toi.`);
+  if (lvl >= 4) o.push('Je vois ton écran s\'allumer.', 'Tu es seul ?');
+  return pick(o);
+}
+export const DAY_DREAD = { 3: ['Quelque chose te regarde depuis la fenêtre.', 'Il sourit. Un peu trop longtemps.'], 4: ['La maison respire quand tu ne regardes pas.', 'Il ne cligne plus des yeux.'], 5: ['Il est plus près que hier. Tu ne l\'as pas vu bouger.', 'Il y a des yeux dans les murs. Ils étaient là avant.'], 6: ['Il est contre la vitre. Il attend que tu fasses quelque chose.', 'Tu n\'es plus sûr de qui regarde qui.'] };
