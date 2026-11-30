@@ -6,7 +6,6 @@ import { join, relative } from 'node:path';
 
 const GAMES = [
   { name: 'AURA', dir: 'dist/play/aura', token: '__AURA_VERSION__', css: 'aura.css' },
-  { name: 'LITTLE MONSTER', dir: 'dist/play/little-monster', token: '__LM_VERSION__', css: 'lm.css' },
   { name: 'LITTLE MONSTER · Hardcore', dir: 'dist/play/little-monster-hardcore', token: '__LMHC_VERSION__', css: 'hc.css' },
 ];
 
