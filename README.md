@@ -152,6 +152,26 @@ et fonctionne hors connexion. La version est calculée au build (`scripts/aura-v
   `cor` = corruption 0–100, `feat=all` = toutes les transformations, `tree=all` = pouvoirs débloqués, `shadows`, `mirror`, `worn`,
   `cine=innocence|corruption|abandon|redemption|secret` pour voir une fin.
 
+### LITTLE MONSTER · Hardcore (version 3D)
+
+Jeu web autonome en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/little-monster-hardcore/`,
+rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/little-monster-hardcore/`, s'installe et fonctionne hors connexion.
+
+| Fichier | Rôle |
+|---|---|
+| `js/data.js` | **Équilibrage** : 7 paliers, 25 pouvoirs (coûts, points), combinaisons, pièces, esprits et fusions |
+| `js/story.js` | 30 journées (récit, objectifs, récompenses) et dialogues contextuels avec mémoire |
+| `js/game.js` | Règles : points, achats, énergie quotidienne, découvertes, combos, effets différés, Néant |
+| `js/powers.js` | Les 25 animations de pouvoir (anticipation → action → retombée) |
+| `js/creature.js` | Créature 3D, visage peint en direct (expressions), oreilles/queue à ressorts, transformations |
+| `js/world.js` | Les trois pièces, objets interactifs, anomalies, désagrégation des murs |
+| `js/spirits.js` | Palier 7 : esprits à déplacer, fusionner, transmuter (revenu passif) |
+| `js/engine.js` | Rendu, caméra, passe de distorsion plein écran, particules |
+
+- Sauvegarde : `localStorage` (`lmhc.save.v1`), réglages dans `lmhc.meta.v1`.
+- Captures et tests : `/play/little-monster-hardcore/?demo&xp=2600&day=16&room=serre&feat=cornes,oeil&cracks=1&crystals=5`
+  (`xp` fixe le palier : 100, 500, 1500, 5000, 15000, 50000 ; `all` = tous les pouvoirs ; `power=eclats` lance un pouvoir ; `spirits` = esprits du Néant).
+
 ### Ajouter une expérimentation au LAB
 
 - Texte simple ou prototype web : entrée dans `lab.json`, avec `embed` pour une URL à intégrer.

@@ -92,5 +92,52 @@
     "links": [
       { "label": { "fr": "Ouvrir LITTLE MONSTER en plein écran (à installer sur le téléphone)", "en": "Open LITTLE MONSTER full screen (install it on your phone)" }, "url": "/play/little-monster/" }
     ]
+  },
+  {
+    "slug": "little-monster-hardcore",
+    "title": "LITTLE MONSTER · Hardcore",
+    "featured": false,
+    "categories": ["experiment"],
+    "accent": "#9b5cff",
+    "genre": { "fr": "Compagnon virtuel 3D d’horreur incrémentale", "en": "3D incremental horror virtual pet" },
+    "year": 2026,
+    "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
+    "status": "released",
+    "cover": "/media/games/little-monster-hardcore/cover.webp",
+    "video": null,
+    "summary": {
+      "fr": "Une adorable créature 3D, dans une maison toute ronde et toute colorée. Ici, on ne l’élève pas : on lui fait découvrir des pouvoirs obscurs, palier après palier, jusqu’au Néant.",
+      "en": "An adorable 3D creature in a round, colourful house. You don’t raise it here: you make it discover dark powers, tier after tier, all the way to the Void."
+    },
+    "concept": {
+      "fr": "Une version 3D et entièrement « hardcore » de LITTLE MONSTER : un seul mode, tourné vers la corruption surnaturelle. On choisit un pouvoir, on regarde son animation, on récolte des points d’anomalie pour en acheter d’autres. La créature et les trois pièces de la maison changent pour de bon : couleurs, transformations, murs qui s’effritent, étoiles qui disparaissent. Au septième palier, elle se fragmente en esprits lumineux qu’on peut déplacer, fusionner et transformer : le jeu continue.",
+      "en": "A 3D, fully “hardcore” version of LITTLE MONSTER: a single mode, all about supernatural corruption. You pick a power, watch its animation, and collect anomaly points to buy more. The creature and the house’s three rooms change for good: colours, transformations, crumbling walls, vanishing stars. At the seventh tier it splits into glowing spirits you can move, merge and transform: the game goes on."
+    },
+    "mechanics": [
+      { "fr": "Une créature 3D originale au visage très expressif, avec oreilles et queue animées.", "en": "An original 3D creature with a very expressive face and animated ears and tail." },
+      { "fr": "25 pouvoirs en 7 familles, chacun avec sa propre animation, et 14 combinaisons à découvrir.", "en": "25 powers in 7 families, each with its own animation, and 14 combinations to discover." },
+      { "fr": "7 paliers, de l’Innocence au Néant, qui changent vraiment le jeu.", "en": "7 tiers, from Innocence to the Void, that really change the game." },
+      { "fr": "30 journées scénarisées, avec des effets immédiats, temporaires ou différés.", "en": "30 scripted days, with immediate, temporary or delayed effects." },
+      { "fr": "Après le Néant : des esprits à fusionner et à transmuter, qui rapportent des points en continu.", "en": "After the Void: spirits to merge and transmute, which keep earning points." },
+      { "fr": "Installable sur téléphone, jouable hors connexion, sauvegarde automatique.", "en": "Installable on phone, playable offline, automatic saving." }
+    ],
+    "intentions": {
+      "fr": "Pousser le contraste au maximum : un rendu de jeu mobile kawaii très soigné, et une progression qui ne va que dans un sens. Chaque pouvoir est pensé comme une petite mise en scène (anticipation, action, retombée), avec sa lumière, ses particules, ses distorsions et son son.",
+      "en": "Push the contrast as far as it goes: a polished kawaii mobile-game look, and a progression that only goes one way. Each power is designed as a small staged moment (anticipation, action, follow-through), with its own light, particles, distortions and sound."
+    },
+    "work": [
+      { "fr": "Game design, écriture et équilibrage.", "en": "Game design, writing and balancing." },
+      { "fr": "Créature, décors et effets en 3D temps réel (Three.js).", "en": "Real-time 3D creature, sets and effects (Three.js)." },
+      { "fr": "Sons et musique générés en direct (Web Audio).", "en": "Live-generated sound and music (Web Audio)." }
+    ],
+    "gallery": [
+      { "src": "/media/games/little-monster-hardcore/shot-1.webp", "alt": { "fr": "Jour 3 : la créature dans sa chambre, juste après une Potion arc-en-ciel", "en": "Day 3: the creature in its bedroom, right after a Rainbow Potion" } },
+      { "src": "/media/games/little-monster-hardcore/shot-2.webp", "alt": { "fr": "Sur téléphone : l’arbre des pouvoirs, un nouveau palier et les esprits du Néant", "en": "On phone: the power tree, a new tier and the Void spirits" } },
+      { "src": "/media/games/little-monster-hardcore/shot-3.webp", "alt": { "fr": "Palier Chaos : cornes, troisième œil et ailes de phalène dans le jardin d’hiver", "en": "Chaos tier: horns, third eye and moth wings in the winter garden" } }
+    ],
+    "play": { "type": "embed", "url": "/play/little-monster-hardcore/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
+    "links": [
+      { "label": { "fr": "Ouvrir LITTLE MONSTER · Hardcore en plein écran (à installer sur le téléphone)", "en": "Open LITTLE MONSTER · Hardcore full screen (install it on your phone)" }, "url": "/play/little-monster-hardcore/" }
+    ]
   }
 ]

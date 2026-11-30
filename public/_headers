@@ -18,3 +18,6 @@
 # LITTLE MONSTER : même principe que AURA (mise à jour automatique de l'app installée).
 /play/little-monster/*
   Cache-Control: no-cache
+
+/play/little-monster-hardcore/*
+  Cache-Control: no-cache
