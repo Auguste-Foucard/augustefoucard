@@ -34,6 +34,11 @@ export class World {
     this.sun = new THREE.DirectionalLight(0xffffff, 2.3); this.sun.position.set(3.5, 8, 6); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); const sc = this.sun.shadow.camera; sc.left = -6; sc.right = 6; sc.top = 7; sc.bottom = -3; sc.near = 1; sc.far = 25; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 4; this.scene.add(this.sun);
     this.fill = new THREE.DirectionalLight(0xc8d8ff, 0.5); this.fill.position.set(-5, 3, 4); this.scene.add(this.fill);
     this.lamp = new THREE.PointLight(0xffc98a, 0, 7, 1.6); this.scene.add(this.lamp);
+    this.base = { hemi: 1.9, sun: 2.3 }; this.blackout = 0; this.flickT = 0; this.flick = 0; this.skyT = 0;
+    // Silhouette qui guette au bord de la pièce (événements d'effroi)
+    const shc = document.createElement('canvas'); shc.width = 128; shc.height = 256; const shg = shc.getContext('2d'); shg.fillStyle = '#05020a'; shg.beginPath(); shg.ellipse(64, 70, 34, 42, 0, 0, TAU); shg.fill(); shg.beginPath(); shg.moveTo(30, 100); shg.quadraticCurveTo(64, 120, 98, 100); shg.lineTo(118, 256); shg.lineTo(10, 256); shg.closePath(); shg.fill();
+    shg.fillStyle = '#fff'; shg.beginPath(); shg.ellipse(50, 66, 8, 12, 0, 0, TAU); shg.ellipse(78, 66, 8, 12, 0, 0, TAU); shg.fill(); shg.fillStyle = '#ff2d7a'; shg.beginPath(); shg.arc(51, 68, 3, 0, TAU); shg.arc(79, 68, 3, 0, TAU); shg.fill();
+    this.shadowFig = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(shc), transparent: true, opacity: 0, depthWrite: false })); this.shadowFig.scale.set(1.5, 3, 1); this.shadowFig.visible = false; this.scene.add(this.shadowFig);
     // Champ d'étoiles (derrière les murs : visible par la fenêtre, puis partout quand les murs s'en vont)
     const n = 600; const pos = new Float32Array(n * 3); this.starData = [];
     for (let i = 0; i < n; i++) { const a = rand(-1.3, 1.3), b = rand(-0.2, 1.1); const r = rand(26, 34); pos[i * 3] = Math.sin(a) * r; pos[i * 3 + 1] = b * r * 0.7; pos[i * 3 + 2] = -Math.cos(a) * r * 0.6 - 6; }
@@ -127,8 +132,8 @@ export class World {
     this.lv = lv; this.s = s; const k = clamp(lv / 6); const purple = clamp((lv - 1.5) / 3); const black = clamp((lv - 4) / 2.2);
     for (const m of this.tinted) { const c = m.userData.base.clone(); const hsl = {}; c.getHSL(hsl); c.setHSL(lerp(hsl.h, 0.76, purple * 0.5), hsl.s * (1 - purple * 0.35), hsl.l * (1 - purple * 0.25)); c.lerp(DARK[0], black * 0.75); if (s?.gilded) c.lerp(new THREE.Color('#ffcf5a'), 0.45); m.color.copy(c); if (s?.gilded) { m.metalness = 0.6; m.roughness = 0.25; } }
     const bg = new THREE.Color('#ffd9e6').lerp(new THREE.Color('#8f86d6'), purple * 0.6).lerp(new THREE.Color('#0a0614'), black); this.scene.background = bg; this.scene.fog.color.copy(bg);
-    this.hemi.intensity = lerp(1.9, 0.7, k); this.hemi.color.set('#ffffff').lerp(new THREE.Color('#b8a6ff'), purple); this.hemi.groundColor.set('#ffe6f0').lerp(new THREE.Color('#2a1640'), black);
-    this.sun.intensity = lerp(2.3, 0.9, k); this.sun.color.set('#ffffff').lerp(new THREE.Color('#c8a8ff'), purple).lerp(new THREE.Color('#ff6aa8'), black * 0.5);
+    this.base.hemi = lerp(1.9, 0.7, k); this.hemi.color.set('#ffffff').lerp(new THREE.Color('#b8a6ff'), purple); this.hemi.groundColor.set('#ffe6f0').lerp(new THREE.Color('#2a1640'), black);
+    this.base.sun = lerp(2.3, 0.9, k); this.sun.color.set('#ffffff').lerp(new THREE.Color('#c8a8ff'), purple).lerp(new THREE.Color('#ff6aa8'), black * 0.5);
     for (const R of Object.values(this.rooms)) { const evil = (s?.wallEyes || lv > 5.2); const tex = evil ? (R.eyeTex ||= canvasTex(256, 256, PATTERNS.eyes)) : R.wallTex; if (R.wallMat.map !== tex) { R.wallMat.map = tex; R.wallMat.needsUpdate = true; } }
     this.starsVisible = Math.max(0, this.starCount - (s?.starsGone || 0) * 40); this.stars.geometry.setDrawRange(0, this.starsVisible);
     this.engine.fxBase.wave = clamp((lv - 3) * 0.35, 0, 1.2); this.engine.fxBase.chroma = clamp((lv - 2.5) * 0.4, 0, 1.6); this.engine.fxBase.grain = clamp((lv - 3.5) * 0.03, 0, 0.09); this.engine.fxBase.desat = clamp((lv - 2) * 0.06, 0, 0.25); this.engine.fxBase.vignette = 0.3 + k * 0.45; this.engine.fxBase.glitch = lv > 5.5 ? 0.03 : 0;
@@ -144,6 +149,7 @@ export class World {
       if (lv < 2.5) { g.fillStyle = '#fff4b0'; g.beginPath(); g.arc(205, 45, 20, 0, TAU); g.fill(); }
       else { g.fillStyle = '#ffe9f0'; g.beginPath(); g.arc(205, 45, 20, 0, TAU); g.fill(); g.fillStyle = '#d2386c'; g.beginPath(); g.ellipse(205, 45, 5, 14, 0, 0, TAU); g.fill(); }
     } else { for (let i = 0; i < 60 - (this.s?.starsGone || 0) * 6; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.9})`; g.fillRect((i * 97) % 256, (i * 53) % 256, 2, 2); } }
+    if (lv >= 2.6) { const n = Math.min(16, Math.floor((lv - 2.4) * 4)); const tt = this.t; for (let i = 0; i < n; i++) { const x = 22 + ((i * 83) % 212), y = 40 + ((i * 47) % 150); const o = Math.sin(tt * 0.6 + i * 1.9) > -0.25 ? 1 : 0.06; g.fillStyle = `rgba(255,255,255,${0.88 * o})`; g.beginPath(); g.ellipse(x, y, 8, 4.5 * o + 0.5, 0, 0, TAU); g.fill(); g.fillStyle = '#d2186c'; g.beginPath(); g.arc(x + Math.sin(tt + i) * 2.5, y, 2.4, 0, TAU); g.fill(); } }
     R.skyTex.needsUpdate = true;
     for (const w of R.windows) w.material.opacity = lv > 5.6 ? 1 - clamp((lv - 5.6) * 2) * 0.8 : 1;
   }
@@ -177,14 +183,24 @@ export class World {
     const g = new THREE.Group(); g.position.copy(sp); R.group.add(g);
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshStandardMaterial({ color: 0x1a0a2a, emissive: 0xb06cff, emissiveIntensity: 1.6, roughness: 0.2 })); g.add(core);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xc080ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, map: this.haloTex ||= canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }) })); halo.scale.setScalar(1.1); g.add(halo);
-    const a = { g, core, halo, t: 0, room: R.id, seed: rand(TAU) }; this.anoms.push(a); return a;
+    const gold = Math.random() < 0.12; if (gold) { core.material.emissive.set(0xffd84d); core.material.color.set(0x4a3400); halo.material.color.set(0xffd84d); }
+    const a = { g, core, halo, t: 0, life: rand(11, 16), gold, room: R.id, seed: rand(TAU) }; this.anoms.push(a); return a;
+  }
+  flicker(sec = 0.7) { this.flickT = sec; }
+  showShadow(dur = 1.4, side = 0) {
+    const f = this.shadowFig; const x = side || (Math.random() < 0.5 ? -4.4 : 4.4); f.position.set(x, 1.5, -3.6); f.scale.set(1.5 * (x > 0 ? -1 : 1), 3, 1); f.visible = true; f.material.opacity = 0;
+    f.material.opacity = 0.95; setTimeout(() => (f.material.opacity = 0.0), dur * 1000); setTimeout(() => (f.visible = false), dur * 1000 + 300);
   }
   removeAnomaly(a) { a.g.parent?.remove(a.g); this.anoms = this.anoms.filter((x) => x !== a); }
 
   update(dt, t, creaturePos) {
     this.t = t; const R = this.current; if (!R) return;
+    if (this.flickT > 0) { this.flickT -= dt; this.flick = Math.random() < 0.5 ? 0.9 : 0.05; } else this.flick = 0;
+    const dim = (1 - this.blackout) * (1 - this.flick);
+    if (!this.eclipse) { this.hemi.intensity = this.base.hemi * dim; this.sun.intensity = this.base.sun * dim; this.fill.intensity = 0.5 * dim; }
+    if (this.lv >= 2.6) { this.skyT -= dt; if (this.skyT <= 0) { this.skyT = 0.45; this.drawSky(); } }
     // Lampe
-    const lampI = this.lampOn ? (R.id === 'chambre' ? 2.2 : 1.6) * (this.lv > 2.5 && Math.sin(t * 13) > 0.93 ? 0.2 : 1) : 0; this.lamp.intensity = lerp(this.lamp.intensity, lampI, 0.2);
+    const lampI = this.lampOn ? (R.id === 'chambre' ? 2.2 : 1.6) * (this.lv > 2.5 && Math.sin(t * 13) > 0.93 ? 0.2 : 1) : 0; this.lamp.intensity = lerp(this.lamp.intensity, lampI * dim, 0.3);
     if (R.bulb) R.bulb.material.emissiveIntensity = this.lampOn ? 1.4 : 0.1;
     // Objets : squash, rebonds, bascule…
     for (const p of R.props) { const u = p.userData;
@@ -208,7 +224,8 @@ export class World {
       const p = tl.home.clone().addScaledVector(tl.drift, d); e.set(tl.r.x + tl.spin.x * k * 2 + (gone ? t * 0.1 * tl.spin.x : 0), tl.r.y + tl.spin.y * k * 2, tl.r.z + tl.spin.z * k * 2); m4.compose(p, q.setFromEuler(e), one.clone().multiplyScalar(1 - k * 0.3)); R.im.setMatrixAt(i, m4); dirty = true; }); if (dirty) R.im.instanceMatrix.needsUpdate = true; }
     this.stars.rotation.y = Math.sin(t * 0.02) * 0.05;
     // Anomalies : pulsation
-    for (const a of this.anoms) { a.t += dt; const k = Math.min(1, a.t * 2.5); a.g.scale.setScalar(k * (1 + Math.sin(t * 5 + a.seed) * 0.1)); a.core.rotation.x += dt * 1.3; a.core.rotation.y += dt * 1.7; a.g.position.y += Math.sin(t * 2 + a.seed) * dt * 0.1; a.halo.material.opacity = 0.5 + Math.sin(t * 4 + a.seed) * 0.25; a.g.visible = a.room === R.id; }
+    for (const a of this.anoms) { a.t += dt; const k = Math.min(1, a.t * 2.5); a.g.scale.setScalar(k * (1 + Math.sin(t * 5 + a.seed) * 0.1)); a.core.rotation.x += dt * 1.3; a.core.rotation.y += dt * 1.7; a.g.position.y += Math.sin(t * 2 + a.seed) * dt * 0.1; a.halo.material.opacity = 0.5 + Math.sin(t * 4 + a.seed) * 0.25; a.g.visible = a.room === R.id && (a.life > 3.5 || Math.sin(t * 22) > 0); a.life -= dt; if (a.life <= 0) a.expired = true; }
+    for (const a of this.anoms.filter((x) => x.expired)) { this.engine.particles.burst(a.g.getWorldPosition(new THREE.Vector3()), 8, { shape: 'dot', color: 0x6b3aa8, speed: 1, life: 0.5, size: 0.15 }); this.removeAnomaly(a); }
   }
 }
 export { roundBox, canvasTex };

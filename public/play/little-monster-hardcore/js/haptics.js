@@ -14,3 +14,9 @@ export function haptic(kind = 'soft') {
   if (navigator.vibrate) { navigator.vibrate(kind === 'strong' ? 18 : kind === 'tick' ? 4 : 8); return; }
   try { iosSwitch().click(); } catch { /* pas de retour haptique disponible */ }
 }
+/** Motif de vibration (Android) : utilisé pour les sursauts. Sur iPhone, une série de petits retours. */
+export function hapticPattern(pattern = [60, 40, 140, 40, 260]) {
+  if (!enabled) return;
+  if (navigator.vibrate) { navigator.vibrate(pattern); return; }
+  let t = 0; pattern.forEach((d, i) => { if (i % 2 === 0) setTimeout(() => { last = 0; haptic('strong'); }, t); t += d; });
+}

@@ -143,11 +143,13 @@ rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/little-monster-h
 | `js/creature.js` | Créature 3D, visage peint en direct (expressions), oreilles/queue à ressorts, transformations |
 | `js/world.js` | Les trois pièces, objets interactifs, anomalies, désagrégation des murs |
 | `js/spirits.js` | Palier 7 : esprits à déplacer, fusionner, transmuter (revenu passif) |
-| `js/engine.js` | Rendu, caméra, passe de distorsion plein écran, particules |
+| `js/engine.js` | Rendu, caméra cadrée dans la zone libre de l'écran, passe de distorsion plein écran, particules |
+| `js/dread.js` | **Effroi** : événements aléatoires (murmures, noir total, regard fixe, faux plantage, coups sur la vitre, sursauts) et mise en scène de chaque palier. Réglage « Intensité de l'horreur » dans les paramètres |
+| `js/ui.js` · `hc.css` | Interface : un bloc haut centré, un bloc bas, une seule file de messages ; pouvoirs à charger en maintenant (bonus « Parfait ») |
 
 - Sauvegarde : `localStorage` (`lmhc.save.v1`), réglages dans `lmhc.meta.v1`.
 - Captures et tests : `/play/little-monster-hardcore/?demo&xp=2600&day=16&room=serre&feat=cornes,oeil&cracks=1&crystals=5`
-  (`xp` fixe le palier : 100, 500, 1500, 5000, 15000, 50000 ; `all` = tous les pouvoirs ; `power=eclats` lance un pouvoir ; `spirits` = esprits du Néant).
+  (`xp` fixe le palier : 100, 500, 1500, 5000, 15000, 50000 ; `all` = tous les pouvoirs ; `power=eclats` lance un pouvoir (`charge=1` pour le bonus) ; `dread=scare|blackout|tilt|uifault|freeze|knock|shadow|whisper` déclenche un événement d'effroi ; `tier=5` rejoue la scène d'un palier ; `spirits` = esprits du Néant).
 
 ### Ajouter une expérimentation au LAB
 

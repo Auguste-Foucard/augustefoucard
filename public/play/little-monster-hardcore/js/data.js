@@ -3,12 +3,12 @@
 /** Sept paliers. `min` = points d'anomalie cumulés depuis le début. */
 export const LEVELS = [
   { n: 1, name: 'Innocence', min: 0, news: 'Un univers tout doux. Trois pouvoirs t\'attendent.' },
-  { n: 2, name: 'Anomalie', min: 100, news: 'Des anomalies apparaissent dans la maison. La salle de jeux est ouverte. Les Ombres et la Gravité s\'éveillent.' },
-  { n: 3, name: 'Malédiction', min: 500, news: 'Les altérations deviennent persistantes. Le Temps se laisse plier. La musique change de ton.' },
-  { n: 4, name: 'Distorsion', min: 1500, news: 'La réalité ondule. Le jardin d\'hiver s\'ouvre. La Fragmentation devient possible.' },
-  { n: 5, name: 'Chaos', min: 5000, news: 'Transformations majeures. Les objets ne tiennent plus au sol.' },
-  { n: 6, name: 'Effondrement', min: 15000, news: 'L\'univers se désagrège. Les murs s\'effritent, les étoiles s\'éteignent.' },
-  { n: 7, name: 'Néant', min: 50000, news: 'Il se fragmente en esprits lumineux. Déplace-les, fusionne-les, transforme-les.' },
+  { n: 2, name: 'Anomalie', min: 100, news: 'Quelque chose est entré dans la maison. Il sourit un peu trop longtemps. La salle de jeux s\'ouvre.' },
+  { n: 3, name: 'Malédiction', min: 500, news: 'Ce que tu fais reste. Il s\'en souvient. Il te regarde, maintenant.' },
+  { n: 4, name: 'Distorsion', min: 1500, news: 'La maison respire. Il ne cligne plus des yeux. Le jardin d\'hiver s\'ouvre.' },
+  { n: 5, name: 'Chaos', min: 5000, news: 'Il n\'est plus tout à fait lui. Il est ailleurs aussi. Il se rapproche.' },
+  { n: 6, name: 'Effondrement', min: 15000, news: 'Il est contre l\'écran. Il frappe, doucement. Il sait que tu es là.' },
+  { n: 7, name: 'Néant', min: 50000, news: 'Il n\'y a plus de lui. Il y a ce qu\'il y avait derrière.' },
 ];
 export function levelOf(xp) { let l = 1; for (const L of LEVELS) if (xp >= L.min) l = L.n; return l; }
 /** Avancement dans le palier courant (0..1). */
@@ -62,10 +62,12 @@ export const POWERS = [
   { id: 'dispersion', fam: 'frag', name: 'Dispersion', lvl: 6, cost: 21000, pts: 646, kind: 'temp', desc: 'Il se sépare en esprits de lumière qui hésitent à revenir.' },
 ];
 export const powerById = (id) => POWERS.find((p) => p.id === id);
+/** Cadence générale : multiplie tous les gains (réglage d'équilibrage). */
+export const PACE = 0.7;
 /** Améliorations : 3 niveaux de puissance par pouvoir. */
 export const MAX_UP = 3;
 export const upCost = (p, up) => Math.round(Math.max(40, p.cost) * (1.6 + up * 1.1));
-export const powerPts = (p, up) => Math.round(p.pts * (1 + up * 0.4));
+export const powerPts = (p, up) => Math.max(1, Math.round(p.pts * (1 + up * 0.4) * PACE));
 
 /** Combinaisons : deux pouvoirs utilisés le même jour (dans n'importe quel ordre). */
 export const COMBOS = [

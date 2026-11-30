@@ -218,6 +218,52 @@ class Audio {
     } else if (!on && this.purrNode) { const p = this.purrNode; this.purrNode = null; p.g.gain.setTargetAtTime(0, c.currentTime, 0.12); setTimeout(() => { try { p.s.stop(); p.lfo.stop(); } catch { /* déjà arrêté */ } }, 600); }
   }
 
+  // ---------- Horreur : murmures, battements, rires, cri, respiration, coups sur la vitre ----------
+  /** Murmure : bouffées de bruit formantique, comme des mots chuchotés à l'oreille. */
+  whisper(n = 4, vol = 0.12, pan = null) {
+    if (!this.ok) return; const c = this.ctx; let t = c.currentTime + 0.02; const p = pan ?? rand(-0.9, 0.9);
+    for (let i = 0; i < n; i++) {
+      const d = rand(0.12, 0.36); const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.playbackRate.value = rand(0.5, 1.1);
+      const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 4; f1.frequency.setValueAtTime(rand(500, 900), t); f1.frequency.linearRampToValueAtTime(rand(900, 2800), t + d);
+      const f2 = c.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 3200;
+      const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * rand(0.6, 1), t + d * 0.3); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+      s.connect(f1); s.connect(f2); f1.connect(g); f2.connect(g);
+      if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = p; g.connect(pn); pn.connect(this.sBus); } else g.connect(this.sBus);
+      s.start(t, rand(1)); s.stop(t + d + 0.05); t += d + rand(0.03, 0.2);
+    }
+  }
+  /** Battement de cœur sourd (passe par le bus des effets : on l'entend même quand la musique se tait). */
+  beat(vol = 0.2) { if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.01; for (const [dt, v] of [[0, 1], [0.2, 0.7]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(75, t + dt); o.frequency.exponentialRampToValueAtTime(36, t + dt + 0.16); g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(vol * v, t + dt + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.24); o.connect(g); g.connect(this.sBus); o.start(t + dt); o.stop(t + dt + 0.3); } }
+  /** Rire d'enfant, aigu au début, de plus en plus grave et traînant. */
+  giggle(low = 0, vol = 0.1) {
+    if (!this.ok) return; const c = this.ctx; let t = c.currentTime + 0.03; const base = lerp(760, 210, low); const n = 6 + ((Math.random() * 3) | 0);
+    for (let i = 0; i < n; i++) { const d = rand(0.06, 0.11) * (1 + low * 1.5); const o = c.createOscillator(), fl = c.createBiquadFilter(), g = c.createGain(), vb = c.createOscillator(), va = c.createGain(); o.type = 'triangle'; const f = base * (1 + (i % 2) * 0.12) * rand(0.95, 1.08);
+      o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (low > 0.5 ? 0.8 : 1.28), t + d); vb.frequency.value = 38; va.gain.value = f * 0.03; vb.connect(va); va.connect(o.frequency); vb.start(t); vb.stop(t + d + 0.02);
+      fl.type = 'bandpass'; fl.frequency.value = rand(1100, 1900); fl.Q.value = 3; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(fl); fl.connect(g); g.connect(this.sBus); o.start(t); o.stop(t + d + 0.02); t += d + rand(0.05, 0.13) * (1 + low); }
+  }
+  /** Cri de sursaut : oscillateurs dissonants saturés + bruit, par-dessus tout le reste. */
+  scream(k = 1) {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.005; const sh = c.createWaveShaper(); sh.curve = this.curve(40); sh.oversample = '2x'; const mg = c.createGain(); mg.gain.value = 0.34 * k; sh.connect(mg); mg.connect(this.master);
+    const fl = c.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.setValueAtTime(1100, t); fl.frequency.linearRampToValueAtTime(2200, t + 0.25); fl.frequency.linearRampToValueAtTime(1400, t + 1.1); fl.Q.value = 1.2; fl.connect(sh);
+    for (const [r, ty] of [[1, 'sawtooth'], [1.5, 'square'], [1.414, 'sawtooth'], [2.03, 'sawtooth']]) { const o = c.createOscillator(), g = c.createGain(); o.type = ty; const f = 520 * r; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + 0.12); o.frequency.exponentialRampToValueAtTime(f * 1.2, t + 1.1);
+      const vb = c.createOscillator(), va = c.createGain(); vb.frequency.value = 17; va.gain.value = f * 0.05; vb.connect(va); va.connect(o.frequency); vb.start(t); vb.stop(t + 1.3);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.012); g.gain.setValueAtTime(0.5, t + 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + 1.25); o.connect(g); g.connect(fl); o.start(t); o.stop(t + 1.3); }
+    const ns = c.createBufferSource(); ns.buffer = this.noiseBuf; const ng = c.createGain(); ng.gain.setValueAtTime(0.9, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.9); ns.connect(ng); ng.connect(sh); ns.start(t); ns.stop(t + 1);
+    const sub = c.createOscillator(), sg = c.createGain(); sub.frequency.setValueAtTime(90, t); sub.frequency.exponentialRampToValueAtTime(32, t + 1.4); sg.gain.setValueAtTime(0.9 * k, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 1.5); sub.connect(sg); sg.connect(this.master); sub.start(t); sub.stop(t + 1.6);
+  }
+  /** Respiration tout près de l'oreille. */
+  breath(sec = 3.4, vol = 0.13) {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.02; const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 0.9; const g = c.createGain(); g.gain.value = 0;
+    const cyc = 2.2; for (let i = 0; t + i * cyc < t + sec; i++) { const a = t + i * cyc; fl.frequency.setValueAtTime(500, a); fl.frequency.linearRampToValueAtTime(1500, a + cyc * 0.4); fl.frequency.linearRampToValueAtTime(420, a + cyc * 0.95); g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(vol, a + cyc * 0.4); g.gain.linearRampToValueAtTime(0.0001, a + cyc * 0.95); }
+    s.connect(fl); fl.connect(g); g.connect(this.sBus); s.start(t); s.stop(t + sec + 0.1);
+  }
+  /** Trois coups sourds, de l'autre côté de la vitre. */
+  knock(vol = 0.35, n = 3) { if (!this.ok) return; const c = this.ctx; for (let i = 0; i < n; i++) { const t = c.currentTime + 0.02 + i * (0.2 + (i === 2 ? 0.1 : 0)); const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(g); g.connect(this.sBus); o.start(t); o.stop(t + 0.25); this.noise(t, 0.05, vol * 0.5, 500, 1, 'lowpass'); } }
+  /** Sifflement aigu (acouphène) qui monte puis retombe. */
+  tinnitus(sec = 2.5, vol = 0.04) { if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.02; const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 7600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + sec * 0.4); g.gain.linearRampToValueAtTime(0, t + sec); o.connect(g); g.connect(this.sBus); o.start(t); o.stop(t + sec + 0.05); }
+  staticBurst(sec = 0.5, vol = 0.12) { if (!this.ok) return; const t = this.ctx.currentTime + 0.01; for (let i = 0; i < 6; i++) this.noise(t + i * (sec / 6), sec / 7, vol * rand(0.5, 1), rand(1500, 6000), 0.7, 'highpass'); this.blip(rand(60, 120), t, vol, sec, 'square', 0.5); }
+
   /** Effets nommés : un son distinct par interaction. */
   play(name, opt = {}) {
     if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.005, lv = this.lv, L = Math.round(lv);
@@ -303,6 +349,11 @@ class Audio {
       case 'grav': this.blip(70, t, 0.3, 2.5, 'sine', 0.4); this.swell(t, 2, 0.08, 40, 'sawtooth', 900); this.noise(t, 2.5, 0.1, 200, 0.8, 'lowpass', 60); break;
       case 'crack': for (let i = 0; i < 6; i++) this.noise(t + i * 0.07, 0.05, 0.12, 4000, 2); this.blip(2600, t, 0.04, 0.8, 'sine', 0.5); break;
       case 'stars': for (let i = 0; i < 6; i++) this.bell(100 - i * 3, t + i * 0.2, 0.05 * (1 - i / 7), 1.2); this.swell(t, 1.6, 0.06, 50, 'sawtooth', 300); break;
+      case 'tickc': this.blip(500 + (opt.k || 0) * 1100, t, 0.07, 0.06, 'triangle', 1.2); break;
+      case 'ready': this.bell(91, t, 0.1, 0.8); this.bell(96, t + 0.07, 0.09, 1.2); this.noise(t, 0.2, 0.05, 6000, 0.6, 'highpass'); break;
+      case 'perfect': [79, 84, 88, 91, 96, 100].forEach((m, i) => this.bell(m, t + i * 0.05, 0.1, 1.8)); this.swell(t, 0.3, 0.05, 200, 'sawtooth', 5000); break;
+      case 'chain': { const n = Math.min(8, opt.n || 2); for (let i = 0; i < n; i++) this.bell(84 + i * 2 + dark * 2, t + i * 0.05, 0.07, 0.6); break; }
+      case 'lamp': this.blip(2200, t, 0.04, 0.05, 'square', 0.3); this.noise(t, 0.08, 0.06, 4000, 1, 'highpass'); break;
       case 'lullaby': [72, 76, 79, 76, 72, 74, 76, 72].forEach((m, i) => this.bell(m + dark * 3, t + i * 0.42, 0.08, 1.6)); break;
     }
   }

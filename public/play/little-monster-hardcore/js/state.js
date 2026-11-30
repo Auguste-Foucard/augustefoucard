@@ -15,5 +15,5 @@ export function load() {
 let timer = 0;
 export function save(s, now) { clearTimeout(timer); const w = () => { try { s.lastSeen = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* stockage indisponible */ } }; if (now) w(); else timer = setTimeout(w, 500); }
 export function wipe() { try { localStorage.removeItem(KEY); } catch { /* indisponible */ } }
-export function loadMeta() { const b = { settings: { music: 0.6, sfx: 0.85, haptics: true, motion: true, quality: 'auto' }, cycles: 0, warned: false }; try { const m = JSON.parse(localStorage.getItem(META) || 'null'); if (m) { m.settings = { ...b.settings, ...m.settings }; return { ...b, ...m }; } } catch { /* indisponible */ } return b; }
+export function loadMeta() { const b = { settings: { music: 0.6, sfx: 0.85, haptics: true, motion: true, quality: 'auto', horror: 'cauchemar' }, cycles: 0, warned: false }; try { const m = JSON.parse(localStorage.getItem(META) || 'null'); if (m) { m.settings = { ...b.settings, ...m.settings }; return { ...b, ...m }; } } catch { /* indisponible */ } return b; }
 export function saveMeta(m) { try { localStorage.setItem(META, JSON.stringify(m)); } catch { /* indisponible */ } }
