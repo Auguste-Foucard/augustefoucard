@@ -38,7 +38,8 @@ export class World {
     // Murs : papier peint étoilé + soubassement rayé + plinthe. Très hauts pour le cadrage vertical du téléphone.
     const wp = canvasTex(256, 256, (c, w) => { c.fillStyle = '#ffc8d6'; c.fillRect(0, 0, w, w); c.fillStyle = 'rgba(255,255,255,0.55)'; const st = (x, y, r) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.fill(); }; st(64, 64, 22); st(192, 192, 22); c.fillStyle = 'rgba(255,240,180,0.6)'; c.beginPath(); c.arc(192, 64, 8, 0, TAU); c.arc(64, 192, 8, 0, TAU); c.fill(); }, [7, 8]);
     const ws = canvasTex(128, 128, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ffe7b8' : '#fff4dc'; c.fillRect(i * 16, 0, 16, 128); } }, [12, 1]);
-    const wallM = M(0xffffff, { rough: 0.85, extra: { map: wp } }); const wsM = M(0xffffff, { rough: 0.8, extra: { map: ws } });
+    const wpGlow = canvasTex(256, 256, (c, w) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, w); c.fillStyle = '#fff8c8'; const st = (x, y, r) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.fill(); }; st(64, 64, 22); st(192, 192, 22); }, [7, 8]);
+    const wallM = M(0xffffff, { rough: 0.85, extra: { map: wp, emissiveMap: wpGlow, emissive: 0xfff2b0, emissiveIntensity: 0 } }); this.wallM = wallM; const wsM = M(0xffffff, { rough: 0.8, extra: { map: ws } });
     this.mesh(new THREE.PlaneGeometry(16, 16), wallM, 0, 8, -5, g, false); this.mesh(new THREE.PlaneGeometry(16, 2.2), wsM, 0, 1.1, -4.98, g, false);
     for (const sd of [-1, 1]) { const w = this.mesh(new THREE.PlaneGeometry(12, 16), wallM, sd * 7.5, 8, 1, g, false); w.rotation.y = -sd * Math.PI / 2; const b = this.mesh(new THREE.PlaneGeometry(12, 2.2), wsM, sd * 7.48, 1.1, 1, g, false); b.rotation.y = -sd * Math.PI / 2; }
     const trimM = M('#ffffff', { rough: 0.4 }); this.mesh(new THREE.BoxGeometry(16, 0.18, 0.1), trimM, 0, 2.2, -4.94, g, false); this.mesh(new THREE.BoxGeometry(16, 0.3, 0.12), trimM, 0, 0.15, -4.92, g, false);
@@ -77,6 +78,7 @@ export class World {
     this.hands = [0, 1].map((i) => { const h = new THREE.Group(); h.position.z = 0.09; ck.add(h); this.mesh(roundBox(0.06, i ? 0.36 : 0.26, 0.03, 0.01), M('#4a2a5e'), 0, i ? 0.16 : 0.11, 0, h, false); return h; });
     // Guirlande de fanions + mobile étoilé + suspension
     const cols = ['#ff7aa2', '#ffd36b', '#7fd8ff', '#9fe39a', '#c9a8ff'];
+    this.fairy = []; for (let i = 0; i < 22; i++) { const k = i / 21; const b = this.mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: [0xffd36b, 0xff9fd0, 0x9fd8ff][i % 3], emissiveIntensity: 0.1 }), lerp(-6.8, 6.8, k), 11.5 - Math.sin(k * Math.PI) * 1.0, -4.7, g, false); this.fairy.push(b); }
     for (let i = 0; i < 15; i++) { const k = i / 14; const f = this.mesh(new THREE.ConeGeometry(0.24, 0.5, 3), M(cols[i % 5]), lerp(-6.5, 6.5, k), 11.2 - Math.sin(k * Math.PI) * 0.9, -4.75, g, false); f.rotation.z = Math.PI; }
     const mob = new THREE.Group(); mob.position.set(-1, 12.6, -2); g.add(mob); this.mobile = mob; this.mesh(new THREE.TorusGeometry(0.9, 0.04, 6, 30), M('#ffffff'), 0, 0, 0, mob, false).rotation.x = Math.PI / 2;
     for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; const sh = new THREE.Shape(); for (let j = 0; j < 10; j++) { const b = -Math.PI / 2 + (j * Math.PI) / 5, r = j % 2 ? 0.1 : 0.24; sh.lineTo(Math.cos(b) * r, Math.sin(b) * r); } const st = this.mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }), M(cols[i]), Math.cos(a) * 0.9, -0.9 - (i % 2) * 0.4, Math.sin(a) * 0.9, mob, false); this.mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.9 + (i % 2) * 0.4, 4), M('#ffffff'), Math.cos(a) * 0.9, -0.45 - (i % 2) * 0.2, Math.sin(a) * 0.9, mob, false); st.userData.spin = i; }
@@ -87,15 +89,26 @@ export class World {
     this.drawSky(); this.drawDrawing();
   }
 
-  /** Stade de la créature : la pièce garde ses couleurs, seuls le ciel et le dessin changent ; la lampe s'allume la nuit. */
-  setStage(n) { this.stage = n; this.drawSky(); this.drawDrawing(); const night = n >= 5; this.hemi.color.set(night ? '#ffe9f4' : '#ffffff'); this.sun.color.set(n >= 3 ? (night ? '#ffd2ec' : '#ffe2c8') : '#ffffff'); this.sun.intensity = night ? 1.8 : 2.2; this.lampOn = n >= 4; }
+  /** Stade : seuls le dessin et une teinte du ciel nocturne changent. La chambre reste chaleureuse. */
+  setStage(n) { this.stage = n; this.drawSky(); this.drawDrawing(); }
+  /** Heure (f : 0 = 6 h, 1 = 6 h le lendemain) : soleil qui se lève et se couche, lampe, guirlande, étoiles qui brillent. */
+  setTime(f) {
+    this.f = f; const h = (6 + f * 24) % 24; const day = clamp(Math.sin(((h - 6) / 14.5) * Math.PI), 0, 1); const dusk = clamp(1 - Math.abs(h - 19.5) / 2.2) + clamp(1 - Math.abs(h - 6.5) / 1.6) * 0.6; const night = h >= 20.5 || h < 5.5 ? 1 : h >= 19.5 ? (h - 19.5) : h < 6.5 ? 6.5 - h : 0;
+    this.night = clamp(night); const ang = ((h - 6) / 14.5) * Math.PI; this.sun.position.set(Math.cos(ang) * -10, 4 + Math.sin(ang) * 9, 9);
+    this.sun.intensity = 0.95 + day * 1.3; this.sun.color.set('#ffffff').lerp(new THREE.Color('#ffb07a'), clamp(dusk)).lerp(new THREE.Color('#ffd8f4'), this.night * 0.6);
+    this.hemi.intensity = 1.6 + day * 0.35; this.hemi.color.set('#ffffff').lerp(new THREE.Color('#ffd6c8'), clamp(dusk) * 0.6).lerp(new THREE.Color('#ffe0f4'), this.night * 0.5); this.hemi.groundColor.set('#ffe6f0').lerp(new THREE.Color('#e0c8ff'), this.night * 0.5);
+    const bg = new THREE.Color('#ffd9e6').lerp(new THREE.Color('#ffc4a0'), clamp(dusk) * 0.4).lerp(new THREE.Color('#b8a0e8'), this.night * 0.5); this.scene.background = bg; this.scene.fog.color.copy(bg);
+    this.lampOn = h >= 18.5 || h < 6.5; this.wallM.emissiveIntensity = this.night * 0.55; for (const b of this.fairy) b.material.emissiveIntensity = 0.1 + this.night * 1.6;
+    this.skyKey = Math.round(f * 96);
+  }
   drawSky() {
-    const g = this.skyCanvas.getContext('2d'); const W = 256, H = 256; const [top, bot, astro] = SKY[this.stage - 1]; const t = this.t;
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    if (astro === 'moon') { for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + 0.5 * Math.abs(Math.sin(t * 0.8 + i))})`; g.fillRect((i * 97) % 256, (i * 53) % 170, 2, 2); } g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(190, 60, 26, 0, TAU); g.fill(); g.fillStyle = top; g.beginPath(); g.arc(202, 52, 22, 0, TAU); g.fill(); }
-    else { g.fillStyle = astro === 'sun' ? '#fff4b0' : '#ffd98a'; g.beginPath(); g.arc(196, astro === 'sun' ? 56 : 150, 24, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; for (const [x, y] of [[50 + Math.sin(t * 0.05) * 20, 60], [150 + Math.sin(t * 0.04 + 2) * 20, 100]]) for (const [a, b, r] of [[0, 0, 22], [22, -8, 18], [40, 2, 16], [-18, 4, 14]]) { g.beginPath(); g.arc(x + a, y + b, r, 0, TAU); g.fill(); } }
-    g.fillStyle = this.stage >= 5 ? '#5a4a9a' : '#8fe08a'; g.beginPath(); g.moveTo(0, 210); g.quadraticCurveTo(80, 165, 160, 200); g.quadraticCurveTo(220, 182, 256, 195); g.lineTo(256, 256); g.lineTo(0, 256); g.fill();
-    g.fillStyle = this.stage >= 5 ? '#ffe08a' : '#ffffff'; g.fillRect(40, 196, 26, 20); g.fillStyle = '#ff7aa2'; g.beginPath(); g.moveTo(36, 198); g.lineTo(53, 182); g.lineTo(70, 198); g.fill();
+    const g = this.skyCanvas.getContext('2d'); const W = 256, H = 256; const t = this.t; const h = (6 + (this.f ?? 0.2) * 24) % 24; const n = this.night ?? 0; const dusk = clamp(1 - Math.abs(h - 19.5) / 2.2) + clamp(1 - Math.abs(h - 6.5) / 1.6);
+    const top = new THREE.Color('#7fd0ff').lerp(new THREE.Color('#ff9f7a'), clamp(dusk) * 0.7).lerp(new THREE.Color(this.stage >= 5 ? '#2a1a6a' : '#24306a'), n); const bot = new THREE.Color('#fff0f7').lerp(new THREE.Color('#ffd08a'), clamp(dusk)).lerp(new THREE.Color(this.stage >= 5 ? '#7a3aa8' : '#5a5aa8'), n);
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#' + top.getHexString()); gr.addColorStop(1, '#' + bot.getHexString()); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    if (n > 0.3) { for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(255,255,255,${(0.3 + 0.6 * Math.abs(Math.sin(t * 0.8 + i))) * n})`; g.fillRect((i * 97) % 256, (i * 53) % 170, 2, 2); } const wink = this.wink > 0 ? Math.abs(Math.sin(this.wink * 6)) : 1; g.fillStyle = '#fff6d8'; g.beginPath(); g.ellipse(190, 60, 26, 26 * wink, 0, 0, TAU); g.fill(); if (wink > 0.5) { g.fillStyle = '#' + top.getHexString(); g.beginPath(); g.arc(202, 52, 22, 0, TAU); g.fill(); } }
+    if (n < 0.8) { const sunY = 200 - clamp(Math.sin(((h - 6) / 14.5) * Math.PI)) * 160; g.fillStyle = dusk > 0.3 ? '#ffd08a' : '#fff4b0'; g.globalAlpha = 1 - n; g.beginPath(); g.arc(70, sunY, 22, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; for (const [x, y] of [[50 + Math.sin(t * 0.05) * 20, 60], [150 + Math.sin(t * 0.04 + 2) * 20, 100]]) for (const [a, b, r] of [[0, 0, 22], [22, -8, 18], [40, 2, 16], [-18, 4, 14]]) { g.beginPath(); g.arc(x + a, y + b, r, 0, TAU); g.fill(); } g.globalAlpha = 1; }
+    g.fillStyle = n > 0.5 ? '#4a4a8a' : '#8fe08a'; g.beginPath(); g.moveTo(0, 210); g.quadraticCurveTo(80, 165, 160, 200); g.quadraticCurveTo(220, 182, 256, 195); g.lineTo(256, 256); g.lineTo(0, 256); g.fill();
+    g.fillStyle = n > 0.5 ? '#ffe08a' : '#ffffff'; g.fillRect(40, 196, 26, 20); g.fillStyle = '#ff7aa2'; g.beginPath(); g.moveTo(36, 198); g.lineTo(53, 182); g.lineTo(70, 198); g.fill();
     this.skyTex.needsUpdate = true;
   }
   /** Dessin d'enfant de la créature : il se gâte un peu à chaque stade (traits rayés, larmes, gribouillis). */
@@ -110,15 +123,15 @@ export class World {
     g.lineWidth = 4; g.beginPath(); if (n <= 1) g.arc(96, ey + 14, 12, 0.2, Math.PI - 0.2); else { g.moveTo(84, ey + 22); g.lineTo(108, ey + 20); } g.stroke();
     if (n >= 3) { g.strokeStyle = '#ff3da8'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 70); g.lineTo(84, 100); g.lineTo(76, 130); g.stroke(); }
     if (n >= 2) { g.fillStyle = '#7fc8ff'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(96 + sd * 20, ey + 18, 3, 8, 0, 0, TAU); g.fill(); } }
-    g.fillStyle = '#ff7aa2'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(n <= 2 ? 'MON AMI ♥' : n <= 4 ? 'MON AMI' : '?', 96, 228);
-    if (n >= 4) { g.strokeStyle = 'rgba(40,20,60,0.75)'; g.lineWidth = 6; g.beginPath(); g.moveTo(30, 40); g.lineTo(170, 190); g.moveTo(170, 40); g.lineTo(30, 190); g.stroke(); }
+    g.fillStyle = '#ff7aa2'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(n <= 2 ? 'MON AMI ♥' : n <= 4 ? 'MON AMI' : 'TOUJOURS ♥', 96, 228);
+    if (n >= 4) { g.fillStyle = '#ffd36b'; for (const [x, y] of [[40, 70], [150, 80], [36, 150], [158, 160]]) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4 : 10; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }
     this.drawTex.needsUpdate = true;
   }
 
   update(dt, t) {
-    this.t = t; const d = new Date(); this.hands[0].rotation.z = -((d.getHours() % 12) / 12) * TAU; this.hands[1].rotation.z = -(d.getMinutes() / 60) * TAU;
-    this.mobile.rotation.y += dt * 0.25; this.plant.rotation.z = Math.sin(t * 1.3) * 0.02;
-    this.lamp.intensity = lerp(this.lamp.intensity, this.lampOn ? 2.4 : 0, 0.05); this.bulb.material.emissiveIntensity = this.lampOn ? 1.5 : 0.2;
-    this.skyT = (this.skyT || 0) - dt; if (this.skyT <= 0) { this.skyT = 0.5; this.drawSky(); }
+    this.t = t; const d = new Date(); const hh = (6 + (this.f ?? 0) * 24) % 24; this.hands[0].rotation.z = -((hh % 12) / 12) * TAU; this.hands[1].rotation.z = -((hh % 1)) * TAU;
+    this.mobile.rotation.y += dt * 0.25; this.plant.rotation.z = Math.sin(t * 1.3) * 0.02; if (this.wink > 0) this.wink -= dt;
+    this.lamp.intensity = lerp(this.lamp.intensity, this.lampOn ? 2.6 : 0, 0.05); this.bulb.material.emissiveIntensity = this.lampOn ? 1.5 : 0.2;
+    this.skyT = (this.skyT || 0) - dt; if (this.skyT <= 0) { this.skyT = 0.4; this.drawSky(); }
   }
 }

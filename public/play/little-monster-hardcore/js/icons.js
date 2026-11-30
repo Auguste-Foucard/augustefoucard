@@ -1,6 +1,14 @@
 // Icônes SVG arrondies (trait), une par interaction et par bouton de l'interface.
 const W = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const ICON = {
+  check: W('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16.2 9.5"/>'),
+  chair: W('<path d="M7 3.5h10v8H7z"/><path d="M5.5 11.5h13v3h-13z"/><path d="M7 14.5L6 20.5M17 14.5l1 6"/><circle cx="12" cy="7.5" r="1.4"/>'),
+  orb: W('<circle cx="12" cy="12" r="5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'),
+  warp: W('<path d="M6 20.5h12"/><path d="M7.5 20V9a4.5 4.5 0 0 1 9 0v11"/><path d="M9.5 13c1.5-1.5 3.5 1.5 5 0M9.5 16.5c1.5-1.5 3.5 1.5 5 0"/>'),
+  rings: W('<ellipse cx="12" cy="7" rx="7" ry="2.5"/><ellipse cx="12" cy="11.5" rx="5" ry="1.8"/><path d="M8 15l-2 5.5M16 15l2 5.5M12 14v6.5"/>'),
+  portal: W('<ellipse cx="8" cy="12" rx="3" ry="7"/><ellipse cx="16" cy="12" rx="3" ry="7"/><path d="M8 9.5c2.5-2 5.5-2 8 0"/>'),
+  ff: W('<path d="M4 6.5l7.5 5.5L4 17.5z"/><path d="M12.5 6.5l7.5 5.5-7.5 5.5z"/>'),
+  zz: W('<path d="M5 9h5l-5 6h5"/><path d="M13 5h6l-6 7h6"/>'),
   glove: W('<path d="M7 10.5V8a5 5 0 0 1 10 0v4.5a4.5 4.5 0 0 1-4.5 4.5H10a3 3 0 0 1-3-3v-3.5z"/><path d="M7 11.5H5.8a1.8 1.8 0 0 1 0-3.6H7"/><path d="M8.5 17v3.5h7V17"/><path d="M10 8.5h4"/>'),
   bat: W('<path d="M14.5 4.2l5.3 5.3c.6.6.6 1.5 0 2.1L9.6 21.8a1.5 1.5 0 0 1-2.1 0l-.8-.8a1.5 1.5 0 0 1 0-2.1l10.2-10.2"/><path d="M5 19l-1.5 1.5"/><circle cx="18.5" cy="18.5" r="2"/>'),
   hoop: W('<path d="M4 4.5h16v7H4z"/><ellipse cx="12" cy="12.5" rx="5" ry="1.6"/><path d="M7.5 13l1.5 7M16.5 13l-1.5 7M10 13.5l.5 6.5M14 13.5l-.5 6.5"/>'),

@@ -37,7 +37,7 @@ export class Engine {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
     this.insTop = 0; this.insBot = 0; this.follow = null; this.bounds = { l: -3, r: 3, top: 8, w: 6 }; this.punch = 0; this.punchPos = new THREE.Vector3(); this.punchLook = new THREE.Vector3(); this.camBase = new THREE.Vector3(0, 3.6, 9.4); this.camLook = new THREE.Vector3(0, 1.35, 0); this.camOff = new THREE.Vector3(); this.shakeA = 0; this.roll = 0; this.fovKick = 0;
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType }); // 8 bits : compatible partout (Safari iOS)
     this.rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
     this.post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false, uniforms: {
       tDiffuse: { value: this.rt.texture }, uTime: { value: 0 }, uWave: { value: 0 }, uChroma: { value: 0 }, uDesat: { value: 0 }, uInvert: { value: 0 }, uVignette: { value: 0.35 },
@@ -86,7 +86,8 @@ export class Engine {
     if (q !== this.quality) { this.renderer.shadowMap.enabled = this.quality > 0.6; this.resize(this.w, this.h); }
   }
   render(dt, t) {
-    const cam = this.camera; this.shakeA *= Math.exp(-dt * 7);
+    const cam = this.camera; this.shakeA *= Math.exp(-dt * 7); if (!Number.isFinite(this.shakeA)) this.shakeA = 0; if (!Number.isFinite(this.punch)) this.punch = 0;
+    if (this.follow && !Number.isFinite(this.follow.off.x + this.follow.off.y + this.follow.off.z)) this.follow.off.set(0, 0, 0); if (!Number.isFinite(this.punchPos.x + this.punchPos.y + this.punchPos.z + this.punchLook.x + this.punchLook.y)) { this.punch = 0; this.punchPos.set(0, 0, 0); this.punchLook.set(0, 0, 0); }
     const sh = this.shakeA * 0.03; this.camOff.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0);
     const fo = this.follow?.off; cam.position.copy(this.camBase).add(this.camOff); let look = this.camLook; if (fo) { cam.position.add(fo); look = look.clone().add(fo); }
     if (this.punch > 0.001) { cam.position.lerp(this.punchPos, this.punch); look = this.camLook.clone().lerp(this.punchLook, this.punch); }
@@ -152,10 +153,12 @@ class PSystem {
   }
 }
 export class Particles {
-  constructor(scene) { const tex = atlas(); this.add = new PSystem(scene, tex, true, 900); this.norm = new PSystem(scene, tex, false, 500); this.h = 800; }
+  constructor(scene) { const tex = atlas(); this.add = new PSystem(scene, tex, true, 360); this.norm = new PSystem(scene, tex, false, 220); this.h = 800; }
   /** Émet n particules autour de pos. o: { shape, color(s), speed, up, life, size, g, drag, spread, additive, dir } */
   burst(pos, n, o = {}) {
+    if (!pos || !Number.isFinite(pos.x + pos.y + pos.z)) return;
     const sys = o.additive === false ? this.norm : this.add; const colors = Array.isArray(o.color) ? o.color : [o.color ?? 0xffffff];
+    n = Math.max(1, Math.round(n * (this.density ?? 0.55)));
     for (let i = 0; i < n; i++) {
       const th = rand(TAU), ph = Math.acos(rand(-1, 1)); let dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
       if (o.dir) { dx = o.dir[0] + dx * (o.spread ?? 0.4); dy = o.dir[1] + dy * (o.spread ?? 0.4); dz = o.dir[2] + dz * (o.spread ?? 0.4); }

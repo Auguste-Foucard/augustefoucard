@@ -31,22 +31,22 @@ export class Physics {
     // Corps contre segments
     for (const b of this.bodies) for (const s of this.segs) {
       const ex = s.bx - s.ax, ey = s.by - s.ay; const L2 = ex * ex + ey * ey || 1; let t = ((b.x - s.ax) * ex + (b.y - s.ay) * ey) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const px = s.ax + ex * t, py = s.ay + ey * t; let nx = b.x - px, ny = b.y - py; const d = Math.hypot(nx, ny); if (d >= b.r || d === 0) continue;
-      nx /= d; ny /= d; b.x += nx * (b.r - d); b.y += ny * (b.r - d);
+      const px = s.ax + ex * t, py = s.ay + ey * t; let nx = b.x - px, ny = b.y - py; const d = Math.hypot(nx, ny); const R = b.r + (s.r || 0); if (d >= R || d === 0) continue;
+      nx /= d; ny /= d; b.x += nx * (R - d); b.y += ny * (R - d);
       if (s.sensor) { this.onSeg?.(b, s); continue; }
       const vn = b.vx * nx + b.vy * ny; if (ny > 0.55) { b.ground = true; }
       if (vn < 0) {
-        const e = s.kind === 'tramp' ? s.bounce : b.bounce * s.bounce; let out = -vn * e; if (s.kind === 'tramp') out = Math.max(out, s.minOut || 13);
+        const e = s.kind === 'tramp' ? s.bounce : -vn < 2.2 ? 0 : b.bounce * s.bounce; let out = -vn * e; if (s.kind === 'tramp') out = Math.max(out, s.minOut || 13);
         b.vx -= nx * vn; b.vy -= ny * vn; b.vx += nx * out; b.vy += ny * out;
         const tx = -ny, ty = nx; const vt = (b.vx - (ny > 0.55 ? b.walk || 0 : 0)) * tx + b.vy * ty; const fr = Math.min(1, b.friction * s.friction * (Math.abs(vn) > 2 ? 0.6 : 1) * 0.5);
         b.vx -= tx * vt * fr; b.vy -= ty * vt * fr; if (!b.walk) b.av = b.av * 0.5 + (-vt / b.r) * 0.5;
-        if (-vn > 1.2) this.onImpact?.(b, null, -vn, px, py, nx, ny, s);
+        if (-vn > 1.2) this.onImpact?.(b, null, -vn, px + nx * (s.r || 0), py + ny * (s.r || 0), nx, ny, s);
       }
     }
     // Corps contre corps
     const B = this.bodies;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-      const a = B[i], c = B[j]; if (a.ghost || c.ghost) continue; let nx = c.x - a.x, ny = c.y - a.y; const d = Math.hypot(nx, ny); const R = a.r + c.r; if (d >= R || d === 0) continue;
+      const a = B[i], c = B[j]; if (a.ghost || c.ghost || (a.soft && c.kind === 'creature') || (c.soft && a.kind === 'creature')) continue; let nx = c.x - a.x, ny = c.y - a.y; const d = Math.hypot(nx, ny); const R = a.r + c.r; if (d >= R || d === 0) continue;
       nx /= d; ny /= d; const ia = a.held ? 0 : 1 / a.m, ic = c.held ? 0 : 1 / c.m; const it = ia + ic; if (!it) continue;
       const pen = R - d; a.x -= nx * pen * (ia / it); a.y -= ny * pen * (ia / it); c.x += nx * pen * (ic / it); c.y += ny * pen * (ic / it);
       const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny; if (rv >= 0) continue;
@@ -54,7 +54,10 @@ export class Physics {
       a.vx -= jn * ia * nx; a.vy -= jn * ia * ny; c.vx += jn * ic * nx; c.vy += jn * ic * ny;
       if (-rv > 1.5) this.onImpact?.(a, c, -rv, a.x + nx * a.r, a.y + ny * a.r, nx, ny, null);
     }
-    for (const b of this.bodies) { if (b.ground) b.groundT += h; else b.groundT = 0; }
+    for (const b of this.bodies) {
+      if (b.ground) { b.groundT += h; if (!b.held && !b.walk && Math.abs(b.vx) < 0.35 && Math.abs(b.vy) < 0.6) { b.vx *= 0.6; b.av *= 0.6; } } else b.groundT = 0; // repos : on arrête les micro-rebonds
+      if (!Number.isFinite(b.x + b.y + b.vx + b.vy + b.angle + b.av)) { b.x = b.safeX ?? 0; b.y = b.safeY ?? 2; b.vx = b.vy = b.av = 0; b.angle = 0; b.reset = true; } else if (b.ground) { b.safeX = b.x; b.safeY = b.y; }
+    }
   }
   /** Corps le plus proche d'un point (pour attraper du doigt, avec une marge tactile). */
   pick(x, y, pad = 0.35, filter) { let best = null, bd = 1e9; for (const b of this.bodies) { if (filter && !filter(b)) continue; const d = Math.hypot(b.x - x, b.y - y) - b.r; if (d < pad && d < bd) { bd = d; best = b; } } return best; }

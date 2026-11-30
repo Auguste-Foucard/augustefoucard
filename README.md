@@ -136,20 +136,20 @@ rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/little-monster-h
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : 6 stades (seuils de choc), niveaux, boutique (prix, niveaux requis), mini-jeux (conversion score → points) |
-| `js/physics.js` | Physique 2D du plan de jeu : cercles, segments, gravité, rebonds, frottements, roulement, prise au doigt par ressort |
-| `js/creature.js` | Créature 3D : six modèles, bosses élastiques (shader), squash & stretch, visage peint en direct, forme « balle » |
-| `js/sandbox.js` | Gestes (attraper, lancer, tapoter, pichenette, souffle), IA selon l'humeur et le stade, combos, chaînes, records |
-| `js/props.js` | Objets physiques : balle, cube, trampoline, ventilateur, canon, aimant, gravité, potions, morceaux détachés |
-| `js/minigames.js` | Boxe, Baseball, Basketball |
-| `js/game.js` | Économie (une monnaie), stades et transformations, potions, game feel (arrêt sur image, ralenti, particules) |
-| `js/world.js` | La chambre (reste chaleureuse ; seuls le ciel et le dessin d'enfant suivent les stades) |
-| `js/engine.js` | Rendu, caméra cadrée sur le plan de jeu (sol juste au-dessus des boutons), passe d'effets, particules |
-| `js/ui.js` · `hc.css` | Interface minimale : niveau, points, trois boutons ; messages et feuilles seulement quand il le faut |
+| `js/data.js` | **Équilibrage** : 6 stades, journée (4 min), campagne de 15 jours, boutique (déblocage par jour), machines, mini-jeux, objectifs, événements nocturnes |
+| `js/days.js` | Cycle jour/nuit, énergie, objectifs du matin, sommeil et rêves, nuits blanches, événements nocturnes, mémoire et paroles, campagne, bilan d'absence |
+| `js/physics.js` | Physique 2D du plan de jeu : cercles, segments (épaisseur), gravité, rebonds amortis, frottements, récupération si valeur invalide |
+| `js/creature.js` | Créature 3D toujours kawaii : six modèles (peluche, gelée, éponge), bosses élastiques, sommeil, transformations fantastiques |
+| `js/sandbox.js` | Gestes, IA (humeur, heure, mémoire), combos, chaînes, records |
+| `js/props.js` · `js/machines.js` | Objets physiques et éclats en orbite · six machines animées, améliorables, production hors connexion |
+| `js/minigames.js` | Boxe, Baseball (vraie batte, anticipation), Basketball (lance-pierre élastique) |
+| `js/game.js` | Économie (points libres plafonnés par jour), potions et combinaisons, transformations, garde-fous, retour fiable à la chambre |
+| `js/world.js` | La chambre et sa lumière selon l'heure (étoiles phosphorescentes la nuit) |
+| `js/engine.js` · `js/ui.js` · `hc.css` | Rendu et caméra · interface minimale (jour, soleil/lune, objectifs, points, énergie, deux boutons) |
 
-- Sauvegarde : `localStorage` (`lmhc.save.v2`), réglages dans `lmhc.meta.v1`.
-- Captures et tests : `/play/little-monster-hardcore/?demo&stage=4&pts=3000&own=all&place=balle,cube,trampoline,ventilo`
-  (`stage` 1 à 6 ; `own=all` ou une liste d'ids ; `place` pose des objets ; `mini=boxe|baseball|basket` lance un mini-jeu ; `sheet=shop&tab=objet` ouvre une feuille ; `intro` rejoue l'arrivée).
+- Sauvegarde : `localStorage` (`lmhc.save.v3`). Une sauvegarde `v2` est convertie automatiquement (stade, objets, records gardés ; points rééquilibrés) et laissée intacte.
+- Captures et tests : `/play/little-monster-hardcore/?demo&day=6&h=21&stage=3&pts=3000&own=all&place=balle,chaise,anomalies`
+  (`day` 1 à 15, `endless` ; `h` heure ; `stage` 1 à 6 ; `en` énergie ; `own=all` ou une liste d'ids ; `place` pose des objets ou machines ; `mlv` niveau des machines ; `feat=antenne,ailes` ; `away=6` simule 6 h d'absence ; `mini=boxe|baseball|basket` ; `sheet=shop&tab=mine|journal` ; `intro`).
 
 ### Ajouter une expérimentation au LAB
 

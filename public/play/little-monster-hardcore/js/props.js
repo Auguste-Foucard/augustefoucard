@@ -28,21 +28,23 @@ const BUILD = {
     for (const sd of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 14), red); leg.position.set(sd * 0.34, 0.15, 0); g.add(leg); const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.14, 14), std('#e8e8f4', { metalness: 0.5, roughness: 0.25 })); tip.position.set(sd * 0.34, 0.36, 0); g.add(tip); } g.rotation.z = Math.PI; return g; },
   gravite() { const g = new THREE.Group(); const plate = new THREE.Mesh(roundBox(0.7, 1.0, 0.14, 0.08), std('#c9a8ff')); g.add(plate); const lever = new THREE.Group(); lever.position.z = 0.08; g.add(lever);
     const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.42, 8), std('#ffffff')); st.position.y = 0.2; lever.add(st); const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), std('#ff7aa2')); knob.position.y = 0.42; lever.add(knob); lever.rotation.z = 0.5; g.userData.lever = lever; return g; },
-  potion(color) { const g = new THREE.Group(); const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.5, transparent: true, opacity: 0.55, thickness: 0.2 }); const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), glass); g.add(b);
+  potion(color) { const g = new THREE.Group(); const glass = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.45 }); // pas de « transmission » : instable sur iPhone const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), glass); g.add(b);
     const liq = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 14, 0, TAU, Math.PI * 0.35, Math.PI * 0.65), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, roughness: 0.2 })); g.add(liq);
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.16, 12), glass); neck.position.y = 0.24; g.add(neck); const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.1, 12), std('#d9a066')); cork.position.y = 0.34; g.add(cork); return g; },
 };
 /** Réglages des corps. static = objet posé (on le déplace le long du sol, on le touche pour l'activer). */
 const DEF = {
-  balle: { r: 0.32, m: 0.35, bounce: 0.86, friction: 0.25 },
-  cube: { r: 0.42, m: 2.2, bounce: 0.18, friction: 0.9 },
-  trampoline: { static: true, w: 1.9, h: 0.6, pickR: 1.0 },
-  ventilo: { static: true, w: 0.9, h: 1.6, pickR: 0.85 },
-  canon: { static: true, w: 1.2, h: 1.1, pickR: 0.85 },
-  aimant: { static: true, free: true, w: 0.9, h: 0.9, pickR: 0.6 },
-  gravite: { static: true, wall: true, w: 0.8, h: 1.0, pickR: 0.6 },
+  balle: { r: 0.32, m: 0.35, bounce: 0.74, friction: 0.3, toy: true },
+  cube: { r: 0.42, m: 2.2, bounce: 0.18, friction: 0.9, toy: true },
+  trampoline: { static: true, w: 1.9, h: 0.6, pickR: 1.0, toy: true },
+  ventilo: { static: true, w: 0.9, h: 1.6, pickR: 0.85, toy: true },
+  canon: { static: true, w: 1.2, h: 1.1, pickR: 0.85, toy: true },
+  aimant: { static: true, free: true, w: 0.9, h: 0.9, pickR: 0.6, toy: true },
+  gravite: { static: true, wall: true, w: 0.8, h: 1.0, pickR: 0.6, toy: true },
   potion: { r: 0.24, m: 0.3, bounce: 0.3, friction: 0.5 },
   part: { r: 0.26, m: 0.35, bounce: 0.55, friction: 0.5 },
+  frag: { r: 0.2, m: 0.25, bounce: 0.5, friction: 0.4 },
+  orb: { r: 0.3, m: 0.2, bounce: 0.6, friction: 0.2 },
 };
 
 export class Props {
@@ -52,7 +54,7 @@ export class Props {
   /** Pose un objet de la boutique dans la chambre. */
   spawn(id, x, y, o = {}) {
     const G = this.G, d = DEF[o.kind || id]; const mesh = shadowed(o.mesh || BUILD[o.kind === 'potion' ? 'potion' : id](o.color)); G.engine.scene.add(mesh);
-    const p = { id, kind: o.kind || id, mesh, d, on: false, t: 0, sq: 0, x, y, face: 1, potion: o.potion };
+    const p = { id, kind: o.kind || id, mesh, d, on: false, t: 0, sq: 0, x, y, face: 1, potion: o.potion, idle: 0, orbitT: 0 };
     if (!d.static) { p.body = G.physics.add(new Body({ x, y, r: d.r, m: d.m, bounce: d.bounce, friction: d.friction, kind: p.kind, vx: o.vx || 0, vy: o.vy || 0, av: o.av || 0 })); p.body.prop = p; }
     else this.placeStatic(p, x, y);
     this.list.push(p); return p;
@@ -72,7 +74,7 @@ export class Props {
   pickStatic(wx, wy) { let best = null, bd = 1e9; for (const p of this.list) { if (!p.d.static) continue; const cy = p.d.free || p.d.wall ? p.y : p.d.h / 2; const d = Math.hypot(wx - p.x, (wy - cy) * 0.8); if (d < p.d.pickR + 0.3 && d < bd) { bd = d; best = p; } } return best; }
   /** Toucher un appareil : il s'active. */
   tap(p) {
-    const G = this.G; p.sq = 1; G.haptic('soft');
+    const G = this.G; p.sq = 1; p.idle = 0; G.haptic('soft');
     if (p.kind === 'ventilo') { p.on = !p.on; G.audio.play(p.on ? 'whirr' : 'click'); G.discover('ventilo', 'Tempête dans la chambre'); }
     else if (p.kind === 'aimant') { p.on = !p.on; G.audio.play(p.on ? 'charge' : 'click'); G.discover('aimant', 'Attraction irrésistible'); }
     else if (p.kind === 'canon') this.fire(p);
@@ -81,13 +83,14 @@ export class Props {
   }
   fire(p) {
     const G = this.G; const dir = new THREE.Vector2(Math.cos(0.75) * p.face, Math.sin(0.75)); const mx = p.x + dir.x * 1.1, my = 0.55 + dir.y * 1.1; let n = 0;
-    for (const b of G.physics.bodies) { if (b.held) continue; const d = Math.hypot(b.x - p.x, b.y - 0.6); if (d < 1.9) { b.vx = dir.x * 27; b.vy = dir.y * 27; b.av = rand(-10, 10); n++; if (b === G.cb) G.sandbox.launched('canon'); } }
+    for (const b of G.physics.bodies) { if (b.held) continue; const d = Math.hypot(b.x - p.x, b.y - 0.6); if (d < 1.9) { if (b.prop) b.prop.orbitT = 3; b.vx = dir.x * 27; b.vy = dir.y * 27; b.av = rand(-10, 10); n++; if (b === G.cb) G.sandbox.launched('canon'); } }
     G.audio.play('boom'); G.engine.shake(10); G.engine.flash(0xfff1c2, 0.25); G.haptic('strong'); p.recoil = 1;
-    G.engine.particles.burst(new THREE.Vector3(mx, my, 0), 40, { shape: 'star', color: [0xff7aa2, 0xffd36b, 0x7fd8ff, 0x9fe39a, 0xc9a8ff], speed: 9, dir: [dir.x, dir.y, 0], spread: 0.5, g: 6, drag: 1.2, life: 1.4, size: 0.3, additive: false });
+    G.engine.particles.burst(new THREE.Vector3(mx, my, 0), 24, { shape: 'star', color: [0xff7aa2, 0xffd36b, 0x7fd8ff, 0x9fe39a, 0xc9a8ff], speed: 9, dir: [dir.x, dir.y, 0], spread: 0.5, g: 6, drag: 1.2, life: 1.4, size: 0.3, additive: false });
     G.sandbox.lastAct = G.sandbox.now; if (n) G.discover('canon', 'Boulet de canon vivant');
   }
   /** Forces des appareils (ventilateur, aimant). */
   forces(b, h) {
+    const pr = b.prop; if (pr && (pr.kind === 'part' || pr.kind === 'frag') && !b.held && pr.orbitT <= 0 && !this.G.mini) { const cb = this.G.cb; const a = pr.slot + this.G.time * (pr.kind === 'part' ? 0.6 : 0.9); const R = cb.r + 0.7 + (pr.kind === 'frag' ? 0.35 : 0); const tx = cb.x + Math.cos(a) * R, ty = Math.max(0.4, cb.y + 0.3 + Math.sin(a) * R * 0.75); b.grav = 0; b.vx += ((tx - b.x) * 9 - b.vx * 3) * h; b.vy += ((ty - b.y) * 9 - b.vy * 3) * h; b.soft = true; } else if (pr) { b.grav = 1; b.soft = false; }
     for (const p of this.list) {
       if (!p.on) continue;
       if (p.kind === 'ventilo') { const dx = (b.x - p.x) * p.face; if (dx > 0 && dx < 7 && Math.abs(b.y - 1.15) < 1.5) b.vx += p.face * (34 * (1 - dx / 7)) * h / b.m * 0.6; }
@@ -97,7 +100,7 @@ export class Props {
   update(dt, t) {
     const G = this.G; if (this.gravT > 0) { this.gravT -= dt; if (this.gravT <= 0) { G.physics.g = -22; G.audio.play('whoosh'); } }
     for (const p of this.list) {
-      p.t += dt; p.sq = Math.max(0, p.sq - dt * 3); const s = Math.sin(p.sq * Math.PI * 3) * p.sq * 0.2;
+      p.t += dt; p.idle += dt; p.orbitT -= dt; if (p.body && (p.body.held || p.body.speed > 4)) p.idle = 0; p.sq = Math.max(0, p.sq - dt * 3); const s = Math.sin(p.sq * Math.PI * 3) * p.sq * 0.2;
       if (p.body) { const b = p.body; let ang = b.angle; if (p.kind === 'cube' && b.ground && b.speed < 1.5) { const q = Math.round(b.angle / (Math.PI / 2)) * (Math.PI / 2); b.angle = damp(b.angle, q, 8, dt); b.av *= 0.8; ang = b.angle; }
         p.mesh.position.set(b.x, b.y, 0); p.mesh.rotation.z = ang; const st = clamp(b.speed / 40, 0, 0.2) * (b.ground ? 0 : 1); p.mesh.scale.set(1 + s - st * 0.5, 1 - s + st, 1 + s); }
       else p.mesh.scale.set(1 + s, 1 - s, 1 + s);
@@ -109,11 +112,16 @@ export class Props {
       if (p.kind === 'potion') { if (Math.random() < dt * 6) G.engine.particles.burst(p.mesh.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 1, { shape: 'bubble', color: p.potion.color, speed: 0.3, up: 0.6, life: 0.9, size: 0.12, additive: false }); }
     }
   }
-  /** Morceaux détachés (stade 4+) : oreilles, pattes, queue, saisissables. */
+  /** Éclat magique (synthétiseur) : petit cristal lumineux qui orbite, à lancer sur lui. */
+  spawnFrag(x, y, rainbow) {
+    const col = rainbow ? [0xff9fd0, 0xffd36b, 0x9fe39a, 0x7fd8ff, 0xc9a8ff][(Math.random() * 5) | 0] : 0xc9a8ff; const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, roughness: 0.15, flatShading: true })); m.scale.y = 1.5; g.add(m);
+    const p = this.spawn('frag', x, y, { kind: 'frag', mesh: g, vy: 3 }); p.slot = Math.random() * TAU; p.orbitT = 1.5; p.rainbow = rainbow; return p;
+  }
+  /** Morceaux détachés (stade 4+) : oreilles, pattes, queue, saisissables. Ils flottent en orbite autour de lui. */
   spawnParts(from, burst) {
     const G = this.G; const m = G.creature.mats; const list = [['ear', Creature.earMesh(m), 0.2, 1.4], ['ear', Creature.earMesh(m), -0.2, 1.4], ['arm', Creature.armMesh(m), 0.5, 0.6], ['arm', Creature.armMesh(m), -0.5, 0.6], ['tail', Creature.tailMesh(m), 0, 0.2]];
     list.forEach(([k, mesh, ox, oy], i) => { const inner = mesh; inner.position.y = k === 'arm' ? 0.2 : k === 'tail' ? -0.3 : -0.3; const g = new THREE.Group(); g.add(inner); g.scale.setScalar(G.creature.size);
       const box = G.sandbox.box; const x = from ? from.x + ox : i < 3 ? box.l + 0.35 + i * 0.6 : box.r - 0.35 - (i - 3) * 0.6, y = from ? from.y + oy * 0.5 : 0.3;
-      const p = this.spawn('part', x, y, { kind: 'part', mesh: g, vx: burst ? ox * 14 + rand(-3, 3) : 0, vy: burst ? rand(7, 13) : 0, av: burst ? rand(-12, 12) : 0 }); p.part = k; });
+      const p = this.spawn('part', x, y, { kind: 'part', mesh: g, vx: burst ? ox * 14 + rand(-3, 3) : 0, vy: burst ? rand(7, 13) : 0, av: burst ? rand(-12, 12) : 0 }); p.part = k; p.slot = (i / list.length) * TAU; p.orbitT = burst ? 2.5 : 0; });
   }
 }
