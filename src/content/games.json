@@ -52,15 +52,15 @@
     "featured": false,
     "categories": ["experiment"],
     "accent": "#9b5cff",
-    "genre": { "fr": "Bac à sable physique 3D d’horreur kawaii", "en": "3D kawaii horror physics sandbox" },
+    "genre": { "fr": "Bac à sable physique 3D d’horreur kawaii, en 15 journées", "en": "3D kawaii horror physics sandbox, over 15 days" },
     "year": 2026,
     "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
     "status": "released",
     "cover": "/media/games/little-monster-hardcore/cover.webp",
     "video": null,
     "summary": {
-      "fr": "Une adorable créature 3D dans une chambre toute ronde et toute colorée. Attrape-la du doigt, soulève-la, lance-la, fais-la rebondir partout : elle t’adore. Au début.",
-      "en": "An adorable 3D creature in a round, colourful bedroom. Grab it with your finger, lift it, throw it, bounce it everywhere: it loves you. At first."
+      "fr": "Une adorable créature 3D dans une chambre toute ronde et toute colorée. Attrape-la, lance-la, fais-la rebondir partout, regarde-la dormir et rêver. Elle t’adore. Au début.",
+      "en": "An adorable 3D creature in a round, colourful bedroom. Grab it, throw it, bounce it everywhere, watch it sleep and dream. It loves you. At first."
     },
     "concept": {
       "fr": "Un bac à sable incrémental à la direction artistique kawaii. Tout passe par une vraie physique (inertie, gravité, rebonds, collisions) : on manipule la créature et les objets de la chambre, on glisse des potions sur elle, on la transforme en punching-ball, en balle de baseball ou en ballon de basket. Chaque choc rapporte des points et la transforme pour de bon, sur six stades : Innocence, Altération, Fissuration, Fragmentation, Désintégration, Résidu. La chambre, elle, reste chaleureuse.",
@@ -71,7 +71,9 @@
       { "fr": "Une créature élastique : bosses au point d’impact, squash & stretch, oreilles et queue à ressorts, visage peint en direct.", "en": "An elastic creature: dents at the point of impact, squash & stretch, spring-loaded ears and tail, a live-painted face." },
       { "fr": "Six stades persistants avec leur propre modèle : fissures lumineuses, morceaux détachés à attraper, masse instable, éponge vivante.", "en": "Six persistent stages, each with its own model: glowing cracks, detached parts to grab, an unstable mass, a living sponge." },
       { "fr": "Trois mini-jeux d’arcade : Boxe (combos, jauge, super coup), Baseball (timing, distance, anneaux boost), Basketball (lance-pierre, séries, paniers spéciaux).", "en": "Three arcade mini-games: Boxing (combos, gauge, super punch), Baseball (timing, distance, boost rings), Basketball (slingshot, streaks, special hoops)." },
-      { "fr": "Une seule monnaie : objets (trampoline, ventilateur, canon, aimant, inverseur de gravité), potions et améliorations qui changent vraiment le jeu.", "en": "A single currency: objects (trampoline, fan, cannon, magnet, gravity switch), potions and upgrades that really change the game." },
+      { "fr": "Un cycle jour/nuit de 4 minutes : énergie quotidienne, trois objectifs chaque matin, sommeil, rêves et événements nocturnes secrets. On peut aussi l’empêcher de dormir.", "en": "A 4-minute day/night cycle: daily energy, three goals every morning, sleep, dreams and secret night events. You can also keep it from sleeping." },
+      { "fr": "Une campagne de 15 jours avec un événement majeur tous les trois jours, puis un mode infini ; la créature se souvient de tout.", "en": "A 15-day campaign with a major event every three days, then an endless mode; the creature remembers everything." },
+      { "fr": "Six machines fantastiques à placer et améliorer (chaise de transformation, portail dimensionnel, générateur de gravité…), qui produisent aussi hors connexion.", "en": "Six fantastical machines to place and upgrade (transformation chair, dimensional portal, gravity generator…), which also produce while you are away." },
       { "fr": "Game feel : arrêts sur image, ralentis, secousses, onomatopées, traînées lumineuses, sons et vibrations selon la force du choc.", "en": "Game feel: hit stop, slow motion, screen shake, comic onomatopoeia, light trails, sounds and vibrations that follow the force of each hit." },
       { "fr": "Installable sur téléphone, jouable hors connexion, sauvegarde automatique.", "en": "Installable on phone, playable offline, automatic saving." }
     ],
@@ -86,8 +88,8 @@
     ],
     "gallery": [
       { "src": "/media/games/little-monster-hardcore/shot-1.webp", "alt": { "fr": "Les mini-jeux sur téléphone : Boxe, Basketball et Baseball", "en": "The mini-games on phone: Boxing, Basketball and Baseball" } },
-      { "src": "/media/games/little-monster-hardcore/shot-2.webp", "alt": { "fr": "Stades Fissuration, Désintégration et Résidu : la chambre reste chaleureuse", "en": "Cracking, Disintegration and Residue stages: the bedroom stays cosy" } },
-      { "src": "/media/games/little-monster-hardcore/shot-3.webp", "alt": { "fr": "Stade Fragmentation : il a perdu ses oreilles et ses pattes, on le lance encore", "en": "Fragmentation stage: it has lost its ears and paws, and you still throw it around" } }
+      { "src": "/media/games/little-monster-hardcore/shot-2.webp", "alt": { "fr": "Altération, Désintégration, Résidu : il garde ses grands yeux", "en": "Alteration, Disintegration, Residue: it keeps its big eyes" } },
+      { "src": "/media/games/little-monster-hardcore/shot-3.webp", "alt": { "fr": "La nuit : il dort sur son coussin et rêve, entouré de ses machines", "en": "At night: it sleeps on its cushion and dreams, surrounded by its machines" } }
     ],
     "play": { "type": "embed", "url": "/play/little-monster-hardcore/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [

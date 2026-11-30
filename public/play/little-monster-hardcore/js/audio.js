@@ -72,6 +72,8 @@ class Audio {
     this.shaper.curve = this.curve(lv < 2.5 ? 0 : (lv - 2.5) * 9);
     this.wowAmt.gain.setTargetAtTime(lv < 1 ? 0 : lv < 3 ? (lv - 1) * 5 : 10 + (lv - 3) * 22, t, 1);
   }
+  /** Ambiance de nuit : grillons doux, musique plus feutrée. */
+  setNight(k) { if (!this.ctx || this.nightK === k) return; this.nightK = k; const t = this.ctx.currentTime; this.mFilter.frequency.setTargetAtTime(k ? 2400 : lerp(9000, 1400, clamp(this.lv / 4)), t, 2); clearInterval(this.crickets); if (k) this.crickets = setInterval(() => { if (!this.ok || this.ctx.state !== 'running') return; const c = this.ctx.currentTime; for (let i = 0; i < 3; i++) this.blip(4200 + rand(300), c + i * 0.06, 0.012, 0.035, 'sine', 1); }, 1700); }
   /** Coupe la musique (silences dramatiques) puis la rétablit. */
   duck(to, sec = 0.6) { this.duckV = to; if (!this.ctx) return; this.mDuck.gain.setTargetAtTime(this.silent ? 0 : to, this.ctx.currentTime, sec / 3); }
   setSilent(v) { this.silent = v; this.duck(this.duckV); }
@@ -373,6 +375,12 @@ class Audio {
       case 'tick': this.blip(1500, t, 0.05, 0.03, 'square', 0.8); break;
       case 'super': this.swell(t, 0.35, 0.12, 120, 'sawtooth', 4000); this.blip(60, t + 0.35, 0.5, 1.2, 'sine', 0.4); this.noise(t + 0.35, 0.8, 0.3, 2000, 0.6, 'lowpass', 80); break;
       case 'stage': this.swell(t, 1.2, 0.1, 70, 'sawtooth', 2400); this.noise(t + 1.1, 1.4, 0.2, 2500, 0.6, 'highpass', 400); this.chord(t + 1.2, opt.n <= 2 ? [60, 64, 67, 71] : [49, 55, 58, 62], 0.07, 3, 'triangle', 0.02); this.blip(55, t + 1.2, 0.4, 1.6, 'sine', 0.5); break;
+      case 'machine': this.blip(160, t, 0.06, 2.2, 'sawtooth', 2.2); this.noise(t, 2.2, 0.04, 800, 4, 'bandpass', 2600); [79, 84, 88, 91].forEach((m, i) => this.bell(m, t + 0.4 + i * 0.4, 0.06, 1.2)); break;
+      case 'piston': this.noise(t, 0.12, 0.08, 600, 2, 'bandpass', 300); this.blip(90, t, 0.1, 0.12, 'square', 0.7); this.noise(t + 0.12, 0.25, 0.04, 3000, 0.8, 'highpass'); break;
+      case 'gear': for (let i = 0; i < 6; i++) this.blip(1400 + i * 60, t + i * 0.05, 0.03, 0.03, 'square', 0.8); break;
+      case 'portal': this.swell(t, 0.5, 0.06, 200, 'sine', 1600); this.blip(900, t + 0.4, 0.06, 0.5, 'sine', 0.4); this.noise(t, 0.6, 0.05, 1200, 6, 'bandpass', 300); break;
+      case 'breath': this.noise(t, 0.9, 0.05, 700, 0.8, 'bandpass', 400); break;
+      case 'yawn': this.blip(420, t, 0.07, 0.9, 'triangle', 0.55); this.noise(t, 0.8, 0.03, 900, 1, 'bandpass', 500); break;
       case 'lullaby': [72, 76, 79, 76, 72, 74, 76, 72].forEach((m, i) => this.bell(m + dark * 3, t + i * 0.42, 0.08, 1.6)); break;
     }
   }
