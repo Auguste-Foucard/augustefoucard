@@ -36,7 +36,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
-    this.insTop = 0; this.insBot = 0; this.punch = 0; this.punchPos = new THREE.Vector3(); this.punchLook = new THREE.Vector3(); this.camBase = new THREE.Vector3(0, 3.6, 9.4); this.camLook = new THREE.Vector3(0, 1.35, 0); this.camOff = new THREE.Vector3(); this.shakeA = 0; this.roll = 0; this.fovKick = 0;
+    this.insTop = 0; this.insBot = 0; this.follow = null; this.bounds = { l: -3, r: 3, top: 8, w: 6 }; this.punch = 0; this.punchPos = new THREE.Vector3(); this.punchLook = new THREE.Vector3(); this.camBase = new THREE.Vector3(0, 3.6, 9.4); this.camLook = new THREE.Vector3(0, 1.35, 0); this.camOff = new THREE.Vector3(); this.shakeA = 0; this.roll = 0; this.fovKick = 0;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
     this.rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
     this.post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false, uniforms: {
@@ -56,14 +56,26 @@ export class Engine {
     this.camera.aspect = w / h; this.particles.h = h * dpr * 1.52;
     this.fit();
   }
-  /** Zone libre entre le haut (HUD) et le bas (pouvoirs) : la créature y est cadrée en entier et centrée. */
+  /** Zone libre entre le HUD du haut et les boutons du bas. Le plan de jeu (z = 0) est cadré pour que le sol
+   *  tombe juste au-dessus des boutons et que la largeur visible reste confortable sur téléphone comme sur ordinateur. */
   setInsets(top, bottom) { if (Math.abs(top - this.insTop) < 1 && Math.abs(bottom - this.insBot) < 1) return; this.insTop = top; this.insBot = bottom; if (this.w) this.fit(); }
   fit() {
-    const w = this.w, h = this.h, top = this.insTop, bot = this.insBot; const F = Math.max(140, h - top - bot); const portrait = h > w; this.camera.fov = portrait ? 40 : 34;
-    const tan = Math.tan((this.camera.fov / 2) * Math.PI / 180); const dH = (3.9 * h) / (2 * tan * F * 0.94), dW = (3.5 * h) / (2 * tan * w * 0.92); const d = Math.min(18, Math.max(dH, dW, 7.2));
-    this.camBase.set(0, 1.6 + d * 0.22, d); this.camLook.set(0, 1.6, 0); const shift = (top - bot) / 2;
-    if (Math.abs(shift) < 1) this.camera.clearViewOffset(); else this.camera.setViewOffset(w, h, 0, -shift, w, h);
-    this.camera.updateProjectionMatrix();
+    const w = this.w, h = this.h, top = this.insTop, bot = this.insBot; const portrait = h > w; const cam = this.camera; const fol = this.follow; this.follow = null; cam.fov = portrait ? 40 : 34; cam.clearViewOffset();
+    const tan = Math.tan((cam.fov / 2) * Math.PI / 180); const F = Math.max(160, h - top - bot);
+    const Hfull = Math.max((this.wantW || 5.2) * h / w, (this.wantH || (h < 520 ? 5.4 : 7)) * h / F); const d = Hfull / (2 * tan); this.dist = d; this.Hfull = Hfull;
+    // Le sol (y = 0) doit apparaître à la ligne h - bot : on ajuste la hauteur de la caméra par itérations.
+    let yc = (h / 2 - (h - bot - 4)) * -Hfull / h; const tilt = 0.1;
+    for (let i = 0; i < 3; i++) { this.camBase.set(0, yc + d * tilt, d); this.camLook.set(0, yc, 0); this.applyCam(); const p = this.toScreen(new THREE.Vector3(0, 0, 0)); yc -= (p.y - (h - bot - 4)) * Hfull / h; }
+    this.camBase.set(0, yc + d * tilt, d); this.camLook.set(0, yc, 0); this.applyCam();
+    // Bornes du plan visible (pour les murs physiques)
+    const L = this.toWorld(0, h / 2), R = this.toWorld(w, h / 2), T = this.toWorld(w / 2, top + 6); this.bounds = { l: L.x, r: R.x, top: T.y, w: R.x - L.x };
+    this.follow = fol; this.onFit?.();
+  }
+  applyCam() { const cam = this.camera; const f = this.follow; cam.position.copy(this.camBase); if (f) cam.position.add(f.off); cam.lookAt(f ? this.camLook.clone().add(f.off) : this.camLook); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
+  /** Point du plan de jeu (z = 0) sous un point de l'écran. */
+  toWorld(sx, sy, z = 0) {
+    const cam = this.camera; const v = new THREE.Vector3((sx / this.w) * 2 - 1, -(sy / this.h) * 2 + 1, 0.5).unproject(cam); const dir = v.sub(cam.position).normalize();
+    const k = (z - cam.position.z) / dir.z; return cam.position.clone().addScaledVector(dir, k);
   }
   shake(a) { if (this.motion !== false) this.shakeA = Math.max(this.shakeA, a); }
   flash(color = 0xffffff, a = 0.6) { this.post.uniforms.uFlashColor.value.set(color); this.fx.flash = Math.max(this.fx.flash, a); }
@@ -76,7 +88,7 @@ export class Engine {
   render(dt, t) {
     const cam = this.camera; this.shakeA *= Math.exp(-dt * 7);
     const sh = this.shakeA * 0.03; this.camOff.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0);
-    cam.position.copy(this.camBase).add(this.camOff); let look = this.camLook;
+    const fo = this.follow?.off; cam.position.copy(this.camBase).add(this.camOff); let look = this.camLook; if (fo) { cam.position.add(fo); look = look.clone().add(fo); }
     if (this.punch > 0.001) { cam.position.lerp(this.punchPos, this.punch); look = this.camLook.clone().lerp(this.punchLook, this.punch); }
     cam.lookAt(look); cam.rotateZ(this.roll);
     if (this.fovKick) { cam.fov += this.fovKick; cam.updateProjectionMatrix(); cam.fov -= this.fovKick; }
