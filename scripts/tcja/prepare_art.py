@@ -78,7 +78,10 @@ def main():
         full = abs(im.width / im.height - T['w'] / T['h']) < 0.03 and im.width >= 1000
         a.pop('box', None)
         if a['type'] in ('plaque', 'photo') or (a['type'] == 'ui' and a['taille'][0] == T['w']):
-            res = cover(im.convert('RGB'), *a['taille'])
+            # jamais d'agrandissement artificiel : on garde la résolution d'origine (le navigateur met à l'échelle)
+            tw, th = a['taille']
+            k = min(1.0, im.width / tw, im.height / th)
+            res = cover(im.convert('RGB'), round(tw * k), round(th * k))
             res.save(out, 'WEBP', quality=88, method=6)
         elif a['type'] == 'variante' and a.get('patch'):
             base = by[a['base']]
@@ -92,12 +95,16 @@ def main():
             res.save(out, 'WEBP', quality=90, method=6)
             a['box'] = box
         elif full:
+            # calque plein cadre : recadré sur sa partie visible, à sa résolution d'origine (au plus ×2 la toile si « zoomable »)
             k = 2 if a.get('zoomable') or (a.get('base') and by[a['base']].get('zoomable')) else 1
-            fullim = cover(im.convert('RGBA'), T['w'] * k, T['h'] * k)
+            sc = min(1.0, T['w'] * k / im.width)
+            fullim = im.convert('RGBA')
+            if sc < 1: fullim = fullim.resize((round(im.width * sc), round(im.height * sc)), Image.LANCZOS)
             bb = fullim.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox() or (0, 0, fullim.width, fullim.height)
             res = fullim.crop(bb)
             res.save(out, 'WEBP', quality=90, method=6)
-            a['box'] = [round(bb[0] / k), round(bb[1] / k), round((bb[2] - bb[0]) / k), round((bb[3] - bb[1]) / k)]
+            u = T['w'] / fullim.width  # pixels de l'image → unités de la toile
+            a['box'] = [round(bb[0] * u), round(bb[1] * u), round((bb[2] - bb[0]) * u), round((bb[3] - bb[1]) * u)]
         else:
             res = im.convert('RGBA')
             bb = res.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox()

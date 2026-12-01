@@ -824,7 +824,10 @@
    "animations": "Neige (générée), scintillement des guirlandes et respiration des réverbères (carte de lumière extraite automatiquement des zones claires), reflets qui frémissent, flou de profondeur dans le viseur (généré).",
    "declinaisons": "s01.plaque-froide (chapitre 7).",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "revue": "Lot 02 : intégrée. Texture de papier plus marquée que l’image maîtresse.",
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s01.plaque-froide",
@@ -866,7 +869,16 @@
    ],
    "jeu": true,
    "animations": "Petites ampoules qui scintillent (générées). Elle passe DERRIÈRE ce calque (il cache ses jambes).",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "revue": "Lot 02 : jardinière détourée par Claude dans la plaque (contour tracé à la main) ; passe devant elle.",
+   "box": [
+    1590,
+    1478,
+    1482,
+    570
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s01.lui",
@@ -891,20 +903,29 @@
    "jeu": true,
    "ancres": {
     "ecran": [
-     930,
-     980,
-     250,
-     160
+     614,
+     690,
+     194,
+     182
     ],
     "tete": [
-     650,
-     760
+     440,
+     320
     ]
    },
    "animations": "Respiration ; il disparaît en fondu quand on passe dans le viseur ; l’écran de l’appareil affiche ce qu’il vise.",
    "declinaisons": "s01.lui-montre (il baisse l’appareil pour lui montrer l’écran) ; au chapitre 7, s01.lui-seul.",
    "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
-   "secours": "s12.lui"
+   "secours": "s12.lui",
+   "revue": "Lot 02 : intégré. Découpé par Claude (segmentation IS-Net + retouche du masque) dans l’image maîtresse du lot 02 ; résolution d’origine 1536 px.",
+   "box": [
+    4,
+    4,
+    1312,
+    2040
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s01.lui-montre",
@@ -929,14 +950,14 @@
    "jeu": true,
    "ancres": {
     "ecran": [
-     1000,
-     1180,
-     250,
-     160
+     614,
+     690,
+     194,
+     182
     ],
     "tete": [
-     650,
-     760
+     440,
+     320
     ]
    },
    "animations": "Fondu enchaîné depuis s01.lui quand le joueur touche l’appareil.",
@@ -990,10 +1011,10 @@
    "zoomable": true,
    "ancres": {
     "visage": [
-     2420,
-     1040,
-     230,
-     250
+     1950,
+     510,
+     300,
+     400
     ]
    },
    "animations": "Elle entre par la droite et glisse vers sa place (translation + petit rebond de pas, 1,7 pas/s) ; bruit de talons sur les pavés.",
@@ -1024,14 +1045,23 @@
    "zoomable": true,
    "ancres": {
     "visage": [
-     2420,
-     1040,
-     230,
-     250
+     1950,
+     510,
+     300,
+     400
     ]
    },
    "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Elle est zoomable : vue à travers l’appareil, net/flou selon la mise au point.",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "revue": "Lot 02 : intégré. Découpé par Claude (segmentation IS-Net + retouche du masque) dans l’image maîtresse du lot 02 ; résolution d’origine 1536 px.",
+   "box": [
+    1788,
+    510,
+    1036,
+    1214
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s01.elle.arret~tourne",
@@ -1123,7 +1153,8 @@
     ]
    },
    "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Arrive en fondu + léger zoom depuis s01.elle.arret.",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s01.elle.arret"
   },
   {
    "id": "s01.elle.proche~regarde",
@@ -2972,16 +3003,19 @@
    "jeu": true,
    "ancres": {
     "tour": [
-     930,
-     100,
-     480,
-     1150
+     1140,
+     40,
+     380,
+     800
     ]
    },
    "animations": "Scintillement de la tour toutes les 15 s pendant 5 s (généré sur la zone « tour »), reflets dans la Seine qui ondulent, guirlandes, passants.",
    "declinaisons": "s12.plaque-froide (ch. 7).",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "revue": "Lot 02 : intégrée. ChatGPT a repeint le décor en retirant les personnages (garde-corps au premier plan, reflets) : sans gravité, les personnages sont posés par-dessus.",
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s12.plaque-froide",
@@ -2998,10 +3032,10 @@
    "jeu": true,
    "ancres": {
     "tour": [
-     930,
-     100,
-     480,
-     1150
+     1140,
+     40,
+     380,
+     800
     ]
    },
    "format": "PNG opaque 3072 × 2048",
@@ -3031,19 +3065,28 @@
    "jeu": true,
    "ancres": {
     "ecran": [
-     930,
-     980,
-     250,
-     160
+     618,
+     692,
+     194,
+     184
     ],
     "tete": [
-     650,
-     760
+     400,
+     330
     ]
    },
    "animations": "Respiration ; disparaît dans le viseur.",
    "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
-   "secours": "s01.lui"
+   "secours": "s01.lui",
+   "revue": "Lot 02 : intégré. Découpé par Claude (segmentation IS-Net + retouche du masque) dans l’image maîtresse du lot 02 ; résolution d’origine 1536 px.",
+   "box": [
+    4,
+    4,
+    1310,
+    2040
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s12.lui-seul",
@@ -3068,14 +3111,14 @@
    "jeu": true,
    "ancres": {
     "ecran": [
-     930,
-     980,
-     250,
-     160
+     618,
+     692,
+     194,
+     184
     ],
     "tete": [
-     650,
-     760
+     400,
+     330
     ]
    },
    "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
@@ -3105,14 +3148,23 @@
    "zoomable": true,
    "ancres": {
     "visage": [
-     2120,
-     880,
-     300,
-     330
+     1880,
+     480,
+     330,
+     360
     ]
    },
    "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Lumière du scintillement sur son visage (générée). Ch. 7 : réapparaît en souvenir sépia.",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "revue": "Lot 02 : intégré. Découpé par Claude (segmentation IS-Net + retouche du masque) dans l’image maîtresse du lot 02 ; résolution d’origine 1536 px.",
+   "box": [
+    1560,
+    434,
+    1070,
+    1610
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s12.elle~tourne",
@@ -3131,8 +3183,17 @@
    "prompt": "Change seulement le visage : elle se tourne vers lui (vers la gauche), amusée.",
    "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
    "jeu": true,
-   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
-   "patch": "visage"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse) — ou simplement l’image maîtresse retouchée : Claude la détoure.",
+   "patch": null,
+   "revue": "Lot 02 : intégré. Découpé par Claude (segmentation IS-Net + retouche du masque) dans l’image maîtresse du lot 02 ; résolution d’origine 1536 px.",
+   "box": [
+    1536,
+    448,
+    1114,
+    1596
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s12.elle~sourire",
@@ -3151,8 +3212,17 @@
    "prompt": "Change seulement le visage : elle sourit, touchée, les yeux brillants.",
    "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
    "jeu": true,
-   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
-   "patch": "visage"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse) — ou simplement l’image maîtresse retouchée : Claude la détoure.",
+   "patch": null,
+   "revue": "Lot 02 : intégré. Découpé par Claude (segmentation IS-Net + retouche du masque) dans l’image maîtresse du lot 02 ; résolution d’origine 1536 px.",
+   "box": [
+    1556,
+    452,
+    1088,
+    1592
+   ],
+   "pret": true,
+   "ext": "webp"
   },
   {
    "id": "s12.elle~cligne",
@@ -4609,6 +4679,24 @@
    "note": "Format portrait. Le meilleur modèle d’émotion pour s08 : elle vise, lui la regarde, menton dans la main."
   },
   {
+   "id": "s12.maitresse-alternative-1",
+   "scene": "s12",
+   "fichier": "ambiances/s12-maitresse-alternative-1",
+   "taille": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "s12.maitresse-alternative-2",
+   "scene": "s12",
+   "fichier": "ambiances/s12-maitresse-alternative-2",
+   "taille": [
+    1536,
+    1024
+   ]
+  },
+  {
    "id": "s12.photo-noel.concept",
    "scene": "s12",
    "fichier": "ambiances/s12-photo-noel-concept",
@@ -4772,5 +4860,6 @@
    }
   ]
  },
- "secoursTexte": "Si une illustration manque mais que son « secours » existe, le jeu utilise le secours (même cadrage) ; les versions froides sont alors obtenues par l’étalonnage du jeu (bleu, désaturé, pluie). Les versions peintes restent meilleures et les remplacent dès qu’elles arrivent."
+ "secoursTexte": "Si une illustration manque mais que son « secours » existe, le jeu utilise le secours (même cadrage) ; les versions froides sont alors obtenues par l’étalonnage du jeu (bleu, désaturé, pluie). Les versions peintes restent meilleures et les remplacent dès qu’elles arrivent.",
+ "styleNote": "Lot 02 : les images s12 et s01 sont dans un style plus « illustré » (joues rosées, traits plus lisses, texture marquée) que les planches r00.lui / r00.elle, peintes presque réalistes. La première version de la tour Eiffel (s12.maitresse-alternative-1) était plus fidèle aux planches. Choisir un des deux styles et s’y tenir pour toutes les scènes."
 }

@@ -1,5 +1,15 @@
 # Méthode rapide — 20 messages ChatGPT pour toute la démo
 
+## Où on en est
+
+| Scène | Messages | État |
+|---|---|---|
+| s12 — la tour Eiffel | s12-1 → s12-4 | **fait, intégré dans le jeu** |
+| s01 — Montmartre | s01-1, s01-2 | **faits, intégrés** — reste s01-3 à s01-7 (ses expressions, puis elle qui s’approche) |
+| s03 — les mains | s03-1 → s03-3 | à faire |
+| s21 — la rupture | s21-1 → s21-4 | à faire |
+| s24 — le balcon | s24-1, s24-2 | à faire |
+
 **Vous générez, je fais le reste.** Plus de Photopea, plus d’Upscayl, plus de renommage, plus de repères à placer :
 envoyez-moi simplement les images téléchargées, dans l’ordre, avec le numéro du message (« s12-1, s12-2… »).
 Je m’occupe de l’agrandissement, du détourage (par différence entre l’image complète et l’image sans personnages),

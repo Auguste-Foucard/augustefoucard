@@ -113,7 +113,7 @@ export class Assets {
         this._secours = this._secours || new Set(); this._secours.add(id);
         const s = await this.build(spec.secours, zoom, false);
         this._secours.delete(id);
-        if (s) return Object.assign({}, s, { id, spec, from: 'secours:' + spec.secours, ancres: Object.assign({}, s.ancres, spec.ancres) });
+        if (s) return Object.assign({}, s, { id, spec, from: 'secours:' + spec.secours, ancres: Object.assign({}, spec.ancres, s.ancres) });
       }
       return placeholder ? this.placeholder(spec, d) : null;
     }

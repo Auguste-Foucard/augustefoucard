@@ -307,7 +307,7 @@
 - **Animations** : Respiration ; il disparaît en fondu quand on passe dans le viseur ; l’écran de l’appareil affiche ce qu’il vise.
 - **Déclinaisons** : s01.lui-montre (il baisse l’appareil pour lui montrer l’écran) ; au chapitre 7, s01.lui-seul.
 - **Place dans le cadre** : x -40, y 500, 1400 × 1548 px
-- **Repères** : ecran (930, 980, 250, 160) ; tete (650, 760)
+- **Repères** : ecran (614, 690, 194, 182) ; tete (440, 320)
 - **Description pour ChatGPT** : Lui, de dos et de trois-quarts au premier plan gauche, coupé à la taille, l’appareil photo levé à hauteur des yeux ; l’écran arrière de l’appareil est visible, ÉCRAN NOIR UNI (le jeu y affiche la visée en direct).
 
 ### `s01.lui-montre` — Calque · dans la démo
@@ -320,7 +320,7 @@
 - **Expression et posture** : Il a baissé l’appareil et le tend un peu vers la droite, vers elle ; on devine un sourire timide sur sa joue.
 - **Animations** : Fondu enchaîné depuis s01.lui quand le joueur touche l’appareil.
 - **Place dans le cadre** : x -40, y 500, 1400 × 1548 px
-- **Repères** : ecran (1000, 1180, 250, 160) ; tete (650, 760)
+- **Repères** : ecran (614, 690, 194, 182) ; tete (440, 320)
 - **Description pour ChatGPT** : Même personnage, même place : il baisse l’appareil photo à hauteur de poitrine et tourne l’écran vers la femme à droite (écran noir uni).
 
 ### `s01.lui-seul` — Calque
@@ -344,7 +344,7 @@
 - **Expression et posture** : Elle marche sans le voir, le regard sur la rue, l’écharpe qui flotte un peu, les mains dans les poches de son manteau.
 - **Animations** : Elle entre par la droite et glisse vers sa place (translation + petit rebond de pas, 1,7 pas/s) ; bruit de talons sur les pavés.
 - **Place dans le cadre** : x 2280, y 960, 600 × 1088 px
-- **Repères** : visage (2420, 1040, 230, 250)
+- **Repères** : visage (1950, 510, 300, 400)
 - **Description pour ChatGPT** : La femme de trois-quarts, en marche vers la gauche, le long du café, de la tête à la taille, regard sur la rue devant elle, écharpe qui flotte.
 
 ### `s01.elle.arret` — Calque · priorité 1 · dans la démo
@@ -357,7 +357,7 @@
 - **Expression et posture** : Arrêtée, le visage levé vers les guirlandes, émerveillée, un sourire à peine.
 - **Animations** : Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Elle est zoomable : vue à travers l’appareil, net/flou selon la mise au point.
 - **Place dans le cadre** : x 2280, y 960, 600 × 1088 px
-- **Repères** : visage (2420, 1040, 230, 250)
+- **Repères** : visage (1950, 510, 300, 400)
 - **Description pour ChatGPT** : La même femme, arrêtée au même endroit, de trois-quarts, le visage levé vers les guirlandes dorées au-dessus de la rue, émerveillée, un sourire à peine.
 
 ### `s01.elle.arret~tourne` — Variante · dans la démo
@@ -1542,7 +1542,7 @@
 - **Personnages** : Aucun (décor seul : la « plaque »).
 - **Animations** : Scintillement de la tour toutes les 15 s pendant 5 s (généré sur la zone « tour »), reflets dans la Seine qui ondulent, guirlandes, passants.
 - **Déclinaisons** : s12.plaque-froide (ch. 7).
-- **Repères** : tour (930, 100, 480, 1150)
+- **Repères** : tour (1140, 40, 380, 800)
 - **Description pour ChatGPT** : Quai de Seine la nuit avant Noël, la tour Eiffel illuminée en or sur l’autre rive à gauche, reflets dorés dans l’eau, garde-corps en fer forgé, réverbère et arbre nu à guirlandes à droite, chalets lumineux d’un petit marché de Noël au loin, pavés du quai. Sans personnages principaux.
 
 ### `s12.plaque-froide` — Plaque (décor) · priorité 1 · dans la démo
@@ -1552,7 +1552,7 @@
 - **Fichier** : `art/s12/plaque-froide.webp`
 - **Cadrage** : Même cadrage exact.
 - **Personnages** : Aucun (décor seul : la « plaque »).
-- **Repères** : tour (930, 100, 480, 1150)
+- **Repères** : tour (1140, 40, 380, 800)
 - **Description pour ChatGPT** : Le même quai, même cadrage exact, une autre nuit : pluie fine, lumière froide bleu-gris, marché de Noël fermé, quelques couples sous des parapluies. La tour brille toujours.
 
 ### `s12.lui` — Calque · priorité 1 · dans la démo
@@ -1565,7 +1565,7 @@
 - **Expression et posture** : Il ne vise pas la tour : il vise vers la droite, vers elle.
 - **Animations** : Respiration ; disparaît dans le viseur.
 - **Place dans le cadre** : x -40, y 500, 1400 × 1548 px
-- **Repères** : ecran (930, 980, 250, 160) ; tete (650, 760)
+- **Repères** : ecran (618, 692, 194, 184) ; tete (400, 330)
 - **Description pour ChatGPT** : Lui, de dos et de trois-quarts au premier plan gauche, coupé à la taille, appareil levé vers la droite, écran arrière de l’appareil NOIR UNI, éclairé par la lumière dorée de la tour.
 
 ### `s12.lui-seul` — Calque · dans la démo
@@ -1577,7 +1577,7 @@
 - **Personnages** : Lui.
 - **Expression et posture** : Même pose, mais sous la pluie, épaules mouillées ; il vise la tour.
 - **Place dans le cadre** : x -40, y 500, 1400 × 1548 px
-- **Repères** : ecran (930, 980, 250, 160) ; tete (650, 760)
+- **Repères** : ecran (618, 692, 194, 184) ; tete (400, 330)
 - **Description pour ChatGPT** : Même homme, même place, sous la pluie fine, de dos, l’appareil levé vers la tour.
 
 ### `s12.elle` — Calque · priorité 1 · dans la démo
@@ -1590,13 +1590,13 @@
 - **Expression et posture** : Elle regarde la tour, la tête un peu levée, émerveillée ; la lumière dorée sur sa joue.
 - **Animations** : Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Lumière du scintillement sur son visage (générée). Ch. 7 : réapparaît en souvenir sépia.
 - **Place dans le cadre** : x 1900, y 740, 840 × 1308 px
-- **Repères** : visage (2120, 880, 300, 330)
+- **Repères** : visage (1880, 480, 330, 360)
 - **Description pour ChatGPT** : Elle, au milieu droit, de la tête à la taille, de trois-quarts tournée vers la tour à gauche, la tête un peu levée, émerveillée, lumière dorée sur la joue, cheveux longs sur le manteau.
 
 ### `s12.elle~tourne` — Variante · dans la démo
 
 - **Dimensions** : 3072 × 2048 px
-- **Format** : PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)
+- **Format** : PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse) — ou simplement l’image maîtresse retouchée : Claude la détoure.
 - **Fichier** : `art/s12/elle--tourne.webp`
 - **Base** : `s12.elle`
 - **Cadrage** : Identique à s12.elle (même image, même position).
@@ -1608,7 +1608,7 @@
 ### `s12.elle~sourire` — Variante · dans la démo
 
 - **Dimensions** : 3072 × 2048 px
-- **Format** : PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)
+- **Format** : PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse) — ou simplement l’image maîtresse retouchée : Claude la détoure.
 - **Fichier** : `art/s12/elle--sourire.webp`
 - **Base** : `s12.elle`
 - **Cadrage** : Identique à s12.elle (même image, même position).

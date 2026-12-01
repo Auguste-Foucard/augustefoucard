@@ -104,7 +104,7 @@ export class Rencontre {
     }
     if (this.herState === 'walking') {
       this.marche.alpha = Math.min(1, this.marche.alpha + dt * 2);
-      this.walkX = Math.max(0, this.walkX - 150 * dt);
+      this.walkX = Math.max(0, this.walkX - 320 * dt);
       this.marche.dx = this.walkX;
       this.marche.dy = -Math.abs(Math.sin(this.t * 5.4)) * 9;
       this.stepT -= dt;
