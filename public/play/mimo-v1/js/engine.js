@@ -23,7 +23,7 @@ export class Engine {
   /** Cadrage : largeur visible confortable (portrait 4,8 m), sol posé juste au-dessus des boutons du bas. */
   fit() {
     const w = this.w, h = this.h, cam = this.camera; const portrait = h > w; cam.fov = portrait ? 40 : 32; cam.updateProjectionMatrix();
-    let W = portrait ? 4.2 : clamp(6.2 * (w / h), 6.5, 12); const tanH = Math.tan((cam.fov * Math.PI) / 360) * (w / h); let yc = 2.2; const floorPx = h - this.insBot - h * (portrait ? 0.1 : 0.08);
+    let W = portrait ? 3.7 : clamp(6.2 * (w / h), 6.5, 12); const tanH = Math.tan((cam.fov * Math.PI) / 360) * (w / h); let yc = 2.2; const floorPx = h - this.insBot - h * (portrait ? 0.1 : 0.08);
     // On élargit le cadre tant que la hauteur visible ne montre pas au moins 5,9 m : le plafond (et sa moulure) reste toujours à l'écran
     for (let pass = 0; pass < 6; pass++) { this.dist = W / 2 / tanH; for (let i = 0; i < 4; i++) { this.place(0, yc); const p = this.toScreen(new THREE.Vector3(0, 0, 0)); yc -= ((p.y - floorPx) / h) * (W * h / w) * 0.9; }
       this.place(0, yc); const top = this.toWorld(w / 2, this.insTop + 4).y; const need = h < 500 ? 5.0 : 5.9; if (top >= need) break; W *= Math.min(1.6, (need / Math.max(1, top)) * 1.03); }
