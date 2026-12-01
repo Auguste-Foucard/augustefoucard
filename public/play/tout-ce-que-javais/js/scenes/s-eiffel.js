@@ -44,7 +44,7 @@ export class Eiffel {
       if (g.music.state !== 'amour') g.music.goTo('amour');
     }
     const e = this.lui.anchor('ecran');
-    this.hintDrag = g.hint('drag', e[0], e[1] - 150 * U);
+    this.hintDrag = g.hint('drag', e[0], e[1] - 150 * U, 'viser avec l’appareil');
     if (/[?&]auto/.test(location.search)) setTimeout(() => { this.onDown(); setTimeout(() => this.takePhoto(), 2000); }, 2500);
   }
   exit() { this.hintDrag && this.hintDrag.remove(); this.hintHold && this.hintHold.remove(); }
@@ -118,7 +118,7 @@ export class Eiffel {
         if (gt > 5.5) this.ghostT = undefined;
       }
     }
-    if (this.phase === 'pov' && this.canShoot() && !this.hintHold && vf.t > 0.9) { const fr = vf.frameRect(); this.hintHold = g.hint('hold', fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3); }
+    if (this.phase === 'pov' && this.canShoot() && !this.hintHold && vf.t > 0.9) { const fr = vf.frameRect(); this.hintHold = g.hint('hold', fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3, 'maintenir : mise au point · relâcher : photo'); }
     vf.update(dt, { holding: g.holding && this.phase === 'pov', canFocus: this.canShoot() });
     if (this.hintHold) { const fr = vf.frameRect(); this.hintHold.move(fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3); }
     this.lui.alpha = 1 - vf.t;

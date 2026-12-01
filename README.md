@@ -169,7 +169,7 @@ Le code ne connaît que les identifiants ; une image manquante est remplacée pa
 - Le scénario des tableaux (chapitres 1 à 8) est dans `js/chapitres.js`, le moteur dans `js/scenes/tableau.js`.
 - Images provisoires (vignettes de planches, images d’ambiance) : `art/provisoires.json` ; elles s’effacent d’elles-mêmes
   quand la vraie illustration existe. Ce qu’il reste à produire : `MANQUES.md` (régénérer : `node scripts/tcja/manques.mjs`).
-- Tester une étape : `/play/tout-ce-que-javais/#step9` (0 à 33, voir `STEPS` dans `js/main.js`) ; ajouter `?auto`
+- Tester une étape : `/play/tout-ce-que-javais/#step9` (0 à 34, voir `STEPS` dans `js/main.js`) ; ajouter `?auto`
   pour que les gestes s’accomplissent seuls.
 - Après une mise à jour, incrémenter `CACHE` dans `sw.js`. Sauvegarde : `localStorage` (`tcja.save.v1`).
 

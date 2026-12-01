@@ -33,7 +33,7 @@ export class Rencontre {
     g.music.goTo('rencontre', { at: 'bar' });
     setTimeout(() => g.sfx.bell(0.06), 1800);
     const e = this.lui.anchor('ecran');
-    this.hintDrag = g.hint('drag', e[0], e[1] - 300 * U / 2);
+    this.hintDrag = g.hint('drag', e[0], e[1] - 300 * U / 2, 'viser avec l’appareil');
     if (/[?&]auto/.test(location.search)) setTimeout(async () => { this.onDown(); await g.wait(6); this.subject = true; this.takePhoto(); await g.wait(9); this.showPhoto(); }, 2500);
   }
   exit() { this.hintDrag && this.hintDrag.remove(); this.hintHold && this.hintHold.remove(); this.hintTap && this.hintTap.remove(); }
@@ -70,7 +70,7 @@ export class Rencontre {
     await g.say('Tu me montres ?', { x: fx + 60 * U, y: fy - 260 * U / 2, who: 'her', dur: 2.4 });
     this.phase = 'offer';
     const e = this.lui.anchor('ecran');
-    this.hintTap = g.hint('tap', e[0], e[1]);
+    this.hintTap = g.hint('tap', e[0], e[1], 'lui montrer la photo');
   }
 
   async showPhoto() {
@@ -128,7 +128,7 @@ export class Rencontre {
         g.music.flag('her'); g.haptic(10);
         vf.magnet = () => { const [x, y] = this.herFace(); return { x, y: y + 60, k: 0.9, hold: 2.5 }; };
         const fr = vf.frameRect();
-        this.hintHold = g.hint('hold', fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3);
+        this.hintHold = g.hint('hold', fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3, 'maintenir : mise au point · relâcher : photo');
       }
     }
     vf.update(dt, { holding: g.holding && this.phase === 'pov', canFocus: this.subject && this.herState !== 'walking' });

@@ -59,7 +59,7 @@ Expressions supplémentaires, clignements d’yeux : la scène reste sur l’exp
 
 `s01.avant` · `s01.elle.arret` · `s01.lui` · `s01.plaque` · `s12.elle` · `s12.elle~sourire` · `s12.elle~tourne` · `s12.lui` · `s12.plaque` · `t00.papier` · `t00.polaroid` · `t00.titre`
 
-## 5. Images provisoires sans équivalent au catalogue (28)
+## 5. Images provisoires sans équivalent au catalogue (30)
 
 Gros plans de visages et de mains tirés des planches, utilisés en médaillon ou en case. Pour les remplacer, produire les calques et variantes des scènes correspondantes (s02, s05, s14, s15, s18, s20, s21…).
 
@@ -67,11 +67,13 @@ Gros plans de visages et de mains tirés des planches, utilisés en médaillon o
 - `prov.elle.rire` — visage d’elle (planche d’expressions)
 - `prov.elle.emerveillee` — visage d’elle (planche d’expressions)
 - `prov.elle.tendre` — visage d’elle (planche d’expressions)
+- `prov.elle.curieuse` — visage d’elle (planche d’expressions)
 - `prov.elle.serieuse` — visage d’elle (planche d’expressions)
 - `prov.elle.distraite` — visage d’elle (planche d’expressions)
 - `prov.elle.larmes` — visage d’elle (planche d’expressions)
 - `prov.elle.resignation` — visage d’elle (planche d’expressions)
 - `prov.lui.rire` — visage de lui (planche d’expressions)
+- `prov.lui.timide` — visage de lui (planche d’expressions)
 - `prov.lui.espoir` — visage de lui (planche d’expressions)
 - `prov.lui.inquiet` — visage de lui (planche d’expressions)
 - `prov.lui.attente` — visage de lui (planche d’expressions)

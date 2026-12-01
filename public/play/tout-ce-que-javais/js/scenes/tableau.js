@@ -50,6 +50,7 @@ export class Tableau {
     this.insetImg = null; this.insetA = 0; this.insetSide = 'right';
     this.ghosts = []; this.dimmed = []; this.lightA = 0.18; this.flicker = 0;
     this.gesture = null; this.ink = null; this.fog = null; this.vf = null; this.wrap = null; this.blur = 0; this.extra = null; this.flicker = 0;
+    this.holdK = 0; this.holdAt = null; this.nudge = 0; this.sparks = [];
     this.weather = this.weatherKind ? new Snow(this.weatherKind === 'rain' ? 240 : 160, { rain: this.weatherKind === 'rain' }) : null;
     this.weatherA = this.weather ? 1 : 0;
     g.focusX = W / 2; g.focusY = H / 2;
@@ -109,7 +110,7 @@ export class Tableau {
     // marge trop étroite (écran étroit) : la phrase passe en bas, sur toute la largeur
     if ((at === 'left' || at === 'right') && maxw < vw * 0.14) { x = (v.x0 + v.x1) / 2; y = v.y0 + vh * 0.9; maxw = vw * 0.8; }
     const onImage = r.full || (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
-    const color = onImage ? who : who === 'note' ? 'note' : who + ' ink';
+    const color = onImage ? (who === 'note' ? 'narr' : who) : who === 'note' ? 'note' : who + ' ink';
     const p = this.game.say(text, { x, y, who: color, dur, maxw });
     return wait ? p : Promise.resolve();
   }
@@ -127,27 +128,40 @@ export class Tableau {
   }
 
   // ---------- gestes ----------
-  hint(kind, x, y) { this.hintEl && this.hintEl.remove(); const h = this.game.hint(kind, x, y); this.hintEl = h.el; return h; }
-  tap({ at = null, hint = true, r = 0.18 } = {}) {
+  hint(kind, x, y, label = '') {
+    this.hintEl && this.hintEl.remove();
+    const h = this.game.hint(kind, x, y);
+    if (label) { const l = h.el.querySelector('.mot-geste'); if (l) l.textContent = label; }
+    this.hintEl = h.el; return h;
+  }
+  // réussite d'un geste : une éclosion de lumière, une note du thème, une vibration
+  reussite(x, y, big = 1) {
+    const g = this.game;
+    g.bloom(x, y, big); g.haptic(18);
+    const notes = [67, 70, 74, 75, 79];
+    g.music.cue('note', { midi: notes[(this.nReussites = (this.nReussites || 0) + 1) % notes.length] + 12, vel: 0.24, dur: 3 });
+  }
+  tap({ at = null, hint = true, r = 0.18, label = 'toucher' } = {}) {
     this.live(); this.autoplay();
     const [x, y] = at ? this.rel(at[0], at[1]) : [W / 2, H * 0.7];
-    const h = hint ? this.hint('tap', x, y) : null;
-    return new Promise((res) => (this.gesture = { kind: 'tap', x, y, r: at ? r * W : 1e9, done: () => { h && h.remove(); res(); } }));
+    const h = hint ? this.hint('tap', x, y, label) : null;
+    return new Promise((res) => (this.gesture = { kind: 'tap', x, y, r: at ? r * W : 1e9, done: () => { h && h.remove(); this.reussite(x, y, 0.6); res(); } }));
   }
-  hold({ at = null, dur = 3, onP = null, decay = 0.6, hint = true } = {}) {
+  hold({ at = null, dur = 3, onP = null, decay = 0.6, hint = true, label = 'maintenir' } = {}) {
     this.live(); this.autoplay();
     const [x, y] = at ? this.rel(at[0], at[1]) : [W / 2, H * 0.62];
-    const h = hint ? this.hint('hold', x, y) : null;
-    return new Promise((res) => (this.gesture = { kind: 'hold', p: 0, dur, onP, decay, done: () => { h && h.remove(); res(); } }));
+    const h = hint ? this.hint('hold', x, y, label) : null;
+    return new Promise((res) => (this.gesture = { kind: 'hold', p: 0, dur, onP, decay, tx: x, ty: y, beat: 0, done: () => { h && h.remove(); this.reussite(this.game.touchAt ? this.game.touchAt[0] : x, this.game.touchAt ? this.game.touchAt[1] : y, 1.2); res(); } }));
   }
-  drag({ dir = 'right', dist = 0.35, at = null, onP = null, hint = true } = {}) {
+  drag({ dir = 'right', dist = 0.35, at = null, onP = null, hint = true, label = 'glisser' } = {}) {
     this.live(); this.autoplay();
     const [x, y] = at ? this.rel(at[0], at[1]) : [W / 2, H * 0.6];
-    const h = hint ? this.hint('drag-' + (dir === 'left' ? 'left' : 'right'), x, y) : null;
-    return new Promise((res) => (this.gesture = { kind: 'drag', dir, p: 0, dist: dist * W, onP, done: () => { h && h.remove(); res(); } }));
+    const h = hint ? this.hint('drag-' + (dir === 'left' ? 'left' : 'right'), x, y, label) : null;
+    if (h && (dir === 'down' || dir === 'up')) h.el.style.transform = `rotate(${dir === 'down' ? 90 : -90}deg)`;
+    return new Promise((res) => (this.gesture = { kind: 'drag', dir, p: 0, dist: dist * W, onP, done: () => { h && h.remove(); this.nudge = 0; const t = this.game.touchAt || [x, y]; this.reussite(t[0], t[1], 0.9); res(); } }));
   }
   // dessiner : « ink » (crayon), « color » (aquarelle), « fog » (essuyer la buée)
-  dessiner({ mode = 'ink', need = 1.2, onStroke = null, hint = true } = {}) {
+  dessiner({ mode = 'ink', need = 1.2, onStroke = null, hint = true, label = null } = {}) {
     this.live(); this.autoplay();
     if (!this.ink) { this.ink = document.createElement('canvas'); this.ink.width = W / 2; this.ink.height = H / 2; }
     if (mode === 'fog') {
@@ -156,8 +170,8 @@ export class Tableau {
       for (let i = 0; i < 400; i++) { f.fillStyle = `rgba(255,255,255,${Math.random() * 0.3})`; f.beginPath(); f.arc(Math.random() * W / 4, Math.random() * H / 4, Math.random() * 3, 0, 6.3); f.fill(); }
     }
     const h = hint ? this.hint('drag', W / 2, H / 2) : null;
-    if (h) { const l = h.el.querySelector('.mot-geste'); if (l) l.textContent = mode === 'fog' ? 'essuyer la buée' : 'dessiner'; }
-    return new Promise((res) => (this.gesture = { kind: 'draw', mode, len: 0, need: need * W, onStroke, last: null, done: () => { h && h.remove(); res(); } }));
+    if (h) { const l = h.el.querySelector('.mot-geste'); if (l) l.textContent = label || (mode === 'fog' ? 'essuyer la buée du doigt' : 'dessiner du doigt'); }
+    return new Promise((res) => (this.gesture = { kind: 'draw', mode, len: 0, need: need * W, onStroke, last: null, done: () => { h && h.remove(); this.reussite(W / 2, H / 2, 1.4); res(); } }));
   }
   // viseur : cadrer un point de l'image (relatif), maintenir pour la mise au point, relâcher pour déclencher
   async photo({ at = [0.5, 0.4], zoom = 1.45, tag = 'photo', caption = '' } = {}) {
@@ -167,7 +181,7 @@ export class Tableau {
     const vf = (this.vf = new Viewfinder(g, { zoom, aim: [W / 2 + (tx - W / 2) * 0.4, H / 2 + (ty - H / 2) * 0.4], bounds: [W * 0.2, H * 0.2, W * 0.8, H * 0.8] }));
     vf.enter();
     vf.magnet = () => ({ x: tx, y: ty, k: 0.5, hold: 1.6 });
-    const h = this.hint('hold', W / 2, H * 0.68);
+    const h = this.hint('hold', W / 2, H * 0.68, 'maintenir : mise au point · relâcher : photo');
     await new Promise((res) => (this.gesture = { kind: 'photo', tx, ty, done: res }));
     h.remove();
     g.sfx.shutter(); g.haptic(22);
@@ -193,25 +207,51 @@ export class Tableau {
     const d = this.page(`${title ? `<p class="titre">${title}</p>` : ''}<ul>${options.map((o, i) => `<li data-i="${i}">${o}</li>`).join('')}</ul>`, 'liste');
     return new Promise((res) => d.querySelectorAll('li').forEach((li) => (li.onclick = () => { this.game.sfx.pencil(0.05); this.game.haptic(8); li.classList.add('pris'); setTimeout(() => res(+li.dataset.i), 700); })));
   }
+  // écrire dans le carnet : on glisse le doigt sur la page, les mots apparaissent sous lui
+  ecrire(lines, { gauche = '', label = 'glisser le doigt sur la page pour écrire' } = {}) {
+    this.live(); this.autoplay();
+    const g = this.game;
+    const d = this.page(`<div class="pages"><div class="p g">${gauche}</div><div class="p d ecriture">${lines.map((l) => `<p class="ligne">${[...l].map((c) => `<span>${c}</span>`).join('')}</p>`).join('')}</div></div><p class="consigne">${label}</p>`, 'carnet');
+    const spans = [...d.querySelectorAll('.ecriture span')];
+    let n = 0, last = null, acc = 0;
+    const page = d.querySelector('.pages');
+    return new Promise((res) => {
+      const move = (e) => {
+        if (last === null) return;
+        acc += Math.hypot(e.clientX - last[0], e.clientY - last[1]); last = [e.clientX, e.clientY];
+        while (acc > 9 && n < spans.length) { acc -= 9; spans[n++].classList.add('vu'); if (n % 3 === 0) g.sfx.pencil(0.035); if (n % 6 === 0) g.haptic(3); }
+        if (n >= spans.length) { page.onpointermove = null; last = null; d.querySelector('.consigne').classList.add('fini'); g.bloom(W * 0.66, H * 0.45, 1.2); g.haptic(18); g.music.cue('note', { midi: 79, vel: 0.24 }); setTimeout(async () => { await this.closePage(); res(); }, 2200); }
+      };
+      page.onpointerdown = (e) => { last = [e.clientX, e.clientY]; page.setPointerCapture(e.pointerId); };
+      page.onpointermove = move;
+      page.onpointerup = () => (last = null);
+      if (/[?&]auto/.test(location.search)) setTimeout(() => { spans.forEach((x) => x.classList.add('vu')); n = spans.length; move({ clientX: 0, clientY: 0 }); last = [0, 0]; move({ clientX: 1, clientY: 0 }); }, 1500);
+    });
+  }
+
   // un carnet : des doubles pages qu'on tourne en glissant ; maintenir le doigt sur une page « réveille » son souvenir
   carnet(spreads, { onWarm = null, fin = 'Fermer le carnet' } = {}) {
     this.live(); this.autoplay();
-    const d = this.page(`<div class="pages"></div><button class="suite">${fin}</button>`, 'carnet');
+    const d = this.page(`<div class="pages"></div><div class="nav"><button class="prec" aria-label="page précédente">‹</button><p class="consigne">glisser pour tourner les pages · maintenir le doigt sur un souvenir pour le revivre</p><button class="suiv" aria-label="page suivante">›</button></div><button class="suite">${fin}</button>`, 'carnet');
     const box = d.querySelector('.pages');
     let i = 0;
+    const turn = (dir) => { const n = clamp(i + dir, 0, spreads.length - 1); if (n === i) return; i = n; this.game.sfx.paper(0.08, 0.3); this.game.haptic(5); box.classList.remove('tourne'); void box.offsetWidth; box.classList.add('tourne'); render(); };
+    d.querySelector('.prec').onclick = () => turn(-1);
+    d.querySelector('.suiv').onclick = () => turn(1);
     const render = () => {
       const s = spreads[i];
       box.innerHTML = `<div class="p g">${s[0] || ''}</div><div class="p d">${s[1] || ''}</div><div class="num">${i + 1} / ${spreads.length}</div>`;
+      d.querySelector('.prec').disabled = i === 0; d.querySelector('.suiv').disabled = i === spreads.length - 1;
+      d.querySelector('.suite').classList.toggle('visible', i === spreads.length - 1);
       box.querySelectorAll('.p').forEach((p) => {
-        p.onpointerdown = () => { if (!p.textContent.trim()) return; p.classList.add('chaud'); onWarm && onWarm(i); };
+        p.onpointerdown = () => { if (!p.textContent.trim()) return; p.classList.add('chaud'); this.game.haptic(10); onWarm && onWarm(i); };
         p.onpointerup = p.onpointerleave = () => p.classList.remove('chaud');
       });
     };
     let x0 = null;
     box.onpointerdown = (e) => (x0 = e.clientX);
-    box.onpointerup = (e) => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 30) return; const n = clamp(i + (dx < 0 ? 1 : -1), 0, spreads.length - 1); if (n !== i) { i = n; this.game.sfx.paper(0.08, 0.3); box.classList.remove('tourne'); void box.offsetWidth; box.classList.add('tourne'); render(); } };
+    box.onpointerup = (e) => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 30) return; turn(dx < 0 ? 1 : -1); };
     render();
-    this.hint('drag-left', W * 0.6, H * 0.82);
     return new Promise((res) => (d.querySelector('.suite').onclick = async () => { this.hintEl && this.hintEl.remove(); await this.closePage(); res(); }));
   }
   // l'album : des photos instantanées ; en toucher une fait revenir un écho du souvenir
@@ -253,7 +293,10 @@ export class Tableau {
     const G = this.gesture; if (!G) return;
     if (G.kind === 'drag') {
       const d = G.dir === 'right' ? dx : G.dir === 'left' ? -dx : G.dir === 'up' ? -dy : dy;
+      const before = G.p;
       G.p = clamp(G.p + d / G.dist); G.onP && G.onP(G.p);
+      this.nudge = G.p * 50 * U * (G.dir === 'left' || G.dir === 'up' ? -1 : 1); this.nudgeDir = G.dir;
+      if (Math.floor(G.p * 6) > Math.floor(before * 6)) { this.game.sfx.paper(0.025, 0.06); this.game.haptic(4); }
       if (G.p >= 1) { this.gesture = null; G.done(); }
     }
     if (G.kind === 'draw' && G.last) {
@@ -283,6 +326,13 @@ export class Tableau {
     this.t += dt;
     if (this.layout && !this.layout.cover && !(this.rect && this.rect.full)) this.relayout();
     this.mix = Math.min(1, this.mix + dt / this.fadeDur);
+    // effets des gestes en cours
+    const Gh = this.gesture && this.gesture.kind === 'hold' ? this.gesture : null;
+    this.holdK += ((Gh ? Gh.p : 0) - (this.holdK || 0)) * Math.min(1, dt * 4);
+    if (Gh) this.holdAt = [Gh.tx, Gh.ty];
+    if (!(this.gesture && this.gesture.kind === 'drag')) this.nudge = (this.nudge || 0) * (1 - Math.min(1, dt * 5));
+    this.sparks = (this.sparks || []).filter((p) => (p.t += dt) < p.life);
+    if (Gh && g.holding && g.touchAt && Math.random() < dt * (6 + 30 * Gh.p)) this.sparks.push({ x: g.touchAt[0] + (Math.random() - 0.5) * 120 * U, y: g.touchAt[1] + (Math.random() - 0.5) * 60 * U, vy: -(60 + Math.random() * 120) * U, t: 0, life: 1.2 + Math.random() });
     if (this.kb) { const k = this.kb; k.t += dt; const e = ease(clamp(k.t / k.dur)); if (k.from) { this.cam.z = k.from.z + (k.to.z - k.from.z) * e; this.cam.x = k.from.x + (k.to.x - k.from.x) * e; this.cam.y = k.from.y + (k.to.y - k.from.y) * e; } else { this.cam.z = 1 + (k.z || 0.06) * e; } }
     if (this.insetImg) this.insetA = Math.min(1, this.insetA + dt * 1.2); else this.insetA = Math.max(0, this.insetA - dt * 1.5);
     for (const gh of this.ghosts) gh.a += (gh.target - gh.a) * Math.min(1, dt * 1.2);
@@ -292,7 +342,7 @@ export class Tableau {
     if (G && G.kind === 'hold') {
       G.p = g.holding ? Math.min(1, G.p + dt / G.dur) : Math.max(0, G.p - dt * G.decay);
       G.onP && G.onP(G.p);
-      if (g.holding && Math.random() < dt * 3 * G.p) g.haptic(4);
+      if (g.holding) { G.beat -= dt; if (G.beat <= 0) { G.beat = 0.95 - 0.45 * G.p; g.sfx.heartbeat(0.12 + 0.25 * G.p); g.haptic(6 + Math.round(10 * G.p)); } }
       if (G.p >= 1) { this.gesture = null; G.done(); }
     }
     if (this.vf) {
@@ -329,10 +379,14 @@ export class Tableau {
     g.save();
     if (this.vf && this.vf.t > 0) this.vf.apply(g);
     else if (this.cam.z !== 1) { g.translate(W / 2, H / 2); g.scale(this.cam.z, this.cam.z); g.translate(-this.cam.x, -this.cam.y); }
+    if (this.holdK > 0.003 && this.holdAt) { const [hx, hy] = this.holdAt, k = 1 + 0.07 * this.holdK; g.translate(hx, hy); g.scale(k, k); g.translate(-hx, -hy); }
+    if (Math.abs(this.nudge || 0) > 0.5) { if (this.nudgeDir === 'up' || this.nudgeDir === 'down') g.translate(0, this.nudge); else g.translate(this.nudge, 0); }
     const blur = this.vf && this.vf.t > 0.5 ? 0.6 * (1 - this.vf.focus) : this.blur || 0;
     if (this.prev && this.mix < 1) this.drawLayers(g, this.prev.layers, this.prev.rect, this.prev.tilt, 1 - ease(this.mix));
     this.drawLayers(g, this.layers, this.rect, this.tilt, ease(this.mix), blur);
     if (this.flicker) { g.globalCompositeOperation = 'soft-light'; g.globalAlpha = this.flicker * (0.5 + 0.5 * Math.sin(this.game.time * 7) * Math.sin(this.game.time * 2.3)); g.fillStyle = '#8fb3ff'; g.fillRect(-W, -H, W * 3, H * 3); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+    // le maintien réchauffe l'image
+    if (this.holdK > 0.01) { g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.45 * this.holdK; g.fillStyle = '#ffb36b'; g.fillRect(-W, -H, W * 3, H * 3); g.restore(); }
     if (this.ink) g.drawImage(this.ink, 0, 0, W, H);
     if (this.fog) g.drawImage(this.fog, 0, 0, W, H);
     if (this.weather && this.weatherA) this.weather.draw(g, this.weatherA);
@@ -356,5 +410,16 @@ export class Tableau {
     }
     if (this.vf) this.vf.drawOverlay(g);
     if (this.extra) this.extra(g);
+    // sous le doigt : un anneau qui se remplit, une lumière qui grandit, des poussières dorées
+    const G = this.gesture, tp = this.game.touchAt;
+    if (G && (G.kind === 'hold' || G.kind === 'drag') && this.game.holding && tp) {
+      const p = G.p || 0, R = (70 + 30 * p) * U;
+      g.save(); g.globalCompositeOperation = 'lighter'; glow(g, tp[0], tp[1], (140 + 260 * p) * U, '255,214,150', 0.25 + 0.4 * p); g.restore();
+      g.save(); g.lineCap = 'round';
+      g.strokeStyle = 'rgba(255,246,230,0.35)'; g.lineWidth = 6 * U; g.beginPath(); g.arc(tp[0], tp[1], R, 0, 6.283); g.stroke();
+      g.strokeStyle = 'rgba(255,214,150,0.95)'; g.lineWidth = 8 * U; g.beginPath(); g.arc(tp[0], tp[1], R, -Math.PI / 2, -Math.PI / 2 + 6.283 * p); g.stroke();
+      g.restore();
+    }
+    if (this.sparks.length) { g.save(); g.globalCompositeOperation = 'lighter'; for (const sp of this.sparks) glow(g, sp.x, sp.y + sp.vy * sp.t, 14 * U, '255,226,170', 0.7 * (1 - sp.t / sp.life)); g.restore(); }
   }
 }

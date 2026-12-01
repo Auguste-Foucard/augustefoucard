@@ -18,6 +18,7 @@ export class Game {
     this.g = this.canvas.getContext('2d');
     this.ui = document.getElementById('ui');
     this.scenes = {};
+    this.fx = [];
     this.scene = null;
     this.time = 0;
     this.fade = 1;           // voile de papier (1 = page blanche)
@@ -125,7 +126,38 @@ export class Game {
     const s = this.vs * this.dpr;
     g.setTransform(s, 0, 0, s, this.viewOX * this.dpr, this.viewOY * this.dpr);
     if (this.scene && this.scene.draw) this.scene.draw(g);
+    this.drawFx(g);
     this.post(g);
+  }
+
+  // ---------- retours au toucher : une goutte d'encre, une traînée de lumière, une éclosion ----------
+  bloom(x, y, big = 1) { this.fx.push({ kind: 'eclosion', x, y, t: 0, big }); }
+  drawFx(g) {
+    const dt = 1 / 60;
+    for (const f of this.fx) f.t += dt;
+    this.fx = this.fx.filter((f) => f.t < (f.kind === 'eclosion' ? 1.6 : f.kind === 'trace' ? 0.55 : 0.9));
+    g.save();
+    for (const f of this.fx) {
+      if (f.kind === 'goutte') {
+        const k = f.t / 0.9;
+        g.globalAlpha = 0.55 * (1 - k); g.strokeStyle = '#fff3df'; g.lineWidth = 3 * U;
+        g.beginPath(); g.arc(f.x, f.y, (20 + 110 * Math.sqrt(k)) * U, 0, 6.283); g.stroke();
+        g.globalAlpha = 0.25 * (1 - k); g.beginPath(); g.arc(f.x, f.y, (10 + 60 * Math.sqrt(k)) * U, 0, 6.283); g.stroke();
+      } else if (f.kind === 'trace') {
+        g.globalCompositeOperation = 'lighter';
+        glow(g, f.x, f.y, 46 * U * (1 - f.t / 0.55) + 6 * U, '255,226,176', 0.32 * (1 - f.t / 0.55));
+        g.globalCompositeOperation = 'source-over';
+      } else {
+        const k = f.t / 1.6;
+        g.globalCompositeOperation = 'lighter';
+        glow(g, f.x, f.y, (160 + 520 * Math.sqrt(k)) * U * f.big, '255,214,150', 0.55 * (1 - k));
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 0.7 * (1 - k); g.strokeStyle = '#ffe2b0'; g.lineWidth = 4 * U;
+        g.beginPath(); g.arc(f.x, f.y, (60 + 380 * Math.sqrt(k)) * U * f.big, 0, 6.283); g.stroke();
+        g.globalAlpha = 1;
+      }
+    }
+    g.restore();
   }
 
   // étalonnage, papier, vignettage, voile
@@ -170,6 +202,8 @@ export class Game {
       c.setPointerCapture(e.pointerId);
       this.pointer = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: this.time, moved: 0 };
       const [x, y] = pos(e);
+      this.touchAt = [x, y];
+      this.fx.push({ kind: 'goutte', x, y, t: 0 });
       this.scene && this.scene.onDown && this.scene.onDown(x, y, e);
     });
     c.addEventListener('pointermove', (e) => {
@@ -179,6 +213,8 @@ export class Game {
       this.pointer.moved += Math.hypot(e.clientX - (this.pointer.lx ?? this.pointer.x0), e.clientY - (this.pointer.ly ?? this.pointer.y0));
       const ddx = (e.clientX - (this.pointer.lx ?? this.pointer.x0)) / this.vs, ddy = (e.clientY - (this.pointer.ly ?? this.pointer.y0)) / this.vs;
       this.pointer.lx = e.clientX; this.pointer.ly = e.clientY;
+      this.touchAt = [x, y];
+      if (this.time - (this.lastTrail || 0) > 0.03) { this.lastTrail = this.time; this.fx.push({ kind: 'trace', x, y, t: 0 }); }
       this.scene && this.scene.onMove && this.scene.onMove(x, y, ddx, ddy, e);
     });
     const up = (e) => {
@@ -225,11 +261,11 @@ export class Game {
       setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 1500); res(); }, (dur + text.length * 0.045) * 1000);
     }, delay * 1000));
   }
-  hint(kind, x, y) {
+  hint(kind, x, y, label = '') {
     const el = document.createElement('div');
     el.className = 'hint ' + kind;
     const mot = { hold: 'maintenir', tap: 'toucher', drag: 'glisser', 'drag-right': 'glisser', 'drag-left': 'glisser' }[kind];
-    if (mot) { const l = document.createElement('span'); l.className = 'mot-geste'; l.textContent = mot; el.appendChild(l); }
+    if (mot || label) { const l = document.createElement('span'); l.className = 'mot-geste'; l.textContent = label || mot; el.appendChild(l); }
     this.ui.appendChild(el);
     const place = () => { const [sx, sy] = this.toScreen(x, y); el.style.left = sx + 'px'; el.style.top = sy + 'px'; };
     place(); el._place = place;

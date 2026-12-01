@@ -138,16 +138,30 @@ body.cadre-photo #album .mini { background: none; box-shadow: none; width: 46px;
 .feuille.liste li { font-size: clamp(22px, 2.8vw, 36px); padding: 0.35em 0.2em; border-bottom: 1px solid rgba(51,38,44,.15); cursor: pointer; transition: color .3s; }
 .feuille.liste li:hover { color: #8e3b46; }
 .feuille.liste li.pris { text-decoration: underline; text-decoration-color: #8e3b46; }
-.feuille.carnet { width: min(88vw, 1080px); }
+.feuille.carnet { width: min(88vw, 1080px, 100vh); }
 .feuille.carnet .pages { position: relative; display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1.6; background: #f4eee3 url(../art/t00/papier.webp) center / 700px; box-shadow: 0 16px 44px rgba(20,10,30,.4); touch-action: none; }
 .feuille.carnet .pages::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 34px; margin-left: -17px; background: linear-gradient(90deg, rgba(0,0,0,0), rgba(60,40,50,.16), rgba(0,0,0,0)); pointer-events: none; }
-.feuille.carnet .p { padding: 6% 7%; font-size: clamp(22px, 3vw, 42px); line-height: 1.35; transition: background 1.2s, color 1.2s; }
+.feuille.carnet .p { padding: 6% 7%; font-size: clamp(20px, min(3vw, 5.4vh), 42px); line-height: 1.35; transition: background 1.2s, color 1.2s; }
 .feuille.carnet .p.chaud { background: radial-gradient(circle at 50% 45%, rgba(255,196,140,.45), rgba(255,196,140,0) 70%); color: #6b3a2e; }
 .feuille.carnet .pages.tourne { animation: tourne .6s ease; }
 .feuille.carnet .num { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 18px; color: var(--ink-soft); opacity: .6; }
-.feuille.carnet .ecrit { margin: 0 0 .5em; opacity: 0; animation: ecrit 1.6s ease forwards; }
+.feuille.carnet .ecrit { margin: 0 0 .5em; opacity: 0; animation: ecrit 1.4s ease .3s forwards; }
 .feuille.carnet .ecrit.tard { animation-delay: 1.6s; }
-@keyframes ecrit { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes ecrit { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.feuille.carnet .ligne { margin: 0 0 .5em; }
+.feuille.carnet .ligne span { opacity: 0; transition: opacity .35s; white-space: pre; }
+.feuille.carnet .ligne span.vu { opacity: 1; }
+.feuille.carnet .ecriture { cursor: crosshair; }
+.feuille.carnet .pages { touch-action: none; }
+.feuille .consigne { text-align: center; font-size: clamp(18px, 2.2vw, 24px); color: #fff8ee; background: rgba(46,34,48,.62); border-radius: 999px; padding: 3px 16px 5px; width: fit-content; margin-left: auto; margin-right: auto; margin: .5em 0 0; transition: opacity .8s; animation: respire 2.8s ease-in-out infinite; }
+.feuille .consigne.fini { opacity: 0; }
+@keyframes respire { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.feuille.carnet .nav { display: flex; align-items: center; justify-content: center; gap: 1em; }
+.feuille.carnet .nav button { font: inherit; font-size: 40px; line-height: 1; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(51,38,44,.25); background: rgba(255,250,242,.8); color: var(--ink); cursor: pointer; }
+.feuille.carnet .nav button:disabled { opacity: .2; }
+.feuille.carnet .nav .consigne { flex: 0 1 auto; max-width: 64%; margin: .4em 0 0; }
+.feuille.carnet button.suite { opacity: .35; } .feuille.carnet button.suite.visible { opacity: 1; animation: respire 2.8s ease-in-out infinite; }
+.line.narr { color: #fbf3e8; }
 @keyframes tourne { 0% { transform: perspective(1400px) rotateY(0); } 45% { transform: perspective(1400px) rotateY(-7deg); opacity: .6; } 100% { transform: none; } }
 .feuille.agenda { width: min(92vw, 1180px); padding: 3vh 3vw; background: #f2ebdf url(../art/t00/papier.webp) center / 700px; box-shadow: 0 14px 40px rgba(20,10,30,.35); }
 .feuille.agenda .jours { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
@@ -170,4 +184,4 @@ body.cadre-photo #album .mini { background: none; box-shadow: none; width: 46px;
 .line .mot { display: inline-block; white-space: pre; animation: none; opacity: 1; }
 .line .mot span { display: inline-block; opacity: 0; animation: ink 0.5s ease forwards; white-space: pre; }
 
-.hint .mot-geste { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); font-family: 'Caveat', cursive; font-size: 21px; color: #fff6ea; text-shadow: 0 1px 8px rgba(30,20,40,.75); white-space: nowrap; }
+.hint .mot-geste { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); font-family: 'Caveat', cursive; font-size: clamp(20px, 2.4vw, 26px); color: #fff8ee; background: rgba(46, 34, 48, 0.62); padding: 2px 14px 4px; border-radius: 999px; box-shadow: 0 2px 12px rgba(20,10,25,.35); white-space: nowrap; animation: respire 2.6s ease-in-out infinite; }

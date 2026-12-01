@@ -40,7 +40,7 @@ export class Mains {
       g.music.set({ dissolve: 0, intensity: 0.6, strip: 0 });
       g.music.goTo('rupture', { at: 'bar', fade: 4 });
     }
-    this.hint = g.hint('drag-right', hintAt[0], hintAt[1]);
+    this.hint = g.hint('drag-right', hintAt[0], hintAt[1], this.mode === 'meet' ? 'approcher sa main de la sienne' : 'chercher sa main');
     if (/[?&]auto/.test(location.search)) setTimeout(() => (this.mode === 'meet' ? this.touch() : this.separate()), 2500);
   }
   exit() { this.hint && this.hint.remove(); }
@@ -79,7 +79,7 @@ export class Mains {
       if (this.attempts >= 2 && this.p < 0.4) {
         this.phase = 'separate';
         const a = this.his.anchor('bout');
-        this.hint = g.hint('drag-left', a[0] - 200 * U, a[1] - 80 * U);
+        this.hint = g.hint('drag-left', a[0] - 200 * U, a[1] - 80 * U, 'retirer sa main');
       }
     } else {
       // la séparation : c'est le joueur qui éloigne sa main ; la musique s'éteint avec ce geste
@@ -97,6 +97,8 @@ export class Mains {
     const g = this.game;
     this.touched = true; this.finished = true;
     g.haptic(30); g.sfx.sparkle(0.04);
+    const tp = g.touchAt || [W / 2, H * 0.6]; g.bloom(tp[0], tp[1], 1.6);
+    g.music.cue('note', { midi: 79, vel: 0.26, dur: 4 });
     g.music.set({ warmth: 0.8, intensity: 0.7 });
     g.music.goTo('amour', { at: 'bar', fade: 3 });
     await g.wait(9);

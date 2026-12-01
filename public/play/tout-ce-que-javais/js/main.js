@@ -22,11 +22,12 @@ for (const [k, sc] of Object.entries(TABLEAUX)) game.register(k, sc);
 const STEPS = [
   { chapter: ['Chapitre 1', 'Toi'], scene: 'rencontre' },
   { scene: 'cafe' },
+  { scene: 'messages' },
+  { scene: 'promenade' },
   { scene: 'mains1' },
   { chapter: ['Chapitre 2', 'Je ne suis pas prête'], scene: 'metro' },
   { scene: 'chambre2' },
   { chapter: ['Chapitre 3', 'Je te donnerai le monde'], scene: 'billard' },
-  { scene: 'promenade' },
   { scene: 'vitrine' },
   { scene: 'emballer' },
   { scene: 'eiffel3' },
