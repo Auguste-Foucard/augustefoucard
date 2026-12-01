@@ -1,6 +1,14 @@
 // Icônes SVG arrondies (trait), une par interaction et par bouton de l'interface.
 const W = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const ICON = {
+  bed: W('<path d="M3 18.5v-9M3 14.5h18v4M21 14.5v-2.5a3 3 0 0 0-3-3h-6v5.5"/><circle cx="7.5" cy="11.8" r="1.8"/>'),
+  hammer: W('<path d="M14 4.5l5.5 5.5-2.5 2.5L11.5 7z"/><path d="M12.8 8.3L4.5 16.6a1.8 1.8 0 0 0 2.5 2.5l8.3-8.3"/>'),
+  dummy: W('<circle cx="12" cy="5" r="2.5"/><path d="M8.5 9h7l-.8 6h-5.4z"/><path d="M8.5 9.5L5 14M15.5 9.5L19 14M10.2 15l-1 6M13.8 15l1 6"/>'),
+  press: W('<path d="M4 3.5h16M6 3.5v17M18 3.5v17M4 20.5h16"/><path d="M12 3.5v5"/><rect x="8" y="8.5" width="8" height="3" rx="1"/><path d="M9 17h6"/>'),
+  wrecking: W('<path d="M3 4h12M11 4l3 8"/><circle cx="15.5" cy="15.5" r="4.5"/>'),
+  conveyor: W('<rect x="2.5" y="12" width="19" height="5" rx="2.5"/><circle cx="6" cy="14.5" r="1"/><circle cx="12" cy="14.5" r="1"/><circle cx="18" cy="14.5" r="1"/><rect x="6" y="6" width="5" height="5" rx="1"/><rect x="13" y="7" width="4" height="4" rx="1"/>'),
+  stamp: W('<path d="M9 3.5h6v4H9z"/><path d="M12 7.5v4"/><rect x="6" y="11.5" width="12" height="3" rx="1"/><path d="M4 20.5h16"/><path d="M8 17.5h8"/>'),
+  coin: W('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.5"/><path d="M12 9v6"/>'),
   check: W('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16.2 9.5"/>'),
   chair: W('<path d="M7 3.5h10v8H7z"/><path d="M5.5 11.5h13v3h-13z"/><path d="M7 14.5L6 20.5M17 14.5l1 6"/><circle cx="12" cy="7.5" r="1.4"/>'),
   orb: W('<circle cx="12" cy="12" r="5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'),

@@ -1,4 +1,4 @@
-// Après le build : donne à chaque jeu web autonome (AURA, LITTLE MONSTER) un numéro de version calculé à partir
+// Après le build : donne à chaque jeu web autonome (AURA, MIMO) un numéro de version calculé à partir
 // de son contenu. Le jeu installé sur l'écran d'accueil compare ce numéro à celui en ligne et se met à jour tout seul.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 
 const GAMES = [
   { name: 'AURA', dir: 'dist/play/aura', token: '__AURA_VERSION__', css: 'aura.css' },
-  { name: 'LITTLE MONSTER · Hardcore', dir: 'dist/play/little-monster-hardcore', token: '__LMHC_VERSION__', css: 'hc.css' },
+  { name: 'MIMO', dir: 'dist/play/mimo', token: '__LMHC_VERSION__', css: 'hc.css' },
 ];
 
 for (const { name, dir, token, css } of GAMES) {

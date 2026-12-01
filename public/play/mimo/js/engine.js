@@ -46,7 +46,7 @@ export class Engine {
     // Valeurs « de base » (palier) + valeurs temporaires (pouvoirs), recombinées chaque image.
     this.fxBase = { wave: 0, chroma: 0, desat: 0, grain: 0, vignette: 0.35, glitch: 0 };
     this.fx = { wave: 0, chroma: 0, desat: 0, invert: 0, grain: 0, glitch: 0, tintAmt: 0, zoom: 0, flash: 0 };
-    this.quality = 1; this.dprMax = Math.min(window.devicePixelRatio || 1, 2); this.frameTimes = [];
+    this.mobile = /iPhone|iPad|Android/i.test(navigator.userAgent); this.quality = this.mobile ? 0.8 : 1; this.dprMax = Math.min(window.devicePixelRatio || 1, 2); this.frameTimes = []; // iPhone : un peu moins de pixels, beaucoup plus fluide
     this.particles = new Particles(this.scene);
   }
   resize(w, h) {
@@ -82,8 +82,8 @@ export class Engine {
   /** Qualité adaptative : on baisse la résolution si le téléphone peine (objectif 60 i/s). */
   adapt(dt) {
     this.frameTimes.push(dt); if (this.frameTimes.length < 90) return; const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length; this.frameTimes = [];
-    const q = this.quality; if (avg > 1 / 45 && this.quality > 0.55) this.quality -= 0.15; else if (avg < 1 / 58 && this.quality < 1) this.quality = Math.min(1, this.quality + 0.05);
-    if (q !== this.quality) { this.renderer.shadowMap.enabled = this.quality > 0.6; this.resize(this.w, this.h); }
+    const q = this.quality; const top = this.mobile ? 0.85 : 1; if (avg > 1 / 45 && this.quality > 0.5) this.quality -= 0.15; else if (avg < 1 / 58 && this.quality < top) this.quality = Math.min(top, this.quality + 0.05);
+    if (q !== this.quality) { this.renderer.shadowMap.enabled = this.quality > 0.6; const dpr = Math.max(1, this.dprMax * this.quality); this.renderer.setPixelRatio(dpr); this.renderer.setSize(this.w, this.h, false); this.rt.setSize(Math.round(this.w * dpr), Math.round(this.h * dpr)); this.post.uniforms.uRes.value.set(this.w * dpr, this.h * dpr); }
   }
   render(dt, t) {
     const cam = this.camera; this.shakeA *= Math.exp(-dt * 7); if (!Number.isFinite(this.shakeA)) this.shakeA = 0; if (!Number.isFinite(this.punch)) this.punch = 0;

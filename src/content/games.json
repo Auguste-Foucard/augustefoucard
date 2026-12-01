@@ -47,53 +47,53 @@
     ]
   },
   {
-    "slug": "little-monster-hardcore",
-    "title": "LITTLE MONSTER · Hardcore",
+    "slug": "mimo",
+    "title": "MIMO",
     "featured": false,
     "categories": ["experiment"],
-    "accent": "#9b5cff",
-    "genre": { "fr": "Bac à sable physique 3D d’horreur kawaii, en 15 journées", "en": "3D kawaii horror physics sandbox, over 15 days" },
+    "accent": "#ffb800",
+    "genre": { "fr": "Bac à sable physique 3D kawaii, en 15 journées", "en": "3D kawaii physics sandbox, over 15 days" },
     "year": 2026,
     "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
     "status": "released",
-    "cover": "/media/games/little-monster-hardcore/cover.webp",
+    "cover": "/media/games/mimo/cover.webp",
     "video": null,
     "summary": {
-      "fr": "Une adorable créature 3D dans une chambre toute ronde et toute colorée. Attrape-la, lance-la, fais-la rebondir partout, regarde-la dormir et rêver. Elle t’adore. Au début.",
-      "en": "An adorable 3D creature in a round, colourful bedroom. Grab it, throw it, bounce it everywhere, watch it sleep and dream. It loves you. At first."
+      "fr": "Mimo, une petite peluche 3D, sa chambre, une salle de sport, un atelier et une usine. Joue à la balle avec lui, boxe, tape des balles, démonte un mannequin, fais tourner une ligne de production. Il te regarde faire, et il s’en souvient.",
+      "en": "Mimo, a small 3D plush, his bedroom, a gym, a workshop and a factory. Play ball with him, box, hit home runs, take a test dummy apart, run a production line. He watches you, and he remembers."
     },
     "concept": {
-      "fr": "Un bac à sable incrémental à la direction artistique kawaii. Tout passe par une vraie physique (inertie, gravité, rebonds, collisions) : on manipule la créature et les objets de la chambre, on glisse des potions sur elle, on la transforme en punching-ball, en balle de baseball ou en ballon de basket. Chaque choc rapporte des points et la transforme pour de bon, sur six stades : Innocence, Altération, Fissuration, Fragmentation, Désintégration, Résidu. La chambre, elle, reste chaleureuse.",
-      "en": "An incremental sandbox with a kawaii art direction. Everything runs on real physics (inertia, gravity, bounces, collisions): you handle the creature and the bedroom’s objects, drag potions onto it, turn it into a punching ball, a baseball or a basketball. Every impact earns points and changes it for good, across six stages: Innocence, Alteration, Cracking, Fragmentation, Disintegration, Residue. The bedroom itself stays warm and cosy."
+      "fr": "Un bac à sable incrémental à la direction artistique kawaii, dans un univers entièrement matériel : rien de magique, seulement de vrais objets et une vraie physique (poids, inertie, gravité, collisions, usure). Quatre espaces s’ouvrent au fil d’une campagne de 15 jours : la chambre (jour et nuit), la salle de sport (boxe, baseball, basket), l’atelier (outils et mannequin démontable) et l’usine (machines automatiques qui produisent même quand tu n’es pas là). Mimo, lui, change selon la confiance que tu lui donnes : sa posture, son regard, sa façon de bouger et de parler.",
+      "en": "An incremental sandbox with a kawaii art direction, in an entirely physical world: nothing magical, only real objects and real physics (weight, inertia, gravity, collisions, wear). Four spaces open over a 15-day campaign: the bedroom (day and night), the gym (boxing, baseball, basketball), the workshop (tools and a dismountable dummy) and the factory (automatic machines that keep producing while you are away). Mimo himself changes with the trust you give him: his posture, his gaze, the way he moves and talks."
     },
     "mechanics": [
-      { "fr": "Physique tactile : attraper, soulever, lancer, rattraper au vol, pichenettes ; inertie, rebonds, collisions et réactions en chaîne.", "en": "Touch physics: grab, lift, throw, catch mid-air, flick; inertia, bounces, collisions and chain reactions." },
-      { "fr": "Une créature élastique : bosses au point d’impact, squash & stretch, oreilles et queue à ressorts, visage peint en direct.", "en": "An elastic creature: dents at the point of impact, squash & stretch, spring-loaded ears and tail, a live-painted face." },
-      { "fr": "Six stades persistants avec leur propre modèle : fissures lumineuses, morceaux détachés à attraper, masse instable, éponge vivante.", "en": "Six persistent stages, each with its own model: glowing cracks, detached parts to grab, an unstable mass, a living sponge." },
-      { "fr": "Trois mini-jeux d’arcade : Boxe (combos, jauge, super coup), Baseball (timing, distance, anneaux boost), Basketball (lance-pierre, séries, paniers spéciaux).", "en": "Three arcade mini-games: Boxing (combos, gauge, super punch), Baseball (timing, distance, boost rings), Basketball (slingshot, streaks, special hoops)." },
-      { "fr": "Un cycle jour/nuit de 4 minutes : énergie quotidienne, trois objectifs chaque matin, sommeil, rêves et événements nocturnes secrets. On peut aussi l’empêcher de dormir.", "en": "A 4-minute day/night cycle: daily energy, three goals every morning, sleep, dreams and secret night events. You can also keep it from sleeping." },
-      { "fr": "Une campagne de 15 jours avec un événement majeur tous les trois jours, puis un mode infini ; la créature se souvient de tout.", "en": "A 15-day campaign with a major event every three days, then an endless mode; the creature remembers everything." },
-      { "fr": "Six machines fantastiques à placer et améliorer (chaise de transformation, portail dimensionnel, générateur de gravité…), qui produisent aussi hors connexion.", "en": "Six fantastical machines to place and upgrade (transformation chair, dimensional portal, gravity generator…), which also produce while you are away." },
-      { "fr": "Game feel : arrêts sur image, ralentis, secousses, onomatopées, traînées lumineuses, sons et vibrations selon la force du choc.", "en": "Game feel: hit stop, slow motion, screen shake, comic onomatopoeia, light trails, sounds and vibrations that follow the force of each hit." },
-      { "fr": "Installable sur téléphone, jouable hors connexion, sauvegarde automatique.", "en": "Installable on phone, playable offline, automatic saving." }
+      { "fr": "Physique tactile : attraper, soulever, lancer ; poids, inertie, collisions précises, rebonds amortis, usure progressive.", "en": "Touch physics: grab, lift, throw; weight, inertia, precise collisions, damped bounces, progressive wear." },
+      { "fr": "Dix équipements concrets, chacun avec sa mécanique : ballon, sac de frappe, batte, panier, mannequin, marteau, presse hydraulique, boule de démolition, convoyeur, presse automatique.", "en": "Ten concrete pieces of equipment, each with its own mechanic: ball, punching bag, bat, hoop, dummy, hammer, hydraulic press, wrecking ball, conveyor, automatic press." },
+      { "fr": "Salle de sport : Boxe (sac au bout de sa chaîne, contres), Baseball (Mimo lance, tu frappes au bon moment), Basketball (lance-pierre, Mimo renvoie la balle).", "en": "Gym: Boxing (a bag swinging on its chain, counters), Baseball (Mimo pitches, you time the swing), Basketball (slingshot, Mimo passes the ball back)." },
+      { "fr": "Atelier : un mannequin en bois articulé qui se fend, se démonte et perd ses membres, une presse qui écrase lentement, une boule de 60 kg au bout d’une chaîne.", "en": "Workshop: a jointed wooden dummy that cracks, comes apart and loses limbs, a press that slowly crushes, a 60 kg ball on a chain." },
+      { "fr": "Usine : tapis roulant, presse automatique, blocs défectueux qui bloquent la ligne, tri automatique ; la production continue hors connexion.", "en": "Factory: conveyor belt, automatic press, faulty blocks that jam the line, automatic sorting; production carries on while you are offline." },
+      { "fr": "Cinq étapes de progression, chacune avec de vraies nouveautés de jeu, sur une campagne de 15 jours puis un mode infini.", "en": "Five progression steps, each with real gameplay novelties, over a 15-day campaign followed by an endless mode." },
+      { "fr": "Un cycle jour/nuit de 4 minutes : énergie, trois objectifs chaque matin, sommeil et rêves ; on peut aussi l’empêcher de dormir.", "en": "A 4-minute day/night cycle: energy, three goals every morning, sleep and dreams; you can also keep him awake." },
+      { "fr": "Mimo se souvient : sa confiance change sa posture, ses expressions et son comportement (joueur, calme, prudent, craintif).", "en": "Mimo remembers: his trust changes his posture, expressions and behaviour (playful, calm, wary, fearful)." },
+      { "fr": "Pensé pour iPhone : installable, jouable hors connexion, sauvegarde automatique.", "en": "Built for iPhone: installable, playable offline, automatic saving." }
     ],
     "intentions": {
-      "fr": "Pousser le contraste au maximum : un rendu de jeu mobile casual premium, des interactions physiques très satisfaisantes, et une créature qui ne revient jamais en arrière. L’interface tient en trois boutons : tout le reste, c’est la scène.",
-      "en": "Push the contrast as far as it goes: a premium casual mobile look, deeply satisfying physical interactions, and a creature that never goes back. The interface fits in three buttons: everything else is the scene."
+      "fr": "Moins d’objets, mieux faits : dix équipements qui fonctionnent parfaitement et se comprennent au premier coup d’œil. Le contraste ne vient plus d’effets surnaturels, mais de matériel bien réel et de la façon dont Mimo regarde ce que tu en fais.",
+      "en": "Fewer objects, better made: ten pieces of equipment that work perfectly and read at a glance. The contrast no longer comes from supernatural effects, but from very real equipment and the way Mimo watches what you do with it."
     },
     "work": [
       { "fr": "Game design, écriture et équilibrage.", "en": "Game design, writing and balancing." },
-      { "fr": "Créature, décors et effets en 3D temps réel (Three.js).", "en": "Real-time 3D creature, sets and effects (Three.js)." },
-      { "fr": "Sons et musique générés en direct (Web Audio).", "en": "Live-generated sound and music (Web Audio)." }
+      { "fr": "Personnage, décors et physique en 3D temps réel (Three.js).", "en": "Real-time 3D character, sets and physics (Three.js)." },
+      { "fr": "Sons mécaniques et musique générés en direct (Web Audio).", "en": "Live-generated mechanical sounds and music (Web Audio)." }
     ],
     "gallery": [
-      { "src": "/media/games/little-monster-hardcore/shot-1.webp", "alt": { "fr": "Les mini-jeux sur téléphone : Boxe, Basketball et Baseball", "en": "The mini-games on phone: Boxing, Basketball and Baseball" } },
-      { "src": "/media/games/little-monster-hardcore/shot-2.webp", "alt": { "fr": "Altération, Désintégration, Résidu : il garde ses grands yeux", "en": "Alteration, Disintegration, Residue: it keeps its big eyes" } },
-      { "src": "/media/games/little-monster-hardcore/shot-3.webp", "alt": { "fr": "La nuit : il dort sur son coussin et rêve, entouré de ses machines", "en": "At night: it sleeps on its cushion and dreams, surrounded by its machines" } }
+      { "src": "/media/games/mimo/shot-1.webp", "alt": { "fr": "La salle de sport : boxe, basket et baseball", "en": "The gym: boxing, basketball and baseball" } },
+      { "src": "/media/games/mimo/shot-2.webp", "alt": { "fr": "L’atelier : le mannequin, la presse et la boule de démolition", "en": "The workshop: the dummy, the press and the wrecking ball" } },
+      { "src": "/media/games/mimo/shot-3.webp", "alt": { "fr": "L’usine : tapis roulant et presse automatique", "en": "The factory: conveyor belt and automatic press" } }
     ],
-    "play": { "type": "embed", "url": "/play/little-monster-hardcore/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
+    "play": { "type": "embed", "url": "/play/mimo/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [
-      { "label": { "fr": "Ouvrir LITTLE MONSTER · Hardcore en plein écran (à installer sur le téléphone)", "en": "Open LITTLE MONSTER · Hardcore full screen (install it on your phone)" }, "url": "/play/little-monster-hardcore/" }
+      { "label": { "fr": "Ouvrir MIMO en plein écran (à installer sur le téléphone)", "en": "Open MIMO full screen (install it on your phone)" }, "url": "/play/mimo/" }
     ]
   }
 ]
