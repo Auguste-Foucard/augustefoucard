@@ -470,7 +470,7 @@
    "prompt": "Planche de personnage (model sheet) : la même femme vue de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : manteau long brun chocolat ouvert, pull crème torsadé, grande écharpe crème.",
    "pret": true,
    "ext": "webp",
-   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE pour son visage (grain de beauté, créoles, regard conformes). NON CONFORME pour les cheveux : la planche les montre ondulés, alors qu’ils doivent être parfaitement lisses. À corriger avant de s’en servir : retoucher r00.elle dans ChatGPT en sélectionnant les cheveux, consigne « rends ses cheveux parfaitement lisses et brun très foncé, sans aucune ondulation ni reflet clair ; ne change rien d’autre ». En attendant, la planche r00.expressions-elle montre des cheveux plus proches de ce qui est voulu."
+   "revue": "Lot 01 bis : RÉFÉRENCE PRINCIPALE, conforme. Cheveux brun très foncé parfaitement lisses (corrigés), visage, grain de beauté sous l’œil, créoles et bagues dorées conformes. Les taches de rousseur légères sont acceptées. (L’ancienne version aux cheveux ondulés est archivée et ne doit plus être jointe.)"
   },
   {
    "id": "r00.expressions-lui",
