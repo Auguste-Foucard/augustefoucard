@@ -135,7 +135,7 @@ export class Mains {
     g.fillStyle = '#e9e0d4'; g.fillRect(-W, -H, W * 3, H * 3);
     const v = this.pv, ref = v['1'];
     if (!ref) return;
-    const rect = panelRect({ ...ref, small: true }, 'center', 1.25);
+    const rect = panelRect({ ...ref, small: true }, 'center', 1.25, this.game.visibleWorld());
     const meet = this.mode === 'meet';
     // quelles vignettes, avec quel poids
     let mixes;

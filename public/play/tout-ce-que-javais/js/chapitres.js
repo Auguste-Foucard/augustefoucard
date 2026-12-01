@@ -15,7 +15,7 @@ export const TABLEAUX = {
     await t.say('Un vin chaud. Puis un deuxième.', { at: 'left' });
     await t.inset('prov.elle.amusee');
     await t.say('Tu regardes toujours les gens comme ça ?', { who: 'her', at: 'right' });
-    await t.say('(maintenir pour soutenir son regard)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour soutenir son regard)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ at: [0.5, 0.35], dur: 3.2, onP: (p) => (g.music.p.intensity = 0.35 + 0.4 * p) });
     await t.inset('prov.elle.rire');
     g.haptic(10);
@@ -40,7 +40,7 @@ export const TABLEAUX = {
     t.music('attente', { set: { fragility: 0.4 } });
     await t.say('Mais je ne suis pas prête.', { who: 'her', at: 'left', dur: 4 });
     await t.inset('prov.mains.2', { side: 'left' });
-    await t.say('(maintenir pour rester près d’elle)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour rester près d’elle)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 3.5 });
     await t.inset('prov.mains.5', { side: 'left' });
     await t.say('Sa main s’est posée sur la sienne. Une seconde.', { at: 'right' });
@@ -68,7 +68,7 @@ export const TABLEAUX = {
     t.music('amour', { set: { intensity: 0.5, warmth: 0.8 } });
     await t.show('s08.plaque', { kb: { z: 0.04, dur: 40 } });
     await t.say('Elle joue comme elle vit : sans hésiter.', { at: 'right' });
-    await t.say('(tirer vers le bas, pour elle)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(tirer vers le bas, pour elle)', { at: 'bottom', dur: 4, wait: false });
     await t.drag({ dir: 'down', dist: 0.18, at: [0.4, 0.65] });
     g.sfx.clack(); await t.wait(0.25); g.sfx.clack(0.6); g.haptic(16);
     await t.inset('prov.elle.rire');
@@ -83,7 +83,7 @@ export const TABLEAUX = {
     t.music('amour', { set: { intensity: 0.6 } });
     await t.show('s09.plaque', { kb: { z: 0.05, dur: 40 } });
     await t.say('Montmartre, à son bras.', { at: 'left' });
-    await t.say('(maintenir pour marcher avec elle)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour marcher avec elle)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 5, onP: (p) => (g.music.p.intensity = 0.5 + 0.4 * p) });
     await t.say('Il connaît toutes les rues. Il ne regarde aucune.', { at: 'left' });
     await t.photo({ at: [0.32, 0.3], tag: 'montmartre' });
@@ -117,7 +117,7 @@ export const TABLEAUX = {
     };
     await t.say('Le soir, il emballe le cadeau. Lentement.', { at: 'top' });
     for (let k = 0; k < 4; k++) { await t.drag({ dir: k % 2 ? 'left' : 'right', dist: 0.2 }); folds++; g.sfx.paper(0.1, 0.35); g.haptic(8); }
-    await t.say('(dessiner le nœud)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(dessiner le nœud)', { at: 'bottom', dur: 4, wait: false });
     await t.dessiner({ mode: 'ink', need: 0.6, onStroke: (p) => (ribbon = p) });
     await t.say('Pour toi.', { who: 'him', at: 'center', dur: 3 });
     t.ink = null;
@@ -132,7 +132,7 @@ export const TABLEAUX = {
     await t.show('prov.mains.4');
     let breath = 0;
     t.extra = (gg) => { if (breath <= 0) return; const [x, y] = t.rel(0.5, 0.45); for (let k = 0; k < 5; k++) glow(gg, x + Math.sin(g.time * 2 + k) * 60 * U, y - k * 40 * U, (90 + k * 30) * U, '255,250,245', 0.12 * breath); };
-    await t.say('(maintenir pour souffler sur ses mains)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour souffler sur ses mains)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 4, onP: (p) => (breath = p) });
     t.extra = null;
     await t.inset('prov.elle.tendre');
@@ -147,7 +147,7 @@ export const TABLEAUX = {
     await t.show('prov.elle.emerveillee');
     t.flicker = 0.35;
     await t.say('Une vieille salle, rue Champollion. Elle regarde le film.', { at: 'top' });
-    await t.say('(maintenir pour la regarder, elle)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour la regarder, elle)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 5, onP: (p) => { g.grade.dark = 0.55 - 0.4 * p; g.grade.warm = 0.2 * p; g.music.p.intensity = 0.25 + 0.4 * p; } });
     await t.inset('prov.elle.tendre');
     await t.say('Tu as manqué la fin.', { who: 'her', at: 'right' });
@@ -161,7 +161,7 @@ export const TABLEAUX = {
     await t.show('s16.plaque', { kb: { z: 0.05, dur: 30 } });
     await t.say('Chez elle. Ses livres, ses photos : toute une vie avant lui.', { at: 'left', dur: 4 });
     await t.show('s16.dorment~baiser');
-    await t.say('(maintenir pour lui déposer un baiser sur le front)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour lui déposer un baiser sur le front)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 4, onP: (p) => { t.cam.z = 1 + 0.08 * p; } });
     g.haptic(12);
     await t.say('Elle s’est endormie. Il n’ose plus bouger.', { at: 'right', dur: 4 });
@@ -209,7 +209,7 @@ export const TABLEAUX = {
     t.blur = 0.9; await t.show('prov.nuit', { cover: true }); g.grade.desat = 0.2;
     await t.say('Dans la vitrine, un fin bracelet doré.', { at: 'top' });
     await t.say('Trop cher. Bien trop cher.', { at: 'center', dur: 2.5 });
-    await t.say('(maintenir pour le prendre quand même)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour le prendre quand même)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 4.5, decay: 0.15 });
     g.haptic(10);
     await t.say('Pour qu’elle voie combien il l’aime.', { at: 'center', dur: 3.5 });
@@ -257,7 +257,7 @@ export const TABLEAUX = {
     t.blur = 0;
     await t.show('s19.etreinte');
     await t.say('Elle arrive enfin.', { at: 'left' });
-    await t.say('(maintenir pour la serrer contre lui)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour la serrer contre lui)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 6, decay: 0.1, onP: (p) => { if (p > 0.6 && !t.insetImg) t.inset('prov.elle.distraite'); } });
     await t.say('Plus il la serre, plus ses yeux à elle regardent ailleurs.', { at: 'left', dur: 4 });
     await t.inset(null);
@@ -281,7 +281,7 @@ export const TABLEAUX = {
     g.grade.desat = 0.35; g.grade.cold = 0.15;
     await t.show('s16.plaque');
     await t.say('Le même canapé. Il lui prend la main.', { at: 'left' });
-    await t.say('(maintenir pour la garder)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour la garder)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 6, decay: 0.05 });
     await t.say('Tu me serres trop fort.', { who: 'her', at: 'right', dur: 3.5 });
     await t.show('prov.mains.5');
@@ -327,7 +327,7 @@ export const TABLEAUX = {
     g.grade.cold = 0.4; g.grade.desat = 0.7;
     await t.show('s01.plaque');
     await t.say('La rue où il l’a vue pour la première fois.', { at: 'top' });
-    await t.say('(maintenir là où elle se tenait)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir là où elle se tenait)', { at: 'bottom', dur: 4, wait: false });
     let shown = false;
     await t.hold({ at: [0.68, 0.4], dur: 3, onP: (p) => { g.grade.desat = 0.7 - 0.6 * p; g.grade.cold = 0.4 - 0.35 * p; if (p > 0.2 && !shown) { shown = true; t.ghost('s01.elle.arret', 0.6); g.music.cue('echo', { love: true }); } } });
     await t.wait(2);
@@ -341,7 +341,7 @@ export const TABLEAUX = {
     g.grade.cold = 0.3; g.grade.desat = 0.75;
     t.blur = 0.8; await t.show('s08.plaque');
     await t.say('La salle de billard. Leur table est prise.', { at: 'right' });
-    await t.say('(maintenir pour se souvenir)', { at: 'bottom', dur: 2, wait: false });
+    await t.say('(maintenir pour se souvenir)', { at: 'bottom', dur: 4, wait: false });
     await t.hold({ dur: 3, onP: (p) => { t.blur = 0.8 * (1 - p); g.grade.desat = 0.75 - 0.65 * p; } });
     g.music.cue('echo', { love: true });
     await t.wait(2.5);
@@ -399,7 +399,7 @@ export const TABLEAUX = {
     await t.say('Un matin, il ouvre la fenêtre.', { at: 'top' });
     await t.say('Il ne l’oublie pas. Il recommence, simplement.', { at: 'bottom', dur: 4 });
     await t.inset('prov.mains.7', { side: 'left' });
-    await t.say('(dessiner librement)', { at: 'top', dur: 2.5, wait: false });
+    await t.say('(dessiner librement)', { at: 'top', dur: 4, wait: false });
     await t.dessiner({ mode: 'color', need: 2.6, onStroke: (p) => { g.grade.desat = 0.6 * (1 - p); g.grade.warm = 0.12 + 0.15 * p; g.music.p.color = p; } });
     await t.say('Pour lui, cette fois.', { at: 'right', dur: 3.5 });
     await t.inset(null);

@@ -205,7 +205,13 @@ export class Game {
         el.appendChild(word);
       });
       this.ui.appendChild(el);
-      const place = () => { const [sx, sy] = this.toScreen(x, y); el.style.left = sx + 'px'; el.style.top = sy + 'px'; };
+      const place = () => {
+        let [sx, sy] = this.toScreen(x, y);
+        const bw = el.offsetWidth || 0, bh = el.offsetHeight || 0, m = 14;
+        sx = Math.min(Math.max(sx, bw / 2 + m), this.cw - bw / 2 - m);
+        sy = Math.min(Math.max(sy, bh / 2 + m + (this.portrait ? 0 : 6)), this.ch - bh / 2 - m);
+        el.style.left = sx + 'px'; el.style.top = sy + 'px';
+      };
       place(); el._place = place;
       if (this.sfx) { let k = 0; const n = Math.min(text.length, 40); const iv = setInterval(() => { if (k++ > n / 3) return clearInterval(iv); this.sfx.pencil(0.02); }, 120); }
       setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 1500); res(); }, (dur + text.length * 0.045) * 1000);
@@ -214,6 +220,8 @@ export class Game {
   hint(kind, x, y) {
     const el = document.createElement('div');
     el.className = 'hint ' + kind;
+    const mot = { hold: 'maintenir', tap: 'toucher', drag: 'glisser', 'drag-right': 'glisser', 'drag-left': 'glisser' }[kind];
+    if (mot) { const l = document.createElement('span'); l.className = 'mot-geste'; l.textContent = mot; el.appendChild(l); }
     this.ui.appendChild(el);
     const place = () => { const [sx, sy] = this.toScreen(x, y); el.style.left = sx + 'px'; el.style.top = sy + 'px'; };
     place(); el._place = place;

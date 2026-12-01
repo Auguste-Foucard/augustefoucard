@@ -27,7 +27,7 @@ export class Eiffel {
   enter() {
     const g = this.game, alone = this.mode === 'alone';
     this.t = 0; this.phase = 'wide'; this.sparkT = alone ? 9 : 4; this.sparkle = 0; this.ghost = 0; this.ghostCool = 0; this.ghostT = undefined;
-    this.vf = new Viewfinder(g, { zoom: 2.2, aim: alone ? this.elle.anchor('visage') : [this.tour[0] + this.tour[2] / 2, H * 0.3], bounds: [650, 420, W - 650, H - 500] });
+    this.vf = new Viewfinder(g, { zoom: 1.7, aim: alone ? this.elle.anchor('visage') : [this.tour[0] + this.tour[2] / 2, H * 0.3], bounds: [650, 420, W - 650, H - 500] });
     this.elle.set(null); this.elle.alpha = alone ? 0 : 1;
     g.focusX = W * 0.53; g.focusY = H * 0.52;
     if (alone) {

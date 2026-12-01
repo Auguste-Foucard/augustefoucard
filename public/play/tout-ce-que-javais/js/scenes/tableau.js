@@ -13,21 +13,24 @@ const ease = (t) => t * t * (3 - 2 * t);
 const AUTO = /[?&]auto/.test(location.search);
 
 // où poser une image : pleine page (paysage) ou case sur la page
-export function panelRect(img, side = 'center', scale = 1) {
+export function panelRect(img, side = 'center', scale = 1, v = { x0: 0, y0: 0, x1: W, y1: H }) {
   const a = img.aspect || img.w / img.h;
+  const vw = v.x1 - v.x0, vh = v.y1 - v.y0, cxv = (v.x0 + v.x1) / 2, cyv = (v.y0 + v.y1) / 2;
   const petite = img.small || (img.provisoire && img.w < 700);
   if (a >= 1.35 && !petite) {
-    const k = Math.max(W / img.w, H / img.h) * scale;
-    // une image provisoire ou un calque plein cadre recouvre la page
+    // pleine page : un calque du jeu garde sa place ; une image provisoire recouvre la page
     if (!img.provisoire) return { x: img.x, y: img.y, w: img.w, h: img.h, full: true };
+    const k = Math.max(W / img.w, H / img.h) * scale;
     return { x: (W - img.w * k) / 2, y: (H - img.h * k) / 2, w: img.w * k, h: img.h * k, full: true };
   }
+  // une case sur la page, toujours entière dans la partie visible de l'écran
   const small = img.w < 500 && a < 1.35;
-  let h = H * (small ? 0.56 : 0.84) * scale, w = h * a;
+  let h = vh * (small ? 0.62 : 0.86) * scale, w = h * a;
   const maxw = side === 'center' ? 0.62 : 0.5;
-  if (w > W * maxw) { w = W * maxw; h = w / a; }
-  const cx = side === 'left' ? W * 0.33 : side === 'right' ? W * 0.67 : W / 2;
-  return { x: cx - w / 2, y: (H - h) / 2 - H * 0.01, w, h, full: false };
+  if (w > vw * maxw) { w = vw * maxw; h = w / a; }
+  if (h > vh * 0.9) { h = vh * 0.9; w = h * a; }
+  const cx = side === 'left' ? v.x0 + vw * 0.33 : side === 'right' ? v.x0 + vw * 0.67 : cxv;
+  return { x: cx - w / 2, y: cyv - h / 2, w, h, full: false };
 }
 
 export class Tableau {
@@ -65,12 +68,20 @@ export class Tableau {
     const layers = first && first.provisoire ? [first] : imgs.filter((x) => !x.provisoire);
     this.prev = { layers: this.layers, rect: this.rect, tilt: this.tilt, cam: { ...this.cam } };
     this.layers = layers; this.side = side;
-    this.rect = first ? panelRect(first, side, scale) : null;
-    if (first && cover) { const a = first.aspect || first.w / first.h, k = Math.max(W / a, H); this.rect = { x: (W - k * a) / 2, y: (H - k) / 2, w: k * a, h: k, full: true }; }
+    this.layout = first ? { first, side, scale, cover } : null;
+    this.relayout();
     this.tilt = tilt ?? (this.rect && !this.rect.full ? (Math.random() - 0.5) * 0.02 : 0);
     this.mix = 0; this.fadeDur = fade;
     this.cam = { z: 1, x: W / 2, y: H / 2 }; this.kb = kb ? { ...kb, t: 0 } : null;
     await this.wait(fade * 0.9);
+  }
+  vis() { return this.game.visibleWorld(); }
+  // recalcule la place de l'image (au changement d'orientation, de taille d'écran)
+  relayout() {
+    const L = this.layout; if (!L) { this.rect = null; return; }
+    const a = L.first.aspect || L.first.w / L.first.h;
+    if (L.cover) { const k = Math.max(W / a, H); this.rect = { x: (W - k * a) / 2, y: (H - k) / 2, w: k * a, h: k, full: true }; }
+    else this.rect = panelRect(L.first, L.side, L.scale, this.vis());
   }
   // un point de l'image courante (coordonnées relatives 0..1) dans le monde
   rel(rx, ry) { const r = this.rect || { x: 0, y: 0, w: W, h: H }; return [r.x + rx * r.w, r.y + ry * r.h]; }
@@ -85,13 +96,20 @@ export class Tableau {
   say(text, { at = 'bottom', who = 'note', dur = 3.2, wait = true } = {}) {
     this.live();
     const r = this.rect || { x: 0, y: 0, w: W, h: H, full: true };
-    let x = W / 2, y = H * 0.88, maxw = W * 0.8;
+    const v = this.vis(), vw = v.x1 - v.x0, vh = v.y1 - v.y0;
+    // la marge réellement visible de chaque côté de la case
+    const mL = r.full ? vw * 0.4 : Math.max(0, r.x - v.x0), mR = r.full ? vw * 0.4 : Math.max(0, v.x1 - (r.x + r.w));
+    let x = (v.x0 + v.x1) / 2, y = v.y0 + vh * 0.9, maxw = vw * 0.8;
+    const insetHere = (side) => this.insetImg && this.insetSide === side;
     if (Array.isArray(at)) [x, y] = this.rel(at[0], at[1]);
-    else if (at === 'top') y = H * 0.11;
-    else if (at === 'left') { x = r.full ? W * 0.22 : r.x / 2; maxw = r.full ? W * 0.36 : r.x * 0.86; y = H * 0.5; }
-    else if (at === 'right') { x = r.full ? W * 0.78 : (r.x + r.w + W) / 2; maxw = r.full ? W * 0.36 : (W - r.x - r.w) * 0.86; y = H * 0.5; }
-    else if (at === 'center') y = H * 0.5;
-    const color = r.full ? who : who === 'note' ? 'note' : who + ' ink';
+    else if (at === 'top') y = v.y0 + vh * 0.09;
+    else if (at === 'center') y = v.y0 + vh * 0.5;
+    else if (at === 'left') { x = r.full ? v.x0 + vw * 0.22 : v.x0 + mL / 2; maxw = r.full ? vw * 0.36 : mL * 0.88; y = v.y0 + vh * (insetHere('left') ? 0.26 : 0.5); }
+    else if (at === 'right') { x = r.full ? v.x1 - vw * 0.22 : v.x1 - mR / 2; maxw = r.full ? vw * 0.36 : mR * 0.88; y = v.y0 + vh * (insetHere('right') ? 0.26 : 0.5); }
+    // marge trop étroite (écran étroit) : la phrase passe en bas, sur toute la largeur
+    if ((at === 'left' || at === 'right') && maxw < vw * 0.14) { x = (v.x0 + v.x1) / 2; y = v.y0 + vh * 0.9; maxw = vw * 0.8; }
+    const onImage = r.full || (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+    const color = onImage ? who : who === 'note' ? 'note' : who + ' ink';
     const p = this.game.say(text, { x, y, who: color, dur, maxw });
     return wait ? p : Promise.resolve();
   }
@@ -138,10 +156,11 @@ export class Tableau {
       for (let i = 0; i < 400; i++) { f.fillStyle = `rgba(255,255,255,${Math.random() * 0.3})`; f.beginPath(); f.arc(Math.random() * W / 4, Math.random() * H / 4, Math.random() * 3, 0, 6.3); f.fill(); }
     }
     const h = hint ? this.hint('drag', W / 2, H / 2) : null;
+    if (h) { const l = h.el.querySelector('.mot-geste'); if (l) l.textContent = mode === 'fog' ? 'essuyer la buée' : 'dessiner'; }
     return new Promise((res) => (this.gesture = { kind: 'draw', mode, len: 0, need: need * W, onStroke, last: null, done: () => { h && h.remove(); res(); } }));
   }
   // viseur : cadrer un point de l'image (relatif), maintenir pour la mise au point, relâcher pour déclencher
-  async photo({ at = [0.5, 0.4], zoom = 2.2, tag = 'photo', caption = '' } = {}) {
+  async photo({ at = [0.5, 0.4], zoom = 1.45, tag = 'photo', caption = '' } = {}) {
     this.live(); this.autoplay();
     const g = this.game;
     const [tx, ty] = this.rel(at[0], at[1]);
@@ -262,6 +281,7 @@ export class Tableau {
   update(dt) {
     const g = this.game;
     this.t += dt;
+    if (this.layout && !this.layout.cover && !(this.rect && this.rect.full)) this.relayout();
     this.mix = Math.min(1, this.mix + dt / this.fadeDur);
     if (this.kb) { const k = this.kb; k.t += dt; const e = ease(clamp(k.t / k.dur)); if (k.from) { this.cam.z = k.from.z + (k.to.z - k.from.z) * e; this.cam.x = k.from.x + (k.to.x - k.from.x) * e; this.cam.y = k.from.y + (k.to.y - k.from.y) * e; } else { this.cam.z = 1 + (k.z || 0.06) * e; } }
     if (this.insetImg) this.insetA = Math.min(1, this.insetA + dt * 1.2); else this.insetA = Math.max(0, this.insetA - dt * 1.5);
@@ -320,8 +340,14 @@ export class Tableau {
     if (this.captureNext && this.vf) { this.captureNext = false; this.photoCanvas = this.vf.capture(this.game.canvas); }
     // vignette d'un visage (gros plan en médaillon)
     if (this.insetImg && this.insetA > 0.01) {
-      const im = this.insetImg, h = H * 0.36, w = h * (im.aspect || im.w / im.h);
-      const x = this.insetSide === 'left' ? W * 0.05 : W * 0.95 - w, y = H * 0.56;
+      const im = this.insetImg, a = im.aspect || im.w / im.h, v = this.vis(), vw = v.x1 - v.x0, vh = v.y1 - v.y0, r = this.rect;
+      const left = this.insetSide === 'left';
+      const marge = r && !r.full ? (left ? r.x - v.x0 : v.x1 - (r.x + r.w)) : 0;
+      let h = vh * 0.4, w = h * a;
+      if (marge > vw * 0.12 && w > marge * 0.86) { w = marge * 0.86; h = w / a; }
+      if (h < vh * 0.26) { h = vh * 0.3; w = h * a; }
+      const x = marge > vw * 0.12 && w <= marge * 0.9 ? (left ? v.x0 + (marge - w) / 2 : v.x1 - marge + (marge - w) / 2) : left ? v.x0 + vw * 0.04 : v.x1 - vw * 0.04 - w;
+      const y = v.y1 - h - vh * 0.11;
       g.save(); g.globalAlpha = ease(this.insetA);
       g.translate(x + w / 2, y + h / 2); g.rotate(this.insetSide === 'left' ? -0.035 : 0.035); g.translate(-x - w / 2, -y - h / 2);
       g.fillStyle = 'rgba(40,30,45,0.3)'; g.fillRect(x + 10 * U, y + 16 * U, w, h);

@@ -21,7 +21,7 @@ export class Rencontre {
   enter() {
     const g = this.game;
     this.phase = 'wide';
-    this.vf = new Viewfinder(g, { zoom: 2.3, aim: [1700, 600], bounds: [700, 430, W - 700, H - 480] });
+    this.vf = new Viewfinder(g, { zoom: 1.7, aim: [1700, 600], bounds: [700, 430, W - 700, H - 480] });
     this.herState = 'absent';
     this.t = 0; this.subject = false; this.showing = false; this.montre = 0; this.approach = 0;
     this.marche.alpha = 0; this.arret.alpha = 0; this.proche.alpha = 0;
