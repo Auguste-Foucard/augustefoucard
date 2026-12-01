@@ -1,0 +1,10 @@
+{
+  "name": "Tout ce que j’avais",
+  "short_name": "Tout ce que j’avais",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#ebe2d6",
+  "theme_color": "#2f2a45",
+  "icons": []
+}

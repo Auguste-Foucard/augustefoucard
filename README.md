@@ -129,6 +129,33 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 - Captures et tests : `/play/aura/?demo=30&up=5` lance une démo sans sauvegarde (niveau 30, améliorations au niveau 5, formes qui se dessinent seules ;
   ajoute `&still` pour dessiner soi-même, `&clean` pour masquer l'interface).
 
+### TOUT CE QUE J’AVAIS (roman graphique interactif — démonstration de validation)
+
+Jeu narratif web autonome (aucune dépendance, aucun build) dans `public/play/tout-ce-que-javais/`.
+Il s’ouvre sur `/play/tout-ce-que-javais/` ; la musique seule (démo + moteur adaptatif en direct) sur
+`/play/tout-ce-que-javais/musique.html`. Il n’est **pas encore** listé dans « Mes créations » (`games.json`).
+
+Démonstration jouable : chapitre 1 (la rencontre à Montmartre, les mains), chapitre 3 (la tour Eiffel),
+chapitre 6 (la séparation), chapitre 7 (la tour Eiffel, seul), puis l’album.
+
+| Fichier | Rôle |
+|---|---|
+| `js/audio/score.js` | **La partition** : le thème (sol – mi♭ – ré) et ses variations par état |
+| `js/audio/director.js` | Moteur musical adaptatif : 7 états, interprétation humaine (rubato, respirations, nuances), repères, rupture, silence |
+| `js/audio/engine.js` | Échantillonneur (piano feutré, violoncelles, violons), salle de concert, bus |
+| `js/audio/sfx.js` | Ambiances et bruitages synthétisés, vibrations (Android + iPhone iOS 18) |
+| `js/art/*.js` | Décors et personnages dessinés en SVG (crayon, aquarelle, papier), « cuits » une fois en images |
+| `js/scenes/*.js` | Les scènes jouables (photo, mains, tour Eiffel, fin) |
+| `audio/` | Banques de sons préparées + `demo/tout-ce-que-javais-demo.mp3` |
+| `CREDITS.md` | Licences : Salamander Grand Piano (CC BY 3.0, crédit obligatoire), VSCO-2 CE (CC0) |
+
+- Régénérer les banques de sons : `python3 scripts/tcja/prepare_samples.py <téléchargements> public/play/tout-ce-que-javais/audio`
+  (voir l’en-tête du script pour les paquets npm à télécharger).
+- Réenregistrer la démo musicale avec le moteur du jeu : `node scripts/tcja/render-demo.mjs demo.wav` (Playwright).
+- Tester une scène directement : `/play/tout-ce-que-javais/#step2` (0 = rencontre … 5 = fin).
+- Après une mise à jour, incrémenter `CACHE` dans `sw.js`.
+- Sauvegarde automatique dans le navigateur (`localStorage`, clé `tcja.save.v1`).
+
 ### MIMO (3D)
 
 Bac à sable physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/mimo/`,

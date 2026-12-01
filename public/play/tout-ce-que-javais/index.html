@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2f2a45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tout ce que j’avais">
+<title>Tout ce que j’avais</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/game.css">
+<link rel="preload" href="fonts/caveat-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cormorant-garamond-latin-300-italic.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="ui"></div>
+<div id="album" aria-hidden="true"></div>
+
+<section id="title">
+  <div class="sheet">
+    <p class="pre">un roman graphique interactif</p>
+    <h1>Tout ce que j’avais</h1>
+    <p class="start">Toucher pour commencer</p>
+    <div class="loading"><i></i></div>
+    <p class="note">Avec un casque, c’est mieux. Le son est au cœur de l’histoire.</p>
+  </div>
+</section>
+
+<section id="card"><div class="num"></div><div class="title"></div><svg class="stroke" viewBox="0 0 300 20"><path d="M5 12 C60 4 120 16 170 9 S260 6 295 11"/></svg></section>
+
+<button id="corner" aria-label="Chapitres"></button>
+<section id="menu">
+  <h2>Chapitres</h2>
+  <ul></ul>
+  <p><button class="restart">Recommencer depuis le début</button></p>
+  <p><a href="musique.html">La musique (démonstration)</a></p>
+  <button class="close" aria-label="Fermer">×</button>
+</section>
+
+<section id="fin">
+  <div class="spread"></div>
+  <div class="words">
+    <p class="w1">Fin de la démonstration</p>
+    <p class="w2">Tout ce que j’avais</p>
+    <p class="links"><button class="again">Rejouer</button> · <a href="musique.html">Écouter la musique</a></p>
+  </div>
+</section>
+
+<section id="rotate"><div><svg viewBox="0 0 120 80"><rect x="34" y="8" width="52" height="64" rx="8"/><path d="M20 52 C14 30 30 16 50 14" /><path d="M44 8 l6 6 -7 5"/></svg><p>Tourne ton téléphone : l’histoire se regarde en paysage.</p><p class="small">(toucher pour continuer quand même)</p></div></section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

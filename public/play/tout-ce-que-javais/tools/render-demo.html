@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rendu de la démo musicale</title>
+<body style="font:14px system-ui;background:#1d1a22;color:#eee">
+<pre id="log">…</pre>
+<script type="module">
+import { Engine } from '../js/audio/engine.js';
+import { Director } from '../js/audio/director.js';
+
+const log = (s) => (document.getElementById('log').textContent += '\n' + s);
+const SR = 44100;
+const params = new URLSearchParams(location.search);
+const only = params.get('state'); // rendu d'un seul état (pour vérifier)
+
+// Le parcours de la démo : les sept états du thème, dans l'ordre de l'histoire.
+const PLAN = [
+  { state: 'rencontre', bars: 12, p: { intensity: 0.3, warmth: 0 }, flags: { her: true } },
+  { state: 'amour', bars: 16, p: { intensity: 0.75 }, ramp: { intensity: [0.45, 0.95] } },
+  { state: 'sacrifices', bars: 8, p: { intensity: 0.5 }, ramp: { strip: [0, 1], pain: [0.2, 1] } },
+  { state: 'attente', bars: 8, p: { fragility: 0.6, intensity: 0.3 } },
+  { state: 'rupture', bars: 9, p: { intensity: 0.6, strip: 0 }, ramp: { dissolve: [0, 0, 0, 0, 0, 0.15, 0.35, 0.55, 0.75] }, lastAfter: 8, silenceAfter: 9.5 },
+  { state: 'solitude', bars: 4, p: { fragility: 0.1, dissolve: 0 }, echoAt: 2 },
+  { state: 'reconstruction', bars: 40, p: { intensity: 0.4, fragility: 0.15, color: 0 }, ramp: { color: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2, 0.4, 0.5, 0.5, 0.4, 0.3, 0.2, 0] }, flags: { ending: true } },
+];
+
+async function run() {
+  const total = only ? 70 : 290;
+  const ctx = new OfflineAudioContext(2, SR * total, SR);
+  const engine = new Engine(ctx);
+  await engine.load(['piano', 'cello', 'violin'], () => {});
+  log('échantillons chargés');
+  const d = new Director(engine);
+  for (const k of (params.get('mute') || '').split(',').filter(Boolean)) engine.buses[k].input.gain.value = 0;
+  const plan = only ? PLAN.filter((s) => s.state === only) : PLAN;
+  let t = 0.6;
+  let markers = [];
+  for (const step of plan) {
+    Object.assign(d.p, step.p || {});
+    d.flags = Object.assign({}, step.flags || {});
+    d.start(step.state, t);
+    markers.push([step.state, t]);
+    for (let b = 0; b < step.bars && d.running; b++) {
+      if (step.ramp) for (const [k, arr] of Object.entries(step.ramp)) {
+        d.p[k] = arr.length === 2 ? arr[0] + (arr[1] - arr[0]) * (b / Math.max(1, step.bars - 1)) : arr[Math.min(arr.length - 1, b)];
+      }
+      if (step.lastAfter !== undefined && b >= step.lastAfter) d.flags.lastNotes = true;
+      if (step.echoAt === b) {
+        // un souvenir surgit pendant la solitude
+        const save = ctx.currentTime;
+        const echoT = d.nextBar + 1.2;
+        const fake = { currentTime: echoT - 0.08 };
+        const real = d.ctx; d.ctx = fake; d.cue('echo', { love: true }); d.ctx = real;
+      }
+      d.applyMix(d.nextBar, 2);
+      d.renderBar();
+      d.dispatch(Infinity);
+    }
+    t = d.nextBar + (step.silenceAfter || 0);
+    d.running = false; d.silenced = false; d.queue = [];
+  }
+  const end = Math.min(total, t + 9);
+  log('durée ' + end.toFixed(1) + ' s ; rendu…');
+  const buf = await ctx.startRendering();
+  const n = Math.floor(end * SR);
+  const wav = encodeWav(buf, n);
+  const blob = new Blob([wav], { type: 'audio/wav' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = only ? `etat-${only}.wav` : 'demo.wav';
+  document.body.appendChild(a); a.click();
+  window.__markers = markers;
+  window.__done = true;
+  log('terminé');
+}
+
+function encodeWav(buf, n) {
+  const ch = 2, out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+  out.setUint32(24, SR, true); out.setUint32(28, SR * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  w(36, 'data'); out.setUint32(40, n * ch * 2, true);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    out.setInt16(o, Math.max(-1, Math.min(1, L[i])) * 32767, true); o += 2;
+    out.setInt16(o, Math.max(-1, Math.min(1, R[i])) * 32767, true); o += 2;
+  }
+  return out.buffer;
+}
+run().catch((e) => { log('ERREUR ' + e.stack); window.__error = String(e.stack); });
+</script>

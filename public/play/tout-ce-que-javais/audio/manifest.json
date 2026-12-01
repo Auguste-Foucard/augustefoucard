@@ -1,0 +1,722 @@
+{
+ "credits": [
+  "Piano : Salamander Grand Piano V3 — Alexander Holm (CC BY 3.0)",
+  "Cordes : VSCO-2 Community Edition — Sam Gossner / Versilian Studios (CC0 1.0)"
+ ],
+ "instruments": {
+  "piano": {
+   "layers": [
+    {
+     "name": "pp",
+     "zones": [
+      {
+       "midi": 33,
+       "file": "piano/pp_33.mp3",
+       "db": -22.24
+      },
+      {
+       "midi": 45,
+       "file": "piano/pp_45.mp3",
+       "db": -23.93
+      },
+      {
+       "midi": 57,
+       "file": "piano/pp_57.mp3",
+       "db": -27.65
+      },
+      {
+       "midi": 69,
+       "file": "piano/pp_69.mp3",
+       "db": -26.26
+      },
+      {
+       "midi": 81,
+       "file": "piano/pp_81.mp3",
+       "db": -31.81
+      },
+      {
+       "midi": 93,
+       "file": "piano/pp_93.mp3",
+       "db": -34.25
+      },
+      {
+       "midi": 36,
+       "file": "piano/pp_36.mp3",
+       "db": -22.66
+      },
+      {
+       "midi": 48,
+       "file": "piano/pp_48.mp3",
+       "db": -23.48
+      },
+      {
+       "midi": 60,
+       "file": "piano/pp_60.mp3",
+       "db": -23.21
+      },
+      {
+       "midi": 72,
+       "file": "piano/pp_72.mp3",
+       "db": -25.07
+      },
+      {
+       "midi": 84,
+       "file": "piano/pp_84.mp3",
+       "db": -33.46
+      },
+      {
+       "midi": 96,
+       "file": "piano/pp_96.mp3",
+       "db": -38.02
+      },
+      {
+       "midi": 39,
+       "file": "piano/pp_39.mp3",
+       "db": -21.05
+      },
+      {
+       "midi": 51,
+       "file": "piano/pp_51.mp3",
+       "db": -21.93
+      },
+      {
+       "midi": 63,
+       "file": "piano/pp_63.mp3",
+       "db": -26.53
+      },
+      {
+       "midi": 75,
+       "file": "piano/pp_75.mp3",
+       "db": -26.31
+      },
+      {
+       "midi": 87,
+       "file": "piano/pp_87.mp3",
+       "db": -30.7
+      },
+      {
+       "midi": 42,
+       "file": "piano/pp_42.mp3",
+       "db": -21.45
+      },
+      {
+       "midi": 54,
+       "file": "piano/pp_54.mp3",
+       "db": -26.09
+      },
+      {
+       "midi": 66,
+       "file": "piano/pp_66.mp3",
+       "db": -25.95
+      },
+      {
+       "midi": 78,
+       "file": "piano/pp_78.mp3",
+       "db": -25.4
+      },
+      {
+       "midi": 90,
+       "file": "piano/pp_90.mp3",
+       "db": -34.8
+      }
+     ]
+    },
+    {
+     "name": "p",
+     "zones": [
+      {
+       "midi": 33,
+       "file": "piano/p_33.mp3",
+       "db": -20.07
+      },
+      {
+       "midi": 45,
+       "file": "piano/p_45.mp3",
+       "db": -22.48
+      },
+      {
+       "midi": 57,
+       "file": "piano/p_57.mp3",
+       "db": -25.06
+      },
+      {
+       "midi": 69,
+       "file": "piano/p_69.mp3",
+       "db": -22.62
+      },
+      {
+       "midi": 81,
+       "file": "piano/p_81.mp3",
+       "db": -29.16
+      },
+      {
+       "midi": 93,
+       "file": "piano/p_93.mp3",
+       "db": -32.77
+      },
+      {
+       "midi": 36,
+       "file": "piano/p_36.mp3",
+       "db": -21.06
+      },
+      {
+       "midi": 48,
+       "file": "piano/p_48.mp3",
+       "db": -22.44
+      },
+      {
+       "midi": 60,
+       "file": "piano/p_60.mp3",
+       "db": -21.28
+      },
+      {
+       "midi": 72,
+       "file": "piano/p_72.mp3",
+       "db": -23.1
+      },
+      {
+       "midi": 84,
+       "file": "piano/p_84.mp3",
+       "db": -31.1
+      },
+      {
+       "midi": 96,
+       "file": "piano/p_96.mp3",
+       "db": -34.12
+      },
+      {
+       "midi": 39,
+       "file": "piano/p_39.mp3",
+       "db": -19.64
+      },
+      {
+       "midi": 51,
+       "file": "piano/p_51.mp3",
+       "db": -20.74
+      },
+      {
+       "midi": 63,
+       "file": "piano/p_63.mp3",
+       "db": -24.4
+      },
+      {
+       "midi": 75,
+       "file": "piano/p_75.mp3",
+       "db": -25.28
+      },
+      {
+       "midi": 87,
+       "file": "piano/p_87.mp3",
+       "db": -25.74
+      },
+      {
+       "midi": 42,
+       "file": "piano/p_42.mp3",
+       "db": -19.52
+      },
+      {
+       "midi": 54,
+       "file": "piano/p_54.mp3",
+       "db": -23.35
+      },
+      {
+       "midi": 66,
+       "file": "piano/p_66.mp3",
+       "db": -23.62
+      },
+      {
+       "midi": 78,
+       "file": "piano/p_78.mp3",
+       "db": -23.43
+      },
+      {
+       "midi": 90,
+       "file": "piano/p_90.mp3",
+       "db": -31.51
+      }
+     ]
+    },
+    {
+     "name": "mf",
+     "zones": [
+      {
+       "midi": 33,
+       "file": "piano/mf_33.mp3",
+       "db": -19.5
+      },
+      {
+       "midi": 45,
+       "file": "piano/mf_45.mp3",
+       "db": -21.34
+      },
+      {
+       "midi": 57,
+       "file": "piano/mf_57.mp3",
+       "db": -23.57
+      },
+      {
+       "midi": 69,
+       "file": "piano/mf_69.mp3",
+       "db": -21.38
+      },
+      {
+       "midi": 81,
+       "file": "piano/mf_81.mp3",
+       "db": -26.27
+      },
+      {
+       "midi": 93,
+       "file": "piano/mf_93.mp3",
+       "db": -29.76
+      },
+      {
+       "midi": 36,
+       "file": "piano/mf_36.mp3",
+       "db": -19.69
+      },
+      {
+       "midi": 48,
+       "file": "piano/mf_48.mp3",
+       "db": -20.06
+      },
+      {
+       "midi": 60,
+       "file": "piano/mf_60.mp3",
+       "db": -19.76
+      },
+      {
+       "midi": 72,
+       "file": "piano/mf_72.mp3",
+       "db": -22.12
+      },
+      {
+       "midi": 84,
+       "file": "piano/mf_84.mp3",
+       "db": -28.57
+      },
+      {
+       "midi": 96,
+       "file": "piano/mf_96.mp3",
+       "db": -31.04
+      },
+      {
+       "midi": 39,
+       "file": "piano/mf_39.mp3",
+       "db": -18.64
+      },
+      {
+       "midi": 51,
+       "file": "piano/mf_51.mp3",
+       "db": -19.94
+      },
+      {
+       "midi": 63,
+       "file": "piano/mf_63.mp3",
+       "db": -22.24
+      },
+      {
+       "midi": 75,
+       "file": "piano/mf_75.mp3",
+       "db": -23.73
+      },
+      {
+       "midi": 87,
+       "file": "piano/mf_87.mp3",
+       "db": -23.64
+      },
+      {
+       "midi": 42,
+       "file": "piano/mf_42.mp3",
+       "db": -17.89
+      },
+      {
+       "midi": 54,
+       "file": "piano/mf_54.mp3",
+       "db": -21.73
+      },
+      {
+       "midi": 66,
+       "file": "piano/mf_66.mp3",
+       "db": -22.12
+      },
+      {
+       "midi": 78,
+       "file": "piano/mf_78.mp3",
+       "db": -21.88
+      },
+      {
+       "midi": 90,
+       "file": "piano/mf_90.mp3",
+       "db": -29.26
+      }
+     ]
+    }
+   ],
+   "release": [
+    {
+     "midi": 50,
+     "file": "piano/release_30.mp3"
+    },
+    {
+     "midi": 60,
+     "file": "piano/release_40.mp3"
+    },
+    {
+     "midi": 70,
+     "file": "piano/release_50.mp3"
+    },
+    {
+     "midi": 80,
+     "file": "piano/release_60.mp3"
+    },
+    {
+     "midi": 90,
+     "file": "piano/release_70.mp3"
+    }
+   ]
+  },
+  "cello": {
+   "layers": [
+    {
+     "name": "p",
+     "zones": [
+      {
+       "midi": 40,
+       "file": "cello/p_40.mp3",
+       "cents": 2.6,
+       "len": 8.0,
+       "db": -36.31
+      },
+      {
+       "midi": 43,
+       "file": "cello/p_43.mp3",
+       "cents": 3.7,
+       "len": 8.0,
+       "db": -29.03
+      },
+      {
+       "midi": 47,
+       "file": "cello/p_47.mp3",
+       "cents": 6.6,
+       "len": 8.0,
+       "db": -28.84
+      },
+      {
+       "midi": 50,
+       "file": "cello/p_50.mp3",
+       "cents": -0.0,
+       "len": 8.0,
+       "db": -32.74
+      },
+      {
+       "midi": 53,
+       "file": "cello/p_53.mp3",
+       "cents": 2.3,
+       "len": 8.0,
+       "db": -33.5
+      },
+      {
+       "midi": 57,
+       "file": "cello/p_57.mp3",
+       "cents": -3.5,
+       "len": 8.0,
+       "db": -33.58
+      },
+      {
+       "midi": 60,
+       "file": "cello/p_60.mp3",
+       "cents": 2.5,
+       "len": 8.0,
+       "db": -33.25
+      },
+      {
+       "midi": 64,
+       "file": "cello/p_64.mp3",
+       "cents": -2.2,
+       "len": 8.0,
+       "db": -33.02
+      },
+      {
+       "midi": 67,
+       "file": "cello/p_67.mp3",
+       "cents": 1.2,
+       "len": 8.0,
+       "db": -33.04
+      },
+      {
+       "midi": 71,
+       "file": "cello/p_71.mp3",
+       "cents": 2.5,
+       "len": 6.39,
+       "db": -35.6
+      },
+      {
+       "midi": 74,
+       "file": "cello/p_74.mp3",
+       "cents": -5.4,
+       "len": 8.0,
+       "db": -36.71
+      },
+      {
+       "midi": 77,
+       "file": "cello/p_77.mp3",
+       "cents": -1.6,
+       "len": 7.25,
+       "db": -35.55
+      }
+     ]
+    },
+    {
+     "name": "f",
+     "zones": [
+      {
+       "midi": 36,
+       "file": "cello/f_36.mp3",
+       "cents": 5.1,
+       "len": 8.0,
+       "db": -16.97
+      },
+      {
+       "midi": 40,
+       "file": "cello/f_40.mp3",
+       "cents": 9.8,
+       "len": 8.0,
+       "db": -17.2
+      },
+      {
+       "midi": 43,
+       "file": "cello/f_43.mp3",
+       "cents": 4.3,
+       "len": 8.0,
+       "db": -15.19
+      },
+      {
+       "midi": 47,
+       "file": "cello/f_47.mp3",
+       "cents": 1.3,
+       "len": 8.0,
+       "db": -15.57
+      },
+      {
+       "midi": 50,
+       "file": "cello/f_50.mp3",
+       "cents": -2.4,
+       "len": 8.0,
+       "db": -16.07
+      },
+      {
+       "midi": 53,
+       "file": "cello/f_53.mp3",
+       "cents": -4.2,
+       "len": 8.0,
+       "db": -20.01
+      },
+      {
+       "midi": 57,
+       "file": "cello/f_57.mp3",
+       "cents": -5.7,
+       "len": 8.0,
+       "db": -20.68
+      },
+      {
+       "midi": 60,
+       "file": "cello/f_60.mp3",
+       "cents": 1.7,
+       "len": 8.0,
+       "db": -19.11
+      },
+      {
+       "midi": 64,
+       "file": "cello/f_64.mp3",
+       "cents": 7.8,
+       "len": 8.0,
+       "db": -16.2
+      },
+      {
+       "midi": 67,
+       "file": "cello/f_67.mp3",
+       "cents": 2.2,
+       "len": 8.0,
+       "db": -19.27
+      },
+      {
+       "midi": 71,
+       "file": "cello/f_71.mp3",
+       "cents": 2.2,
+       "len": 8.0,
+       "db": -21.08
+      },
+      {
+       "midi": 74,
+       "file": "cello/f_74.mp3",
+       "cents": 5.7,
+       "len": 8.0,
+       "db": -21.41
+      },
+      {
+       "midi": 77,
+       "file": "cello/f_77.mp3",
+       "cents": -6.6,
+       "len": 8.0,
+       "db": -22.28
+      }
+     ]
+    }
+   ]
+  },
+  "violin": {
+   "layers": [
+    {
+     "name": "p",
+     "zones": [
+      {
+       "midi": 55,
+       "file": "violin/p_55.mp3",
+       "cents": -5.4,
+       "len": 8.0,
+       "db": -40.48
+      },
+      {
+       "midi": 57,
+       "file": "violin/p_57.mp3",
+       "cents": -4.0,
+       "len": 8.0,
+       "db": -40.01
+      },
+      {
+       "midi": 59,
+       "file": "violin/p_59.mp3",
+       "cents": 5.3,
+       "len": 8.0,
+       "db": -42.68
+      },
+      {
+       "midi": 62,
+       "file": "violin/p_62.mp3",
+       "cents": 6.0,
+       "len": 8.0,
+       "db": -39.46
+      },
+      {
+       "midi": 66,
+       "file": "violin/p_66.mp3",
+       "cents": -0.9,
+       "len": 8.0,
+       "db": -37.42
+      },
+      {
+       "midi": 69,
+       "file": "violin/p_69.mp3",
+       "cents": -6.0,
+       "len": 8.0,
+       "db": -36.84
+      },
+      {
+       "midi": 72,
+       "file": "violin/p_72.mp3",
+       "cents": 1.4,
+       "len": 8.0,
+       "db": -33.22
+      },
+      {
+       "midi": 76,
+       "file": "violin/p_76.mp3",
+       "cents": -3.9,
+       "len": 8.0,
+       "db": -39.86
+      },
+      {
+       "midi": 79,
+       "file": "violin/p_79.mp3",
+       "cents": 5.2,
+       "len": 8.0,
+       "db": -38.48
+      },
+      {
+       "midi": 83,
+       "file": "violin/p_83.mp3",
+       "cents": 0.4,
+       "len": 8.0,
+       "db": -42.52
+      },
+      {
+       "midi": 86,
+       "file": "violin/p_86.mp3",
+       "cents": 0.7,
+       "len": 8.0,
+       "db": -36.18
+      }
+     ]
+    },
+    {
+     "name": "f",
+     "zones": [
+      {
+       "midi": 59,
+       "file": "violin/f_59.mp3",
+       "cents": 2.0,
+       "len": 8.0,
+       "db": -28.7
+      },
+      {
+       "midi": 62,
+       "file": "violin/f_62.mp3",
+       "cents": -8.1,
+       "len": 8.0,
+       "db": -30.35
+      },
+      {
+       "midi": 66,
+       "file": "violin/f_66.mp3",
+       "cents": -14.7,
+       "len": 8.0,
+       "db": -30.01
+      },
+      {
+       "midi": 69,
+       "file": "violin/f_69.mp3",
+       "cents": -5.7,
+       "len": 8.0,
+       "db": -29.2
+      },
+      {
+       "midi": 72,
+       "file": "violin/f_72.mp3",
+       "cents": -0.7,
+       "len": 8.0,
+       "db": -23.46
+      },
+      {
+       "midi": 76,
+       "file": "violin/f_76.mp3",
+       "cents": 2.2,
+       "len": 8.0,
+       "db": -29.83
+      },
+      {
+       "midi": 79,
+       "file": "violin/f_79.mp3",
+       "cents": 4.3,
+       "len": 8.0,
+       "db": -26.15
+      },
+      {
+       "midi": 83,
+       "file": "violin/f_83.mp3",
+       "cents": 8.7,
+       "len": 8.0,
+       "db": -28.94
+      },
+      {
+       "midi": 86,
+       "file": "violin/f_86.mp3",
+       "cents": 4.0,
+       "len": 8.0,
+       "db": -25.33
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
