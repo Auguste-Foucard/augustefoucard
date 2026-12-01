@@ -15,15 +15,17 @@ const AUTO = /[?&]auto/.test(location.search);
 // où poser une image : pleine page (paysage) ou case sur la page
 export function panelRect(img, side = 'center', scale = 1) {
   const a = img.aspect || img.w / img.h;
-  if (a >= 1.35 && !img.small) {
+  const petite = img.small || (img.provisoire && img.w < 700);
+  if (a >= 1.35 && !petite) {
     const k = Math.max(W / img.w, H / img.h) * scale;
     // une image provisoire ou un calque plein cadre recouvre la page
     if (!img.provisoire) return { x: img.x, y: img.y, w: img.w, h: img.h, full: true };
     return { x: (W - img.w * k) / 2, y: (H - img.h * k) / 2, w: img.w * k, h: img.h * k, full: true };
   }
-  const small = img.w < 500;
+  const small = img.w < 500 && a < 1.35;
   let h = H * (small ? 0.56 : 0.84) * scale, w = h * a;
-  if (w > W * 0.62) { w = W * 0.62; h = w / a; }
+  const maxw = side === 'center' ? 0.62 : 0.5;
+  if (w > W * maxw) { w = W * maxw; h = w / a; }
   const cx = side === 'left' ? W * 0.33 : side === 'right' ? W * 0.67 : W / 2;
   return { x: cx - w / 2, y: (H - h) / 2 - H * 0.01, w, h, full: false };
 }

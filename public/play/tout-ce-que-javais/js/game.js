@@ -196,7 +196,14 @@ export class Game {
       el.className = 'line ' + who;
       el.style.setProperty('--s', size);
       if (maxw) { el.classList.add('wrap'); el.style.maxWidth = Math.max(140, maxw * this.vs) + 'px'; }
-      [...text].forEach((ch, i) => { const sp = document.createElement('span'); sp.textContent = ch; sp.style.animationDelay = (i * 0.045).toFixed(3) + 's'; el.appendChild(sp); });
+      // lettre par lettre, mais sans jamais couper un mot en fin de ligne
+      let i = 0;
+      text.split(/(\s+)/).forEach((w) => {
+        if (!w) return;
+        const word = document.createElement('span'); word.className = 'mot';
+        for (const ch of w) { const sp = document.createElement('span'); sp.textContent = ch; sp.style.animationDelay = (i++ * 0.045).toFixed(3) + 's'; word.appendChild(sp); }
+        el.appendChild(word);
+      });
       this.ui.appendChild(el);
       const place = () => { const [sx, sy] = this.toScreen(x, y); el.style.left = sx + 'px'; el.style.top = sy + 'px'; };
       place(); el._place = place;

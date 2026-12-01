@@ -33,7 +33,7 @@ export const TABLEAUX = {
   metro: T(['prov.metro', 'prov.elle.serieuse', 'prov.mains.2', 'prov.mains.5', 'prov.lui.espoir'], async (t, g) => {
     t.amb({ city: 0.25, wind: 0.25 });
     t.music('rencontre', { set: { intensity: 0.25, warmth: 0.2 } });
-    await t.show('prov.metro', { cover: true }); t.blur = 0.55;
+    t.blur = 0.55; await t.show('prov.metro', { cover: true });
     await t.say('La ligne 2, au-dessus de Paris.', { at: 'top' });
     await t.inset('prov.elle.serieuse');
     await t.say('Tu es quelqu’un de bien.', { who: 'her', at: 'left' });
@@ -92,7 +92,7 @@ export const TABLEAUX = {
   vitrine: T(['prov.nuit'], async (t, g) => {
     t.amb({ city: 0.5, murmur: 0.4 });
     t.music('amour', { set: { intensity: 0.45 } });
-    await t.show('prov.nuit', { cover: true }); t.blur = 0.85;
+    t.blur = 0.85; await t.show('prov.nuit', { cover: true });
     await t.say('Une petite boutique, rue des Abbesses.', { at: 'top' });
     const i = await t.choose(['une boule à neige, avec un tout petit Paris dedans', 'un vieux recueil de poèmes à couverture de toile', 'une écharpe rouge, pour le froid'], { title: 'Pour elle :' });
     g.save.cadeau = i; g.persist();
@@ -104,7 +104,7 @@ export const TABLEAUX = {
     t.amb({ hush: 1, city: 0.1 });
     t.music('amour', { set: { intensity: 0.35, warmth: 0.5 } });
     g.grade.warm = 0.15;
-    await t.show('s06.plaque', { fade: 1 }); t.blur = 0.85;
+    t.blur = 0.85; await t.show('s06.plaque', { fade: 1 });
     let folds = 0, ribbon = 0;
     t.extra = (gg) => {
       const s = 1 - folds * 0.14, w = W * 0.5 * s, h = H * 0.56 * s, x = W / 2 - w / 2, y = H * 0.47 - h / 2;
@@ -194,7 +194,7 @@ export const TABLEAUX = {
   agenda: T(['s06.plaque'], async (t, g) => {
     t.amb({ hush: 1 });
     g.grade.dark = 0.35;
-    await t.show('s06.plaque', { fade: 1 }); t.blur = 0.85;
+    t.blur = 0.85; await t.show('s06.plaque', { fade: 1 });
     t.music('sacrifices', { set: { pain: 0.6 } });
     t.onCarte = (n) => (g.music.p.strip = Math.min(1, 0.4 + n * 0.15));
     await t.say('Sa semaine. Elle a dit : peut-être jeudi.', { at: 'top', wait: false });
@@ -206,7 +206,7 @@ export const TABLEAUX = {
   bijou: T(['prov.nuit'], async (t, g) => {
     t.amb({ city: 0.4, murmur: 0.2 });
     t.music('sacrifices', { set: { pain: 0.7 } });
-    await t.show('prov.nuit', { cover: true }); t.blur = 0.9; g.grade.desat = 0.2;
+    t.blur = 0.9; await t.show('prov.nuit', { cover: true }); g.grade.desat = 0.2;
     await t.say('Dans la vitrine, un fin bracelet doré.', { at: 'top' });
     await t.say('Trop cher. Bien trop cher.', { at: 'center', dur: 2.5 });
     await t.say('(maintenir pour le prendre quand même)', { at: 'bottom', dur: 2, wait: false });
@@ -251,7 +251,7 @@ export const TABLEAUX = {
   clichy: T(['s19.plaque', 's19.etreinte', 'prov.elle.distraite'], async (t, g) => {
     t.amb({ city: 0.6, rain: 0.6, murmur: 0.3 });
     t.music('attente', { set: { fragility: 0.5 } });
-    await t.show('s19.plaque'); t.blur = 0.75;
+    t.blur = 0.75; await t.show('s19.plaque');
     await t.say('Place de Clichy. Elle a dit 19 h.', { at: 'top' });
     for (const h of ['19 h 10.', '19 h 25.', '19 h 40.']) { await t.wait(2.2); await t.say(h, { at: 'center', dur: 1.6 }); }
     t.blur = 0;
@@ -324,14 +324,14 @@ export const TABLEAUX = {
   montmartre7: T(['s01.plaque', 's01.elle.arret'], async (t, g) => {
     t.amb({ city: 0.4, murmur: 0.3, rain: 0.3 }, 0.55);
     t.music('solitude');
-    g.grade.cold = 0.35; g.grade.desat = 0.5;
+    g.grade.cold = 0.4; g.grade.desat = 0.7;
     await t.show('s01.plaque');
     await t.say('La rue où il l’a vue pour la première fois.', { at: 'top' });
     await t.say('(maintenir là où elle se tenait)', { at: 'bottom', dur: 2, wait: false });
     let shown = false;
-    await t.hold({ at: [0.68, 0.4], dur: 3, onP: (p) => { g.grade.desat = 0.5 - 0.4 * p; g.grade.cold = 0.35 - 0.3 * p; if (p > 0.2 && !shown) { shown = true; t.ghost('s01.elle.arret', 0.6); g.music.cue('echo', { love: true }); } } });
+    await t.hold({ at: [0.68, 0.4], dur: 3, onP: (p) => { g.grade.desat = 0.7 - 0.6 * p; g.grade.cold = 0.4 - 0.35 * p; if (p > 0.2 && !shown) { shown = true; t.ghost('s01.elle.arret', 0.6); g.music.cue('echo', { love: true }); } } });
     await t.wait(2);
-    t.ghosts.forEach((x) => (x.target = 0)); t.grade({ desat: 0.5, cold: 0.35 }, 2.5);
+    t.ghosts.forEach((x) => (x.target = 0)); t.grade({ desat: 0.7, cold: 0.4 }, 2.5);
     await t.say('Les couleurs reviennent. Puis repartent.', { at: 'bottom', dur: 3.5 });
   }, { weather: 'rain' }),
 
@@ -339,7 +339,7 @@ export const TABLEAUX = {
     t.amb({ murmur: 0.3 }, 0.6);
     t.music('solitude');
     g.grade.cold = 0.3; g.grade.desat = 0.75;
-    await t.show('s08.plaque'); t.blur = 0.8;
+    t.blur = 0.8; await t.show('s08.plaque');
     await t.say('La salle de billard. Leur table est prise.', { at: 'right' });
     await t.say('(maintenir pour se souvenir)', { at: 'bottom', dur: 2, wait: false });
     await t.hold({ dur: 3, onP: (p) => { t.blur = 0.8 * (1 - p); g.grade.desat = 0.75 - 0.65 * p; } });
@@ -352,8 +352,8 @@ export const TABLEAUX = {
   clichy7: T(['s19.plaque'], async (t, g) => {
     t.amb({ city: 0.6, rain: 0.7, murmur: 0.4 }, 0.6);
     t.music('solitude');
-    g.grade.cold = 0.35; g.grade.desat = 0.5;
-    await t.show('s19.plaque', { kb: { z: 0.04, dur: 20 } });
+    g.grade.cold = 0.4; g.grade.desat = 0.8;
+    t.blur = 0.9; await t.show('s19.plaque', { kb: { z: 0.04, dur: 20 } });
     await t.say('Place de Clichy. D’autres couples rient sous les parapluies.', { at: 'top', dur: 4.5 });
   }, { weather: 'rain' }),
 
@@ -361,7 +361,7 @@ export const TABLEAUX = {
     t.amb({ hush: 1, rain: 0.3 }, 0.5);
     t.music('solitude', { set: { fragility: 0.15 } });
     g.grade.cold = 0.2;
-    await t.show('s06.plaque', { fade: 1 }); t.blur = 0.85; g.grade.desat = 0.5;
+    t.blur = 0.85; await t.show('s06.plaque', { fade: 1 }); g.grade.desat = 0.5;
     await t.say('L’album. Il l’ouvre quand même.', { at: 'top', wait: false });
     const imgs = [];
     for (const [id, cap] of [['s22.photo.montmartre', 'Montmartre'], ['s22.photo.billard', 'Le billard'], ['s22.photo.noel', 'Le quai, à Noël'], ['s08.souvenirs', 'Leur table'], ['s22.photo.toits', 'Sur les toits'], ['s22.photo.eiffel1', 'La tour'], ['prov.lui.rire', 'La seule photo de lui. C’est elle qui l’a prise.']]) {
@@ -375,7 +375,7 @@ export const TABLEAUX = {
   reves: T(['s06.plaque'], async (t, g) => {
     t.amb({ hush: 1, rain: 0.2 }, 0.5);
     g.grade.cold = 0.3; g.grade.desat = 0.5;
-    await t.show('s06.plaque', { fade: 1 }); t.blur = 0.85;
+    t.blur = 0.85; await t.show('s06.plaque', { fade: 1 });
     t.music('solitude');
     await t.say('Le carnet. Tout ce qu’il rêvait encore de vivre avec elle.', { at: 'top', wait: false });
     const d = (s) => `<p class="ecrit">${s}</p>`;
