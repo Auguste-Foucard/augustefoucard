@@ -18,4 +18,8 @@ Réverbération : réponse impulsionnelle générée par le code. Bruitages et a
 - Cormorant Garamond — Christian Thalmann — SIL Open Font License 1.1 (`fonts/OFL-cormorant.txt`)
 
 ## Illustrations
-Dessinées en code (SVG : traits de crayon, lavis d’aquarelle, papier), originales. Aucune image externe.
+Produites en amont (ChatGPT, d’après le catalogue `art/catalogue.json`), puis intégrées par `scripts/tcja/prepare_art.py`.
+Avant une sortie commerciale : garder les conversations et les fichiers sources, vérifier les conditions d’utilisation
+du service à la date de production, et s’assurer qu’aucune image ne reproduit une œuvre existante (les références
+visuelles d’inspiration ne doivent jamais être jointes comme modèles à copier).
+Tant qu’une illustration manque, le jeu affiche une maquette au crayon générée par le code.

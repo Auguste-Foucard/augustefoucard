@@ -23,13 +23,19 @@
   canvas { width: 100%; height: 120px; display: block; margin-top: 10px; }
   .credits { font-size: 15px; color: var(--ink-soft); }
   .theme { font-family: 'Caveat', cursive; font-size: 24px; }
+  .etat { border-top: 1px solid rgba(51,38,44,.15); padding: 14px 0; }
+  .etat h3 { font-weight: 400; font-style: italic; font-size: 24px; margin: 0; }
+  .etat p { margin: 4px 0; color: var(--ink-soft); font-size: 17px; }
+  .etat audio { margin: 6px 0; }
+  .etat textarea { width: 100%; min-height: 64px; font: inherit; font-size: 16px; background: rgba(255,255,255,.4); border: 1px solid rgba(51,38,44,.2); border-radius: 8px; padding: 8px; }
+  .verdict { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   a { color: var(--ink); }
 </style>
 </head>
 <body>
 <p class="hand"><a href="./">← retour au jeu</a></p>
 <h1>La musique</h1>
-<p class="lead">Une bande originale composée pour <em>Tout ce que j’avais</em> : piano feutré, violoncelles, violons. Un seul thème, qui change avec eux.</p>
+<p class="lead">Une bande originale composée pour <em>Tout ce que j’avais</em> : piano feutré, violoncelles, violons. Un seul thème, qui change avec eux. Cette page ne dépend d’aucune illustration : elle sert à juger et valider la musique seule.</p>
 
 <p class="theme">Le thème : sol – mi♭ – ré. Une sixte qui monte, un pas qui retombe.<br>Le ré ne se résout jamais… sauf à la dernière note.</p>
 
@@ -38,7 +44,12 @@
 <audio id="demo" controls preload="metadata" src="audio/demo/tout-ce-que-javais-demo.mp3"></audio>
 <div class="marks" id="marks"></div>
 
-<h2>2. Le moteur adaptatif, en direct</h2>
+<h2>2. Chaque état, seul — et vos remarques</h2>
+<p>Pour juger la musique sans les images : chaque état est enregistré séparément. Notez ce que vous ressentez ; vos remarques restent dans ce navigateur et peuvent être copiées pour me les envoyer.</p>
+<div id="etats"></div>
+<p><button id="copyNotes">Copier toutes mes remarques</button></p>
+
+<h2>3. Le moteur adaptatif, en direct</h2>
 <p>Choisis un état, puis joue avec les curseurs : ce sont ceux que les gestes du joueur pilotent dans le jeu. Les changements tombent toujours sur une mesure, jamais au milieu d’une phrase.</p>
 <p><button id="go">▶ Lancer le moteur</button> <button id="stop">■ Arrêter</button></p>
 <div class="states" id="states"></div>
@@ -53,7 +64,7 @@
 <div class="now" id="now">&nbsp;</div>
 <canvas id="ink" width="1600" height="240"></canvas>
 
-<h2>3. Ce que fait chaque état</h2>
+<h2>4. Ce que fait chaque état</h2>
 <ul>
   <li><b>Rencontre</b> — piano seul, une octave plus haut, comme une boîte à musique feutrée. Tant qu’elle n’est pas là, le piano attend ; quand elle entre dans le cadre, le thème commence.</li>
   <li><b>Amour</b> — la mélodie se réchauffe : arpèges, violoncelle qui monte quand la mélodie descend, violons en déchant. L’intensité suit le regard du joueur.</li>
@@ -83,6 +94,36 @@ function build(m) {
   const box = document.getElementById('marks');
   m.forEach(([name, t]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { audio.currentTime = t; audio.play(); }; box.appendChild(b); });
 }
+
+// ---- écoute état par état, avec remarques ----
+const ETATS = [
+  ['rencontre', 'Rencontre', 'Piano innocent et délicat, une octave plus haut. Le thème arrive quand elle entre dans le cadre.'],
+  ['amour', 'Amour', 'Mélodie chaleureuse, arpèges, violoncelle qui monte quand la mélodie descend, violons.'],
+  ['sacrifices', 'Sacrifices', 'Le même thème en do mineur ; les couches disparaissent une à une, l’harmonie devient douloureuse.'],
+  ['attente', 'Attente', 'Répétitions, une note comme une horloge, des silences, des accords qui ne se résolvent pas.'],
+  ['rupture', 'Rupture', 'Violoncelle ; les notes s’éteignent une à une ; sol… mi♭… et le ré ne vient pas. Silence.'],
+  ['solitude', 'Solitude', 'Quelques notes de piano, très espacées.'],
+  ['reconstruction', 'Reconstruction', 'Le thème initial revient, nostalgique et fragile ; à la fin, il se résout enfin.'],
+];
+const KEY = 'tcja.musique.notes';
+let notes = {}; try { notes = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const saveNotes = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch (e) {} };
+const box = document.getElementById('etats');
+for (const [k, name, desc] of ETATS) {
+  const n = notes[k] || {};
+  const d = document.createElement('div'); d.className = 'etat';
+  d.innerHTML = `<h3>${name}</h3><p>${desc}</p><audio controls preload="none" src="audio/demo/etats/${k}.mp3"></audio>
+    <div class="verdict">${['Ça me touche', 'Presque', 'À retravailler'].map((v) => `<button data-v="${v}" class="${n.v === v ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <textarea placeholder="Ce que je ressens, ce qui manque, ce qui gêne…">${n.t || ''}</textarea>`;
+  d.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { notes[k] = Object.assign(notes[k] || {}, { v: b.dataset.v }); saveNotes(); d.querySelectorAll('[data-v]').forEach((x) => x.classList.toggle('on', x === b)); }));
+  d.querySelector('textarea').oninput = (e) => { notes[k] = Object.assign(notes[k] || {}, { t: e.target.value }); saveNotes(); };
+  box.appendChild(d);
+}
+document.getElementById('copyNotes').onclick = () => {
+  const txt = ETATS.map(([k, name]) => `${name} — ${(notes[k] || {}).v || 'sans avis'}${(notes[k] || {}).t ? ' : ' + notes[k].t : ''}`).join('\n');
+  navigator.clipboard.writeText('Remarques sur la musique de Tout ce que j’avais\n\n' + txt);
+  document.getElementById('copyNotes').textContent = 'Copié ✓';
+};
 
 let ctx, engine, dir;
 const P = [

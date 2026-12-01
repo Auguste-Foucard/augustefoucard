@@ -6,3 +6,6 @@ dist-single
 .env.local
 .wrangler
 .DS_Store
+
+# sources brutes des illustrations (lourdes, non publiées)
+art-src/

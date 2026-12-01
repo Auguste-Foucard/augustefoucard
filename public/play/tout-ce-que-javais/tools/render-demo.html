@@ -24,7 +24,7 @@ const PLAN = [
 ];
 
 async function run() {
-  const total = only ? 70 : 290;
+  const total = only ? 100 : 290;
   const ctx = new OfflineAudioContext(2, SR * total, SR);
   const engine = new Engine(ctx);
   await engine.load(['piano', 'cello', 'violin'], () => {});

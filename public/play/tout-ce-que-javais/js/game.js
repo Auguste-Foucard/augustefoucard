@@ -2,9 +2,12 @@
 import { Engine } from './audio/engine.js';
 import { Director } from './audio/director.js';
 import { Sfx, haptic } from './audio/sfx.js';
-import { bake, paperTexture } from './art/bake.js';
+import { paperTexture } from './paper.js';
+import { Assets, loadCatalogue, draw } from './assets.js';
 
-export const W = 1600, H = 1000;
+// Le monde a la taille de la toile des illustrations (art/catalogue.json → toile).
+export const W = 3072, H = 2048;
+export const U = W / 1600; // unité de mesure des effets (traits, flocons…)
 const SAVE_KEY = 'tcja.save.v1';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export { clamp };
@@ -28,6 +31,11 @@ export class Game {
     addEventListener('resize', () => this.resize());
     this.bindInput();
     this.paper = paperTexture(512, 512);
+    this.assets = new Assets(this);
+    this.ready = loadCatalogue().then(async () => {
+      const p = await this.assets.get('t00.papier', { placeholder: false });
+      if (p) this.paper = p.c;
+    });
     this.vignette = null;
     this.paperOffset = 0;
     document.addEventListener('visibilitychange', () => {
@@ -66,7 +74,6 @@ export class Game {
     this.portrait = ch > cw * 1.05;
     this.vs = this.portrait ? ch / (H * 0.98) : Math.max(cw / W, ch / H);
     this.vignette = null;
-    this.bakeScale = Math.min(2, Math.max(1, this.vs * dpr * 1.05));
   }
   // monde → pixels CSS
   get viewOX() { return this.cw / 2 - clamp(this.focusX, this.cw / 2 / this.vs, W - this.cw / 2 / this.vs) * this.vs; }
@@ -75,7 +82,6 @@ export class Game {
   toScreen(x, y) { return [x * this.vs + this.viewOX, y * this.vs + this.viewOY]; }
   visibleWorld() { const a = this.toWorld(0, 0), b = this.toWorld(this.cw, this.ch); return { x0: a[0], y0: a[1], x1: b[0], y1: b[1] }; }
 
-  async bake(svg, w, h, opts = {}) { return bake(svg, w, h, opts.scale || this.bakeScale, opts); }
 
   // ---------- scènes ----------
   register(id, scene) { this.scenes[id] = scene; scene.game = this; }
@@ -252,21 +258,21 @@ export class Snow {
   spawn(any) { return { x: Math.random() * W * 1.2 - W * 0.1, y: any ? Math.random() * H : -20, z: 0.3 + Math.random() * 1.4, ph: Math.random() * 6.28 }; }
   update(dt, wind = 0) {
     for (const f of this.p) {
-      if (this.rain) { f.y += 900 * f.z * dt; f.x += (wind - 60) * f.z * dt; }
-      else { f.y += 28 * f.z * dt; f.x += (Math.sin(f.ph += dt * 0.8) * 12 + wind) * dt * f.z; }
+      if (this.rain) { f.y += 900 * U * f.z * dt; f.x += (wind - 60) * U * f.z * dt; }
+      else { f.y += 28 * U * f.z * dt; f.x += (Math.sin(f.ph += dt * 0.8) * 12 + wind) * U * dt * f.z; }
       if (f.y > H + 20) Object.assign(f, this.spawn(false));
     }
   }
   draw(g, a = 1) {
     if (this.rain) {
-      g.strokeStyle = 'rgba(210,215,235,0.35)'; g.lineWidth = 1;
+      g.strokeStyle = 'rgba(210,215,235,0.35)'; g.lineWidth = U;
       g.beginPath();
-      for (const f of this.p) { g.moveTo(f.x, f.y); g.lineTo(f.x - 4 * f.z, f.y - 22 * f.z); }
+      for (const f of this.p) { g.moveTo(f.x, f.y); g.lineTo(f.x - 4 * U * f.z, f.y - 22 * U * f.z); }
       g.globalAlpha = a; g.stroke(); g.globalAlpha = 1;
       return;
     }
     g.fillStyle = '#fbf7f4';
-    for (const f of this.p) { g.globalAlpha = a * (0.35 + f.z * 0.4); g.beginPath(); g.arc(f.x, f.y, 1 + f.z * 1.6, 0, 6.283); g.fill(); }
+    for (const f of this.p) { g.globalAlpha = a * (0.35 + f.z * 0.4); g.beginPath(); g.arc(f.x, f.y, (1 + f.z * 1.6) * U, 0, 6.283); g.fill(); }
     g.globalAlpha = 1;
   }
 }

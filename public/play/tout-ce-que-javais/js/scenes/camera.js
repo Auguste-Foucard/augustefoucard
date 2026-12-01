@@ -1,5 +1,5 @@
 // La photographie : cadrer, faire la mise au point (maintenir), déclencher (relâcher).
-import { W, H, clamp } from '../game.js';
+import { W, H, U, clamp } from '../game.js';
 
 const ease = (t) => t * t * (3 - 2 * t);
 
@@ -72,23 +72,23 @@ export class Viewfinder {
     g.save();
     // assombrir hors du cadre
     g.globalAlpha = 0.42 * a; g.fillStyle = '#1b1624';
-    g.beginPath(); g.rect(-200, -200, W + 400, H + 400); g.rect(f.x + f.w, f.y, -f.w, f.h); g.fill('evenodd');
+    g.beginPath(); g.rect(-W, -H, W * 3, H * 3); g.rect(f.x + f.w, f.y, -f.w, f.h); g.fill('evenodd');
     // coins du cadre, au crayon
     g.globalAlpha = 0.85 * a;
-    g.strokeStyle = this.ready ? '#ffd79a' : '#f4ece2'; g.lineWidth = 2.2; g.lineCap = 'round';
-    const L = 34, jit = () => (Math.random() - 0.5) * 0.8;
+    g.strokeStyle = this.ready ? '#ffd79a' : '#f4ece2'; g.lineWidth = 2.2 * U; g.lineCap = 'round';
+    const L = 34 * U, jit = () => (Math.random() - 0.5) * 0.8 * U;
     const corners = [[f.x, f.y, 1, 1], [f.x + f.w, f.y, -1, 1], [f.x, f.y + f.h, 1, -1], [f.x + f.w, f.y + f.h, -1, -1]];
     g.beginPath();
     for (const [x, y, sx, sy] of corners) { g.moveTo(x + sx * L + jit(), y + jit()); g.lineTo(x + jit(), y + jit()); g.lineTo(x + jit(), y + sy * L + jit()); }
     g.stroke();
     // anneau de mise au point
-    const r = 22;
-    g.globalAlpha = 0.6 * a; g.lineWidth = 1.4;
+    const r = 22 * U;
+    g.globalAlpha = 0.6 * a; g.lineWidth = 1.4 * U;
     g.beginPath(); g.arc(f.cx, f.cy, r, 0, Math.PI * 2); g.stroke();
-    if (this.focus > 0) { g.globalAlpha = 0.95 * a; g.lineWidth = 3; g.beginPath(); g.arc(f.cx, f.cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.focus); g.stroke(); }
-    g.globalAlpha = 0.5 * a; g.beginPath(); g.moveTo(f.cx - 6, f.cy); g.lineTo(f.cx + 6, f.cy); g.moveTo(f.cx, f.cy - 6); g.lineTo(f.cx, f.cy + 6); g.stroke();
+    if (this.focus > 0) { g.globalAlpha = 0.95 * a; g.lineWidth = 3 * U; g.beginPath(); g.arc(f.cx, f.cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.focus); g.stroke(); }
+    g.globalAlpha = 0.5 * a; g.beginPath(); g.moveTo(f.cx - 6 * U, f.cy); g.lineTo(f.cx + 6 * U, f.cy); g.moveTo(f.cx, f.cy - 6 * U); g.lineTo(f.cx, f.cy + 6 * U); g.stroke();
     g.restore();
-    if (this.flash > 0) { g.save(); g.globalAlpha = this.flash; g.fillStyle = '#fffaf2'; g.fillRect(-200, -200, W + 400, H + 400); g.restore(); }
+    if (this.flash > 0) { g.save(); g.globalAlpha = this.flash; g.fillStyle = '#fffaf2'; g.fillRect(-W, -H, W * 3, H * 3); g.restore(); }
   }
   // prise de vue : on recopie ce que le cadre contient
   capture(srcCanvas) {

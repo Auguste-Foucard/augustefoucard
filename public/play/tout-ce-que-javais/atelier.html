@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tout ce que j’avais — l’atelier des illustrations</title>
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/atelier.css">
+</head>
+<body class="atelier">
+<header>
+  <div>
+    <p class="hand"><a href="./">← le jeu</a> · <a href="musique.html">la musique</a></p>
+    <h1>L’atelier des illustrations</h1>
+    <p class="lead">Chaque image du jeu, ce qu’elle doit montrer, et la place où elle s’insère. Déposez vos images ici : le jeu les utilise aussitôt, dans ce navigateur.</p>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="toolbar">
+  <label class="drop-all">Déposer plusieurs images (nommées par leur identifiant)<input type="file" id="many" accept="image/*" multiple></label>
+  <label><input type="checkbox" id="onlyP1"> priorité 1 seulement</label>
+  <select id="pick"></select>
+  <button id="export">Exporter le catalogue (avec mes repères)</button>
+  <button id="clear" class="quiet">Effacer mes images locales</button>
+</div>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<script type="module" src="js/atelier.js"></script>
+</body>
+</html>

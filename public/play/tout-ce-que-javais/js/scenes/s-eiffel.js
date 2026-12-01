@@ -1,75 +1,68 @@
-// La tour Eiffel scintille. Chapitre 3 : elle regarde la tour, lui la regarde, elle.
-// Chapitre 7 : même endroit, même cadrage. Elle n'est plus là. Pour la première fois, il photographie Paris.
-import { W, H, clamp, glow, Snow } from '../game.js';
-import { quai } from '../art/eiffel.js';
-import { P } from '../art/bake.js';
+// La tour Eiffel scintille (lieu s12). Chapitre 3 : elle regarde la tour, lui la regarde, elle.
+// Chapitre 7 : même cadrage, plaque froide. Elle n'est plus là. Pour la première fois, il photographie Paris.
+import { W, H, U, clamp, glow, Snow } from '../game.js';
+import { draw, lightMap } from '../assets.js';
 import { Viewfinder, polaroid } from './camera.js';
-import { Her, Him, layer } from './actors.js';
+import { Character } from './character.js';
 
 export class Eiffel {
   constructor(mode = 'with') { this.mode = mode; }
   async load() {
-    const g = this.game;
-    const cold = this.mode === 'alone';
-    this.art = quai({ cold: cold ? 1 : 0 });
-    this.back = await g.bake(this.art.back, W, H);
-    this.backBlur = await g.bake(this.art.back, W, H, { scale: 0.6, blur: 5 });
-    this.near = await g.bake(this.art.near, W, H);
-    this.nearBlur = await g.bake(this.art.near, W, H, { scale: 0.6, blur: 4 });
-    this.her = new Her(g); this.her.s = 0.9; this.her.x = 1020; this.her.y = 430;
-    await this.her.load(['up', 'look', 'smile', 'away', 'blink']);
-    if (cold) { this.her.makeGhost('up'); }
-    this.him = new Him(g);
-    await this.him.load();
-    this.rain = new Snow(cold ? 220 : 0, { rain: true });
-    const r = P.rnd(33);
-    this.sparkPts = Array.from({ length: 160 }, () => this.art.tower.sample(r));
+    const g = this.game, A = g.assets, alone = this.mode === 'alone';
+    this.plaque = await A.get(alone ? 's12.plaque-froide' : 's12.plaque');
+    // au chapitre 7, la plaque chaude sert au souvenir : les couleurs reviennent un instant
+    this.chaude = alone ? await A.get('s12.plaque') : null;
+    this.lui = await new Character(g, alone ? 's12.lui-seul' : 's12.lui').load();
+    this.elle = await new Character(g, 's12.elle', { variants: ['tourne', 'sourire', 'cligne'], zoom: 2.3 }).load();
+    this.rain = new Snow(alone ? 240 : 0, { rain: true });
+    // points de scintillement dans la silhouette de la tour (repère « tour » de la plaque)
+    const T = this.plaque.ancres.tour || [930, 100, 480, 1150];
+    this.tour = T;
+    this.spark = Array.from({ length: 180 }, () => {
+      const t = Math.pow(Math.random(), 1.3) * 0.96, hw = (0.5 * Math.pow(1 - t, 2.2) + 0.02) * T[2];
+      return [T[0] + T[2] / 2 + (Math.random() * 2 - 1) * hw * 0.9, T[1] + T[3] * (1 - t)];
+    });
   }
 
   enter() {
-    const g = this.game;
-    const alone = this.mode === 'alone';
-    this.t = 0; this.phase = 'wide'; this.sparkT = alone ? 9 : 4; this.spark = 0; this.ghost = 0; this.ghostCool = 0;
-    this.vf = new Viewfinder(g, { zoom: 2.2, aim: alone ? [1180, 560] : [700, 360], bounds: [330, 220, 1400, 780] });
-    this.her.expr = 'up'; this.her.alpha = alone ? 0 : 1;
-    g.focusX = 820; g.focusY = 520;
+    const g = this.game, alone = this.mode === 'alone';
+    this.t = 0; this.phase = 'wide'; this.sparkT = alone ? 9 : 4; this.sparkle = 0; this.ghost = 0; this.ghostCool = 0; this.ghostT = undefined;
+    this.vf = new Viewfinder(g, { zoom: 2.2, aim: alone ? this.elle.anchor('visage') : [this.tour[0] + this.tour[2] / 2, H * 0.3], bounds: [650, 420, W - 650, H - 500] });
+    this.elle.set(null); this.elle.alpha = alone ? 0 : 1;
+    g.focusX = W * 0.53; g.focusY = H * 0.52;
     if (alone) {
-      g.grade.cold = 0.34; g.grade.desat = 0.42;
+      g.grade.cold = 0.3; g.grade.desat = 0.35;
       g.sfx.ambience({ city: 0.35, river: 0.6, rain: 0.6, murmur: 0.25, hush: 1 });
       g.sfx.setDistance(0.55, 2);
       g.music.set({ dissolve: 0, fragility: 0.25 });
       g.music.goTo('solitude');
     } else {
-      g.grade.warm = 0.08;
+      g.grade.warm = 0.06;
       g.sfx.ambience({ city: 0.5, river: 0.5, murmur: 0.45, hush: 1 });
       g.sfx.setDistance(0, 1);
       g.music.set({ intensity: 0.6, warmth: 0.8 });
       if (g.music.state !== 'amour') g.music.goTo('amour');
     }
-    this.hintDrag = g.hint('drag', 540, 470);
+    const e = this.lui.anchor('ecran');
+    this.hintDrag = g.hint('drag', e[0], e[1] - 150 * U);
   }
   exit() { this.hintDrag && this.hintDrag.remove(); this.hintHold && this.hintHold.remove(); }
 
-  onDown() {
-    if (this.phase === 'wide') { this.phase = 'pov'; this.vf.enter(); this.hintDrag.remove(); }
-  }
+  onDown() { if (this.phase === 'wide') { this.phase = 'pov'; this.vf.enter(); this.hintDrag.remove(); } }
   onMove(x, y, dx, dy) {
     if (this.phase !== 'pov') return;
     let resist = 1;
     if (this.mode === 'with') {
       // s'éloigner d'elle coûte : le regard revient toujours vers son visage
-      const [fx, fy] = this.her.face();
-      const ax = this.vf.aim.x - fx, ay = this.vf.aim.y - fy;
-      if (ax * -dx + ay * -dy > 0) resist = 0.45;
+      const [fx, fy] = this.elle.anchor('visage');
+      if ((this.vf.aim.x - fx) * -dx + (this.vf.aim.y - fy) * -dy > 0) resist = 0.45;
     }
     this.vf.drag(dx, dy, resist);
   }
-  onUp() {
-    if (this.phase === 'pov' && this.vf.ready && this.canShoot()) this.takePhoto();
-  }
+  onUp() { if (this.phase === 'pov' && this.vf.ready && this.canShoot()) this.takePhoto(); }
   canShoot() {
-    if (this.mode === 'with') { const [fx, fy] = this.her.face(); return this.vf.inFrame(fx, fy).d < 0.8; }
-    return this.vf.inFrame(610, 330).d < 0.85;
+    if (this.mode === 'with') { const [fx, fy] = this.elle.anchor('visage'); return this.vf.inFrame(fx, fy).d < 0.8; }
+    return this.vf.inFrame(this.tour[0] + this.tour[2] / 2, this.tour[1] + this.tour[3] * 0.4).d < 0.85;
   }
 
   async takePhoto() {
@@ -83,18 +76,16 @@ export class Eiffel {
     await polaroid(g, this.photo);
     g.addPhoto(this.photo, this.mode === 'with' ? 'tour' : 'paris');
     if (this.mode === 'with') {
-      this.her.expr = 'look';
+      this.elle.set('tourne');
       await g.wait(1.2);
-      const [fx, fy] = this.her.face();
-      await g.say('Tu ne regardes jamais la tour.', { x: fx - 20, y: fy - 150, who: 'her', dur: 2.8 });
-      this.her.expr = 'smile';
-      const [hx, hy] = this.him.head();
-      await g.say('Je sais.', { x: hx + 160, y: hy - 40, who: 'him', dur: 2.6 });
+      const [fx, fy] = this.elle.anchor('visage');
+      await g.say('Tu ne regardes jamais la tour.', { x: fx - 40 * U, y: fy - 170 * U, who: 'her', dur: 2.8 });
+      this.elle.set('sourire');
+      const [hx, hy] = this.lui.anchor('tete');
+      await g.say('Je sais.', { x: hx + 160 * U, y: hy - 40 * U, who: 'him', dur: 2.6 });
       await g.wait(2.5);
     } else {
-      // la tour scintille encore. Paris reste magnifique.
       this.sparkT = 0.5;
-      g.grade.desat = 0.3;
       await g.wait(6);
     }
     this.done && this.done();
@@ -103,23 +94,18 @@ export class Eiffel {
   update(dt) {
     const g = this.game, vf = this.vf;
     this.t += dt;
-    this.her.update(dt);
+    this.elle.update(dt); this.lui.update(dt);
     this.rain.update(dt, 0);
-    // le scintillement, toutes les heures… (ici, toutes les quinze secondes)
     this.sparkT -= dt;
-    if (this.sparkT <= 0) { this.spark = 5; this.sparkT = 15; g.sfx.sparkle(this.mode === 'with' ? 0.04 : 0.025); }
-    this.spark = Math.max(0, this.spark - dt);
+    if (this.sparkT <= 0) { this.sparkle = 5; this.sparkT = 15; g.sfx.sparkle(this.mode === 'with' ? 0.04 : 0.025); }
+    this.sparkle = Math.max(0, this.sparkle - dt);
+    const [fx, fy] = this.elle.anchor('visage');
     if (this.mode === 'with') {
-      vf.magnet = () => { const [fx, fy] = this.her.face(); return { x: fx, y: fy + 20, k: 0.55, hold: 0.9 }; };
-      const [fx, fy] = this.her.face();
-      const inF = this.phase === 'pov' && vf.inFrame(fx, fy).d < 0.8;
+      vf.magnet = () => ({ x: fx, y: fy + 40, k: 0.55, hold: 0.9 });
       g.music.p.intensity = 0.55 + 0.35 * vf.focus;
-      if (inF && !this.hintHold && vf.t > 0.9) this.hintHold = g.hint('hold', vf.frameRect().cx + vf.frameRect().w * 0.36, vf.frameRect().cy + vf.frameRect().h * 0.3);
-      this.her.expr = this.phase === 'pov' || this.phase === 'wide' || this.phase === 'shot' ? 'up' : this.her.expr;
     } else {
       // un souvenir, là où elle se tenait
       this.ghostCool -= dt;
-      const [fx, fy] = this.her.face();
       if (this.phase === 'pov' && vf.t > 0.9 && vf.inFrame(fx, fy).d < 0.6 && this.ghostCool <= 0) {
         this.ghostCool = 16; this.ghostT = 0; g.music.cue('echo', { love: true }); g.haptic(8);
       }
@@ -127,44 +113,39 @@ export class Eiffel {
         this.ghostT += dt;
         const gt = this.ghostT;
         this.ghost = gt < 1.2 ? gt / 1.2 : gt < 3.6 ? 1 : Math.max(0, 1 - (gt - 3.6) / 1.8);
-        // les couleurs reviennent… brièvement
-        g.grade.desat = 0.42 - 0.32 * this.ghost; g.grade.cold = 0.34 - 0.24 * this.ghost;
+        g.grade.desat = 0.35 - 0.25 * this.ghost; g.grade.cold = 0.3 - 0.2 * this.ghost;
         if (gt > 5.5) this.ghostT = undefined;
       }
-      if (this.canShoot() && this.phase === 'pov' && !this.hintHold && vf.t > 0.9) this.hintHold = g.hint('hold', vf.frameRect().cx + vf.frameRect().w * 0.36, vf.frameRect().cy + vf.frameRect().h * 0.3);
     }
+    if (this.phase === 'pov' && this.canShoot() && !this.hintHold && vf.t > 0.9) { const fr = vf.frameRect(); this.hintHold = g.hint('hold', fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3); }
     vf.update(dt, { holding: g.holding && this.phase === 'pov', canFocus: this.canShoot() });
     if (this.hintHold) { const fr = vf.frameRect(); this.hintHold.move(fr.cx + fr.w * 0.36, fr.cy + fr.h * 0.3); }
-    this.him.alpha = 1 - vf.t;
-    const fx = this.phase === 'pov' ? W / 2 : 860;
-    g.focusX += (fx - g.focusX) * Math.min(1, dt * 2);
-    g.focusY += ((this.phase === 'pov' ? H / 2 : 520) - g.focusY) * Math.min(1, dt * 2);
+    this.lui.alpha = 1 - vf.t;
+    g.focusX += ((this.phase === 'pov' ? W / 2 : W * 0.53) - g.focusX) * Math.min(1, dt * 2);
+    g.focusY += ((this.phase === 'pov' ? H / 2 : H * 0.52) - g.focusY) * Math.min(1, dt * 2);
     g.reflowUI();
   }
 
-  drawWorld(g, { blurFar = 0, blurHer = 0 } = {}) {
-    const t = this.game.time, a = this.art;
-    layer(g, this.back, this.backBlur, blurFar, 0, 0, W, H);
-    g.globalCompositeOperation = 'lighter';
-    // la tour s'illumine, puis scintille
-    glow(g, 610, 380, 380, '255,205,130', 0.09 + (this.spark > 0 ? 0.07 : 0));
-    if (this.spark > 0) {
-      const env = Math.min(1, this.spark, 5 - this.spark);
-      for (const [x, y] of this.sparkPts) if (Math.random() < 0.28) glow(g, x, y, 5 + Math.random() * 6, '255,255,245', 0.9 * env);
-      // reflets dans la Seine
-      for (let i = 0; i < 30; i++) glow(g, 540 + Math.random() * 140, 690 + Math.random() * 110, 4, '255,240,210', 0.6 * env);
+  drawWorld(g, { blurFar = 0, blurHer = 0, lights = true } = {}) {
+    const t = this.game.time;
+    draw(g, this.plaque, { blur: blurFar });
+    if (this.chaude && this.ghost > 0.01) draw(g, this.chaude, { blur: blurFar, alpha: this.ghost * 0.7 });
+    if (lights) {
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const L = lightMap(this.plaque);
+      if (L) { g.globalAlpha = 0.2 + 0.05 * Math.sin(t * 1.1); g.drawImage(L, 0, 0, W, H); g.globalAlpha = 1; }
+      if (this.sparkle > 0) {
+        const env = Math.min(1, this.sparkle, 5 - this.sparkle);
+        for (const [x, y] of this.spark) if (Math.random() < 0.28) glow(g, x, y, (5 + Math.random() * 6) * U, '255,255,245', 0.9 * env);
+      }
+      g.restore();
     }
-    for (const [x, y, r] of a.lights) glow(g, x, y, r * 1.2, '255,206,140', 0.4);
-    for (const [x, y, s] of a.bulbs) glow(g, x, y, 5 + s * 9, '255,228,170', 0.4 + 0.3 * Math.sin(t * 1.7 + x));
-    g.globalCompositeOperation = 'source-over';
-    layer(g, this.near, this.nearBlur, blurFar * 0.8, 0, 0, W, H);
     if (this.mode === 'with') {
-      this.her.draw(g, { blur: blurHer });
-      // la lumière de la tour sur son visage
-      if (this.spark > 0) { const [fx, fy] = this.her.face(); g.globalCompositeOperation = 'lighter'; glow(g, fx - 30, fy, 120, '255,220,170', 0.16 * Math.min(1, this.spark)); g.globalCompositeOperation = 'source-over'; }
+      this.elle.draw(g, { blur: blurHer });
+      if (this.sparkle > 0) { const [fx, fy] = this.elle.anchor('visage'); g.save(); g.globalCompositeOperation = 'lighter'; glow(g, fx - 30 * U, fy, 120 * U, '255,220,170', 0.14 * Math.min(1, this.sparkle)); g.restore(); }
     } else if (this.ghost > 0.01) {
-      this.her.alpha = 1;
-      this.her.draw(g, { ghost: this.ghost * 0.5 });
+      this.elle.alpha = 1;
+      this.elle.draw(g, { ghost: this.ghost * 0.55 });
     }
     this.rain.draw(g, 0.8);
   }
@@ -179,12 +160,15 @@ export class Eiffel {
     this.drawWorld(g, { blurFar, blurHer });
     g.restore();
     if (this.captureNext) { this.captureNext = false; this.photo = vf.capture(this.game.canvas); }
-    this.him.draw(g, (gg, r) => {
-      const fw = 600 / vf.Z, sc = r.w / fw;
-      gg.translate(r.x + r.w / 2, r.y + r.h / 2); gg.scale(sc, sc); gg.translate(-vf.aim.x, -vf.aim.y);
-      gg.drawImage(this.back, 0, 0, W, H); gg.drawImage(this.near, 0, 0, W, H);
-      if (this.mode === 'with') this.her.draw(gg);
-    });
+    this.lui.draw(g);
+    const e = this.lui.base.ancres.ecran;
+    if (e && this.lui.alpha > 0.01) {
+      g.save(); g.globalAlpha = this.lui.alpha; g.beginPath(); g.rect(e[0], e[1], e[2], e[3]); g.clip();
+      const fw = (W * 0.82) / vf.Z, sc = e[2] / fw;
+      g.translate(e[0] + e[2] / 2, e[1] + e[3] / 2); g.scale(sc, sc); g.translate(-vf.aim.x, -vf.aim.y);
+      this.drawWorld(g, { lights: false });
+      g.restore();
+    }
     vf.drawOverlay(g);
   }
 }

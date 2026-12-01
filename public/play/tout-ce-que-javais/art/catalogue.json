@@ -1,0 +1,4450 @@
+{
+ "version": 1,
+ "titre": "Tout ce que j’avais — catalogue des illustrations",
+ "toile": {
+  "w": 3072,
+  "h": 2048,
+  "generation": "ChatGPT, format paysage 1536 × 1024, puis agrandissement ×2 (×4 pour les calques « zoomables »)",
+  "zoneSure": [
+   171,
+   324,
+   2730,
+   1400
+  ],
+  "zoneSureTexte": "Tout ce qui compte (visages, mains, regards, objets de l’histoire) doit tenir dans le rectangle central de 2730 × 1400 px (x 171 → 2901, y 324 → 1724). Les bords ne servent qu’au décor : ils sont coupés sur iPhone (haut et bas) et sur iPad (gauche et droite)."
+ },
+ "style": "Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.",
+ "lui": "LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.",
+ "elle": "ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, lisses, détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.",
+ "procede": [
+  "1. Commencer par les planches de référence (REF) et les garder : on les joint à CHAQUE demande ChatGPT avec la phrase « mêmes personnages, même style que les images jointes ».",
+  "2. Pour chaque lieu, générer d’abord l’IMAGE MAÎTRESSE (décor + personnages, cadrage définitif) en 1536 × 1024.",
+  "3. PLAQUE (décor seul) : retoucher l’image maîtresse dans ChatGPT en sélectionnant les personnages, avec la consigne « retire les personnages et reconstitue le décor derrière, ne change rien d’autre ».",
+  "4. CALQUES PERSONNAGES : détourer les personnages dans l’image maîtresse (Photopea, gratuit : Sélection › Sujet, puis affiner les cheveux ; ou remove.bg). Exporter en PNG transparent PLEIN CADRE (même taille que la plaque, personnage à sa place) : le jeu recadre seul.",
+  "5. VARIANTES D’EXPRESSION : retoucher l’image maîtresse en ne sélectionnant QUE le visage (et les mains si demandé), consigne « garde tout identique, change seulement l’expression : … ». Exporter l’image entière, opaque : le jeu ne prend que la zone du visage et fond les bords.",
+  "6. AGRANDIR ×2 toutes les images opaques AVANT de détourer (Upscayl, gratuit, modèle « Digital Art » ou « High Fidelity ») pour obtenir 3072 × 2048. Les calques marqués « zoomable » (vus dans le viseur de l’appareil) : ×4, soit 6144 × 4096.",
+  "7. Nommer chaque fichier avec son identifiant (ex. s01.elle.arret.png) et le déposer dans l’atelier (atelier.html) pour le voir aussitôt dans la scène, placer ses repères, puis le copier dans art-src/ et lancer scripts/tcja/prepare_art.py.",
+  "Conseil : rester dans la même conversation ChatGPT pour toutes les images d’un même lieu ; si un visage dérive, rejoindre la planche REF et demander « corrige le visage pour qu’il corresponde exactement à la planche jointe »."
+ ],
+ "chapitres": [
+  {
+   "id": "ch0",
+   "titre": "Ouverture",
+   "duree": "30 s",
+   "scenes": [
+    "t00"
+   ]
+  },
+  {
+   "id": "ch1",
+   "titre": "Toi",
+   "duree": "4 min",
+   "scenes": [
+    "s01",
+    "s02",
+    "s03",
+    "s04"
+   ]
+  },
+  {
+   "id": "ch2",
+   "titre": "Je ne suis pas prête",
+   "duree": "3 min",
+   "scenes": [
+    "s05",
+    "s06",
+    "s07"
+   ]
+  },
+  {
+   "id": "ch3",
+   "titre": "Je te donnerai le monde",
+   "duree": "7 min",
+   "scenes": [
+    "s08",
+    "s09",
+    "s10",
+    "s11",
+    "s12",
+    "s13",
+    "s14",
+    "s15",
+    "s16"
+   ]
+  },
+  {
+   "id": "ch4",
+   "titre": "Encore un peu",
+   "duree": "3 min 30",
+   "scenes": [
+    "s06",
+    "s17",
+    "s15",
+    "s10"
+   ]
+  },
+  {
+   "id": "ch5",
+   "titre": "Choisis-moi",
+   "duree": "3 min 30",
+   "scenes": [
+    "s18",
+    "s19",
+    "s20",
+    "s16"
+   ]
+  },
+  {
+   "id": "ch6",
+   "titre": "Je ne peux pas",
+   "duree": "2 min",
+   "scenes": [
+    "s04",
+    "s21",
+    "s03"
+   ]
+  },
+  {
+   "id": "ch7",
+   "titre": "Partout, sauf ici",
+   "duree": "4 min",
+   "scenes": [
+    "s06",
+    "s01",
+    "s08",
+    "s19",
+    "s13",
+    "s12",
+    "s22",
+    "s07"
+   ]
+  },
+  {
+   "id": "ch8",
+   "titre": "Moi aussi",
+   "duree": "3 min",
+   "scenes": [
+    "s06",
+    "s23",
+    "s24"
+   ]
+  }
+ ],
+ "scenes": {
+  "r00": {
+   "titre": "Planches de référence",
+   "lieu": "—",
+   "chapitres": [],
+   "statut": "à produire en premier",
+   "intention": "Fixer une fois pour toutes les visages, les silhouettes, les mains, les tenues et la palette.",
+   "mecanique": "—",
+   "musique": "—"
+  },
+  "t00": {
+   "titre": "Ouverture et interface",
+   "lieu": "—",
+   "chapitres": [
+    "ch0"
+   ],
+   "statut": "jouable (avec texture générée par défaut)",
+   "intention": "Une page de carnet, la neige derrière la vitre : on entre dans un souvenir.",
+   "mecanique": "Toucher pour commencer (déverrouille le son sur iPhone).",
+   "musique": "Le motif seul, au piano."
+  },
+  "s01": {
+   "titre": "Rue de Montmartre — la rencontre",
+   "lieu": "Une rue pavée qui monte vers le Sacré-Cœur, à l’heure bleue, quelques jours avant Noël.",
+   "chapitres": [
+    "ch1",
+    "ch7"
+   ],
+   "statut": "jouable",
+   "intention": "Il photographie la basilique. Elle entre dans le cadre. Il ne photographiera plus jamais la basilique.",
+   "mecanique": "Glisser pour viser (vue à travers l’appareil, ×2,3). Elle arrive ; quand son visage est dans le cadre, maintenir pour faire la mise au point : elle sent le regard, se tourne, sourit ; relâcher pour déclencher. Puis elle s’approche : « Tu me montres ? » — toucher l’écran de l’appareil. « Tu as raté le Sacré-Cœur. » — « Non. »  Chapitre 7 : même cadrage, sans elle, couleurs froides.",
+   "musique": "Rencontre : piano seul qui attend ; le thème commence quand elle entre dans le cadre ; le motif quand elle se tourne."
+  },
+  "s02": {
+   "titre": "La terrasse chauffée du café — premières conversations",
+   "lieu": "Le même café, à l’intérieur de la terrasse vitrée, un vin chaud chacun.",
+   "chapitres": [
+    "ch1"
+   ],
+   "statut": "à développer",
+   "intention": "Les premiers regards. Il ne sait pas où poser les yeux ; elle, si.",
+   "mecanique": "Le regard : glisser lentement entre ses yeux à elle, ses mains, la vitre. La regarder trop longtemps la fait sourire et détourner les yeux ; regarder ailleurs la fait le chercher du regard. Ses phrases à elle (drôles, courtes) s’écrivent au fil des regards. Rapprocher les deux tasses pour trinquer.",
+   "musique": "Rencontre, thème A ; les violons entrent au premier rire partagé."
+  },
+  "s03": {
+   "titre": "La balustrade — les mains",
+   "lieu": "En haut des marches de Montmartre, la nuit ; Paris en contrebas.",
+   "chapitres": [
+    "ch1",
+    "ch6"
+   ],
+   "statut": "jouable",
+   "intention": "Le geste qui deviendra le cœur du jeu : rapprocher. Au chapitre 6, il faudra séparer.",
+   "mecanique": "Glisser sa main vers la sienne : plus on approche, plus le geste résiste, le cœur bat plus vite (son + vibration). Tout près, son index à elle se soulève vers lui. Contact : lumière chaude, la musique s’ouvre. Chapitre 6 : sa main recule à chaque approche (« Je ne peux pas. ») ; le joueur doit éloigner lui-même sa main, et la musique s’éteint avec ce geste.",
+   "musique": "Ch. 1 : intensité qui monte avec le rapprochement, puis Amour. Ch. 6 : Rupture, dissolution pilotée par la séparation, dernières notes, silence."
+  },
+  "s04": {
+   "titre": "Les marches du Sacré-Cœur — assis, de dos",
+   "lieu": "Les marches au-dessus de Paris, la nuit.",
+   "chapitres": [
+    "ch1",
+    "ch6"
+   ],
+   "statut": "à développer",
+   "intention": "Le même plan ouvre deux scènes : au début, un espace entre eux qui se réduit ; à la fin, un espace qui ne se refermera plus.",
+   "mecanique": "Plan contemplatif (le temps passe) puis transition vers les mains (s03). Ch. 6 : on peut tendre vers elle — elle ne bouge pas.",
+   "musique": "Ch. 1 : Rencontre. Ch. 6 : Rupture."
+  },
+  "s05": {
+   "titre": "Le métro aérien, la nuit",
+   "lieu": "Une rame de la ligne aérienne qui traverse Paris la nuit.",
+   "chapitres": [
+    "ch2"
+   ],
+   "statut": "à développer",
+   "intention": "Elle lui dit honnêtement qu’elle n’est pas prête. Il l’écoute. Il décide de continuer à croire.",
+   "mecanique": "Les stations défilent. Ses mots à elle s’écrivent sur la vitre embuée ; le joueur ne peut pas les changer. Maintenir pour garder son regard sur elle. Elle pose sa main sur la sienne une seconde, puis la retire. « Je ne suis pas prête. » Il répond en dessinant un cœur dans la buée — ou n’importe quoi : il dessine.",
+   "musique": "Rencontre qui se suspend sur un accord ouvert ; premières mesures de l’Attente."
+  },
+  "s06": {
+   "titre": "L’appartement de lui",
+   "lieu": "Une chambre sous les toits : bureau sous la fenêtre, lit, murs couverts de ses dessins et de ses photos.",
+   "chapitres": [
+    "ch2",
+    "ch4",
+    "ch5",
+    "ch7",
+    "ch8"
+   ],
+   "statut": "à développer",
+   "intention": "Le baromètre de l’histoire : le même plan, revisité six fois. Ses passions, ses projets, son sommeil disparaissent pour elle, puis reviennent lentement.",
+   "mecanique": "Ch. 2 : il écrit dans son carnet. Ch. 4 : le joueur prend lui-même les objets de sa vie (carnet de dessin, tirelire, réveil, projet d’exposition…) et les glisse dans des cadeaux, des soirées, des heures pour elle — chaque objet donné disparaît de la pièce. Ch. 5 : attendre un message. Ch. 7 : la pièce vide. Ch. 8 : il range, ouvre la fenêtre, ressort son carnet.",
+   "musique": "Ch. 2 Attente ; ch. 4 Sacrifices (une couche disparaît à chaque objet donné) ; ch. 5 Attente ; ch. 7 Solitude ; ch. 8 Reconstruction."
+  },
+  "s07": {
+   "titre": "Le carnet",
+   "lieu": "Gros plan sur son carnet de dessin ouvert.",
+   "chapitres": [
+    "ch2",
+    "ch7",
+    "ch8"
+   ],
+   "statut": "à développer",
+   "intention": "Ch. 2 : il écrit « Ce n’est pas grave. J’attendrai. » Ch. 7 : toutes les pages des moments qu’il rêvait encore de vivre avec elle — puis les dernières pages, blanches. Ch. 8 : une page blanche qu’on remplit enfin pour soi.",
+   "mecanique": "Tourner les pages (glisser). Écrire/dessiner au doigt. Sur chaque croquis rêvé, maintenir fait apparaître un instant ses couleurs à elle.",
+   "musique": "Ch. 7 : Solitude ; un écho du thème amoureux sur certains croquis."
+  },
+  "s08": {
+   "titre": "La salle de billard",
+   "lieu": "Une vieille salle de billard chaleureuse, lampe verte, ardoise des scores, sapin, fenêtre sur Paris.",
+   "chapitres": [
+    "ch3",
+    "ch7"
+   ],
+   "statut": "à développer",
+   "intention": "Elle joue, elle rit ; lui ne regarde pas la table, il la regarde, elle.",
+   "mecanique": "Viser et tirer (tirer en arrière, relâcher). Quand elle réussit, elle se retourne vers lui ; s’il prend l’appareil posé sur la table, il la photographie au lieu de jouer. Ch. 7 : même plan, lui seul accoudé, la table vide.",
+   "musique": "Amour, plus rythmé (arpèges) ; un éclat de violons à chaque beau coup."
+  },
+  "s09": {
+   "titre": "Les marches du Sacré-Cœur — les photos",
+   "lieu": "Devant la basilique, au soleil couchant d’hiver.",
+   "chapitres": [
+    "ch3",
+    "ch7"
+   ],
+   "statut": "à développer",
+   "intention": "Une vraie séance photo : le joueur cadre, elle pose, elle s’amuse. L’album se remplit d’elle.",
+   "mecanique": "Viseur : trois poses successives, chacune déclenchée quand on la cadre bien. Ch. 7 : même plan, les marches avec d’autres couples.",
+   "musique": "Amour, A′ ; motif à chaque déclenchement."
+  },
+  "s10": {
+   "titre": "La vitrine de Noël — choisir une surprise",
+   "lieu": "Une petite boutique de cadeaux, la nuit, vitrine illuminée.",
+   "chapitres": [
+    "ch3",
+    "ch4"
+   ],
+   "statut": "à développer",
+   "intention": "Choisir une petite surprise. Au ch. 4, la vitrine a changé : un bijou, trop cher pour lui. Il le prend quand même.",
+   "mecanique": "Toucher un objet le fait briller ; le reflet de lui dans la vitre hésite. Aucun prix affiché : seulement l’hésitation, et la tirelire de sa chambre qui se vide.",
+   "musique": "Amour (ch. 3) ; Sacrifices (ch. 4)."
+  },
+  "s11": {
+   "titre": "Emballer le cadeau",
+   "lieu": "Gros plan sur sa table, vue de dessus.",
+   "chapitres": [
+    "ch3"
+   ],
+   "statut": "à développer",
+   "intention": "Le soin qu’il met dans chaque geste.",
+   "mecanique": "Plier le papier (glisser d’un bord vers le centre, quatre fois), nouer le ruban (dessiner une boucle), poser une étiquette où le joueur écrit un mot.",
+   "musique": "Amour, piano seul, très doux."
+  },
+  "s12": {
+   "titre": "La tour Eiffel scintille",
+   "lieu": "Le quai d’en face, la nuit ; la tour au-delà de la Seine.",
+   "chapitres": [
+    "ch3",
+    "ch7"
+   ],
+   "statut": "jouable",
+   "intention": "Elle regarde la tour scintiller. Lui la photographie. Au chapitre 7, il revient seul : même cadrage ; pour la première fois, il photographie Paris.",
+   "mecanique": "Viseur : au ch. 3, le cadre revient toujours vers son visage à elle (s’éloigner d’elle résiste). Au ch. 7, rien ne retient le cadre ; viser l’endroit où elle se tenait fait revenir son souvenir et les couleurs, un instant ; on ne peut déclencher que sur la tour.",
+   "musique": "Ch. 3 : Amour, intensité selon la mise au point. Ch. 7 : Solitude ; écho du thème amoureux au souvenir."
+  },
+  "s13": {
+   "titre": "Sous les illuminations — réchauffer ses mains",
+   "lieu": "Une grande rue commerçante décorée (arches de lumières, vitrines animées, sans marques).",
+   "chapitres": [
+    "ch3",
+    "ch7"
+   ],
+   "statut": "à développer",
+   "intention": "Marcher ensemble ; elle a froid ; il réchauffe ses mains.",
+   "mecanique": "Plan large qui glisse doucement (travelling) : ils marchent bras dessus bras dessous. Puis gros plan : prendre ses mains (rapprocher) et souffler dessus (maintenir) — la buée chaude, ses doigts qui se détendent. Ch. 7 : même rue, il marche seul à contre-courant.",
+   "musique": "Amour ; Solitude au ch. 7."
+  },
+  "s14": {
+   "titre": "Le cinéma",
+   "lieu": "Une petite salle de cinéma ancienne, fauteuils rouges.",
+   "chapitres": [
+    "ch3"
+   ],
+   "statut": "à développer",
+   "intention": "Elle regarde le film ; il regarde la lumière du film sur son visage à elle.",
+   "mecanique": "Maintenir pour la regarder (le film s’efface, son visage s’éclaire) ; relâcher pour regarder l’écran. Elle finit par le surprendre et lui prend la main dans le noir.",
+   "musique": "Amour, très bas ; la bande-son « du film » assourdie (générée)."
+  },
+  "s15": {
+   "titre": "Le dîner",
+   "lieu": "Un restaurant élégant, nappes blanches, bougies, vue sur les toits.",
+   "chapitres": [
+    "ch3",
+    "ch4"
+   ],
+   "statut": "à développer",
+   "intention": "Ch. 3 : partager un repas, trinquer. Ch. 4 : le même restaurant ; elle répond à un appel de sa vie à elle ; lui règle l’addition, seul à table un instant.",
+   "mecanique": "Rapprocher les deux verres (trinquer). Ch. 4 : attendre qu’elle revienne ; la bougie baisse avec le temps d’attente.",
+   "musique": "Amour (ch. 3) ; Sacrifices, harmonie assombrie (ch. 4)."
+  },
+  "s16": {
+   "titre": "Chez elle — s’endormir",
+   "lieu": "Son salon à elle : une grande fenêtre sur Paris enneigé, livres, photos de sa vie avant lui, plaids.",
+   "chapitres": [
+    "ch3",
+    "ch5"
+   ],
+   "statut": "à développer",
+   "intention": "Ch. 3 : ils s’endorment l’un près de l’autre ; il la contemple ; un baiser sur le front. Ch. 5 : le même canapé ; elle s’éloigne de quelques centimètres quand il serre trop sa main.",
+   "mecanique": "Ch. 3 : maintenir pour la regarder dormir ; un toucher long pour le baiser sur le front. Ch. 5 : tenir sa main ; tenir trop longtemps la fait doucement se retirer.",
+   "musique": "Ch. 3 : Amour, puis piano presque seul. Ch. 5 : Attente."
+  },
+  "s17": {
+   "titre": "L’agenda",
+   "lieu": "Gros plan sur son agenda de la semaine, vue de dessus.",
+   "chapitres": [
+    "ch4"
+   ],
+   "statut": "à développer",
+   "intention": "Il déplace toute sa vie pour pouvoir la voir.",
+   "mecanique": "Des cartes de ses activités (dessin, amis, sommeil, exposition, famille) occupent la semaine ; une carte « elle ? » arrive : pour la poser, le joueur doit sortir les siennes de l’agenda. Les cartes sorties tombent hors champ et ne reviennent pas.",
+   "musique": "Sacrifices : une couche disparaît à chaque carte retirée."
+  },
+  "s18": {
+   "titre": "Le téléphone",
+   "lieu": "Sa table de chevet, la nuit.",
+   "chapitres": [
+    "ch5"
+   ],
+   "statut": "à développer",
+   "intention": "L’attente d’un message. Plus il regarde, plus la chambre s’assombrit.",
+   "mecanique": "Le joueur peut prendre le téléphone autant qu’il veut : à chaque fois, l’écran s’allume sur « rien », la pièce perd un peu de lumière et la musique devient plus fragile. S’il ne le touche plus pendant un long moment, un message finit par arriver — court.",
+   "musique": "Attente ; fragilité qui augmente à chaque coup d’œil."
+  },
+  "s19": {
+   "titre": "Place de Clichy",
+   "lieu": "Sous la pluie, près de la bouche de métro Art nouveau ; la statue du maréchal Moncey.",
+   "chapitres": [
+    "ch5",
+    "ch7"
+   ],
+   "statut": "à développer",
+   "intention": "Il l’attend. Elle est en retard. Elle arrive enfin ; ils s’enlacent — mais ses yeux à elle sont ailleurs. Au ch. 7, il revient seul ; les autres couples continuent de rire.",
+   "mecanique": "Attendre (le temps passe vraiment ; aucun compte à rebours). Puis l’étreinte : maintenir pour la serrer ; plus on serre longtemps, plus elle regarde ailleurs.",
+   "musique": "Choisis-moi : Attente, puis le thème qui ne se résout pas."
+  },
+  "s20": {
+   "titre": "La vitre du café",
+   "lieu": "Dehors, devant la vitre embuée d’un café.",
+   "chapitres": [
+    "ch5"
+   ],
+   "statut": "à développer",
+   "intention": "La jalousie, sans méchanceté : elle rit avec quelqu’un d’autre ; c’est lui qui se voit dans la vitre.",
+   "mecanique": "Essuyer la buée au doigt (dessiner) : plus il essuie, plus on voit clair — et plus son propre reflet apparaît par-dessus.",
+   "musique": "Attente, accords irrésolus."
+  },
+  "s21": {
+   "titre": "Gros plans de la rupture",
+   "lieu": "Les marches de Montmartre (même nuit que s04 froide).",
+   "chapitres": [
+    "ch6"
+   ],
+   "statut": "à développer",
+   "intention": "Elle n’est pas méchante : elle a mal aussi. Lui comprend avant qu’elle parle.",
+   "mecanique": "Champ / contrechamp lent ; aucun geste demandé : on écoute. Puis les mains (s03, ch. 6).",
+   "musique": "Rupture : le violoncelle prend le thème."
+  },
+  "s22": {
+   "titre": "L’album",
+   "lieu": "L’album photo, ouvert sur ses genoux.",
+   "chapitres": [
+    "ch7"
+   ],
+   "statut": "jouable en partie (album de fin)",
+   "intention": "Presque toutes les photos sont d’elle. Lui apparaît une seule fois. On n’est pas obligé de les effacer.",
+   "mecanique": "Tourner les pages ; toucher une photo fait revenir le son et la musique de ce souvenir, quelques secondes. Les photos prises par le joueur s’y ajoutent.",
+   "musique": "Solitude ; à chaque photo, un écho de l’état musical du souvenir."
+  },
+  "s23": {
+   "titre": "Le dessin retrouvé",
+   "lieu": "Son bureau, au matin, carnet ouvert.",
+   "chapitres": [
+    "ch8"
+   ],
+   "statut": "à développer",
+   "intention": "Il ne l’oublie pas. Il recommence à vivre. Le joueur dessine librement et fait revenir des couleurs.",
+   "mecanique": "Dessin libre au doigt (crayon, puis aquarelle) sur s07.plaque ; chaque trait ramène de la couleur dans la chambre (s06.plaque-matin s’éclaire). Aucun objectif, aucun « bon » dessin.",
+   "musique": "Reconstruction : le thème revient au piano ; quelques violons quand les couleurs reviennent."
+  },
+  "s24": {
+   "titre": "Le balcon, au matin",
+   "lieu": "Le petit balcon de sa chambre, Paris au lever du jour.",
+   "chapitres": [
+    "ch8"
+   ],
+   "statut": "à développer",
+   "intention": "Le personnage regarde devant lui. « Je voulais tellement que tu me choisisses. » « J’ai fini par oublier de me choisir moi-même. » « Je ne regrette pas de t’avoir aimée. » Écran noir. Les dernières notes.",
+   "mecanique": "Aucune : on regarde, on lit. Le joueur peut seulement rester.",
+   "musique": "Reconstruction, coda : sol – mi♭ – ré… puis enfin mi♭."
+  }
+ },
+ "assets": [
+  {
+   "id": "r00.lui",
+   "scene": "r00",
+   "fichier": "r00/lui",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 1,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024 (tel que sorti de ChatGPT)",
+   "cadrage": "Planche de personnage sur fond papier crème : quatre vues en pied (face, trois-quarts, profil, dos) + un gros plan du visage de trois-quarts.",
+   "personnages": "Lui seul.",
+   "expression": "Neutre et doux ; un léger sourire sur le gros plan.",
+   "prompt": "Planche de personnage (model sheet) : le même homme vu de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : pull demi-zip bleu nuit, pantalon sombre, bandoulière en cuir, appareil photo à la main sur une des vues."
+  },
+  {
+   "id": "r00.elle",
+   "scene": "r00",
+   "fichier": "r00/elle",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 1,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024",
+   "cadrage": "Planche de personnage : face, trois-quarts, profil, dos (pour la longueur des cheveux), + gros plan du visage de trois-quarts.",
+   "personnages": "Elle seule.",
+   "expression": "Neutre, assurée, un sourire à peine esquissé ; sur le gros plan, le regard profond.",
+   "prompt": "Planche de personnage (model sheet) : la même femme vue de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : manteau long brun chocolat ouvert, pull crème torsadé, grande écharpe crème."
+  },
+  {
+   "id": "r00.expressions-lui",
+   "scene": "r00",
+   "fichier": "r00/expressions-lui",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 1,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024",
+   "cadrage": "Grille de 12 têtes de trois-quarts, même angle, même lumière.",
+   "personnages": "Lui.",
+   "expression": "Admiratif (il la regarde) ; rire franc ; sourire timide ; concentré (il vise) ; espoir ; inquiétude ; attente (il regarde son téléphone) ; jalousie retenue ; épuisement ; chagrin, yeux rouges ; larmes silencieuses ; apaisé, regard au loin.",
+   "prompt": "Planche d’expressions : 12 têtes du même homme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : admiratif, rire, sourire timide, concentré, espoir, inquiétude, attente, jalousie retenue, épuisement, chagrin, larmes silencieuses, apaisé."
+  },
+  {
+   "id": "r00.expressions-elle",
+   "scene": "r00",
+   "fichier": "r00/expressions-elle",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 1,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024",
+   "cadrage": "Grille de 12 têtes de trois-quarts, même angle, même lumière.",
+   "personnages": "Elle.",
+   "expression": "Amusée (sourcil levé) ; rire, yeux fermés ; émerveillée (lumières) ; tendre ; curieuse ; sérieuse et sincère ; gênée, yeux baissés ; distraite (pensées ailleurs) ; fatiguée ; triste ; en larmes ; douce résignation.",
+   "prompt": "Planche d’expressions : 12 têtes de la même femme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : amusée, rire yeux fermés, émerveillée, tendre, curieuse, sérieuse et sincère, gênée yeux baissés, distraite, fatiguée, triste, en larmes, douce résignation."
+  },
+  {
+   "id": "r00.mains",
+   "scene": "r00",
+   "fichier": "r00/mains",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 1,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024",
+   "cadrage": "Études de mains, grandeur nature dans la page.",
+   "personnages": "Leurs mains : lui (claires, fines, bague argentée, manche bleu nuit) ; elle (olive chaud, plus fines, ongles nus, bagues dorées, manche en maille crème).",
+   "expression": "Posées à plat ; qui se cherchent ; doigts qui se touchent ; mains jointes ; elle qui retire sa main ; mains autour d’une tasse ; main qui tient un crayon ; main qui tient l’appareil.",
+   "prompt": "Planche d’études de mains, dessin peint au crayon et aquarelle : les mains d’un homme (claires, fines, bague argentée, manche de pull bleu nuit) et d’une femme (teint olive, plus fines, bagues dorées, manche de pull crème en grosse maille) dans huit poses : posées à plat, qui se cherchent, auriculaire contre index, mains jointes, main qui se retire, autour d’une tasse, qui tient un crayon, qui tient un appareil photo."
+  },
+  {
+   "id": "r00.tenues",
+   "scene": "r00",
+   "fichier": "r00/tenues",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024",
+   "cadrage": "Les deux personnages en pied, quatre tenues chacun.",
+   "personnages": "Lui et elle.",
+   "expression": "Neutres.",
+   "prompt": "Planche de tenues pour les deux personnages, en pied, fond papier : LUI — 1) pull demi-zip bleu nuit et bandoulière, 2) manteau de laine gris sur le pull (sorties du soir), 3) chemise blanche et veste sombre (dîner), 4) t-shirt gris et sweat (chez lui). ELLE — 1) manteau brun, pull et écharpe crème, 2) robe noire simple et créoles (dîner), 3) grand pull crème et chaussettes (chez elle), 4) trench beige et sac en cuir (journée de travail)."
+  },
+  {
+   "id": "r00.charte",
+   "scene": "r00",
+   "fichier": "r00/charte",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 1,
+   "type": "reference",
+   "format": "PNG opaque 1536 × 1024",
+   "cadrage": "Image de style (style frame) qui sert d’étalon de couleur et de matière.",
+   "personnages": "Lui et elle, petits, de dos, sous les guirlandes.",
+   "expression": "—",
+   "prompt": "Image étalon de style : une rue de Paris la nuit avant Noël, guirlandes dorées, pavés mouillés, deux silhouettes de dos bras dessus bras dessous. Montrer clairement la matière : papier à grain, lavis d’aquarelle, gouache, traits de crayon visibles."
+  },
+  {
+   "id": "t00.titre",
+   "scene": "t00",
+   "fichier": "t00/titre",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan rapproché d’un rebord de fenêtre intérieur la nuit : un carnet fermé, un crayon, une tasse, un vieil appareil photo ; derrière la vitre, les toits de Paris sous la neige, très flous. Laisser le tiers central supérieur calme : le titre s’y écrit.",
+   "prompt": "Rebord de fenêtre intérieur la nuit avant Noël : carnet de dessin fermé à couverture de toile, crayon, tasse fumante, appareil photo ; derrière la vitre embuée, toits de Paris sous la neige, flous et dorés. Composition calme, place pour un titre en haut au centre.",
+   "animations": "Neige qui tombe derrière la vitre (générée), vapeur de la tasse (générée), lumière des fenêtres lointaines qui respire.",
+   "declinaisons": "Aucune.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "t00.papier",
+   "scene": "t00",
+   "fichier": "t00/papier",
+   "taille": [
+    2048,
+    2048
+   ],
+   "priorite": 1,
+   "type": "ui",
+   "format": "PNG opaque 2048 × 2048, RACCORDABLE (motif sans couture)",
+   "cadrage": "Texture de papier aquarelle crème, grain fin, quelques fibres, très faible contraste.",
+   "personnages": "—",
+   "prompt": "Texture de papier aquarelle crème vue de face, grain fin et régulier, quelques fibres, éclairage uniforme, aucun objet, motif raccordable sans couture.",
+   "animations": "Superposée à tout le jeu en mode « produit » ; légère « respiration » du grain (décalage toutes les 0,16 s).",
+   "declinaisons": "Une seule. (En attendant : texture générée par le code.)"
+  },
+  {
+   "id": "t00.polaroid",
+   "scene": "t00",
+   "fichier": "t00/polaroid",
+   "taille": [
+    1200,
+    1440
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Cadre de photo instantanée vide (blanc cassé, légèrement gondolé), ouverture transparente 1040 × 1040 en haut.",
+   "personnages": "—",
+   "prompt": "Cadre de photo instantanée vide, papier blanc cassé légèrement gondolé et taché, vu de face, ouverture carrée transparente, ombre douce.",
+   "animations": "Sort de l’appareil, se développe (sépia → couleurs), puis rejoint l’album."
+  },
+  {
+   "id": "t00.gestes",
+   "scene": "t00",
+   "fichier": "t00/gestes",
+   "taille": [
+    1536,
+    256
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent, 6 pictogrammes de 256 × 256 alignés",
+   "cadrage": "Six petits gestes dessinés au crayon : glisser, maintenir, toucher, dessiner, rapprocher (deux doigts), tourner la page.",
+   "personnages": "Une main stylisée au trait.",
+   "prompt": "Six pictogrammes dessinés au crayon sur fond transparent, une main au trait très simple : glisser, maintenir, toucher, dessiner, rapprocher deux doigts, tourner une page.",
+   "animations": "Apparition en fondu, mouvement en boucle. (En attendant : cercles dessinés par le code.)"
+  },
+  {
+   "id": "t00.vignette-ch1",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch1",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : un appareil photo.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : un appareil photo. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch2",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch2",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : un ticket de métro plié.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : un ticket de métro plié. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch3",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch3",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : une boule à neige de Paris.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : une boule à neige de Paris. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch4",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch4",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : une tirelire en verre presque vide.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : une tirelire en verre presque vide. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch5",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch5",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : un téléphone posé, écran éteint.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : un téléphone posé, écran éteint. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch6",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch6",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : deux mains qui ne se touchent pas.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : deux mains qui ne se touchent pas. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch7",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch7",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : une photo instantanée retournée.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : une photo instantanée retournée. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.vignette-ch8",
+   "scene": "t00",
+   "fichier": "t00/vignette-ch8",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG transparent",
+   "cadrage": "Petite vignette au crayon et lavis léger pour la carte du chapitre : un crayon de couleur taillé.",
+   "personnages": "—",
+   "prompt": "Petite vignette dessinée au crayon avec un lavis d’aquarelle très léger, sur fond transparent : un crayon de couleur taillé. Beaucoup d’air autour.",
+   "animations": "Se dessine (fondu par balayage) sous le titre du chapitre."
+  },
+  {
+   "id": "t00.icone",
+   "scene": "t00",
+   "fichier": "t00/icone",
+   "taille": [
+    1024,
+    1024
+   ],
+   "priorite": 3,
+   "type": "ui",
+   "format": "PNG opaque 1024 × 1024",
+   "cadrage": "Icône de l’application : deux mains qui se cherchent sur une pierre enneigée, fond lavande.",
+   "personnages": "Leurs mains.",
+   "prompt": "Icône carrée : deux mains (lui, elle) qui se cherchent sans se toucher, sur une pierre légèrement enneigée, fond nuit lavande, guirlande floue."
+  },
+  {
+   "id": "s01.plaque",
+   "scene": "s01",
+   "fichier": "s01/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Plan large, objectif moyen, caméra à hauteur d’homme. La rue pavée monte vers le fond ; le Sacré-Cœur, éclairé, au centre haut (vers x 1700, y 250–750). À droite, un petit café à store bordeaux festonné, vitrine dorée, ardoise, tables rondes et bougies ; jardinière de petits sapins à lumières au premier plan droit. Guirlandes d’ampoules en travers de la rue, réverbères parisiens, arbres nus avec quelques feuilles dorées, pavés mouillés qui reflètent les lumières. Laisser libre le tiers gauche du premier plan (il y sera, de dos) et le milieu droit (elle s’y arrêtera).",
+   "prompt": "Rue pavée de Montmartre qui monte vers le Sacré-Cœur éclairé, à l’heure bleue, quelques jours avant Noël. À droite un petit café au store bordeaux festonné, vitrine dorée, tables rondes et bougies, une jardinière de petits sapins lumineux au premier plan. Guirlandes d’ampoules dorées en travers de la rue, réverbères, pavés mouillés qui reflètent les lumières, quelques passants lointains, neige très légère.",
+   "jeu": true,
+   "calques": "Séparer : s01.avant (la jardinière de sapins du premier plan droit). Tout le reste reste dans la plaque.",
+   "animations": "Neige (générée), scintillement des guirlandes et respiration des réverbères (carte de lumière extraite automatiquement des zones claires), reflets qui frémissent, flou de profondeur dans le viseur (généré).",
+   "declinaisons": "s01.plaque-froide (chapitre 7).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s01.plaque-froide",
+   "scene": "s01",
+   "fichier": "s01/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Strictement le même cadrage que s01.plaque.",
+   "prompt": "La même rue, au même endroit, quelques jours plus tard : même cadrage exact, mais lumière froide bleu-gris, pluie fine au lieu de la neige, moins de fenêtres allumées, café à moitié vide. Les guirlandes de Noël sont toujours là. Toujours beau, mais plus lointain.",
+   "declinaisons": "Le jeu fond s01.plaque-froide → s01.plaque quand un souvenir revient (« les couleurs reviennent un instant »).",
+   "animations": "Pluie (générée), souvenir : la silhouette d’elle (s01.elle.arret) réapparaît en sépia quelques secondes.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s01.avant",
+   "scene": "s01",
+   "fichier": "s01/avant",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Premier plan droit : jardinière en bois (x 2150 → 3072, y 1550 → 2048) et petits sapins ornés de lumières.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Détourer la jardinière du premier plan de l’image maîtresse.",
+   "zone": [
+    2150,
+    1500,
+    922,
+    548
+   ],
+   "jeu": true,
+   "animations": "Petites ampoules qui scintillent (générées). Elle passe DERRIÈRE ce calque (il cache ses jambes).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.lui",
+   "scene": "s01",
+   "fichier": "s01/lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Premier plan gauche, de dos, trois-quarts : sa tête vers x 650, y 760 ; il tient l’appareil à hauteur des yeux, l’écran de l’appareil bien visible et tourné vers nous (rectangle sombre d’environ 250 × 160 px vers x 930, y 980). Coupé à la taille par le bas du cadre.",
+   "personnages": "Lui.",
+   "expression": "On ne voit pas son visage : la nuque, une oreille, une pointe de moustache. Posture concentrée, un peu penchée vers l’avant.",
+   "prompt": "Lui, de dos et de trois-quarts au premier plan gauche, coupé à la taille, l’appareil photo levé à hauteur des yeux ; l’écran arrière de l’appareil est visible, ÉCRAN NOIR UNI (le jeu y affiche la visée en direct).",
+   "zone": [
+    -40,
+    500,
+    1400,
+    1548
+   ],
+   "jeu": true,
+   "ancres": {
+    "ecran": [
+     930,
+     980,
+     250,
+     160
+    ],
+    "tete": [
+     650,
+     760
+    ]
+   },
+   "animations": "Respiration ; il disparaît en fondu quand on passe dans le viseur ; l’écran de l’appareil affiche ce qu’il vise.",
+   "declinaisons": "s01.lui-montre (il baisse l’appareil pour lui montrer l’écran) ; au chapitre 7, s01.lui-seul.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.lui-montre",
+   "scene": "s01",
+   "fichier": "s01/lui-montre",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Même place que s01.lui.",
+   "personnages": "Lui.",
+   "expression": "Il a baissé l’appareil et le tend un peu vers la droite, vers elle ; on devine un sourire timide sur sa joue.",
+   "prompt": "Même personnage, même place : il baisse l’appareil photo à hauteur de poitrine et tourne l’écran vers la femme à droite (écran noir uni).",
+   "zone": [
+    -40,
+    500,
+    1400,
+    1548
+   ],
+   "jeu": true,
+   "ancres": {
+    "ecran": [
+     1000,
+     1180,
+     250,
+     160
+    ],
+    "tete": [
+     650,
+     760
+    ]
+   },
+   "animations": "Fondu enchaîné depuis s01.lui quand le joueur touche l’appareil.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.lui-seul",
+   "scene": "s01",
+   "fichier": "s01/lui-seul",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Même place, chapitre 7.",
+   "personnages": "Lui.",
+   "expression": "L’appareil pend à son cou ; mains dans les poches ; épaules basses, tête légèrement inclinée vers l’endroit où elle se tenait.",
+   "prompt": "Même homme, même place, de dos : l’appareil pend contre sa poitrine, les mains dans les poches, les épaules basses, sous la pluie fine.",
+   "zone": [
+    -40,
+    500,
+    1400,
+    1548
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.elle.marche",
+   "scene": "s01",
+   "fichier": "s01/elle-marche",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Plan moyen, milieu droit, derrière la jardinière : elle marche vers la gauche le long du café, de trois-quarts, visible de la tête à la taille (x 2280 → 2840, y 1000 → 2048).",
+   "personnages": "Elle.",
+   "expression": "Elle marche sans le voir, le regard sur la rue, l’écharpe qui flotte un peu, les mains dans les poches de son manteau.",
+   "prompt": "La femme de trois-quarts, en marche vers la gauche, le long du café, de la tête à la taille, regard sur la rue devant elle, écharpe qui flotte.",
+   "zone": [
+    2280,
+    960,
+    600,
+    1088
+   ],
+   "jeu": true,
+   "zoomable": true,
+   "ancres": {
+    "visage": [
+     2420,
+     1040,
+     230,
+     250
+    ]
+   },
+   "animations": "Elle entre par la droite et glisse vers sa place (translation + petit rebond de pas, 1,7 pas/s) ; bruit de talons sur les pavés.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.elle.arret",
+   "scene": "s01",
+   "fichier": "s01/elle-arret",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Même place que s01.elle.marche, arrêtée.",
+   "personnages": "Elle.",
+   "expression": "Arrêtée, le visage levé vers les guirlandes, émerveillée, un sourire à peine.",
+   "prompt": "La même femme, arrêtée au même endroit, de trois-quarts, le visage levé vers les guirlandes dorées au-dessus de la rue, émerveillée, un sourire à peine.",
+   "zone": [
+    2280,
+    960,
+    600,
+    1088
+   ],
+   "jeu": true,
+   "zoomable": true,
+   "ancres": {
+    "visage": [
+     2420,
+     1040,
+     230,
+     250
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Elle est zoomable : vue à travers l’appareil, net/flou selon la mise au point.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.elle.arret~tourne",
+   "scene": "s01",
+   "fichier": "s01/elle-arret--tourne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.arret",
+   "cadrage": "Identique à s01.elle.arret (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Elle tourne les yeux vers l’objectif (vers lui) : surprise douce, sourcils légèrement levés, lèvres entrouvertes.",
+   "prompt": "Change seulement le visage : elle tourne les yeux vers nous (l’objectif), surprise douce, sourcils un peu levés.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s01.elle.arret~sourire",
+   "scene": "s01",
+   "fichier": "s01/elle-arret--sourire",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.arret",
+   "cadrage": "Identique à s01.elle.arret (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Elle sourit franchement à l’objectif, yeux plissés de rire, une joie qui la surprend elle-même.",
+   "prompt": "Change seulement le visage : elle sourit franchement vers nous, yeux plissés par le rire.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s01.elle.arret~cligne",
+   "scene": "s01",
+   "fichier": "s01/elle-arret--cligne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.arret",
+   "cadrage": "Identique à s01.elle.arret (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Paupières closes (clignement).",
+   "prompt": "Change seulement le visage : mêmes traits, paupières fermées.",
+   "animations": "Affichée 120 ms toutes les 3 à 6 s.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s01.elle.proche",
+   "scene": "s01",
+   "fichier": "s01/elle-proche",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Elle s’est approchée : plan rapproché, milieu droit, visible de la tête à la poitrine (x 1980 → 2740, y 820 → 2048), tournée vers lui (vers la gauche).",
+   "personnages": "Elle.",
+   "expression": "Curieuse et amusée, un sourcil levé, la tête légèrement penchée : « Tu me montres ? »",
+   "prompt": "La même femme, plus proche, de la tête à la poitrine, tournée vers l’homme à gauche, curieuse et amusée, un sourcil levé, tête penchée.",
+   "zone": [
+    1980,
+    800,
+    780,
+    1248
+   ],
+   "jeu": true,
+   "ancres": {
+    "visage": [
+     2160,
+     880,
+     300,
+     330
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Arrive en fondu + léger zoom depuis s01.elle.arret.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s01.elle.proche~regarde",
+   "scene": "s01",
+   "fichier": "s01/elle-proche--regarde",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.proche",
+   "cadrage": "Identique à s01.elle.proche (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Elle baisse les yeux vers l’écran de l’appareil, attentive.",
+   "prompt": "Change seulement le visage : elle baisse les yeux vers l’écran de l’appareil, attentive.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s01.elle.proche~rit",
+   "scene": "s01",
+   "fichier": "s01/elle-proche--rit",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.proche",
+   "cadrage": "Identique à s01.elle.proche (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Elle rit, une main à moitié devant la bouche (inclure la main dans la sélection) : « Tu as raté le Sacré-Cœur. »",
+   "prompt": "Change le visage et la main droite : elle rit, la main à moitié devant la bouche.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s01.elle.proche~tendre",
+   "scene": "s01",
+   "fichier": "s01/elle-proche--tendre",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.proche",
+   "cadrage": "Identique à s01.elle.proche (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Après « Non. » : elle le regarde, touchée, silencieuse, un sourire très doux.",
+   "prompt": "Change seulement le visage : elle le regarde, touchée, silencieuse, sourire très doux.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s01.elle.proche~cligne",
+   "scene": "s01",
+   "fichier": "s01/elle-proche--cligne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s01.elle.proche",
+   "cadrage": "Identique à s01.elle.proche (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Paupières closes (clignement).",
+   "prompt": "Change seulement le visage : paupières fermées.",
+   "animations": "120 ms toutes les 3 à 6 s.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.plaque",
+   "scene": "s02",
+   "fichier": "s02/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan moyen de profil sur une petite table ronde contre la vitre de la terrasse : lui à gauche, elle à droite (absents de la plaque). Dehors, derrière la vitre embuée, la rue de Montmartre et ses guirlandes, floues.",
+   "prompt": "Intérieur de terrasse vitrée d’un café parisien la nuit : petite table ronde en marbre contre la vitre embuée, deux chaises bistrot, bougie, dehors la rue et les guirlandes floues. Plan de profil, chaud, intime. Sans personnages.",
+   "calques": "Séparer : s02.tasses (les deux verres de vin chaud, pour trinquer).",
+   "animations": "Vapeur (générée), buée qui respire, flamme de la bougie (générée).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s02.lui",
+   "scene": "s02",
+   "fichier": "s02/lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assis à gauche, de profil droit, coudes sur la table.",
+   "personnages": "Lui (manteau gris ouvert sur le pull).",
+   "expression": "Il la regarde, admiratif, un peu intimidé.",
+   "prompt": "Lui, assis à gauche de la table, de profil, coudes sur la table, la regarde, admiratif et un peu intimidé.",
+   "zone": [
+    300,
+    500,
+    1100,
+    1548
+   ],
+   "ancres": {
+    "visage": [
+     700,
+     700,
+     260,
+     300
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s02.lui~rit",
+   "scene": "s02",
+   "fichier": "s02/lui--rit",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s02.lui",
+   "cadrage": "Identique à s02.lui (même image, même position).",
+   "personnages": "Lui (manteau gris ouvert sur le pull).",
+   "expression": "Il rit, la tête un peu en arrière.",
+   "prompt": "Change seulement le visage : il rit.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.lui~detourne",
+   "scene": "s02",
+   "fichier": "s02/lui--detourne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s02.lui",
+   "cadrage": "Identique à s02.lui (même image, même position).",
+   "personnages": "Lui (manteau gris ouvert sur le pull).",
+   "expression": "Il baisse les yeux vers sa tasse, gêné, sourire en coin.",
+   "prompt": "Change seulement le visage : il baisse les yeux vers sa tasse, gêné.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.elle",
+   "scene": "s02",
+   "fichier": "s02/elle",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assise à droite, de trois-quarts vers lui, les deux mains autour de son verre.",
+   "personnages": "Elle (manteau sur les épaules).",
+   "expression": "Amusée, elle le jauge, un sourcil levé.",
+   "prompt": "Elle, assise à droite, de trois-quarts vers lui, les deux mains autour d’un verre de vin chaud, amusée, un sourcil levé.",
+   "zone": [
+    1700,
+    450,
+    1100,
+    1598
+   ],
+   "ancres": {
+    "visage": [
+     2100,
+     650,
+     280,
+     320
+    ],
+    "mains": [
+     2050,
+     1300,
+     300,
+     200
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s02.elle~rit",
+   "scene": "s02",
+   "fichier": "s02/elle--rit",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s02.elle",
+   "cadrage": "Identique à s02.elle (même image, même position).",
+   "personnages": "Elle (manteau sur les épaules).",
+   "expression": "Elle rit, yeux fermés, épaules qui se soulèvent.",
+   "prompt": "Change seulement le visage : elle rit, yeux fermés, épaules qui se soulèvent.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.elle~regarde",
+   "scene": "s02",
+   "fichier": "s02/elle--regarde",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s02.elle",
+   "cadrage": "Identique à s02.elle (même image, même position).",
+   "personnages": "Elle (manteau sur les épaules).",
+   "expression": "Elle le regarde droit dans les yeux, sérieuse une seconde.",
+   "prompt": "Change seulement le visage : elle le regarde droit dans les yeux, sérieuse une seconde.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.elle~detourne",
+   "scene": "s02",
+   "fichier": "s02/elle--detourne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s02.elle",
+   "cadrage": "Identique à s02.elle (même image, même position).",
+   "personnages": "Elle (manteau sur les épaules).",
+   "expression": "Elle détourne les yeux vers la vitre, sourire caché.",
+   "prompt": "Change seulement le visage : elle détourne les yeux vers la vitre, sourire caché.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.elle~cligne",
+   "scene": "s02",
+   "fichier": "s02/elle--cligne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s02.elle",
+   "cadrage": "Identique à s02.elle (même image, même position).",
+   "personnages": "Elle (manteau sur les épaules).",
+   "expression": "Paupières closes.",
+   "prompt": "Change seulement le visage : paupières closes.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s02.tasses",
+   "scene": "s02",
+   "fichier": "s02/tasses",
+   "taille": [
+    1200,
+    700
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Les deux verres de vin chaud à anse, tranche d’orange, vus de profil, chacun séparable (deux objets côte à côte espacés).",
+   "personnages": "Aucun.",
+   "prompt": "Deux verres de vin chaud à anse avec une tranche d’orange, vus de profil, côte à côte et bien espacés, sur fond transparent.",
+   "animations": "Le joueur les rapproche : tintement, petite lumière.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s03.plaque",
+   "scene": "s03",
+   "fichier": "s03/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Gros plan horizontal sur le dessus d’une balustrade de pierre (bande y 1180 → 1450), légère neige sur l’arête ; au-delà, Paris de nuit en contrebas, toits et mille fenêtres, très flou (bokeh), la tour Eiffel minuscule et dorée à droite. Le tiers inférieur : la face de la pierre, dans l’ombre.",
+   "prompt": "Gros plan sur le dessus d’une balustrade en pierre enneigée en haut de Montmartre, la nuit ; au-delà, Paris en contrebas très flou, bokeh de fenêtres dorées, petite tour Eiffel lumineuse au loin. Sans mains, sans personnages.",
+   "jeu": true,
+   "animations": "Bokeh qui respire (généré), neige rare.",
+   "declinaisons": "s03.plaque-froide (chapitre 6).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s03.plaque-froide",
+   "scene": "s03",
+   "fichier": "s03/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Même cadrage exact.",
+   "prompt": "La même balustrade, même cadrage, une autre nuit : lumière froide bleu-gris, Paris plus sombre et lointain, pluie fine sur la pierre.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s03.main-lui",
+   "scene": "s03",
+   "fichier": "s03/main-lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Sa main droite posée à plat, venant du bord GAUCHE (manche bleu nuit jusqu’au bord du cadre), doigts vers la droite. Le bout de son auriculaire vers x 1250, y 1330.",
+   "personnages": "Sa main.",
+   "expression": "Doigts détendus, légèrement écartés, hésitants ; la bague argentée visible.",
+   "prompt": "Gros plan : la main droite de l’homme posée à plat sur la pierre, venant du bord gauche (manche de pull bleu nuit), doigts vers la droite, détendus et hésitants, bague argentée.",
+   "zone": [
+    -60,
+    1000,
+    1500,
+    560
+   ],
+   "jeu": true,
+   "ancres": {
+    "bout": [
+     1250,
+     1330
+    ]
+   },
+   "animations": "Translation horizontale pilotée par le doigt du joueur ; légère respiration ; ombre portée générée.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s03.main-elle",
+   "scene": "s03",
+   "fichier": "s03/main-elle",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Sa main gauche posée à plat, venant du bord DROIT (manche en maille crème), doigts vers la gauche. Le bout de son index vers x 1850, y 1330 — à la même hauteur que l’auriculaire de lui.",
+   "personnages": "Sa main.",
+   "expression": "Doigts fins, calmes ; bagues dorées.",
+   "prompt": "Gros plan : la main gauche de la femme posée à plat sur la pierre, venant du bord droit (manche de pull crème en grosse maille), doigts vers la gauche, calmes, bagues dorées.",
+   "zone": [
+    1780,
+    1010,
+    1292,
+    560
+   ],
+   "jeu": true,
+   "ancres": {
+    "bout": [
+     1850,
+     1330
+    ]
+   },
+   "animations": "Ch. 1 : s’avance un peu à la fin, puis l’index se soulève (variante). Ch. 6 : recule à chaque approche.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s03.main-elle~approche",
+   "scene": "s03",
+   "fichier": "s03/main-elle--approche",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s03.main-elle",
+   "patch": null,
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "cadrage": "Même place.",
+   "personnages": "Sa main.",
+   "expression": "L’index se soulève et s’avance de quelques millimètres vers lui.",
+   "jeu": true,
+   "prompt": "Même main, même place : l’index se soulève légèrement et s’avance vers la gauche.",
+   "animations": "Fondu quand la main de lui est à 25 % du contact."
+  },
+  {
+   "id": "s03.main-elle~retrait",
+   "scene": "s03",
+   "fichier": "s03/main-elle--retrait",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s03.main-elle",
+   "patch": null,
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "cadrage": "Même place.",
+   "personnages": "Sa main.",
+   "expression": "Chapitre 6 : les doigts se replient, la main commence à se soulever de la pierre.",
+   "prompt": "Même main, même place : les doigts se replient doucement, la main commence à se soulever de la pierre.",
+   "animations": "Fondu à chaque tentative de rapprochement au chapitre 6."
+  },
+  {
+   "id": "s04.plaque",
+   "scene": "s04",
+   "fichier": "s04/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan large de dos : les marches de pierre, Paris immense en contrebas jusqu’à l’horizon, ciel lavande avec quelques étoiles. Laisser le centre des marches libre.",
+   "prompt": "Les marches du Sacré-Cœur la nuit vues de dos, Paris immense en contrebas jusqu’à l’horizon, ciel lavande étoilé, lampadaires. Sans personnages.",
+   "declinaisons": "s04.plaque-froide (ch. 6).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s04.plaque-froide",
+   "scene": "s04",
+   "fichier": "s04/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même vue, même cadrage, nuit plus froide et brumeuse, Paris plus éteint.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s04.couple-proches",
+   "scene": "s04",
+   "fichier": "s04/couple-proches",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assis sur une marche au centre, de dos, petits dans l’image, un espace d’une main entre eux.",
+   "personnages": "Lui (gauche), elle (droite).",
+   "expression": "Elle a la tête levée vers les lumières ; lui la tête tournée vers elle.",
+   "prompt": "Les deux de dos, assis sur une marche au centre, petits dans l’image, un espace d’une main entre eux ; elle regarde la ville, lui la regarde, elle.",
+   "zone": [
+    1100,
+    1100,
+    900,
+    700
+   ],
+   "animations": "Respiration ; neige.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s04.couple-loin",
+   "scene": "s04",
+   "fichier": "s04/couple-loin",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Même marche, ch. 6 : assis plus loin l’un de l’autre, ou debout dos à dos.",
+   "personnages": "Lui et elle.",
+   "expression": "Elle, bras croisés, tête baissée ; lui, mains dans les poches, tête baissée (référence : dos à dos, chacun dans son silence).",
+   "prompt": "Les deux de dos sur la même marche mais séparés par un grand espace ; elle les bras croisés, tête baissée ; lui les mains dans les poches, tête basse.",
+   "zone": [
+    900,
+    1100,
+    1300,
+    700
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s05.plaque",
+   "scene": "s05",
+   "fichier": "s05/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Intérieur de rame, plan moyen face aux sièges : une banquette à deux places sous la fenêtre (personnages absents), barre de maintien, lumière jaune pâle du wagon ; par la fenêtre, une bande noire qui recevra la ville qui défile.",
+   "prompt": "Intérieur d’une rame de métro parisien la nuit, presque vide, banquette à deux places sous une grande fenêtre, barres de maintien, lumière jaune pâle ; par la fenêtre, la nuit noire. Sans personnages.",
+   "calques": "La fenêtre est rendue transparente (détourer le carreau) pour laisser défiler s05.ville.",
+   "animations": "Léger tangage du wagon (2 px), lumière qui clignote au passage des stations.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s05.ville",
+   "scene": "s05",
+   "fichier": "s05/ville",
+   "taille": [
+    4096,
+    900
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "format": "PNG opaque 4096 × 900, RACCORDABLE horizontalement",
+   "cadrage": "Bande panoramique de Paris la nuit vue du métro aérien : immeubles, Seine, tour Eiffel lointaine.",
+   "personnages": "—",
+   "prompt": "Bande panoramique horizontale de Paris la nuit vue depuis un métro aérien : immeubles haussmanniens, fenêtres dorées, la Seine, la tour Eiffel au loin, légèrement floue par la vitesse, raccordable à gauche et à droite.",
+   "animations": "Défile en boucle derrière la fenêtre (vitesse variable aux stations)."
+  },
+  {
+   "id": "s05.couple",
+   "scene": "s05",
+   "fichier": "s05/couple",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assis côte à côte sur la banquette, plan moyen de face.",
+   "personnages": "Lui (gauche), elle (droite).",
+   "expression": "Elle parle en regardant ses propres mains, sincère et un peu triste ; lui la regarde, il écoute, il espère.",
+   "prompt": "Les deux assis côte à côte sur la banquette, de face ; elle parle doucement en regardant ses mains, sincère, un peu triste ; lui la regarde et écoute.",
+   "zone": [
+    800,
+    600,
+    1500,
+    1448
+   ],
+   "ancres": {
+    "visage-elle": [
+     1700,
+     760,
+     260,
+     300
+    ],
+    "visage-lui": [
+     1150,
+     740,
+     260,
+     300
+    ],
+    "mains": [
+     1350,
+     1400,
+     500,
+     260
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Les deux respirent à des rythmes différents.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s05.couple~aveu",
+   "scene": "s05",
+   "fichier": "s05/couple--aveu",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s05.couple",
+   "cadrage": "Identique à s05.couple (même image, même position).",
+   "personnages": "Lui (gauche), elle (droite).",
+   "expression": "Elle tourne la tête vers lui, yeux brillants : « Je ne suis pas prête. » Lui : rien ne bouge, seulement ses yeux.",
+   "prompt": "Change seulement les visages : elle tourne la tête vers lui, les yeux brillants ; lui la regarde, immobile.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": "visages",
+   "ancres": {
+    "visages": [
+     1050,
+     680,
+     950,
+     420
+    ]
+   },
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)"
+  },
+  {
+   "id": "s05.couple~main",
+   "scene": "s05",
+   "fichier": "s05/couple--main",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s05.couple",
+   "cadrage": "Identique à s05.couple (même image, même position).",
+   "personnages": "Lui (gauche), elle (droite).",
+   "expression": "Sa main à elle posée sur la sienne (sélectionner les mains).",
+   "prompt": "Change seulement les mains : sa main à elle se pose sur la main de l’homme.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": "mains",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)"
+  },
+  {
+   "id": "s05.couple~espoir",
+   "scene": "s05",
+   "fichier": "s05/couple--espoir",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s05.couple",
+   "cadrage": "Identique à s05.couple (même image, même position).",
+   "personnages": "Lui (gauche), elle (droite).",
+   "expression": "Il sourit doucement, il a décidé de croire ; elle regarde par la fenêtre.",
+   "prompt": "Change seulement les visages : il sourit doucement ; elle regarde par la fenêtre.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": "visages",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)"
+  },
+  {
+   "id": "s06.plaque",
+   "scene": "s06",
+   "fichier": "s06/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan large frontal de la chambre, caméra à hauteur de bureau. Fenêtre au centre sur les toits de Paris ; bureau sous la fenêtre ; lit à droite ; murs nus à gauche (les objets sont des calques). C’est la pièce VIDE de ses objets : on y ajoutera tout.",
+   "prompt": "Petite chambre sous les toits à Paris la nuit, plan frontal : fenêtre au centre sur les toits enneigés, bureau en bois sous la fenêtre, lampe de bureau, lit défait à droite, parquet, murs clairs nus. Sans personnage et sans objets personnels.",
+   "calques": "Les objets de sa vie sont des calques séparés (s06.objets.*).",
+   "declinaisons": "s06.plaque-tard (3 h du matin, ch. 4–5) ; s06.plaque-froide (ch. 7) ; s06.plaque-matin (ch. 8, fenêtre ouverte, lumière d’hiver dorée).",
+   "animations": "Neige derrière la fenêtre, lampe qui grésille, lumière des fenêtres d’en face.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s06.plaque-tard",
+   "scene": "s06",
+   "fichier": "s06/plaque-tard",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Même cadrage, 3 h du matin.",
+   "prompt": "La même chambre, même cadrage, à 3 heures du matin : seule la lampe de bureau éclaire, ciel noir, fenêtres d’en face éteintes.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s06.plaque-froide",
+   "scene": "s06",
+   "fichier": "s06/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Même cadrage, ch. 7.",
+   "prompt": "La même chambre, même cadrage, en fin d’après-midi grise : lumière froide, pluie sur la vitre, pièce silencieuse.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s06.plaque-matin",
+   "scene": "s06",
+   "fichier": "s06/plaque-matin",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Même cadrage, ch. 8.",
+   "prompt": "La même chambre, même cadrage, un matin d’hiver : fenêtre ouverte, lumière dorée rasante, air froid visible, toits qui fument.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s06.objets.dessins",
+   "scene": "s06",
+   "fichier": "s06/objets-dessins",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : ses dessins et esquisses punaisés au mur gauche (une dizaine de feuilles). Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.photos",
+   "scene": "s06",
+   "fichier": "s06/objets-photos",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : une guirlande de photos instantanées de paysages au-dessus du lit. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.carnet",
+   "scene": "s06",
+   "fichier": "s06/objets-carnet",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : son carnet de dessin ouvert et une trousse de crayons de couleur sur le bureau. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.appareil",
+   "scene": "s06",
+   "fichier": "s06/objets-appareil",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : un vieil appareil photo argentique de collection sur l’étagère. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.tirelire",
+   "scene": "s06",
+   "fichier": "s06/objets-tirelire",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : une tirelire en verre pleine (billets roulés, pièces) sur le bureau. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.reveil",
+   "scene": "s06",
+   "fichier": "s06/objets-reveil",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : un réveil rond à l’ancienne sur la table de nuit. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.projet",
+   "scene": "s06",
+   "fichier": "s06/objets-projet",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : une affiche de son projet : « exposition de dessins », esquisse encadrée, posée contre le mur. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.plante",
+   "scene": "s06",
+   "fichier": "s06/objets-plante",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : une plante verte en pot sur le rebord de fenêtre. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.guitare",
+   "scene": "s06",
+   "fichier": "s06/objets-guitare",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : une guitare sèche contre le lit. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.calendrier",
+   "scene": "s06",
+   "fichier": "s06/objets-calendrier",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "À sa place dans la chambre, même cadrage que la plaque.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Dans la même chambre, même cadrage : un calendrier mural de décembre, cases presque vides. Détourer l’objet seul.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "animations": "Disparaît (fondu + petite poussière de papier) quand le joueur le « donne » au ch. 4 ; certains reviennent au ch. 8."
+  },
+  {
+   "id": "s06.objets.plante-fanee",
+   "scene": "s06",
+   "fichier": "s06/objets-plante-fanee",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Même place que la plante.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "La même plante, fanée, feuilles tombées.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s06.objets.boite",
+   "scene": "s06",
+   "fichier": "s06/objets-boite",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Sur le lit, ch. 8.",
+   "personnages": "Aucun.",
+   "expression": "—",
+   "prompt": "Une boîte à chaussures ouverte remplie de photos instantanées, sur le lit.",
+   "zone": [
+    0,
+    0,
+    3072,
+    2048
+   ],
+   "animations": "Ch. 8 : il y range les photos d’elle — sans les jeter.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s06.lui-ecrit",
+   "scene": "s06",
+   "fichier": "s06/lui-ecrit",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assis au bureau, de dos/trois-quarts, sous la fenêtre.",
+   "personnages": "Lui (t-shirt gris, sweat).",
+   "expression": "Il écrit dans son carnet, penché, la lampe sur sa nuque.",
+   "prompt": "Lui assis au bureau sous la fenêtre, de dos et trois-quarts, en t-shirt gris, penché sur un carnet, il écrit.",
+   "zone": [
+    1100,
+    700,
+    900,
+    1348
+   ],
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Le crayon bouge (variante de la main).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s06.lui-epuise",
+   "scene": "s06",
+   "fichier": "s06/lui-epuise",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Même place, 3 h du matin (ch. 4).",
+   "personnages": "Lui.",
+   "expression": "Épuisé, cernes, il colle des photos dans un album fait main pour elle ; tasses vides autour.",
+   "prompt": "Même homme au bureau à 3 h du matin, épuisé, cernes, il colle des photos dans un album fait main ; tasses vides autour.",
+   "zone": [
+    1100,
+    700,
+    900,
+    1348
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s06.lui-telephone",
+   "scene": "s06",
+   "fichier": "s06/lui-telephone",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Allongé sur le lit, ch. 5.",
+   "personnages": "Lui.",
+   "expression": "Allongé sur le dos, le téléphone au-dessus du visage, la lumière bleue de l’écran sur ses yeux ; attente.",
+   "prompt": "Même homme allongé sur le lit, le téléphone au-dessus du visage, éclairé par l’écran, il attend un message.",
+   "zone": [
+    1700,
+    1000,
+    1300,
+    800
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s06.lui-sol",
+   "scene": "s06",
+   "fichier": "s06/lui-sol",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assis par terre contre le lit, ch. 7.",
+   "personnages": "Lui.",
+   "expression": "Assis par terre, genoux repliés, l’album fermé sur les genoux, regard dans le vide.",
+   "prompt": "Même homme assis par terre contre le lit, genoux repliés, un album photo fermé sur les genoux, le regard dans le vide.",
+   "zone": [
+    1500,
+    1000,
+    1100,
+    1048
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s06.lui-fenetre",
+   "scene": "s06",
+   "fichier": "s06/lui-fenetre",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Debout devant la fenêtre ouverte, ch. 8.",
+   "personnages": "Lui.",
+   "expression": "Debout, de dos, il ouvre la fenêtre ; les épaules se relâchent ; il respire.",
+   "prompt": "Même homme debout de dos devant la fenêtre qu’il ouvre, lumière du matin, épaules qui se relâchent.",
+   "zone": [
+    1150,
+    450,
+    800,
+    1598
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s07.plaque",
+   "scene": "s07",
+   "fichier": "s07/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Vue de dessus, double page de carnet ouverte remplissant presque tout le cadre, sur un bureau en bois ; reliure au centre (x 1536). Pages crème vierges.",
+   "prompt": "Vue de dessus d’un carnet de dessin ouvert sur une table en bois, double page crème vierge, reliure au centre, crayon posé à côté, lumière de lampe chaude.",
+   "calques": "s07.page (une page isolée, pour l’animation de page qui tourne) ; s07.main-crayon.",
+   "animations": "Page qui tourne (déformation générée), ombre de la main.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s07.page",
+   "scene": "s07",
+   "fichier": "s07/page",
+   "taille": [
+    1400,
+    1900
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "format": "PNG transparent, une page seule vue de dessus",
+   "cadrage": "Une seule page crème, légèrement gondolée.",
+   "personnages": "—",
+   "prompt": "Une seule page de carnet crème vue de dessus, légèrement gondolée, sur fond transparent."
+  },
+  {
+   "id": "s07.main-crayon",
+   "scene": "s07",
+   "fichier": "s07/main-crayon",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Sa main droite qui tient un crayon, entrant par le bas droit.",
+   "personnages": "Sa main (manche de sweat gris).",
+   "expression": "Main détendue, crayon de couleur en main.",
+   "prompt": "Vue de dessus : la main droite de l’homme tenant un crayon de couleur, entrant par le bas droit, sur fond transparent.",
+   "zone": [
+    1800,
+    1100,
+    1272,
+    948
+   ],
+   "animations": "Suit le doigt du joueur quand il écrit ou dessine.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s07.reve-01",
+   "scene": "s07",
+   "fichier": "s07/reve-01",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : Noël chez ses parents à elle, lui à table avec la famille, tout le monde rit.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-02",
+   "scene": "s07",
+   "fichier": "s07/reve-02",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : tous les deux à la mer en hiver, emmitouflés, elle court devant.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-03",
+   "scene": "s07",
+   "fichier": "s07/reve-03",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : une boîte aux lettres avec leurs deux noms.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-04",
+   "scene": "s07",
+   "fichier": "s07/reve-04",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : le premier matin de l’année, petit-déjeuner au lit, elle en pyjama, cheveux en bataille.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-05",
+   "scene": "s07",
+   "fichier": "s07/reve-05",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : elle et lui qui apprennent à cuisiner le plat de sa grand-mère.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-06",
+   "scene": "s07",
+   "fichier": "s07/reve-06",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : son exposition de dessins à lui, elle au premier rang, fière.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-07",
+   "scene": "s07",
+   "fichier": "s07/reve-07",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : un petit chien qui dort entre eux sur le canapé.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s07.reve-08",
+   "scene": "s07",
+   "fichier": "s07/reve-08",
+   "taille": [
+    1300,
+    1700
+   ],
+   "priorite": 2,
+   "type": "croquis",
+   "format": "PNG transparent (le trait et le lavis seuls, sans le papier)",
+   "cadrage": "Croquis au crayon graphite, presque sans couleur, dessiné sur une page de carnet (cadre vertical).",
+   "personnages": "Lui et elle, comme il les rêve.",
+   "expression": "Heureux, simples, quotidiens.",
+   "prompt": "Croquis rapide au crayon graphite, quelques touches d’aquarelle très pâles, sur fond transparent, style carnet de dessin : deux vieux sur un banc à Montmartre, main dans la main.",
+   "animations": "Apparaît comme s’il se dessinait (révélation progressive) ; maintenir fait monter ses couleurs puis elles repartent.",
+   "declinaisons": "Une version « en couleurs » facultative (même croquis, lavis plus franc) pour le moment où les couleurs reviennent."
+  },
+  {
+   "id": "s08.plaque",
+   "scene": "s08",
+   "fichier": "s08/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan moyen : la table de billard en diagonale au premier plan bas, la lampe verte au-dessus, au fond le bar, l’ardoise « Billard » à la craie (sans texte lisible), un sapin décoré, une fenêtre avec la tour Eiffel au loin.",
+   "prompt": "Salle de billard parisienne chaleureuse la nuit, table au tapis vert en diagonale au premier plan, lampe verte suspendue, bar en bois au fond, sapin décoré, fenêtre sur la tour Eiffel lointaine, bougies. Sans personnages et sans boules.",
+   "calques": "s08.boules (feuille de sprites), s08.queue.",
+   "declinaisons": "s08.plaque-froide (ch. 7 : salle presque vide, chaises retournées).",
+   "animations": "Lumière de la lampe qui se balance à peine, flammes des bougies.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s08.plaque-froide",
+   "scene": "s08",
+   "fichier": "s08/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même salle, même cadrage, en fin de soirée : presque vide, quelques chaises retournées, lumière plus froide.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s08.boules",
+   "scene": "s08",
+   "fichier": "s08/boules",
+   "taille": [
+    2048,
+    256
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "format": "PNG transparent, 8 boules de 256 × 256 alignées",
+   "cadrage": "Huit boules vues de trois-quarts dessus, peintes : blanche, jaune, rouge, violette, verte, orange, bordeaux, noire.",
+   "personnages": "—",
+   "prompt": "Huit boules de billard peintes à la gouache vues de trois-quarts dessus, alignées sur fond transparent, reflets doux.",
+   "animations": "Physique du jeu (code)."
+  },
+  {
+   "id": "s08.queue",
+   "scene": "s08",
+   "fichier": "s08/queue",
+   "taille": [
+    2400,
+    200
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "La queue de billard seule, horizontale.",
+   "personnages": "Aucun.",
+   "prompt": "Une queue de billard en bois clair, horizontale, sur fond transparent.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s08.elle-vise",
+   "scene": "s08",
+   "fichier": "s08/elle-vise",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Penchée sur la table, à gauche, la queue en main, de trois-quarts face caméra.",
+   "personnages": "Elle (pull crème, cheveux dans le dos).",
+   "expression": "Concentrée et taquine, un sourire en coin, langue un peu sortie.",
+   "prompt": "Elle, penchée sur la table de billard pour viser, de trois-quarts face à nous, concentrée et taquine, sourire en coin.",
+   "zone": [
+    400,
+    500,
+    1400,
+    1300
+   ],
+   "ancres": {
+    "visage": [
+     900,
+     700,
+     260,
+     300
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s08.elle-vise~rit",
+   "scene": "s08",
+   "fichier": "s08/elle-vise--rit",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s08.elle-vise",
+   "cadrage": "Identique à s08.elle-vise (même image, même position).",
+   "personnages": "Elle (pull crème, cheveux dans le dos).",
+   "expression": "Elle a réussi : elle rit, la tête rejetée en arrière.",
+   "prompt": "Change seulement le visage : elle rit, tête rejetée en arrière.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s08.elle-vise~regarde",
+   "scene": "s08",
+   "fichier": "s08/elle-vise--regarde",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s08.elle-vise",
+   "cadrage": "Identique à s08.elle-vise (même image, même position).",
+   "personnages": "Elle (pull crème, cheveux dans le dos).",
+   "expression": "Elle lève les yeux vers lui, défiante et complice.",
+   "prompt": "Change seulement le visage : elle lève les yeux vers lui, complice.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s08.lui-accoude",
+   "scene": "s08",
+   "fichier": "s08/lui-accoude",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Accoudé à la table à droite, menton dans la main.",
+   "personnages": "Lui.",
+   "expression": "Il la regarde jouer, admiratif, attendri, menton dans la main.",
+   "prompt": "Lui accoudé à la table de billard à droite, le menton dans la main, il la regarde jouer, admiratif et attendri.",
+   "zone": [
+    1900,
+    450,
+    1000,
+    1200
+   ],
+   "ancres": {
+    "visage": [
+     2250,
+     620,
+     260,
+     300
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "declinaisons": "s08.lui-seul (ch. 7 : même pose, il regarde la table vide).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s08.lui-seul",
+   "scene": "s08",
+   "fichier": "s08/lui-seul",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Même pose, ch. 7.",
+   "personnages": "Lui.",
+   "expression": "Le regard posé sur la place vide.",
+   "prompt": "Même homme, même pose, seul, il regarde la place vide de l’autre côté de la table.",
+   "zone": [
+    1900,
+    450,
+    1000,
+    1200
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s09.plaque",
+   "scene": "s09",
+   "fichier": "s09/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Contre-plongée douce sur les marches et la basilique au soleil couchant, ciel rose-lavande, artistes et chevalets au bord.",
+   "prompt": "Les marches du Sacré-Cœur au coucher du soleil en hiver, contre-plongée douce, ciel rose et lavande, quelques artistes avec chevalets sur le côté, lumière dorée. Sans les personnages principaux.",
+   "declinaisons": "s09.plaque-froide (ch. 7).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s09.plaque-froide",
+   "scene": "s09",
+   "fichier": "s09/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même vue, même cadrage, ciel gris, d’autres couples sur les marches qui rient.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s09.elle-assise",
+   "scene": "s09",
+   "fichier": "s09/elle-assise",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Plan moyen, centre-droit, zoomable.",
+   "personnages": "Elle.",
+   "expression": "Assise sur une marche, genoux serrés, elle rit en se cachant à moitié derrière son écharpe.",
+   "prompt": "Elle, sur les marches, assise sur une marche, genoux serrés, elle rit en se cachant à moitié derrière son écharpe.",
+   "zone": [
+    1500,
+    500,
+    1100,
+    1548
+   ],
+   "zoomable": true,
+   "ancres": {
+    "visage": [
+     1900,
+     700,
+     280,
+     320
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s09.elle-tourne",
+   "scene": "s09",
+   "fichier": "s09/elle-tourne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Plan moyen, centre-droit, zoomable.",
+   "personnages": "Elle.",
+   "expression": "Elle tourne sur elle-même, l’écharpe et les cheveux qui volent.",
+   "prompt": "Elle, sur les marches, elle tourne sur elle-même, l’écharpe et les cheveux qui volent.",
+   "zone": [
+    1500,
+    500,
+    1100,
+    1548
+   ],
+   "zoomable": true,
+   "ancres": {
+    "visage": [
+     1900,
+     700,
+     280,
+     320
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s09.elle-epaule",
+   "scene": "s09",
+   "fichier": "s09/elle-epaule",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Plan moyen, centre-droit, zoomable.",
+   "personnages": "Elle.",
+   "expression": "Elle regarde par-dessus son épaule, le menton levé, un regard qui le défie gentiment.",
+   "prompt": "Elle, sur les marches, elle regarde par-dessus son épaule, le menton levé, un regard qui le défie gentiment.",
+   "zone": [
+    1500,
+    500,
+    1100,
+    1548
+   ],
+   "zoomable": true,
+   "ancres": {
+    "visage": [
+     1900,
+     700,
+     280,
+     320
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s10.plaque",
+   "scene": "s10",
+   "fichier": "s10/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Vitrine de face, plan rapproché : étagères en bois, petites lumières, neige peinte sur le verre ; espaces vides pour les objets.",
+   "prompt": "Vitrine d’une petite boutique de cadeaux parisienne la nuit, vue de face, étagères en bois vides, petites lumières, neige artificielle sur le bord du verre, reflets de la rue. Sans objets sur les étagères, sans texte.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s10.boule",
+   "scene": "s10",
+   "fichier": "s10/boule",
+   "taille": [
+    700,
+    700
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Une boule à neige avec un tout petit Paris, vu de face.",
+   "personnages": "Aucun.",
+   "prompt": "Une boule à neige avec un tout petit Paris, peint à la gouache, vu de face, sur fond transparent.",
+   "animations": "Brille au toucher, monte vers le joueur quand il est choisi.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s10.echarpe",
+   "scene": "s10",
+   "fichier": "s10/echarpe",
+   "taille": [
+    700,
+    700
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Une écharpe rouge pliée, vu de face.",
+   "personnages": "Aucun.",
+   "prompt": "Une écharpe rouge pliée, peint à la gouache, vu de face, sur fond transparent.",
+   "animations": "Brille au toucher, monte vers le joueur quand il est choisi.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s10.livre",
+   "scene": "s10",
+   "fichier": "s10/livre",
+   "taille": [
+    700,
+    700
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Un vieux recueil de poèmes à couverture de toile, vu de face.",
+   "personnages": "Aucun.",
+   "prompt": "Un vieux recueil de poèmes à couverture de toile, peint à la gouache, vu de face, sur fond transparent.",
+   "animations": "Brille au toucher, monte vers le joueur quand il est choisi.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s10.carte",
+   "scene": "s10",
+   "fichier": "s10/carte",
+   "taille": [
+    700,
+    700
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Une carte postale ancienne de Montmartre, vu de face.",
+   "personnages": "Aucun.",
+   "prompt": "Une carte postale ancienne de Montmartre, peint à la gouache, vu de face, sur fond transparent.",
+   "animations": "Brille au toucher, monte vers le joueur quand il est choisi.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s10.bijou",
+   "scene": "s10",
+   "fichier": "s10/bijou",
+   "taille": [
+    700,
+    700
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Un fin bracelet doré dans un écrin (ch. 4), vu de face.",
+   "personnages": "Aucun.",
+   "prompt": "Un fin bracelet doré dans un écrin (ch. 4), peint à la gouache, vu de face, sur fond transparent.",
+   "animations": "Brille au toucher, monte vers le joueur quand il est choisi.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s10.reflet",
+   "scene": "s10",
+   "fichier": "s10/reflet",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Son reflet à lui dans la vitre, semi-transparent, côté gauche.",
+   "personnages": "Lui (reflet).",
+   "expression": "Hésitant, une main levée vers le verre.",
+   "prompt": "Le reflet d’un homme dans une vitrine, semi-transparent et bleuté, une main levée vers le verre, hésitant.",
+   "zone": [
+    200,
+    300,
+    1000,
+    1700
+   ],
+   "animations": "Mode « écran », opacité 30–45 %.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s11.plaque",
+   "scene": "s11",
+   "fichier": "s11/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Vue de dessus : table en bois, rouleau de papier kraft, ciseaux, bobine de ruban, bougie, branches de sapin.",
+   "prompt": "Vue de dessus d’une table en bois avec rouleau de papier kraft, ciseaux, bobine de ruban rouge, bougie, branches de sapin, lumière chaude. Rien au centre.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s11.etape-1",
+   "scene": "s11",
+   "fichier": "s11/etape-1",
+   "taille": [
+    1600,
+    1400
+   ],
+   "priorite": 3,
+   "type": "sprite",
+   "cadrage": "Étape 1 : l’objet posé au centre du papier kraft déplié, vue de dessus.",
+   "personnages": "Aucun.",
+   "prompt": "Vue de dessus, sur fond transparent : l’objet posé au centre du papier kraft déplié.",
+   "animations": "Fondu d’une étape à l’autre au rythme des gestes.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s11.etape-2",
+   "scene": "s11",
+   "fichier": "s11/etape-2",
+   "taille": [
+    1600,
+    1400
+   ],
+   "priorite": 3,
+   "type": "sprite",
+   "cadrage": "Étape 2 : le papier replié sur deux côtés, vue de dessus.",
+   "personnages": "Aucun.",
+   "prompt": "Vue de dessus, sur fond transparent : le papier replié sur deux côtés.",
+   "animations": "Fondu d’une étape à l’autre au rythme des gestes.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s11.etape-3",
+   "scene": "s11",
+   "fichier": "s11/etape-3",
+   "taille": [
+    1600,
+    1400
+   ],
+   "priorite": 3,
+   "type": "sprite",
+   "cadrage": "Étape 3 : le paquet fermé, vue de dessus.",
+   "personnages": "Aucun.",
+   "prompt": "Vue de dessus, sur fond transparent : le paquet fermé.",
+   "animations": "Fondu d’une étape à l’autre au rythme des gestes.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s11.etape-4",
+   "scene": "s11",
+   "fichier": "s11/etape-4",
+   "taille": [
+    1600,
+    1400
+   ],
+   "priorite": 3,
+   "type": "sprite",
+   "cadrage": "Étape 4 : le paquet avec un ruban rouge noué en boucle, vue de dessus.",
+   "personnages": "Aucun.",
+   "prompt": "Vue de dessus, sur fond transparent : le paquet avec un ruban rouge noué en boucle.",
+   "animations": "Fondu d’une étape à l’autre au rythme des gestes.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s11.mains",
+   "scene": "s11",
+   "fichier": "s11/mains",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Ses deux mains entrant par le bas, vue de dessus.",
+   "personnages": "Ses mains.",
+   "expression": "Attentives, délicates.",
+   "prompt": "Vue de dessus, les deux mains d’un homme qui plient du papier cadeau, sur fond transparent.",
+   "zone": [
+    600,
+    1100,
+    1800,
+    948
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s12.plaque",
+   "scene": "s12",
+   "fichier": "s12/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Plan large depuis le quai : la tour Eiffel dorée à gauche du centre (sommet vers x 1170, y 120 ; base cachée derrière la rive, y 1250), la Seine avec ses reflets, la rive d’en face, garde-corps en fer forgé, réverbère et arbre à guirlandes à droite, chalets d’un marché de Noël au loin à droite, pavés du quai au premier plan. Laisser libre le premier plan gauche (lui) et le milieu droit (elle).",
+   "prompt": "Quai de Seine la nuit avant Noël, la tour Eiffel illuminée en or sur l’autre rive à gauche, reflets dorés dans l’eau, garde-corps en fer forgé, réverbère et arbre nu à guirlandes à droite, chalets lumineux d’un petit marché de Noël au loin, pavés du quai. Sans personnages principaux.",
+   "jeu": true,
+   "ancres": {
+    "tour": [
+     930,
+     100,
+     480,
+     1150
+    ]
+   },
+   "animations": "Scintillement de la tour toutes les 15 s pendant 5 s (généré sur la zone « tour »), reflets dans la Seine qui ondulent, guirlandes, passants.",
+   "declinaisons": "s12.plaque-froide (ch. 7).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s12.plaque-froide",
+   "scene": "s12",
+   "fichier": "s12/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Même cadrage exact.",
+   "prompt": "Le même quai, même cadrage exact, une autre nuit : pluie fine, lumière froide bleu-gris, marché de Noël fermé, quelques couples sous des parapluies. La tour brille toujours.",
+   "jeu": true,
+   "ancres": {
+    "tour": [
+     930,
+     100,
+     480,
+     1150
+    ]
+   },
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s12.lui",
+   "scene": "s12",
+   "fichier": "s12/lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Même pose et même place que s01.lui (de dos, appareil levé, écran visible vers x 930, y 980), éclairé par la tour.",
+   "personnages": "Lui.",
+   "expression": "Il ne vise pas la tour : il vise vers la droite, vers elle.",
+   "prompt": "Lui, de dos et de trois-quarts au premier plan gauche, coupé à la taille, appareil levé vers la droite, écran arrière de l’appareil NOIR UNI, éclairé par la lumière dorée de la tour.",
+   "zone": [
+    -40,
+    500,
+    1400,
+    1548
+   ],
+   "jeu": true,
+   "ancres": {
+    "ecran": [
+     930,
+     980,
+     250,
+     160
+    ],
+    "tete": [
+     650,
+     760
+    ]
+   },
+   "animations": "Respiration ; disparaît dans le viseur.",
+   "remplace": "s01.lui",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s12.lui-seul",
+   "scene": "s12",
+   "fichier": "s12/lui-seul",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Même place, ch. 7.",
+   "personnages": "Lui.",
+   "expression": "Même pose, mais sous la pluie, épaules mouillées ; il vise la tour.",
+   "prompt": "Même homme, même place, sous la pluie fine, de dos, l’appareil levé vers la tour.",
+   "zone": [
+    -40,
+    500,
+    1400,
+    1548
+   ],
+   "jeu": true,
+   "ancres": {
+    "ecran": [
+     930,
+     980,
+     250,
+     160
+    ],
+    "tete": [
+     650,
+     760
+    ]
+   },
+   "remplace": "s12.lui",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s12.elle",
+   "scene": "s12",
+   "fichier": "s12/elle",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Milieu droit, de la tête à la taille (x 1900 → 2720, y 760 → 2048), de trois-quarts tournée vers la gauche, vers la tour.",
+   "personnages": "Elle.",
+   "expression": "Elle regarde la tour, la tête un peu levée, émerveillée ; la lumière dorée sur sa joue.",
+   "prompt": "Elle, au milieu droit, de la tête à la taille, de trois-quarts tournée vers la tour à gauche, la tête un peu levée, émerveillée, lumière dorée sur la joue, cheveux longs sur le manteau.",
+   "zone": [
+    1900,
+    740,
+    840,
+    1308
+   ],
+   "jeu": true,
+   "zoomable": true,
+   "ancres": {
+    "visage": [
+     2120,
+     880,
+     300,
+     330
+    ]
+   },
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »). Lumière du scintillement sur son visage (générée). Ch. 7 : réapparaît en souvenir sépia.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s12.elle~tourne",
+   "scene": "s12",
+   "fichier": "s12/elle--tourne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s12.elle",
+   "cadrage": "Identique à s12.elle (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Après la photo : elle se tourne vers lui, amusée : « Tu ne regardes jamais la tour. »",
+   "prompt": "Change seulement le visage : elle se tourne vers lui (vers la gauche), amusée.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s12.elle~sourire",
+   "scene": "s12",
+   "fichier": "s12/elle--sourire",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s12.elle",
+   "cadrage": "Identique à s12.elle (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "« Je sais. » : elle sourit, touchée, les yeux qui brillent.",
+   "prompt": "Change seulement le visage : elle sourit, touchée, les yeux brillants.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s12.elle~cligne",
+   "scene": "s12",
+   "fichier": "s12/elle--cligne",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s12.elle",
+   "cadrage": "Identique à s12.elle (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Paupières closes.",
+   "prompt": "Change seulement le visage : paupières fermées.",
+   "animations": "120 ms toutes les 3 à 6 s.",
+   "jeu": true,
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s13.plaque",
+   "scene": "s13",
+   "fichier": "s13/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan large d’une grande rue la nuit : arches de lumières au-dessus, vitrines animées de Noël (sans marques), foule floue, pavés mouillés.",
+   "prompt": "Grande rue commerçante parisienne la nuit avant Noël, arches de lumières dorées au-dessus de la rue, vitrines de Noël animées sans aucune marque ni texte, foule floue, pavés mouillés, plan large.",
+   "declinaisons": "s13.plaque-froide (ch. 7).",
+   "animations": "Travelling latéral lent (la plaque est plus large que l’écran : léger zoom 1,15 et panoramique), foule qui passe (silhouettes générées), lumières.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s13.plaque-froide",
+   "scene": "s13",
+   "fichier": "s13/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même rue, même cadrage, après Noël : quelques décorations éteintes, pluie, foule pressée sous les parapluies.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s13.couple",
+   "scene": "s13",
+   "fichier": "s13/couple",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Centre, plan moyen de trois-quarts arrière : ils marchent bras dessus bras dessous.",
+   "personnages": "Lui et elle.",
+   "expression": "Elle, blottie, le regarde en riant ; lui la regarde, elle (pas les vitrines).",
+   "prompt": "Les deux, plan moyen, de trois-quarts arrière, qui marchent bras dessus bras dessous dans la rue illuminée ; elle le regarde en riant, lui la regarde.",
+   "zone": [
+    1000,
+    600,
+    1100,
+    1448
+   ],
+   "animations": "Petit rebond de marche, cheveux et écharpes qui bougent.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s13.lui-seul",
+   "scene": "s13",
+   "fichier": "s13/lui-seul",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Centre, ch. 7.",
+   "personnages": "Lui.",
+   "expression": "Seul, mains dans les poches, il marche à contre-courant de la foule.",
+   "prompt": "Lui seul, de face cette fois, mains dans les poches, qui marche à contre-courant de la foule.",
+   "zone": [
+    1150,
+    600,
+    800,
+    1448
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s13.mains-plaque",
+   "scene": "s13",
+   "fichier": "s13/mains-plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Gros plan sur leurs mains, fond de lumières floues.",
+   "prompt": "Fond de lumières de Noël très floues (bokeh doré et rose), sans rien d’autre.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s13.mains-froides",
+   "scene": "s13",
+   "fichier": "s13/mains-froides",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Gros plan : ses mains à elle, jointes, les doigts rougis par le froid ; ses mains à lui qui arrivent par la gauche.",
+   "personnages": "Leurs mains.",
+   "expression": "Elle frotte ses mains ; lui approche les siennes.",
+   "prompt": "Gros plan sur les mains d’une femme jointes et rougies par le froid (bagues dorées), et les mains d’un homme qui approchent par la gauche pour les envelopper.",
+   "zone": [
+    500,
+    600,
+    2100,
+    1100
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s13.mains-froides~enveloppe",
+   "scene": "s13",
+   "fichier": "s13/mains-froides--enveloppe",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s13.mains-froides",
+   "cadrage": "Identique à s13.mains-froides (même image, même position).",
+   "personnages": "Leurs mains.",
+   "expression": "Les mains de lui enveloppent les siennes.",
+   "prompt": "Change seulement les mains : les mains de l’homme enveloppent celles de la femme.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": null,
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s13.mains-froides~souffle",
+   "scene": "s13",
+   "fichier": "s13/mains-froides--souffle",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s13.mains-froides",
+   "cadrage": "Identique à s13.mains-froides (même image, même position).",
+   "personnages": "Leurs mains.",
+   "expression": "Il approche ses mains jointes de sa bouche à elle — on voit la buée (on garde le cadrage sur les mains).",
+   "prompt": "Les mains jointes remontent un peu, on voit la buée chaude d’un souffle.",
+   "animations": "Buée générée, puis les doigts se détendent.",
+   "patch": null,
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s14.plaque",
+   "scene": "s14",
+   "fichier": "s14/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Plan rapproché de profil sur deux fauteuils rouges au premier rang du balcon, salle sombre, faisceau du projecteur au-dessus.",
+   "prompt": "Salle de cinéma ancienne et sombre, deux fauteuils rouges de profil au premier plan, faisceau du projecteur dans la poussière au-dessus. Sans personnages.",
+   "animations": "Lumière de l’écran qui change de couleur et d’intensité (générée).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s14.couple",
+   "scene": "s14",
+   "fichier": "s14/couple",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "De profil, assis : elle au premier plan droit regardant l’écran (hors champ à droite), lui derrière elle à gauche, tourné vers elle.",
+   "personnages": "Lui et elle.",
+   "expression": "Elle, émue par le film, une larme qui brille ; lui, la regarde, attendri.",
+   "prompt": "Les deux assis au cinéma de profil, éclairés par la lumière de l’écran ; elle regarde le film, émue, une larme qui brille ; lui ne regarde pas l’écran : il la regarde, elle.",
+   "zone": [
+    400,
+    400,
+    2300,
+    1648
+   ],
+   "ancres": {
+    "visage-elle": [
+     1800,
+     700,
+     300,
+     330
+    ]
+   },
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s14.couple~surpris",
+   "scene": "s14",
+   "fichier": "s14/couple--surpris",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s14.couple",
+   "cadrage": "Identique à s14.couple (même image, même position).",
+   "personnages": "Lui et elle.",
+   "expression": "Elle tourne les yeux vers lui, le surprend à la regarder, sourit ; il ne détourne pas les yeux.",
+   "prompt": "Change seulement les visages : elle tourne les yeux vers lui en souriant, il continue de la regarder.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": "visages",
+   "ancres": {
+    "visages": [
+     900,
+     500,
+     1300,
+     600
+    ]
+   },
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)"
+  },
+  {
+   "id": "s15.plaque",
+   "scene": "s15",
+   "fichier": "s15/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan moyen latéral sur une table pour deux près d’une grande fenêtre (toits de Paris, tour au loin).",
+   "prompt": "Restaurant parisien élégant la nuit, table pour deux nappe blanche près d’une grande fenêtre sur les toits et la tour Eiffel au loin, bougies, fleurs, argenterie. Sans personnages, sans verres.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s15.lui",
+   "scene": "s15",
+   "fichier": "s15/lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assis à gauche, de trois-quarts.",
+   "personnages": "Lui (chemise blanche, veste sombre).",
+   "expression": "Il la regarde rire, heureux, un peu fier de l’avoir emmenée là.",
+   "prompt": "Lui, en chemise blanche et veste sombre, assis à gauche de la table, de trois-quarts, il la regarde, heureux.",
+   "zone": [
+    200,
+    500,
+    1200,
+    1548
+   ],
+   "ancres": {
+    "visage": [
+     650,
+     700,
+     280,
+     320
+    ]
+   },
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s15.lui~seul",
+   "scene": "s15",
+   "fichier": "s15/lui--seul",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s15.lui",
+   "cadrage": "Identique à s15.lui (même image, même position).",
+   "personnages": "Lui (chemise blanche, veste sombre).",
+   "expression": "Ch. 4 : il regarde la chaise vide, puis le dossier de l’addition.",
+   "prompt": "Change seulement le visage : il regarde vers la chaise vide, pensif.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s15.elle",
+   "scene": "s15",
+   "fichier": "s15/elle",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Assise à droite, de trois-quarts, en robe noire.",
+   "personnages": "Elle (robe noire, créoles).",
+   "expression": "Elle rit, la main sur la poitrine.",
+   "prompt": "Elle, en robe noire simple, assise à droite, de trois-quarts, elle rit, la main sur la poitrine.",
+   "zone": [
+    1800,
+    450,
+    1200,
+    1598
+   ],
+   "ancres": {
+    "visage": [
+     2250,
+     650,
+     280,
+     320
+    ]
+   },
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s15.elle~verre",
+   "scene": "s15",
+   "fichier": "s15/elle--verre",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s15.elle",
+   "cadrage": "Identique à s15.elle (même image, même position).",
+   "personnages": "Elle (robe noire, créoles).",
+   "expression": "Elle lève son verre vers lui, tendre.",
+   "prompt": "Change le visage et le bras : elle lève son verre vers lui, tendre.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": null,
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s15.elle-telephone",
+   "scene": "s15",
+   "fichier": "s15/elle-telephone",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Ch. 4 : même place, elle répond au téléphone, tournée vers la fenêtre.",
+   "personnages": "Elle.",
+   "expression": "Préoccupée, une main sur le front ; ce n’est pas contre lui : c’est sa vie.",
+   "prompt": "Même femme, même place, au téléphone, tournée vers la fenêtre, préoccupée, une main sur le front.",
+   "zone": [
+    1800,
+    450,
+    1200,
+    1598
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s15.verres",
+   "scene": "s15",
+   "fichier": "s15/verres",
+   "taille": [
+    1200,
+    800
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Deux verres à pied, séparés.",
+   "personnages": "Aucun.",
+   "prompt": "Deux verres de vin rouge à pied, séparés, sur fond transparent.",
+   "animations": "Rapprochés par le joueur : tintement.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s15.addition",
+   "scene": "s15",
+   "fichier": "s15/addition",
+   "taille": [
+    600,
+    500
+   ],
+   "priorite": 3,
+   "type": "sprite",
+   "cadrage": "Le dossier de l’addition, fermé.",
+   "personnages": "Aucun.",
+   "prompt": "Un dossier d’addition en cuir fermé posé sur une nappe, sur fond transparent.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s16.plaque",
+   "scene": "s16",
+   "fichier": "s16/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan moyen : le canapé devant la grande fenêtre (comme une scène de théâtre), Paris enneigé dehors, lampe, étagères ; les photos encadrées de sa vie à elle (amis, famille, voyages, un passé) sur les étagères.",
+   "prompt": "Salon parisien chaleureux la nuit : canapé devant une grande fenêtre à petits carreaux sur les toits enneigés et un monument illuminé, lampe, plaids, étagères de livres, photos encadrées de sa vie (famille, amis, voyages), plantes, table basse avec deux tasses. Sans personnages.",
+   "declinaisons": "s16.plaque-aube (lumière bleue du petit matin) ; s16.plaque-froide (ch. 5).",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s16.plaque-aube",
+   "scene": "s16",
+   "fichier": "s16/plaque-aube",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même salon, même cadrage, au petit matin : lumière bleue pâle, lampe éteinte, neige qui tombe.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s16.plaque-froide",
+   "scene": "s16",
+   "fichier": "s16/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même salon, même cadrage, une autre soirée : lumière plus froide, pluie sur la vitre, tasses non touchées.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s16.dorment",
+   "scene": "s16",
+   "fichier": "s16/dorment",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Sur le canapé, sous une couverture : elle endormie, la tête sur son épaule ; lui éveillé.",
+   "personnages": "Lui et elle.",
+   "expression": "Elle dort, paisible ; lui la regarde dormir, attendri, sans oser bouger.",
+   "prompt": "Les deux sur le canapé sous une couverture : elle endormie, la tête sur l’épaule de l’homme, paisible ; lui éveillé, il la regarde dormir.",
+   "zone": [
+    900,
+    900,
+    1500,
+    1000
+   ],
+   "ancres": {
+    "visages": [
+     1300,
+     900,
+     700,
+     400
+    ]
+   },
+   "animations": "Respiration lente et décalée des deux ; mèche qui bouge.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s16.dorment~baiser",
+   "scene": "s16",
+   "fichier": "s16/dorment--baiser",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s16.dorment",
+   "cadrage": "Identique à s16.dorment (même image, même position).",
+   "personnages": "Lui et elle.",
+   "expression": "Il dépose un baiser sur son front ; elle sourit dans son sommeil.",
+   "prompt": "Change seulement les visages : il dépose un baiser sur son front, elle sourit dans son sommeil.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": "visages",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)"
+  },
+  {
+   "id": "s16.distance",
+   "scene": "s16",
+   "fichier": "s16/distance",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Ch. 5 : assis au même canapé, une main tenue, mais elle regarde ailleurs.",
+   "personnages": "Lui et elle.",
+   "expression": "Lui tient sa main, inquiet ; elle, fatiguée, regarde son téléphone.",
+   "prompt": "Les deux assis sur le même canapé ; il lui tient la main, inquiet ; elle regarde son téléphone, fatiguée.",
+   "zone": [
+    800,
+    800,
+    1600,
+    1100
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s16.distance~retire",
+   "scene": "s16",
+   "fichier": "s16/distance--retire",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s16.distance",
+   "cadrage": "Identique à s16.distance (même image, même position).",
+   "personnages": "Lui et elle.",
+   "expression": "Elle retire doucement sa main, sans le regarder.",
+   "prompt": "Change seulement les mains et son visage à elle : elle retire doucement sa main.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": null,
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s17.plaque",
+   "scene": "s17",
+   "fichier": "s17/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Vue de dessus, agenda de semaine ouvert (7 colonnes), posé sur le bureau de sa chambre ; cases vides.",
+   "prompt": "Vue de dessus d’un agenda papier ouvert sur une semaine de décembre, sept colonnes vides, sur un bureau en bois, tasse et crayons autour, lumière de lampe. Aucun texte lisible.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s17.carte-dessin",
+   "scene": "s17",
+   "fichier": "s17/carte-dessin",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : un petit carnet et un crayon.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : un petit carnet et un crayon. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s17.carte-amis",
+   "scene": "s17",
+   "fichier": "s17/carte-amis",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : trois verres qui trinquent.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : trois verres qui trinquent. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s17.carte-sommeil",
+   "scene": "s17",
+   "fichier": "s17/carte-sommeil",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : une lune et un oreiller.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : une lune et un oreiller. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s17.carte-exposition",
+   "scene": "s17",
+   "fichier": "s17/carte-exposition",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : un cadre vide sur un mur.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : un cadre vide sur un mur. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s17.carte-famille",
+   "scene": "s17",
+   "fichier": "s17/carte-famille",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : une maison avec une fenêtre allumée.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : une maison avec une fenêtre allumée. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s17.carte-musique",
+   "scene": "s17",
+   "fichier": "s17/carte-musique",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : une guitare.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : une guitare. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s17.carte-elle",
+   "scene": "s17",
+   "fichier": "s17/carte-elle",
+   "taille": [
+    500,
+    360
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint : une créole dorée et une écharpe crème.",
+   "personnages": "Aucun.",
+   "prompt": "Petite carte en papier épais aux coins arrondis, illustrée d’un pictogramme peint à l’aquarelle : une créole dorée et une écharpe crème. Sur fond transparent, aucun texte.",
+   "animations": "Se déplace au doigt ; tombe hors champ en tournoyant quand on la sort.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s18.plaque",
+   "scene": "s18",
+   "fichier": "s18/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Gros plan sur une table de chevet la nuit : lampe éteinte, verre d’eau, livre, et un emplacement pour le téléphone au centre.",
+   "prompt": "Gros plan sur une table de chevet la nuit, lampe éteinte, verre d’eau, livre corné, réveil, lumière de la ville par la fenêtre. Sans téléphone.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s18.telephone",
+   "scene": "s18",
+   "fichier": "s18/telephone",
+   "taille": [
+    900,
+    1300
+   ],
+   "priorite": 2,
+   "type": "sprite",
+   "cadrage": "Un téléphone posé à plat, écran éteint, vu de trois-quarts dessus.",
+   "personnages": "Aucun.",
+   "prompt": "Un smartphone sans marque posé à plat, écran noir, vu de trois-quarts dessus, sur fond transparent.",
+   "ancres": {
+    "ecran": [
+     120,
+     100,
+     660,
+     1100
+    ]
+   },
+   "animations": "L’écran s’allume (lumière générée sur la zone « écran », contenu écrit à la main par le jeu).",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s18.main",
+   "scene": "s18",
+   "fichier": "s18/main",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Sa main qui prend le téléphone, entrant par la droite.",
+   "personnages": "Sa main.",
+   "expression": "Hésitante.",
+   "prompt": "La main d’un homme qui se tend pour prendre un téléphone sur une table de chevet, entrant par la droite, sur fond transparent.",
+   "zone": [
+    1700,
+    700,
+    1372,
+    900
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s19.plaque",
+   "scene": "s19",
+   "fichier": "s19/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Plan moyen : à gauche l’entrée de métro Art nouveau (sans nom lisible), au fond la statue du maréchal Moncey sur son piédestal, cafés à auvents rouges, voitures et feux, pavés et trottoirs mouillés qui reflètent tout.",
+   "prompt": "Place de Clichy à Paris la nuit sous la pluie, entrée de métro Art nouveau à gauche, statue du maréchal Moncey sur son haut piédestal au fond, cafés aux auvents rouges, voitures aux phares flous, feu tricolore, reflets sur les pavés mouillés, banc vert au premier plan. Sans personnages principaux, aucun texte lisible.",
+   "declinaisons": "s19.plaque-froide (ch. 7).",
+   "animations": "Pluie, circulation (sprites s19.voitures), feux qui changent, reflets.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s19.plaque-froide",
+   "scene": "s19",
+   "fichier": "s19/plaque-froide",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "Même cadrage.",
+   "prompt": "Même place, même cadrage, une autre nuit : plus froide, plus vide, quelques couples qui rient sous un parapluie.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s19.voitures",
+   "scene": "s19",
+   "fichier": "s19/voitures",
+   "taille": [
+    2400,
+    400
+   ],
+   "priorite": 3,
+   "type": "sprite",
+   "cadrage": "Trois silhouettes de voitures floues avec phares et feux arrière (sprites alignés).",
+   "personnages": "Aucun.",
+   "prompt": "Trois voitures parisiennes floues par le mouvement, phares allumés, peintes, alignées sur fond transparent.",
+   "animations": "Traversent la place en boucle.",
+   "format": "PNG transparent, objet seul, vu sous l’angle de la scène"
+  },
+  {
+   "id": "s19.lui-attend",
+   "scene": "s19",
+   "fichier": "s19/lui-attend",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Près du métro, de trois-quarts, sous la pluie.",
+   "personnages": "Lui (manteau gris).",
+   "expression": "Il attend, regarde son téléphone puis la rue ; les épaules mouillées.",
+   "prompt": "Lui, debout près de l’entrée du métro sous la pluie, manteau gris, il regarde son téléphone puis la rue, épaules mouillées.",
+   "zone": [
+    500,
+    500,
+    900,
+    1548
+   ],
+   "animations": "Respiration (le buste se soulève de 0,6 %, pivot à la taille, cycle 3,5 à 4,5 s), micro-balancement de la tête (±0,5°), clignement des yeux toutes les 3 à 6 s (variante « cligne »).",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s19.etreinte",
+   "scene": "s19",
+   "fichier": "s19/etreinte",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "calque",
+   "cadrage": "Plan rapproché sur le banc : il l’enlace par derrière, joue contre ses cheveux.",
+   "personnages": "Lui et elle.",
+   "expression": "Ch. 5 : lui, yeux fermés, il s’accroche ; elle, les yeux ouverts, regarde au loin.",
+   "prompt": "Plan rapproché sur un banc sous la pluie : il l’enlace par derrière, joue contre ses cheveux, les yeux fermés ; elle, dans ses bras, garde les yeux ouverts et regarde au loin.",
+   "zone": [
+    600,
+    300,
+    1800,
+    1748
+   ],
+   "ancres": {
+    "visages": [
+     1000,
+     400,
+     1000,
+     600
+    ]
+   },
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s19.etreinte~heureuse",
+   "scene": "s19",
+   "fichier": "s19/etreinte--heureuse",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s19.etreinte",
+   "cadrage": "Identique à s19.etreinte (même image, même position).",
+   "personnages": "Lui et elle.",
+   "expression": "Version du souvenir (ch. 7) : elle a les yeux fermés et sourit, blottie.",
+   "prompt": "Change seulement le visage de la femme : yeux fermés, elle sourit, blottie.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "patch": "visages",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)"
+  },
+  {
+   "id": "s20.plaque",
+   "scene": "s20",
+   "fichier": "s20/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "plaque",
+   "cadrage": "De face, la vitre du café la nuit ; à l’intérieur, une table chaleureuse (personnages en calque).",
+   "prompt": "Vitre d’un café parisien la nuit vue de l’extérieur, intérieur chaleureux et flou, lumières dorées. Sans personnages.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s20.interieur",
+   "scene": "s20",
+   "fichier": "s20/interieur",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "À l’intérieur : elle rit avec un ami (un homme de son âge) et une amie.",
+   "personnages": "Elle, un ami, une amie.",
+   "expression": "Elle rit vraiment, détendue — un rire qu’il ne lui connaît pas.",
+   "prompt": "À l’intérieur du café, à travers la vitre : la femme rit, détendue, avec un ami de son âge et une amie, autour d’une table.",
+   "zone": [
+    800,
+    500,
+    1700,
+    1300
+   ],
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s20.buee",
+   "scene": "s20",
+   "fichier": "s20/buee",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "masque",
+   "format": "PNG transparent, buée blanche irrégulière",
+   "cadrage": "Couche de buée qui couvre la vitre.",
+   "personnages": "—",
+   "prompt": "Texture de buée blanche sur une vitre, gouttelettes, sur fond transparent, couvrant tout le cadre.",
+   "animations": "Effacée au doigt (gomme générée), se reforme lentement."
+  },
+  {
+   "id": "s20.reflet",
+   "scene": "s20",
+   "fichier": "s20/reflet",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 3,
+   "type": "calque",
+   "cadrage": "Son reflet dans la vitre.",
+   "personnages": "Lui.",
+   "expression": "Le visage fermé, les yeux tristes.",
+   "prompt": "Le reflet bleuté d’un homme dans une vitre, visage fermé, yeux tristes, semi-transparent.",
+   "zone": [
+    300,
+    200,
+    1100,
+    1848
+   ],
+   "animations": "Mode « écran », apparaît à mesure que la buée s’efface.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s21.fond",
+   "scene": "s21",
+   "fichier": "s21/fond",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Fond flou des lumières de Paris, nuit froide.",
+   "prompt": "Fond très flou de lumières de ville la nuit, bleu et or, bokeh, aucune forme nette.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s21.elle",
+   "scene": "s21",
+   "fichier": "s21/elle",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Gros plan visage, trois-quarts gauche.",
+   "personnages": "Elle.",
+   "expression": "Les yeux pleins de larmes, les lèvres qui tremblent ; elle le regarde en face : « Je ne peux pas. »",
+   "prompt": "Gros plan du visage de la femme de trois-quarts, les yeux pleins de larmes, lèvres qui tremblent, elle regarde en face, digne et triste.",
+   "zone": [
+    700,
+    100,
+    1700,
+    1948
+   ],
+   "ancres": {
+    "visage": [
+     1100,
+     400,
+     900,
+     1100
+    ],
+    "larme": [
+     1650,
+     1000
+    ]
+   },
+   "animations": "Une larme qui coule (générée depuis « larme »), respiration courte, cheveux soulevés par le vent.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s21.elle~baisse",
+   "scene": "s21",
+   "fichier": "s21/elle--baisse",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s21.elle",
+   "cadrage": "Identique à s21.elle (même image, même position).",
+   "personnages": "Elle.",
+   "expression": "Elle baisse les yeux.",
+   "prompt": "Change seulement le visage : elle baisse les yeux, une larme coule.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s21.lui",
+   "scene": "s21",
+   "fichier": "s21/lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Gros plan visage, trois-quarts droit.",
+   "personnages": "Lui.",
+   "expression": "Il a compris. Il ne pleure pas encore ; ses yeux rougissent ; un sourire qui essaie de tenir.",
+   "prompt": "Gros plan du visage de l’homme de trois-quarts, il a compris, les yeux qui rougissent, un sourire qui essaie de tenir.",
+   "zone": [
+    700,
+    100,
+    1700,
+    1948
+   ],
+   "ancres": {
+    "visage": [
+     1100,
+     400,
+     900,
+     1100
+    ]
+   },
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s21.lui~larmes",
+   "scene": "s21",
+   "fichier": "s21/lui--larmes",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s21.lui",
+   "cadrage": "Identique à s21.lui (même image, même position).",
+   "personnages": "Lui.",
+   "expression": "Les larmes viennent, sans bruit.",
+   "prompt": "Change seulement le visage : les larmes viennent, sans bruit.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s22.plaque",
+   "scene": "s22",
+   "fichier": "s22/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "plaque",
+   "cadrage": "Vue de dessus, double page d’album aux pages noires mates, coins photo dorés, posé sur un plaid.",
+   "prompt": "Vue de dessus d’un album photo ouvert, pages noires mates, petits coins photo dorés vides, sur un plaid en laine, lumière douce.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s22.photo-01",
+   "scene": "s22",
+   "fichier": "s22/photo-01",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle au café, les mains autour du vin chaud, qui rit",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle au café, les mains autour du vin chaud, qui rit.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-02",
+   "scene": "s22",
+   "fichier": "s22/photo-02",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle endormie sur le canapé, un plaid sur les épaules",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle endormie sur le canapé, un plaid sur les épaules.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-03",
+   "scene": "s22",
+   "fichier": "s22/photo-03",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle qui gagne au billard, bras levés",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle qui gagne au billard, bras levés.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-04",
+   "scene": "s22",
+   "fichier": "s22/photo-04",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle de dos devant la tour Eiffel",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle de dos devant la tour Eiffel.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-05",
+   "scene": "s22",
+   "fichier": "s22/photo-05",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle qui mange une crêpe dans la rue, du sucre sur le nez",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle qui mange une crêpe dans la rue, du sucre sur le nez.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-06",
+   "scene": "s22",
+   "fichier": "s22/photo-06",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle devant une vitrine de Noël, émerveillée",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle devant une vitrine de Noël, émerveillée.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-07",
+   "scene": "s22",
+   "fichier": "s22/photo-07",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle au cinéma, profil éclairé par l’écran",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle au cinéma, profil éclairé par l’écran.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-08",
+   "scene": "s22",
+   "fichier": "s22/photo-08",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle qui le regarde, juste au-dessus de l’objectif",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle qui le regarde, juste au-dessus de l’objectif.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-09",
+   "scene": "s22",
+   "fichier": "s22/photo-09",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle qui tient un cadeau emballé",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle qui tient un cadeau emballé.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-10",
+   "scene": "s22",
+   "fichier": "s22/photo-10",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Elle",
+   "expression": "elle sous un parapluie, place de Clichy",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : elle sous un parapluie, place de Clichy.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-11",
+   "scene": "s22",
+   "fichier": "s22/photo-11",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Lui",
+   "expression": "le seul portrait de LUI : pris par elle, flou, il rit, les yeux plissés",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : le seul portrait de LUI : pris par elle, flou, il rit, les yeux plissés.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s22.photo-12",
+   "scene": "s22",
+   "fichier": "s22/photo-12",
+   "taille": [
+    1536,
+    1024
+   ],
+   "priorite": 2,
+   "type": "photo",
+   "format": "PNG opaque 1536 × 1024 (telle que sortie de ChatGPT : c’est une photo dans l’histoire)",
+   "cadrage": "Photo prise par lui (sauf la 11), cadrage spontané, un peu de travers.",
+   "personnages": "Personne",
+   "expression": "une photo vide : un coin de rue de Montmartre, sans personne",
+   "prompt": "Photo instantanée peinte (même style), cadrage spontané un peu de travers, lumière d’hiver : une photo vide : un coin de rue de Montmartre, sans personne.",
+   "animations": "Posée dans l’album ; toucher la fait revenir (son du souvenir, quelques secondes)."
+  },
+  {
+   "id": "s23.lui-dessine",
+   "scene": "s23",
+   "fichier": "s23/lui-dessine",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Plan moyen de trois-quarts face, au bureau, lumière du matin.",
+   "personnages": "Lui.",
+   "expression": "Concentré, apaisé ; pour la première fois, il se regarde faire quelque chose pour lui.",
+   "prompt": "Lui au bureau sous la fenêtre ouverte, de trois-quarts face, il dessine dans son carnet, concentré et apaisé, lumière dorée du matin d’hiver.",
+   "zone": [
+    900,
+    400,
+    1300,
+    1648
+   ],
+   "ancres": {
+    "visage": [
+     1350,
+     650,
+     300,
+     340
+    ]
+   },
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  },
+  {
+   "id": "s23.lui-dessine~leve",
+   "scene": "s23",
+   "fichier": "s23/lui-dessine--leve",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 2,
+   "type": "variante",
+   "base": "s23.lui-dessine",
+   "cadrage": "Identique à s23.lui-dessine (même image, même position).",
+   "personnages": "Lui.",
+   "expression": "Il lève les yeux de son dessin et regarde devant lui, un léger sourire.",
+   "prompt": "Change seulement le visage : il lève les yeux et regarde devant lui, léger sourire.",
+   "animations": "Fondu enchaîné de 0,25 à 0,6 s depuis l’expression précédente.",
+   "format": "PNG opaque 3072 × 2048 : l’image maîtresse retouchée sur le visage seulement (le jeu découpe la zone « visage »)",
+   "patch": "visage"
+  },
+  {
+   "id": "s24.plaque",
+   "scene": "s24",
+   "fichier": "s24/plaque",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "plaque",
+   "cadrage": "Plan large depuis l’intérieur : la porte-fenêtre ouverte, le balcon en fer forgé, Paris au lever du jour (rose, or, brume), la tour Eiffel au loin.",
+   "prompt": "Petit balcon en fer forgé d’une chambre sous les toits, porte-fenêtre ouverte, Paris au lever du jour d’hiver, ciel rose et or, brume, la tour Eiffel au loin, plante sur le balcon.",
+   "animations": "Lever du jour (lumière qui monte, générée), oiseaux lointains, fumée des cheminées.",
+   "format": "PNG opaque 3072 × 2048",
+   "personnages": "Aucun (décor seul : la « plaque »)."
+  },
+  {
+   "id": "s24.lui",
+   "scene": "s24",
+   "fichier": "s24/lui",
+   "taille": [
+    3072,
+    2048
+   ],
+   "priorite": 1,
+   "type": "calque",
+   "cadrage": "Sur le balcon, de dos, appuyé à la rambarde.",
+   "personnages": "Lui.",
+   "expression": "De dos, les mains sur la rambarde, il regarde devant lui ; les épaules libres.",
+   "prompt": "Lui sur le balcon, de dos, les mains sur la rambarde en fer forgé, il regarde Paris au lever du jour, épaules détendues.",
+   "zone": [
+    1100,
+    500,
+    900,
+    1548
+   ],
+   "animations": "Respiration lente ; les cheveux bougent dans l’air du matin.",
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+  }
+ ]
+}

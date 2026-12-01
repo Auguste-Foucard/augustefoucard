@@ -25,10 +25,18 @@ const STEPS = [
 ];
 
 const title = document.getElementById('title');
+
+// écran titre : l'illustration t00.titre (si elle existe) apparaît doucement derrière le titre
+class Titre {
+  async load() { this.img = await game.assets.get('t00.titre', { placeholder: false }); }
+  draw(g) { if (this.img) { g.globalAlpha = 1; g.drawImage(this.img.c, this.img.x, this.img.y, this.img.w, this.img.h); } }
+}
+game.register('titre', new Titre());
 const loading = title.querySelector('.loading i');
 
 async function preload(i) {
   const s = STEPS[i]; if (!s) return;
+  await game.ready;
   const sc = game.scenes[s.scene];
   if (!sc.loaded && !sc.loading) { sc.loading = sc.load().then(() => (sc.loaded = true)); }
   return sc.loading;
@@ -84,7 +92,12 @@ game.updateAlbum();
 requestAnimationFrame(game.loop);
 game.fade = 1; game.fadeTarget = 1;
 setTimeout(() => title.classList.add('on'), 200);
-preload(resumeAt).then(() => title.classList.add('ready'));
+game.ready.then(async () => {
+  const t = game.scenes.titre; await t.load(); t.loaded = true;
+  if (t.img) { game.scene = t; game.fadeTarget = 0.5; }
+  await preload(resumeAt);
+  title.classList.add('ready');
+});
 
 title.addEventListener('click', async () => {
   if (title.classList.contains('go')) return;
