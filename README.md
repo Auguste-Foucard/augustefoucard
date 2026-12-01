@@ -150,6 +150,9 @@ Le code ne connaît que les identifiants ; une image manquante est remplacée pa
 - Repères ajustés dans l’atelier : « Exporter le catalogue » puis remplacer `art/catalogue.json`.
 - Planches de référence (`r00.*`) et images d’ambiance (`art-src/references_visuelles/`) : converties par le même script
   dans `art/r00/` et `art/ambiances/`, montrées dans l’atelier, jamais utilisées comme calques.
+- **Méthode rapide** (`PACK-RAPIDE.md`) : 20 messages ChatGPT pour toute la démo ; les personnages sont détourés
+  automatiquement par différence avec l’image sans personnages : `python3 scripts/tcja/decouper.py maitresse.png plaque.png s12.plaque s12.lui s12.elle --apercu`.
+  Une illustration absente peut avoir un « secours » (champ `secours` du catalogue, même cadrage), utilisé en attendant.
 - Prochain lot de production, scène par scène (image maîtresse → plaque → calques → variantes) : `LOT-02.md`
   (régénérer : `node scripts/tcja/lot_to_md.mjs`).
 

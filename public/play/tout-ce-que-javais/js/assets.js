@@ -107,7 +107,16 @@ export class Assets {
     const T = this.toile;
     const src = await sourceOf(spec);
     const d = this.density(spec, spec.zoomable ? zoom : 1);
-    if (!src) return placeholder ? this.placeholder(spec, d) : null;
+    if (!src) {
+      // illustration absente : son « secours » (même cadrage) la remplace si elle existe — sans boucle
+      if (spec.secours && !this._secours?.has(id)) {
+        this._secours = this._secours || new Set(); this._secours.add(id);
+        const s = await this.build(spec.secours, zoom, false);
+        this._secours.delete(id);
+        if (s) return Object.assign({}, s, { id, spec, from: 'secours:' + spec.secours, ancres: Object.assign({}, s.ancres, spec.ancres) });
+      }
+      return placeholder ? this.placeholder(spec, d) : null;
+    }
     const im = src.im, W = im.naturalWidth, H = im.naturalHeight;
     const full = Math.abs(W / H - T.w / T.h) < 0.03 && W >= 1000;
     let box;

@@ -841,7 +841,8 @@
    "declinaisons": "Le jeu fond s01.plaque-froide → s01.plaque quand un souvenir revient (« les couleurs reviennent un instant »).",
    "animations": "Pluie (générée), souvenir : la silhouette d’elle (s01.elle.arret) réapparaît en sépia quelques secondes.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s01.plaque"
   },
   {
    "id": "s01.avant",
@@ -902,7 +903,8 @@
    },
    "animations": "Respiration ; il disparaît en fondu quand on passe dans le viseur ; l’écran de l’appareil affiche ce qu’il vise.",
    "declinaisons": "s01.lui-montre (il baisse l’appareil pour lui montrer l’écran) ; au chapitre 7, s01.lui-seul.",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s12.lui"
   },
   {
    "id": "s01.lui-montre",
@@ -938,7 +940,8 @@
     ]
    },
    "animations": "Fondu enchaîné depuis s01.lui quand le joueur touche l’appareil.",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s01.lui"
   },
   {
    "id": "s01.lui-seul",
@@ -960,7 +963,8 @@
     1400,
     1548
    ],
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s01.lui"
   },
   {
    "id": "s01.elle.marche",
@@ -993,7 +997,8 @@
     ]
    },
    "animations": "Elle entre par la droite et glisse vers sa place (translation + petit rebond de pas, 1,7 pas/s) ; bruit de talons sur les pavés.",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s01.elle.arret"
   },
   {
    "id": "s01.elle.arret",
@@ -1446,7 +1451,8 @@
    "cadrage": "Même cadrage exact.",
    "prompt": "La même balustrade, même cadrage, une autre nuit : lumière froide bleu-gris, Paris plus sombre et lointain, pluie fine sur la pierre.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s03.plaque"
   },
   {
    "id": "s03.main-lui",
@@ -1576,7 +1582,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même vue, même cadrage, nuit plus froide et brumeuse, Paris plus éteint.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s04.plaque"
   },
   {
    "id": "s04.couple-proches",
@@ -1795,7 +1802,8 @@
    "cadrage": "Même cadrage, 3 h du matin.",
    "prompt": "La même chambre, même cadrage, à 3 heures du matin : seule la lampe de bureau éclaire, ciel noir, fenêtres d’en face éteintes.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s06.plaque"
   },
   {
    "id": "s06.plaque-froide",
@@ -1810,7 +1818,8 @@
    "cadrage": "Même cadrage, ch. 7.",
    "prompt": "La même chambre, même cadrage, en fin d’après-midi grise : lumière froide, pluie sur la vitre, pièce silencieuse.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s06.plaque"
   },
   {
    "id": "s06.plaque-matin",
@@ -1825,7 +1834,8 @@
    "cadrage": "Même cadrage, ch. 8.",
    "prompt": "La même chambre, même cadrage, un matin d’hiver : fenêtre ouverte, lumière dorée rasante, air froid visible, toits qui fument.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s06.plaque"
   },
   {
    "id": "s06.objets.dessins",
@@ -2443,7 +2453,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même salle, même cadrage, en fin de soirée : presque vide, quelques chaises retournées, lumière plus froide.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s08.plaque"
   },
   {
    "id": "s08.boules",
@@ -2628,7 +2639,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même vue, même cadrage, ciel gris, d’autres couples sur les marches qui rient.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s09.plaque"
   },
   {
    "id": "s09.elle-assise",
@@ -2993,7 +3005,8 @@
     ]
    },
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s12.plaque"
   },
   {
    "id": "s12.lui",
@@ -3029,8 +3042,8 @@
     ]
    },
    "animations": "Respiration ; disparaît dans le viseur.",
-   "remplace": "s01.lui",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s01.lui"
   },
   {
    "id": "s12.lui-seul",
@@ -3065,8 +3078,8 @@
      760
     ]
    },
-   "remplace": "s12.lui",
-   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
+   "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)",
+   "secours": "s12.lui"
   },
   {
    "id": "s12.elle",
@@ -3191,7 +3204,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même rue, même cadrage, après Noël : quelques décorations éteintes, pluie, foule pressée sous les parapluies.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s13.plaque"
   },
   {
    "id": "s13.couple",
@@ -3581,7 +3595,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même salon, même cadrage, au petit matin : lumière bleue pâle, lampe éteinte, neige qui tombe.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s16.plaque"
   },
   {
    "id": "s16.plaque-froide",
@@ -3596,7 +3611,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même salon, même cadrage, une autre soirée : lumière plus froide, pluie sur la vitre, tasses non touchées.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s16.plaque"
   },
   {
    "id": "s16.dorment",
@@ -3907,7 +3923,8 @@
    "cadrage": "Même cadrage.",
    "prompt": "Même place, même cadrage, une autre nuit : plus froide, plus vide, quelques couples qui rient sous un parapluie.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s19.plaque"
   },
   {
    "id": "s19.voitures",
@@ -4086,7 +4103,8 @@
    "cadrage": "Fond flou des lumières de Paris, nuit froide.",
    "prompt": "Fond très flou de lumières de ville la nuit, bleu et or, bokeh, aucune forme nette.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "secours": "s12.plaque"
   },
   {
    "id": "s21.elle",
@@ -4753,5 +4771,6 @@
     ]
    }
   ]
- }
+ },
+ "secoursTexte": "Si une illustration manque mais que son « secours » existe, le jeu utilise le secours (même cadrage) ; les versions froides sont alors obtenues par l’étalonnage du jeu (bleu, désaturé, pluie). Les versions peintes restent meilleures et les remplacent dès qu’elles arrivent."
 }
