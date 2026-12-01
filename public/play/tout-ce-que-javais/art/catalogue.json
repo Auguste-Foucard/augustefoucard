@@ -14,8 +14,8 @@
   "zoneSureTexte": "Tout ce qui compte (visages, mains, regards, objets de l’histoire) doit tenir dans le rectangle central de 2730 × 1400 px (x 171 → 2901, y 324 → 1724). Les bords ne servent qu’au décor : ils sont coupés sur iPhone (haut et bas) et sur iPad (gauche et droite)."
  },
  "style": "Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.",
- "lui": "LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.",
- "elle": "ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, lisses, détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.",
+ "lui": "LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain cuivré (reflets roux à la lumière), ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.",
+ "elle": "ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, PARFAITEMENT LISSES (aucune ondulation, aucune boucle, aucun chignon), détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.",
  "procede": [
   "1. Commencer par les planches de référence (REF) et les garder : on les joint à CHAQUE demande ChatGPT avec la phrase « mêmes personnages, même style que les images jointes ».",
   "2. Pour chaque lieu, générer d’abord l’IMAGE MAÎTRESSE (décor + personnages, cadrage définitif) en 1536 × 1024.",
@@ -451,7 +451,7 @@
    "prompt": "Planche de personnage (model sheet) : le même homme vu de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : pull demi-zip bleu nuit, pantalon sombre, bandoulière en cuir, appareil photo à la main sur une des vues.",
    "pret": true,
    "ext": "webp",
-   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE retenue pour lui (style peint, gouache réaliste). Écart avec le catalogue : cheveux châtain cuivré (catalogue : châtain moyen), pantalon large et baskets blanches. À trancher : adopter ces traits dans le texte du catalogue pour que texte et image disent la même chose."
+   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE retenue pour lui (style peint). Le texte du catalogue a été aligné : cheveux châtain cuivré. Pantalon large et baskets blanches : acceptés."
   },
   {
    "id": "r00.elle",
@@ -470,7 +470,7 @@
    "prompt": "Planche de personnage (model sheet) : la même femme vue de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : manteau long brun chocolat ouvert, pull crème torsadé, grande écharpe crème.",
    "pret": true,
    "ext": "webp",
-   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE retenue pour elle (même style peint que r00.lui). Écarts : cheveux légèrement ondulés avec reflets plus clairs (catalogue : lisses, brun très foncé), taches de rousseur, raie peu marquée. Grain de beauté et créoles conformes."
+   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE pour son visage (grain de beauté, créoles, regard conformes). NON CONFORME pour les cheveux : la planche les montre ondulés, alors qu’ils doivent être parfaitement lisses. À corriger avant de s’en servir : retoucher r00.elle dans ChatGPT en sélectionnant les cheveux, consigne « rends ses cheveux parfaitement lisses et brun très foncé, sans aucune ondulation ni reflet clair ; ne change rien d’autre ». En attendant, la planche r00.expressions-elle montre des cheveux plus proches de ce qui est voulu."
   },
   {
    "id": "r00.expressions-lui",
@@ -508,7 +508,7 @@
    "prompt": "Planche d’expressions : 12 têtes de la même femme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : amusée, rire yeux fermés, émerveillée, tendre, curieuse, sérieuse et sincère, gênée yeux baissés, distraite, fatiguée, triste, en larmes, douce résignation.",
    "pret": true,
    "ext": "webp",
-   "revue": "Lot 01 : émotions justes et lisibles, mais style encré différent de r00.elle (cheveux plus raides et plus sombres). Utiliser pour les émotions, pas pour le visage."
+   "revue": "Lot 01 : émotions justes et lisibles ; cheveux lisses, plus proches de ce qui est voulu que r00.elle. Style encré différent : utiliser pour les émotions et les cheveux, pas pour le visage."
   },
   {
    "id": "r00.mains",

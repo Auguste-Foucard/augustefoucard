@@ -21,9 +21,9 @@ Nommer chaque fichier par son identifiant (`s12.elle~sourire.png`), le déposer 
 ```text
 STYLE — Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.
 
-LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
+LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain cuivré (reflets roux à la lumière), ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
 
-ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, lisses, détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
+ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, PARFAITEMENT LISSES (aucune ondulation, aucune boucle, aucun chignon), détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
 
 IMAGE MAÎTRESSE de la scène « La tour Eiffel scintille ».
 
@@ -33,7 +33,7 @@ Personnage à sa place (de 0 à 44 % de la largeur, de 24 à 100 % de la hauteur
 
 Personnage à sa place (de 62 à 89 % de la largeur, de 36 à 100 % de la hauteur) : Elle, au milieu droit, de la tête à la taille, de trois-quarts tournée vers la tour à gauche, la tête un peu levée, émerveillée, lumière dorée sur la joue, cheveux longs sur le manteau. Expression : Elle regarde la tour, la tête un peu levée, émerveillée ; la lumière dorée sur sa joue.
 
-Format paysage 1536 × 1024. Images jointes : r00.lui, r00.elle, s12.photo-noel.concept (émotion seulement). Mêmes visages et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches jointes diffèrent (couleur des cheveux, ondulations), suivre les planches. Aucun texte.
+Format paysage 1536 × 1024. Images jointes : r00.lui, r00.elle, s12.photo-noel.concept (émotion seulement). Mêmes visages et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte.
 ```
 
 ### 2. `s12.plaque`
@@ -103,9 +103,9 @@ Retoucher l’image maîtresse en sélectionnant ce personnage : « Même homme,
 ```text
 STYLE — Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.
 
-LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
+LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain cuivré (reflets roux à la lumière), ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
 
-ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, lisses, détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
+ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, PARFAITEMENT LISSES (aucune ondulation, aucune boucle, aucun chignon), détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
 
 IMAGE MAÎTRESSE de la scène « Rue de Montmartre — la rencontre ».
 
@@ -115,7 +115,7 @@ Personnage à sa place (de 0 à 44 % de la largeur, de 24 à 100 % de la hauteur
 
 Personnage à sa place (de 74 à 94 % de la largeur, de 47 à 100 % de la hauteur) : La même femme, arrêtée au même endroit, de trois-quarts, le visage levé vers les guirlandes dorées au-dessus de la rue, émerveillée, un sourire à peine. Expression : Arrêtée, le visage levé vers les guirlandes, émerveillée, un sourire à peine.
 
-Format paysage 1536 × 1024. Images jointes : r00.lui, r00.elle, s01.montmartre-photo.concept (émotion seulement). Mêmes visages et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches jointes diffèrent (couleur des cheveux, ondulations), suivre les planches. Aucun texte.
+Format paysage 1536 × 1024. Images jointes : r00.lui, r00.elle, s01.montmartre-photo.concept (émotion seulement). Mêmes visages et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte.
 ```
 
 ### 11. `s01.plaque`
@@ -230,9 +230,9 @@ Retoucher l’image maîtresse en sélectionnant ce personnage : « Même person
 ```text
 STYLE — Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.
 
-LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
+LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain cuivré (reflets roux à la lumière), ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
 
-ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, lisses, détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
+ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, PARFAITEMENT LISSES (aucune ondulation, aucune boucle, aucun chignon), détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
 
 IMAGE MAÎTRESSE de la scène « La balustrade — les mains ».
 
@@ -242,7 +242,7 @@ Personnage à sa place (de 0 à 47 % de la largeur, de 49 à 76 % de la hauteur)
 
 Personnage à sa place (de 58 à 100 % de la largeur, de 49 à 77 % de la hauteur) : Gros plan : la main gauche de la femme posée à plat sur la pierre, venant du bord droit (manche de pull crème en grosse maille), doigts vers la gauche, calmes, bagues dorées. Expression : Doigts fins, calmes ; bagues dorées.
 
-Format paysage 1536 × 1024. Images jointes : r00.lui, r00.elle, r00.mains. Mêmes visages et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches jointes diffèrent (couleur des cheveux, ondulations), suivre les planches. Aucun texte.
+Format paysage 1536 × 1024. Images jointes : r00.lui, r00.elle, r00.mains. Mêmes visages et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte.
 ```
 
 ### 26. `s03.plaque`
@@ -295,7 +295,7 @@ Retoucher l’image d’où vient `s03.main-elle` en sélectionnant la zone conc
 ```text
 STYLE — Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.
 
-ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, lisses, détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
+ELLE : femme de 35 ans d’origine maghrébine, quelques années de plus que lui (cela se voit avec douceur : pommettes plus dessinées, légers plis rieurs au coin des yeux, posture assurée). Longs cheveux brun très foncé, PARFAITEMENT LISSES (aucune ondulation, aucune boucle, aucun chignon), détachés, jusqu’au milieu du dos, raie sur le côté gauche. Sourcils dessinés, grands yeux en amande brun très foncé, regard profond, longs cils, petit grain de beauté sous l’œil gauche. Teint olive chaud, lèvres pleines rose brun. Créoles dorées, fines bagues dorées (majeur et annulaire). Manteau long brun chocolat, gros pull crème en maille torsadée, grande écharpe crème en grosse maille. Charismatique, drôle, indépendante, jamais froide.
 
 IMAGE MAÎTRESSE de la scène « Gros plans de la rupture ».
 
@@ -303,7 +303,7 @@ Décor et cadrage : Fond flou des lumières de Paris, nuit froide. Fond très fl
 
 Personnage à sa place (de 23 à 78 % de la largeur, de 5 à 100 % de la hauteur) : Gros plan du visage de la femme de trois-quarts, les yeux pleins de larmes, lèvres qui tremblent, elle regarde en face, digne et triste. Expression : Les yeux pleins de larmes, les lèvres qui tremblent ; elle le regarde en face : « Je ne peux pas. »
 
-Format paysage 1536 × 1024. Images jointes : r00.elle. Mêmes visages et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches jointes diffèrent (couleur des cheveux, ondulations), suivre les planches. Aucun texte.
+Format paysage 1536 × 1024. Images jointes : r00.elle. Mêmes visages et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte.
 ```
 
 ### 33. Image maîtresse s21 (2) — à garder, elle n’entre pas dans le jeu
@@ -311,7 +311,7 @@ Format paysage 1536 × 1024. Images jointes : r00.elle. Mêmes visages et même 
 ```text
 STYLE — Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.
 
-LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
+LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain cuivré (reflets roux à la lumière), ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
 
 IMAGE MAÎTRESSE de la scène « Gros plans de la rupture ».
 
@@ -319,7 +319,7 @@ Décor et cadrage : Fond flou des lumières de Paris, nuit froide. Fond très fl
 
 Personnage à sa place (de 23 à 78 % de la largeur, de 5 à 100 % de la hauteur) : Gros plan du visage de l’homme de trois-quarts, il a compris, les yeux qui rougissent, un sourire qui essaie de tenir. Expression : Il a compris. Il ne pleure pas encore ; ses yeux rougissent ; un sourire qui essaie de tenir.
 
-Format paysage 1536 × 1024. Images jointes : r00.lui. Mêmes visages et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches jointes diffèrent (couleur des cheveux, ondulations), suivre les planches. Aucun texte.
+Format paysage 1536 × 1024. Images jointes : r00.lui. Mêmes visages et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte.
 ```
 
 ### 34. `s21.fond`
@@ -365,7 +365,7 @@ Retoucher l’image d’où vient `s21.lui` (l’image maîtresse) en sélection
 ```text
 STYLE — Illustration 2D peinte à la main pour un roman graphique interactif adulte et mélancolique. Gouache et aquarelle sur papier à grain visible, contours délicats au crayon de couleur brun-violet, légèrement irréguliers, jamais noirs. Couleurs pastel désaturées (lavande, rose poudré, bleu ardoise, crème, brun chaud) et illuminations dorées. Lumière de cinéma douce, ombres colorées (violet, bleu), halos chauds autour des lampes. Bords de lavis, pigments qui granulent, petites imperfections. Personnages légèrement stylisés, humains, adultes, très expressifs par le regard et les mains ; ni photoréaliste, ni 3D, ni anime brillant, ni vectoriel lisse. Aucun texte, aucun logo, aucune marque.
 
-LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain moyen, ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
+LUI : homme de 28 ans, silhouette fine, épaules étroites. Cheveux châtain cuivré (reflets roux à la lumière), ondulés, en bataille, plus volumineux sur le dessus, quelques mèches sur le front. Moustache légère, barbe de trois jours très fine. Yeux bruns doux, sourcils droits, teint clair légèrement rosé, quelques taches de rousseur sur le nez. Pull demi-zip en polaire bleu nuit au col montant, pantalon sombre, bandoulière en cuir brun en travers du torse, appareil photo hybride noir. Une bague argentée à l’annulaire droit. Regard d’admirateur : quand elle est là, il la regarde, elle.
 
 IMAGE MAÎTRESSE de la scène « Le balcon, au matin ».
 
@@ -373,7 +373,7 @@ Décor et cadrage : Plan large depuis l’intérieur : la porte-fenêtre ouverte
 
 Personnage à sa place (de 36 à 65 % de la largeur, de 24 à 100 % de la hauteur) : Lui sur le balcon, de dos, les mains sur la rambarde en fer forgé, il regarde Paris au lever du jour, épaules détendues. Expression : De dos, les mains sur la rambarde, il regarde devant lui ; les épaules libres.
 
-Format paysage 1536 × 1024. Images jointes : r00.lui. Mêmes visages et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches jointes diffèrent (couleur des cheveux, ondulations), suivre les planches. Aucun texte.
+Format paysage 1536 × 1024. Images jointes : r00.lui. Mêmes visages et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte.
 ```
 
 ### 40. `s24.plaque`

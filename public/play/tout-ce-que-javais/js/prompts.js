@@ -22,7 +22,7 @@ export function promptFor(C, a) {
   parts.push(fmt + (/transparent/i.test(a.format || '') ? ' Fond transparent (PNG).' : ''));
   if (a.type !== 'reference') {
     const j = joindre(C, a, { lui, elle, mains });
-    if (j.length) parts.push('Images jointes : ' + j.join(' ; ') + '. Mêmes visages, mêmes proportions et même technique peinte que r00.lui et r00.elle ; si ce texte et les planches diffèrent, suivre les planches. Aucun texte, aucun logo.');
+    if (j.length) parts.push('Images jointes : ' + j.join(' ; ') + '. Mêmes visages, mêmes proportions et même technique peinte que r00.lui et r00.elle ; suivre les planches pour les visages et les proportions, mais ses cheveux à elle restent parfaitement lisses même si une planche les montre ondulés. Aucun texte, aucun logo.');
     else parts.push('Même technique peinte que les planches de référence. Aucun texte, aucun logo.');
   }
   return parts.join('\n\n');
