@@ -51,48 +51,47 @@
     "title": "MIMO",
     "featured": false,
     "categories": ["experiment"],
-    "accent": "#ffb800",
-    "genre": { "fr": "Bac à sable physique 3D kawaii, progression libre", "en": "3D kawaii physics sandbox, free progression" },
+    "accent": "#ff9f7a",
+    "genre": { "fr": "Bac à sable physique 3D kawaii : une mascotte, une chambre, huit machines", "en": "3D kawaii physics sandbox: one mascot, one room, eight machines" },
     "year": 2026,
     "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
     "status": "released",
     "cover": "/media/games/mimo/cover.webp",
     "video": null,
     "summary": {
-      "fr": "Mimo, une petite mascotte 3D élastique, sa chambre, une salle de sport, un atelier et une usine. Tu commences avec 100 pièces et tu choisis ce que tu achètes. Au sport, Mimo devient le ballon : boxe, basket, baseball, bowling, football.",
-      "en": "Mimo, a small stretchy 3D mascot, his bedroom, a gym, a workshop and a factory. You start with 100 coins and choose what to buy. In the gym, Mimo becomes the ball: boxing, basketball, baseball, bowling, football."
+      "fr": "Mimo est une petite mascotte animée faite de mousse, de tissu et de rivets en laiton. Joue avec lui dans sa chambre, achète des machines de plus en plus élaborées et regarde ses matériaux évoluer : neuf, usé, déformé, démonté, fragmenté, puis refait en matière recyclée.",
+      "en": "Mimo is a small animated mascot made of foam, fabric and brass rivets. Play with him in his bedroom, buy more and more elaborate machines and watch his materials change: new, worn, deformed, dismantled, fragmented, then remade from recycled matter."
     },
     "concept": {
-      "fr": "Un bac à sable incrémental kawaii, sans mission ni ordre imposé : tout le matériel est visible dès le début, on économise pour ce qui fait envie et on découvre les mécaniques à son rythme. Tout passe par une physique cartoon (poids, inertie, élasticité, collisions). Dans les jeux d’arcade, Mimo devient une mascotte élastique : punching-ball en mousse, ballon de basket, balle de baseball, boule de bowling, ballon de foot. L’atelier et l’usine ajoutent outils, mannequin démontable et machines automatiques. Le cycle jour/nuit rythme la partie, Mimo se souvient de tout.",
-      "en": "A kawaii incremental sandbox with no missions and no imposed order: all equipment is visible from the start, you save up for what you want and discover the mechanics at your own pace. Everything runs on cartoon physics (weight, inertia, elasticity, collisions). In the arcade games, Mimo becomes a stretchy mascot: a foam punching ball, a basketball, a baseball, a bowling ball, a football. The workshop and factory add tools, a dismountable dummy and automatic machines. A day/night cycle paces the game, and Mimo remembers everything."
+      "fr": "Une version repensée de zéro, volontairement resserrée : une seule pièce, un personnage très animé et huit équipements qui fonctionnent vraiment. Rouleaux, presse à mousse, convoyeur, compression, machine à coudre, démontage, effilocheuse et recycleur agissent chacun sur un composant de Mimo (tissu, mousse, rivets, cœur mécanique). Son état change réellement le modèle 3D et sa physique. Aucune mission, aucun ordre d’achat : le cycle jour/nuit rythme la vie de la chambre, et le recycleur produit des points même hors ligne.",
+      "en": "A version rebuilt from scratch and deliberately focused: one room, one highly animated character and eight pieces of equipment that really work. Rollers, foam press, conveyor, compression, sewing machine, dismantling, fibre-opener and recycler each act on one of Mimo’s components (fabric, foam, rivets, mechanical heart). His state really changes the 3D model and its physics. No missions, no purchase order: a day/night cycle paces life in the room, and the recycler earns points even offline."
     },
     "mechanics": [
-      { "fr": "Progression libre : 100 pièces au départ, trois équipements abordables, douze équipements visibles d’emblée, aucun ordre d’achat.", "en": "Free progression: 100 coins to start, three affordable items, twelve items visible from the outset, no purchase order." },
-      { "fr": "Boutique avec aperçus animés : apparence, prix, fonction et barre d’économie pour chaque équipement.", "en": "Shop with animated previews: look, price, function and a savings bar for every item." },
-      { "fr": "Boxe : un Mimo en mousse sur ressort ; directs, crochets, uppercuts, contres et combos, la vitesse du doigt donne la force.", "en": "Boxing: a foam Mimo on a spring; jabs, hooks, uppercuts, counters and combos, finger speed sets the power." },
-      { "fr": "Basketball : on attrape Mimo et on le lance dans le panier, sans aucune trajectoire affichée.", "en": "Basketball: grab Mimo and throw him into the hoop, with no trajectory shown." },
-      { "fr": "Baseball : une machine lance Mimo, tu tiens la batte ; timing, distance et rebonds font le score.", "en": "Baseball: a machine pitches Mimo, you hold the bat; timing, distance and bounces make the score." },
-      { "fr": "Bowling et football : Mimo roule sur les quilles ou vise les cibles dans les coins de la cage.", "en": "Bowling and football: Mimo rolls into the pins or aims for targets in the corners of the goal." },
-      { "fr": "Atelier et usine : mannequin démontable, marteau, presse, boule de démolition, convoyeur et presse automatique, avec des améliorations qui automatisent.", "en": "Workshop and factory: dismountable dummy, hammer, press, wrecking ball, conveyor and automatic press, with upgrades that automate." },
-      { "fr": "Niveau qui monte avec tout ce qu’on gagne, cycle jour/nuit, mémoire de Mimo ; installable sur iPhone, jouable hors connexion.", "en": "A level that rises with everything you earn, a day/night cycle, Mimo’s memory; installable on iPhone, playable offline." }
+      { "fr": "Manipulation directe : attraper Mimo, le lancer, le chatouiller, le déposer dans une machine ; collisions précises, inertie, rebonds amortis.", "en": "Direct handling: grab Mimo, throw him, tickle him, drop him into a machine; precise collisions, inertia, damped bounces." },
+      { "fr": "Huit machines en crescendo, chacune avec son mécanisme, son gros bouton et son animation : rouleaux, presse à mousse, convoyeur, compression, couture, démontage, effilocheuse, recycleur.", "en": "Eight machines in a crescendo, each with its own mechanism, big button and animation: rollers, foam press, conveyor, compression, sewing, dismantling, fibre-opener, recycler." },
+      { "fr": "Six états persistants qui modifient le modèle et la physique : neuf, usé, déformé, démonté, fragmenté, matière recyclée. Mimo reste reconnaissable et attachant à chaque stade.", "en": "Six persistent states that change the model and the physics: new, worn, deformed, dismantled, fragmented, recycled matter. Mimo stays recognisable and endearing at every stage." },
+      { "fr": "Pièces détachées et morceaux de mousse en vrais objets physiques : on les dépose dans le panier de la couseuse ou on les pousse vers le recycleur.", "en": "Loose parts and foam chunks are real physical objects: drop them into the sewing basket or push them towards the recycler." },
+      { "fr": "Améliorations qui automatisent : presse et compression automatiques, tapis rapide qui s’arrête sous les machines, recycleur à production continue.", "en": "Upgrades that automate: automatic press and compression, a fast belt that stops under the machines, a recycler with continuous output." },
+      { "fr": "Cycle jour/nuit : lit et lampe de chevet, Mimo va se coucher, la plante pousse et ses dessins s’accrochent au mur au fil des jours.", "en": "Day/night cycle: a bed and bedside lamp, Mimo goes to sleep, the plant grows and his drawings appear on the wall as days go by." },
+      { "fr": "Quatre éléments d’interface seulement (niveau, points, boutique, inventaire), sauvegarde automatique, installable et jouable hors connexion sur iPhone, Android et ordinateur.", "en": "Only four interface elements (level, points, shop, inventory), automatic saving, installable and playable offline on iPhone, Android and desktop." }
     ],
     "intentions": {
-      "fr": "Laisser la curiosité guider : pas de mission, pas de flèche, seulement du matériel qui donne envie et un game feel soigné (déformations élastiques, inertie, ralentis ponctuels, sons et vibrations).",
-      "en": "Let curiosity lead: no missions, no arrows, just equipment worth wanting and careful game feel (stretchy deformation, inertia, brief slow motion, sounds and haptics)."
+      "fr": "Préférer une petite chose parfaitement finie à un jeu immense : un rendu 3D cartoon chaleureux, un personnage expressif et des machines qu’on comprend au premier regard.",
+      "en": "Prefer a small, polished thing to a huge game: a warm cartoon 3D look, an expressive character and machines you understand at first glance."
     },
     "work": [
       { "fr": "Game design, écriture et équilibrage.", "en": "Game design, writing and balancing." },
-      { "fr": "Personnage, décors et physique en 3D temps réel (Three.js).", "en": "Real-time 3D character, sets and physics (Three.js)." },
+      { "fr": "Personnage, chambre, machines et physique en 3D temps réel (Three.js).", "en": "Real-time 3D character, room, machines and physics (Three.js)." },
       { "fr": "Sons mécaniques et musique générés en direct (Web Audio).", "en": "Live-generated mechanical sounds and music (Web Audio)." }
     ],
     "gallery": [
-      { "src": "/media/games/mimo/shot-1.webp", "alt": { "fr": "Mimo en punching-ball, en boule de bowling et en ballon de foot", "en": "Mimo as a punching ball, a bowling ball and a football" } },
-      { "src": "/media/games/mimo/shot-2.webp", "alt": { "fr": "La boutique et ses aperçus animés, le basket et le baseball", "en": "The shop with its animated previews, basketball and baseball" } },
-      { "src": "/media/games/mimo/shot-3.webp", "alt": { "fr": "L’atelier : le mannequin, la presse et la boule de démolition", "en": "The workshop: the dummy, the press and the wrecking ball" } }
+      { "src": "/media/games/mimo/shot-1.webp", "alt": { "fr": "Mimo dans sa chambre, sous la presse à mousse et sous la cloche de l’effilocheuse", "en": "Mimo in his bedroom, under the foam press and under the fibre-opener’s dome" } },
+      { "src": "/media/games/mimo/shot-2.webp", "alt": { "fr": "La boutique, l’inventaire et la nuit dans la chambre", "en": "The shop, the inventory and night in the bedroom" } },
+      { "src": "/media/games/mimo/shot-3.webp", "alt": { "fr": "La ligne de machines, avec Mimo refait en mousse recyclée", "en": "The row of machines, with Mimo remade from recycled foam" } }
     ],
-    "play": { "type": "embed", "url": "/play/mimo/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
+    "play": { "type": "embed", "url": "/play/mimo-v1/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [
-      { "label": { "fr": "Ouvrir MIMO en plein écran (à installer sur le téléphone)", "en": "Open MIMO full screen (install it on your phone)" }, "url": "/play/mimo/" }
+      { "label": { "fr": "Ouvrir MIMO en plein écran (à installer sur le téléphone)", "en": "Open MIMO full screen (install it on your phone)" }, "url": "/play/mimo-v1/" }
     ]
   }
 ]

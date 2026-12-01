@@ -129,33 +129,28 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 - Captures et tests : `/play/aura/?demo=30&up=5` lance une démo sans sauvegarde (niveau 30, améliorations au niveau 5, formes qui se dessinent seules ;
   ajoute `&still` pour dessiner soi-même, `&clean` pour masquer l'interface).
 
-### MIMO (3D)
+### MIMO (3D, V1)
 
-Bac à sable physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/mimo/`,
-rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/mimo/`, s'installe et fonctionne hors connexion.
-L'ancienne adresse `/play/little-monster-hardcore/` renvoie vers la nouvelle (page de redirection et service worker qui se désinscrit).
+Jeu physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/mimo-v1/`, rangé dans « Expérimentations ».
+Le dossier est autonome : il peut aussi être déployé seul sur Cloudflare Pages (dossier de sortie `public/play/mimo-v1`, aucune commande de build ;
+son propre fichier `_headers` évite les caches périmés). Les anciennes adresses `/play/mimo/` et `/play/little-monster-hardcore/` y redirigent.
 
-Progression libre : 100 pièces au départ, douze équipements visibles dès le début, aucun ordre d'achat, aucune mission.
-Le niveau monte avec tout ce qu'on gagne. Dans les jeux d'arcade, Mimo devient la balle.
+Une seule pièce, Mimo (mousse, tissu, rivets, cœur mécanique) et huit machines. Aucune mission, aucun ordre d'achat.
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : espaces, niveau, journée (4 min), campagne de 15 jours, boutique (12 équipements), améliorations, jeux d'arcade, humeurs, nuit |
-| `js/minigames.js` | Jeux d'arcade avec Mimo en mascotte : Boxe (punching-ball en mousse), Basketball, Baseball (batte au doigt), Bowling, Football |
-| `js/gear.js` · `js/previews.js` | Maillages du matériel de sport · aperçus animés de la boutique (canvas 2D) |
-| `js/days.js` | Cycle jour/nuit, sommeil et rêves (coucher à 22 h), nuits blanches, campagne, bilan d'absence |
-| `js/physics.js` | Physique 2D du plan de jeu : cercles avec masse, segments (épaisseur, tapis roulants), liaisons rigides ou cordes, points fixes |
-| `js/rooms.js` | Les espaces : salle de sport (présentoir, toucher un équipement lance sa partie), atelier (mannequin, outils, automatismes), usine |
-| `js/creature.js` | Mimo, toujours kawaii (et sa version en mousse) : bosses élastiques, posture et regard selon sa confiance, sommeil |
-| `js/sandbox.js` | Gestes, jeu de balle, IA selon la confiance, l'heure et la pièce |
-| `js/game.js` | Économie, niveau, achats et améliorations, indications ponctuelles, production de l'usine, garde-fous |
-| `js/engine.js` · `js/ui.js` · `hc.css` | Rendu (qualité adaptée à l'iPhone) et caméra · interface : niveau, jour, pièces ; Lieux, Activités, Inventaire, Boutique |
+| `js/data.js` | **Équilibrage** : boutique (8 machines, prix, positions), améliorations, niveau, durée de la journée, états de Mimo |
+| `js/mimo.js` | Mimo : modèle, visage peint, expressions, animations ; six états persistants (neuf, usé, déformé, démonté, fragmenté, recyclé) qui changent le modèle et la physique |
+| `js/machines.js` | Les huit machines : mécanisme, bouton, animation, effet sur les matériaux de Mimo |
+| `js/game.js` | Gestes (attraper, lancer, chatouiller, glisser la vue), comportement de Mimo, points, niveau, jour/nuit, objets détachés, sauvegarde, production hors ligne |
+| `js/room.js` | La chambre : lit, lampe, fenêtre (ciel selon l'heure), plante qui pousse, dessins au mur, plafond visible (même hauteur que sa physique) |
+| `js/physics.js` · `js/engine.js` | Physique 2D (disques, segments, tapis roulant) · rendu, cadrage, particules de mousse et de tissu |
+| `js/ui.js` · `js/previews.js` · `style.css` | Quatre éléments (niveau, points, boutique, inventaire), fiches, aperçus animés de la boutique |
+| `js/story.js` · `js/audio.js` | Paroles de Mimo selon son état et les jours · sons mécaniques et musique (Web Audio) |
 
-- Sauvegarde : `localStorage` (`mimo.save.v4`). Les sauvegardes précédentes (`lmhc.save.v3`, `v2`) sont converties automatiquement
-  (jour, pièces, records, mémoire et équipements gardés ; les objets retirés sont remboursés) et laissées intactes.
-- Captures et tests : `/play/mimo/?demo&day=9&h=11&pts=3000&own=all&room=sport&mini=bowling`
-  (`fresh` premier lancement ; `day` 1 à 15, `endless` ; `h` heure ; `room=chambre|sport|atelier|usine` ; `trust` 0 à 100 ; `pts`, `earned` ;
-  `own=all` ou une liste d'ids ; `mlv=2` niveau des équipements possédés ; `away=6` simule 6 h d'absence ; `mini=boxe|basket|baseball|bowling|foot` ; `sheet=shop|acts|inv|journal` ; `intro`).
+- Sauvegarde : `localStorage` (`mimov1.save`), automatique toutes les 5 secondes et à la fermeture.
+- Captures et tests : `/play/mimo-v1/?demo&own=all&pts=3000&h=10&day=4&wear=0.5&flat=0.3&squeeze=0.2&foam=0.4&recycled&parts=earL,armR&stock=6&x=5&sheet=shop`
+  (aucune de ces valeurs n'est enregistrée ; `h` heure, `own=all` ou une liste d'ids, `lv` niveau des machines, `x` position de Mimo, `intro` rejoue l'arrivée).
 
 ### Ajouter une expérimentation au LAB
 
