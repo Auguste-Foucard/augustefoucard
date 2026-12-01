@@ -1,15 +1,15 @@
 // Sauvegarde automatique locale (v4 : MIMO) + réglages. Les sauvegardes précédentes (v2, v3) sont converties :
 // on garde jours, pièces, records, mémoire et équipements qui existent encore ; ce qui a été retiré est remboursé.
-import { byId, stepOf, energyMax } from './data.js';
+import { START_PTS, levelOf } from './data.js';
 const KEY = 'mimo.save.v4'; const OLD3 = 'lmhc.save.v3'; const OLD2 = 'lmhc.save.v2'; const META = 'mimo.meta.v1'; const OLDMETA = 'lmhc.meta.v1';
 
 export const freshMem = () => ({ first: Date.now(), throws: 0, hits: 0, pokes: 0, catches: 0, fetches: 0, sleeps: 0, deprived: 0, debt: 0, dreams: 0, minis: 0, broken: 0, shipped: 0, events: [], lastLine: {} });
 export function fresh() {
-  return { v: 4, pts: 0, earned: 0, day: 1, f: 0.04, endless: false, intro: false, trust: 70, energy: 3, free: 0, room: 'chambre',
-    owned: {}, mlv: {}, pos: {}, disc: {}, rec: {}, plays: {}, obj: { day: 0, list: [] }, night: { slept: 0, woke: 0, seen: [] }, mem: freshMem(), events: {},
+  return { v: 4, pts: START_PTS, earned: 0, lvl: 1, day: 1, f: 0.04, endless: false, intro: false, trust: 70, free: 0, room: 'chambre', hints: {},
+    owned: {}, mlv: {}, pos: {}, disc: {}, rec: {}, plays: {}, night: { slept: 0, woke: 0, seen: [] }, mem: freshMem(), events: {},
     dummy: { parts: null, built: 0 }, factory: { shipped: 0, earned: 0 }, started: Date.now(), lastSeen: Date.now() };
 }
-function fill(s) { const b = fresh(); for (const k in b) if (s[k] === undefined) s[k] = b[k]; s.mem = { ...freshMem(), ...s.mem }; s.night = { ...b.night, ...s.night }; s.obj = { ...b.obj, ...s.obj }; s.dummy = { ...b.dummy, ...s.dummy }; s.factory = { ...b.factory, ...s.factory }; return s; }
+function fill(s) { const b = fresh(); for (const k in b) if (s[k] === undefined) s[k] = b[k]; s.mem = { ...freshMem(), ...s.mem }; s.night = { ...b.night, ...s.night }; s.hints = s.hints || {}; s.dummy = { ...b.dummy, ...s.dummy }; s.factory = { ...b.factory, ...s.factory }; if (!s.lvl || s.lvl < levelOf(s.earned)) s.lvl = levelOf(s.earned); delete s.energy; delete s.obj; return s; }
 
 /** Prix des anciens objets (pour le remboursement). */
 const OLD_PRICE = { cube: 80, trampoline: 160, ventilo: 220, canon: 320, aimant: 380, gravite: 500, gants: 260, main: 300, combo: 420, chaise: 450, anomalies: 400, distorsion: 650, gravgen: 800, portail: 1000, synthe: 900,
@@ -25,7 +25,7 @@ function fromV3(o) {
   for (const [id, q] of Object.entries(o.potions || {})) refund += (OLD_PRICE[id] || 0) * (q || 0);
   s.pts = Math.round((s.pts || 0) + refund); s.legacy = { refund, removed: Object.keys(own).filter((id) => OLD_PRICE[id]).length };
   s.trust = Math.round(Math.max(30, 70 - Math.min(35, (o.trauma || 0) / 40) - (o.mem?.deprived || 0) * 3)); s.migrated = true; s.lastSeen = o.lastSeen || Date.now();
-  s.energy = energyMax(stepOf(s.day, s.endless)); return s;
+  s.lvl = levelOf(s.earned || 0); return s;
 }
 function fromV2(o) { return fromV3({ ...o, day: 1, pts: Math.min(1500, Math.round((o.pts || 0) / 40)), earned: 0 }); }
 
@@ -42,4 +42,3 @@ export function save(s) { try { s.lastSeen = Date.now(); localStorage.setItem(KE
 export function wipe() { try { localStorage.removeItem(KEY); } catch { /* indisponible */ } }
 export function loadMeta() { const b = { settings: { music: 0.6, sfx: 0.85, haptics: true, motion: true }, warned: false }; try { const m = JSON.parse(localStorage.getItem(META) || localStorage.getItem(OLDMETA) || 'null'); if (m) { m.settings = { ...b.settings, ...m.settings }; return { ...b, ...m }; } } catch { /* indisponible */ } return b; }
 export function saveMeta(m) { try { localStorage.setItem(META, JSON.stringify(m)); } catch { /* indisponible */ } }
-export { byId };

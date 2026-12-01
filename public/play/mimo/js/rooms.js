@@ -5,6 +5,8 @@ import { THREE } from './engine.js';
 import { Body, anchor } from './physics.js';
 import { roundBox, canvasTex } from './world.js';
 import { factoryRate } from './data.js';
+import { Creature } from './creature.js';
+import { makeBat, makeMachine, makePin, makeGoal } from './gear.js';
 import { TAU, clamp, damp, rand, lerp } from './util.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o });
@@ -30,21 +32,20 @@ class Room {
 }
 
 // =============================== SALLE DE SPORT ===============================
+// Présentoir du matériel acheté. Toucher un équipement lance sa partie. Le punching-ball est un Mimo en mousse
+// monté sur ressort : on peut aussi lui lancer Mimo dessus pour le faire osciller.
 export class Sport extends Room {
   build() {
     const g = this.group;
     shell(g, { floor: (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#f3c88e' : '#eebd80'; c.fillRect(0, i * 32, 256, 32); } c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 5; c.strokeRect(20, 20, 216, 216); },
       wall: (c, w) => { c.fillStyle = '#bfe6ff'; c.fillRect(0, 0, w, w); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(0, 120, w, 16); }, trim: '#7fb8ff' });
     const banner = mesh(new THREE.PlaneGeometry(4, 1.1), new THREE.MeshStandardMaterial({ map: sign('MIMO GYM', '#ff7aa2', '#ffffff', 512, 140) }), 0, 6.4, -4.95, g, false); banner.receiveShadow = false;
-    mesh(roundBox(3, 0.35, 0.8, 0.12), std('#7fb8ff'), -0.5, 0.45, -3.8, g); for (const x of [-1.7, 0.7]) mesh(roundBox(0.18, 0.45, 0.6, 0.05), std('#ffffff'), x, 0.22, -3.8, g);
-    mesh(roundBox(3.4, 0.12, 1.6, 0.05), std('#9fd8ff'), -0.3, 0.06, -2.2, g, false);
-    // Sac de frappe (décor quand on ne joue pas ; le mini-jeu en fait un corps physique)
-    this.bagG = new THREE.Group(); g.add(this.bagG); this.bag = new THREE.Group(); this.bagG.add(this.bag);
-    const bagM = std('#ff6b6b', { roughness: 0.7 }); this.bagMat = bagM; const bag = mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.4, 24), bagM, 0, 0, 0, this.bag); bag.scale.z = 0.95;
-    for (const y of [-0.7, 0.7]) { const cap = mesh(new THREE.SphereGeometry(0.5, 20, 10, 0, TAU, y > 0 ? 0 : Math.PI / 2, Math.PI / 2), bagM, 0, y, 0, this.bag); cap.scale.y = 0.35; }
-    for (const y of [-0.35, 0.35]) mesh(new THREE.TorusGeometry(0.505, 0.03, 6, 32), std('#2b2b3a'), 0, y, 0, this.bag).rotation.x = Math.PI / 2;
-    this.tears = mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ transparent: true, map: this.tearTex(0) }), 0, 0, 0.52, this.bag, false);
-    this.chain = []; for (let i = 0; i < 12; i++) { const l = mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 12), metal(0xb8bcc8), 0, 0, 0, this.bagG, false); l.rotation.y = i % 2 ? Math.PI / 2 : 0; this.chain.push(l); }
+    this.bench = new THREE.Group(); g.add(this.bench); mesh(roundBox(1.8, 0.3, 0.7, 0.12), std('#7fb8ff'), 0, 0.45, 0, this.bench); for (const x of [-0.7, 0.7]) mesh(roundBox(0.16, 0.42, 0.5, 0.05), std('#ffffff'), x, 0.21, 0, this.bench); this.bench.position.set(0.3, 0, -4.1);
+    // Punching-ball : socle lesté, ressort, tige ; le Mimo en mousse est créé à la première visite
+    this.standG = new THREE.Group(); g.add(this.standG); mesh(new THREE.CylinderGeometry(0.5, 0.58, 0.18, 28), std('#ff6b6b', { roughness: 0.5 }), 0, 0.09, 0, this.standG);
+    this.springG = new THREE.Group(); this.standG.add(this.springG); const pts = []; for (let i = 0; i <= 120; i++) { const a = i / 120; pts.push(new THREE.Vector3(Math.cos(a * TAU * 6) * 0.12, a * 0.55, Math.sin(a * TAU * 6) * 0.12)); }
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.022, 6), metal(0xd8dce6), 0, 0, 0, this.springG); mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 10), metal(0xb8bcc8), 0, 0.85, 0, this.springG); this.springG.position.y = 0.16;
+    this.th = 0; this.w = 0; this.L = 1.25;
     // Panier
     this.hoopG = new THREE.Group(); g.add(this.hoopG);
     mesh(roundBox(0.16, 1.9, 2.2, 0.06), std('#ffffff'), 0.95, 0.65, -0.3, this.hoopG); mesh(roundBox(0.18, 0.7, 0.9, 0.04), std('#ff7aa2'), 0.9, 0.35, -0.3, this.hoopG);
@@ -53,21 +54,57 @@ export class Sport extends Room {
     this.net = new THREE.Group(); this.ringG.add(this.net); const netM = std('#ffffff', { roughness: 0.9 }); this.strands = [];
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const st = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 4), netM); st.geometry.translate(0, -0.5, 0); st.position.set(Math.cos(a) * 0.82, 0, Math.sin(a) * 0.45); st.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); this.net.add(st); this.strands.push({ st, a }); }
     for (let k = 1; k <= 2; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.82 * (1 - k * 0.17), 0.012, 4, 24), netM); r.rotation.x = Math.PI / 2; r.scale.y = 0.55; r.position.y = -k * 0.32; this.net.add(r); }
-    // Râtelier de battes
-    this.rack = new THREE.Group(); g.add(this.rack); mesh(roundBox(1.2, 0.12, 0.3, 0.04), std('#c98a4a'), 0, 1.0, 0, this.rack); for (let i = 0; i < 3; i++) { const b = mesh(new THREE.CylinderGeometry(0.06, 0.03, 1.5, 10), std('#e0a860'), -0.4 + i * 0.4, 1.6, 0.05, this.rack); b.rotation.z = 0.05 * (i - 1); }
-    this.rack.position.set(1.8, 0, -4.6);
+    // Baseball : batte sur son râtelier et machine à lancer
+    this.bbG = new THREE.Group(); g.add(this.bbG); mesh(roundBox(0.9, 0.12, 0.3, 0.04), std('#c98a4a'), -0.6, 1.0, 0, this.bbG); const bat = makeBat(false); bat.scale.setScalar(0.55); bat.position.set(-0.6, 0.55, 0.12); bat.rotation.z = 0.08; this.bbG.add(bat);
+    const mach = makeMachine(); mach.scale.setScalar(0.8); mach.position.set(0.4, 0, 0); this.bbG.add(mach);
+    // Bowling : petit triangle de quilles sur un tapis
+    this.pinG = new THREE.Group(); g.add(this.pinG); mesh(roundBox(1.3, 0.04, 1.2, 0.02), std('#e8c08a'), 0, 0.02, -0.15, this.pinG, false);
+    for (let k = 0; k < 4; k++) for (let i = 0; i <= k; i++) { const p = makePin(); p.scale.setScalar(0.85); p.position.set((i - k / 2) * 0.28, 0.04, -k * 0.24 + 0.2); this.pinG.add(p); }
+    // Football : une cage
+    this.goalG = makeGoal(1.9, 1.2, 0.6); g.add(this.goalG);
   }
-  tearTex(k) { return canvasTex(64, 96, (c) => { c.clearRect(0, 0, 64, 96); if (k < 0.15) return; c.strokeStyle = '#3a2020'; c.lineWidth = 3; c.lineCap = 'round'; const n = Math.ceil(k * 5); for (let i = 0; i < n; i++) { const x = 10 + (i * 23) % 44, y = 15 + (i * 31) % 66; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 10, y + 8); c.lineTo(x + 4, y + 18); c.stroke(); c.strokeStyle = '#f0e0c0'; c.lineWidth = 2; for (let j = 0; j < 3; j++) { c.beginPath(); c.moveTo(x - 2 + j * 4, y + 4 + j * 4); c.lineTo(x + 6 + j * 4, y + 2 + j * 4); c.stroke(); } c.strokeStyle = '#3a2020'; c.lineWidth = 3; } }); }
-  /** Usure du sac : coutures puis déchirures. */
-  setWear(k) { const tex = this.tearTex(k); this.tears.material.map = tex; this.tears.material.needsUpdate = true; this.bagMat.color.set('#ff6b6b').lerp(new THREE.Color('#b8806b'), k * 0.5); }
-  layout() { const b = this.G.engine.bounds; const L = Math.max(b.l, -6.6), R = Math.min(b.r, 6.6); this.bagX = L + 1.3; this.hoopX = R - 1.3; this.hoopY = clamp(b.top * 0.58, 3.6, 6.2); this.anchorY = Math.min(b.top - 0.4, 6.4); }
+  /** Le Mimo en mousse (un vrai modèle de Mimo, version mousse) : créé une fois, partagé avec le jeu de boxe. */
+  foamMimo() {
+    if (!this.foam) { const f = new Creature(this.G.engine.scene, { foam: true }); f.size = f.sizeT = 0.6; f.root.visible = false; f.shadowM.visible = false; this.G.engine.scene.add(f.shadowM); Object.assign(f.target, { happy: 1, smile: 1.2, blush: 0.5 }); this.foam = f; this.fb = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, ground: true, held: false }; }
+    return this.foam;
+  }
+  layout() { const b = this.G.engine.bounds; const L = Math.max(b.l, -6.6), R = Math.min(b.r, 6.6); this.bagX = L + 1.15; this.hoopX = R - 1.3; this.hoopY = clamp(b.top * 0.58, 3.6, 6.2); this.L0 = L; this.R0 = R; }
   refresh() {
-    const s = this.G.s; this.layout(); this.bagG.visible = !!s.owned.sac; this.hoopG.visible = !!s.owned.panier; this.rack.visible = !!s.owned.batte; this.setWear(1 - (s.bagHp ?? 100) / 100);
-    this.hoopG.position.set(this.hoopX, this.hoopY, 0); this.restBag();
+    const s = this.G.s; this.layout(); const L = this.L0, R = this.R0;
+    this.standG.visible = !!s.owned.sac; this.standG.position.set(this.bagX, 0, 0); if (s.owned.sac) { this.foamMimo(); this.foam.root.visible = this.foam.shadowM.visible = this.group.visible; }
+    this.hoopG.visible = !!s.owned.panier; this.hoopG.position.set(this.hoopX, this.hoopY, 0);
+    this.bbG.visible = !!s.owned.batte; this.bbG.position.set(R - 0.2, 0, -4.4);
+    this.pinG.visible = !!s.owned.quilles; this.pinG.position.set(L + 0.4, 0, -3.6);
+    this.goalG.visible = !!s.owned.cage; this.goalG.position.set(clamp((L + R) / 2 - 0.9, L + 1.4, R - 1.4), 0, -4.7);
+    this.bench.position.x = clamp((L + R) / 2 + 1.2, L + 1, R - 1);
   }
-  restBag() { this.bag.position.set(this.bagX, this.anchorY - 2.6, 0); this.bag.rotation.z = 0; this.chainTo(this.bagX, this.anchorY - 2.6 + 0.75); }
-  chainTo(x, y) { const ax = this.bagX, ay = this.anchorY; this.chain.forEach((l, i) => { const k = i / (this.chain.length - 1); l.position.set(lerp(ax, x, k), lerp(ay, y, k), 0); }); }
-  update(dt, t) { if (!this.G.mini && this.bagG.visible) { this.bag.rotation.z = Math.sin(t * 0.8) * 0.02; } for (const { st, a } of this.strands) st.rotation.y = Math.sin(t * 2 + a) * 0.04; }
+  exit() { super.exit(); if (this.foam && !this.G.mini) { this.foam.root.visible = false; this.foam.shadowM.visible = false; } }
+  /** Position du Mimo en mousse au bout de son ressort (angle th, 0 = droit). */
+  foamPos() { return { x: this.ox + this.bagX + Math.sin(this.th) * this.L, y: 0.2 + Math.cos(this.th) * this.L }; }
+  stations() {
+    const s = this.G.s, ox = this.ox, V = (x, y, z) => new THREE.Vector3(x, y, z); const L = [];
+    if (s.owned.sac) { const p = this.foamPos(); L.push({ game: 'boxe', p: V(p.x, p.y, 0), r: 0.8 }); }
+    if (s.owned.panier) L.push({ game: 'basket', p: V(ox + this.hoopX + 0.4, this.hoopY, 0), r: 1 });
+    if (s.owned.batte) L.push({ game: 'baseball', p: V(ox + this.bbG.position.x - 0.1, 0.8, this.bbG.position.z), r: 0.8 });
+    if (s.owned.quilles) L.push({ game: 'bowling', p: V(ox + this.pinG.position.x, 0.4, this.pinG.position.z), r: 0.8 });
+    if (s.owned.cage) L.push({ game: 'foot', p: V(ox + this.goalG.position.x, 0.6, this.goalG.position.z), r: 0.9 });
+    return L;
+  }
+  /** Toucher un équipement lance sa partie (sauf si on attrape Mimo). */
+  down(w, sx, sy) {
+    const G = this.G, E = G.engine; if (Math.hypot(G.cb.x - w.x, G.cb.y - w.y) < G.cb.r + 0.4) return false;
+    let best = null, bd = 1e9; for (const st of this.stations()) { const p = E.toScreen(st.p); const R = Math.max(46, (E.toScreen(st.p.clone().add(new THREE.Vector3(st.r, 0, 0))).x - p.x)); const d = Math.hypot(p.x - sx, p.y - sy); if (d < R && d < bd) { bd = d; best = st; } }
+    if (!best) return false; G.audio.play('tap'); G.haptic('tick'); G.startMini(best.game); return true;
+  }
+  /** Le punching-ball : ressort amorti ; Mimo lancé dessus le fait osciller. */
+  swingFoam(dt, t) {
+    const G = this.G; if (!this.foam || !this.standG.visible) return; const K = (G.lv('sac') >= 2 ? 90 : 60), C = 3.2;
+    for (let i = 0; i < 2; i++) { const h = dt / 2; this.w += (-K * this.th - C * this.w) * h; this.th += this.w * h; if (Math.abs(this.th) > 1.15) { this.th = Math.sign(this.th) * 1.15; this.w *= -0.4; } }
+    const p = this.foamPos(), fb = this.fb; fb.vx = (p.x - fb.x) / Math.max(dt, 1e-3); fb.vy = (p.y - fb.y) / Math.max(dt, 1e-3); fb.x = p.x; fb.y = p.y; fb.angle = -this.th;
+    this.springG.rotation.z = -this.th; this.foam.update(dt, t, fb, 0); this.foam.shadowM.position.set(p.x, 0.015, 0);
+    if (!G.mini) { const b = G.cb, r = this.foam.radius(); const dx = b.x - p.x, dy = b.y - p.y; const d = Math.hypot(dx, dy); if (d < r + b.r && d > 0.01) { const nx = dx / d, ny = dy / d; const rv = b.vx * nx + b.vy * ny; b.x = p.x + nx * (r + b.r); b.y = p.y + ny * (r + b.r); if (rv < 0) { b.vx -= 1.6 * rv * nx; b.vy -= 1.6 * rv * ny; this.w += (-rv * -nx) * 0.9; this.foam.impact(p.x + nx * r, p.y + ny * r, 0.4, -nx, -ny, -rv * 1.5); if (-rv > 3) { G.audio.play('foam', { k: Math.min(1, -rv / 14) }); G.discover('mousse', 'Rebond sur le punching-ball'); } } } }
+  }
+  update(dt, t) { this.swingFoam(dt, t); for (const { st, a } of this.strands) st.rotation.y = Math.sin(t * 2 + a) * 0.04; }
 }
 
 // =============================== ATELIER ===============================
@@ -141,10 +178,10 @@ export class Atelier extends Room {
   paint(p) { p.mat.map = woodTex(p.hp, p.seed); p.mat.needsUpdate = true; p.mat.color.set(0xffffff).lerp(new THREE.Color('#c89a6a'), (1 - p.hp / 100) * 0.4); }
   /** Dégâts sur une pièce : marques, fissures, articulation qui lâche, rupture en copeaux. */
   damage(p, dmg, nx = 0, ny = 1, src) {
-    const G = this.G; if (!p.body || p.gone || dmg <= 0.5) return; const before = p.hp; p.hp = Math.max(0, p.hp - dmg); p.sq = Math.min(1, p.sq + dmg / 25); G.record('force', Math.round(dmg), (v) => `Choc le plus violent : ${v}`);
+    const G = this.G; if (!p.body || p.gone || dmg <= 0.5) return; const before = p.hp; p.hp = Math.max(0, p.hp - dmg); this.lastDmg = G.time; const rec = G.lv('mannequin') >= 3 ? 3 : 1; if (dmg > 5) G.addPts(Math.max(1, Math.round(dmg / 9)) * rec, p.body.x, p.body.y + 0.4, null, true); p.sq = Math.min(1, p.sq + dmg / 25); G.record('force', Math.round(dmg), (v) => `Choc le plus violent : ${v}`);
     if (Math.floor(before / 15) !== Math.floor(p.hp / 15)) this.paint(p);
     if (dmg > 28 || (p.hp < 45 && dmg > 12)) { if (p.joint && !p.joint.broken) { p.joint.broken = true; if (p.brace) p.brace.broken = true; G.audio.play('snap'); G.discover('demonte', 'Membre démonté'); G.days.note('detach'); } if (['bassin', 'buste'].includes(p.d.id) && this.pins.some((j) => !j.broken) && dmg > 20) { for (const j of this.pins) j.broken = true; G.s.dummy.fallen = true; G.discover('chute', 'Mannequin à terre'); } }
-    if (p.hp <= 0) { const b = p.body; for (let i = 0; i < 6; i++) G.props.chip(b.x + rand(-0.15, 0.15), b.y + rand(-0.15, 0.15), b.vx * 0.3 + rand(-3, 3), b.vy * 0.3 + rand(1, 5)); G.physics.remove(b); p.body = null; p.gone = true; p.mesh.visible = false; G.audio.play('splinter'); G.discover('rupture', 'Pièce en morceaux'); G.days.note('break'); G.s.mem.broken++; G.addPts(4, b.x, b.y + 0.5, null, true); }
+    if (p.hp <= 0) { const b = p.body; for (let i = 0; i < 6; i++) G.props.chip(b.x + rand(-0.15, 0.15), b.y + rand(-0.15, 0.15), b.vx * 0.3 + rand(-3, 3), b.vy * 0.3 + rand(1, 5)); G.physics.remove(b); p.body = null; p.gone = true; p.mesh.visible = false; G.audio.play('splinter'); G.discover('rupture', 'Pièce en morceaux'); G.days.note('break'); G.s.mem.broken++; G.addPts(6 * rec, b.x, b.y + 0.5, rec > 1 ? 'Recyclé ×3' : null, true); }
     this.saveDummy();
   }
   intact() { return this.parts.every((p) => !p.gone && p.hp > 90 && !p.flat) && !this.G.s.dummy.fallen; }
@@ -169,8 +206,14 @@ export class Atelier extends Room {
     for (const [p, other, sign] of [[pa, b, 1], [pb, a, -1]]) { if (!p) continue; const om = other ? (other.kind === 'wrecking' ? 30 : other.kind === 'dummy' ? 0 : other.m) : (seg?.kind === 'ram' ? 0 : 6); if (!om) continue;
       const dmg = Math.max(0, s - (om >= 20 ? 1.5 : 4)) * Math.min(om, 30) * 0.42; if (dmg > 1) { this.damage(p, dmg, nx * sign, ny * sign); this.G.audio.play(other?.kind === 'wrecking' ? 'clang' : 'knock', { k: Math.min(1, dmg / 40) }); if (dmg > 10) { this.G.engine.shake(Math.min(8, dmg / 6)); this.G.hitFX(px, py, nx, ny, s, { noWord: true, dust: true }); this.G.creature.express({ eyeOpen: 1.3, mouth: 0.4, cover: dmg > 30 ? 1 : 0 }, 0.9); this.G.creature.kick(-4); } if (other?.kind === 'wrecking') this.G.discover('boule', 'Coup de boule de démolition'); } }
   }
+  /** Améliorations : remontage automatique (mannequin niv. 2), bras-marteau automatique (marteau niv. 2). */
+  automate(dt) {
+    const G = this.G, s = G.s; if (!s.owned.mannequin) return;
+    if (G.lv('mannequin') >= 2 && G.time - (this.lastDmg || 0) > 3) { const broken = this.parts.filter((p) => p.gone || p.joint?.broken).length; if (broken >= 3 || s.dummy.fallen) { this.rebuild(); G.ui.toast('Établi de remontage : mannequin remis à neuf', 'dummy'); this.lastDmg = G.time; } }
+    if (G.lv('marteau') >= 2 && this.hamT >= 1) { this.autoT = (this.autoT ?? 2) - dt; if (this.autoT <= 0) { this.autoT = 2.4; const list = this.parts.filter((p) => p.body); if (list.length) { const p = list[(Math.random() * list.length) | 0]; this.swing(p.body.x, p.body.y, p); } } }
+  }
   update(dt, t) {
-    const G = this.G, b = G.cb;
+    const G = this.G, b = G.cb; this.automate(dt);
     // Pièces : position, orientation (le long du membre), écrasement, petite déformation au choc
     const byId = Object.fromEntries(this.parts.map((p) => [p.d.id, p]));
     const tilt = (q) => (q?.body ? q.body.tilt || 0 : 0);

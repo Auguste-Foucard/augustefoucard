@@ -25,9 +25,11 @@ function furMat(color) { return dentable(MOBILE ? new THREE.MeshStandardMaterial
 function canvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 
 export class Creature {
-  constructor(scene) {
-    this.root = new THREE.Group(); scene.add(this.root);
-    this.mats = { fur: furMat(toC(C.fur)), belly: furMat(toC(C.belly)), inner: dentable(new THREE.MeshStandardMaterial({ color: toC(C.inner), roughness: 0.7 })) };
+  /** opts.foam : la version « mannequin en mousse » du punching-ball (mousse mate, couleurs plus pâles, couture). */
+  constructor(scene, opts = {}) {
+    this.root = new THREE.Group(); scene.add(this.root); this.foam = !!opts.foam;
+    const foamM = (c) => dentable(new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+    this.mats = this.foam ? { fur: foamM(toC('#fff0c4')), belly: foamM(toC('#ffffff')), inner: foamM(toC('#ffb3cf')) } : { fur: furMat(toC(C.fur)), belly: furMat(toC(C.belly)), inner: dentable(new THREE.MeshStandardMaterial({ color: toC(C.inner), roughness: 0.7 })) };
     this.e = { ...EXPR }; this.target = { ...EXPR }; this.react = null; this.reactT = 0;
     this.squash = new Spring(0, 220, 10); this.impSq = new Spring(0, 260, 9); this.impAng = 0; this.earL = new Spring(0, 70, 5); this.earR = new Spring(0, 70, 5); this.tailS = new Spring(0, 40, 4);
     this.size = 0.85; this.sizeT = 0.85; this.facing = 0; this.walk = 0; this.breath = 0; this.wag = 0; this.blinkT = 2; this.blink = 0; this.arm = 0; this.cover = 0; this.shiver = 0; this.held = false;
@@ -64,6 +66,7 @@ export class Creature {
     this.tail = { root: new THREE.Group(), segs: [] }; this.tail.root.position.set(0, 0.42, -0.5); this.spin.add(this.tail.root); this.tail.root.rotation.x = -0.9; let parent = this.tail.root;
     for (let i = 0; i < 4; i++) { const g = new THREE.Group(); g.position.set(0, i ? 0.16 : 0, i ? -0.06 : 0); parent.add(g); const s = new THREE.Mesh(new THREE.SphereGeometry(0.13 - i * 0.008, 12, 8), m.fur); s.position.y = 0.08; g.add(s); this.tail.segs.push(g); parent = g; }
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), m.inner); tip.position.y = 0.2; parent.add(tip);
+    if (this.foam) { const seam = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.012, 6, 48), new THREE.MeshStandardMaterial({ color: 0xff9fc4, roughness: 1 })); seam.rotation.x = Math.PI / 2; seam.position.y = 0.6; seam.scale.set(1, 0.9, 1); this.spin.add(seam); }
     this.shadowM = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: canvas(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(60,20,70,0.4)'); gr.addColorStop(1, 'rgba(60,20,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false }));
     this.shadowM.rotation.x = -Math.PI / 2; this.shadowM.renderOrder = 1;
   }
@@ -140,7 +143,7 @@ export class Creature {
     const pr = ir * 0.5 * e.pupil; g.fillStyle = '#0b0512'; g.beginPath(); g.ellipse(x + lx, y + ly, pr, pr * 1.12, 0, 0, TAU); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.97)'; g.beginPath(); g.ellipse(x - ew * 0.32 + lx * 0.3, y - eh * 0.36, ew * 0.3, ew * 0.34, -0.5, 0, TAU); g.fill(); g.beginPath(); g.arc(x + ew * 0.3 + lx * 0.3, y + eh * 0.34, ew * 0.13, 0, TAU); g.fill();
     const sad = e.brow < 0 ? -e.brow : 0, angry = e.brow > 0 ? e.brow : 0; const squint = e.squint + angry * 0.3;
-    if (squint > 0.02 || sad > 0.02 || open < 0.98) { g.fillStyle = C.fur; const lidY = y - oh + oh * 2 * clamp(1 - open, 0, 1) + oh * 0.5 * squint; const tilt = side * (sad * oh * 0.5 - angry * oh * 0.45);
+    if (squint > 0.02 || sad > 0.02 || open < 0.98) { g.fillStyle = this.foam ? '#fff0c4' : C.fur; const lidY = y - oh + oh * 2 * clamp(1 - open, 0, 1) + oh * 0.5 * squint; const tilt = side * (sad * oh * 0.5 - angry * oh * 0.45);
       g.beginPath(); g.moveTo(x - ew * 1.2, y - oh * 1.3); g.lineTo(x + ew * 1.2, y - oh * 1.3); g.lineTo(x + ew * 1.2, lidY + tilt); g.lineTo(x - ew * 1.2, lidY - tilt); g.closePath(); g.fill(); }
     g.restore();
     g.strokeStyle = 'rgba(43,29,58,0.7)'; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y, ew, oh, 0, 0, TAU); g.stroke();

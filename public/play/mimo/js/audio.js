@@ -401,6 +401,11 @@ class Audio {
       case 'creak2': this.blip(rand(120, 180), t, 0.04, 0.25, 'sawtooth', rand(0.9, 1.15)); break;
       case 'crunch': for (let i = 0; i < 10; i++) this.noise(t + i * 0.03, 0.05, 0.1, rand(800, 3000), 2); this.blip(90, t, 0.25, 0.4, 'sine', 0.5); break;
       case 'beep': this.blip(1320, t, 0.06, 0.1, 'square'); this.blip(1320, t + 0.15, 0.06, 0.1, 'square'); break;
+      case 'foam': { const k = opt.k ?? 0.5; this.blip(lerp(160, 90, k), t, 0.12 + k * 0.2, 0.12 + k * 0.1, 'sine', 0.55); this.noise(t, 0.06 + k * 0.05, 0.05 + k * 0.1, 700, 1, 'lowpass', 200); this.blip(rand(700, 900), t + 0.02, 0.03 + k * 0.03, 0.08, 'triangle', 1.6); break; }
+      case 'pins': { const k = opt.k ?? 0.6; for (let i = 0; i < 2 + Math.round(k * 3); i++) { const tt = t + rand(0.07); this.blip(rand(520, 900), tt, 0.06 + k * 0.08, 0.09, 'triangle', 0.8); this.noise(tt, 0.05, 0.05 + k * 0.06, 2400, 2, 'bandpass'); } break; }
+      case 'kick': { const k = opt.k ?? 0.6; this.blip(lerp(140, 70, k), t, 0.2 + k * 0.2, 0.14, 'sine', 0.5); this.noise(t, 0.05, 0.12 + k * 0.1, 1400, 1, 'bandpass'); this.noise(t + 0.04, 0.3, 0.05 + k * 0.05, 5000, 0.5, 'highpass', 1500); break; }
+      case 'net': this.noise(t, 0.4, 0.1, 2500, 0.6, 'bandpass', 900); this.blip(90, t, 0.1, 0.2, 'sine', 0.7); break;
+      case 'roll': { const k = opt.k ?? 0.6; this.noise(t, 1.6, 0.05 + k * 0.05, 300, 0.7, 'lowpass', 120); this.blip(55, t, 0.08 + k * 0.06, 1.5, 'sine', 0.9); break; }
       case 'dribble': { const k = opt.k ?? 0.5; this.blip(110, t, 0.12 + k * 0.15, 0.12, 'sine', 0.7); this.noise(t, 0.04, 0.06 + k * 0.06, 700, 1.5, 'bandpass'); break; }
       case 'lullaby': [72, 76, 79, 76, 72, 74, 76, 72].forEach((m, i) => this.bell(m + dark * 3, t + i * 0.42, 0.08, 1.6)); break;
     }

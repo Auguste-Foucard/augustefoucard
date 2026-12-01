@@ -1,24 +1,20 @@
-// MIMO — données d'équilibrage : espaces, étapes, journée, campagne, boutique (10 équipements),
-// améliorations industrielles, mini-jeux, objectifs, nuit. Tout ce qui se règle est ici.
+// MIMO — données d'équilibrage : espaces, niveau, journée, campagne, boutique (12 équipements), améliorations,
+// jeux d'arcade, humeurs, nuit. Progression libre : aucun ordre d'achat, aucune mission. Tout ce qui se règle est ici.
 
-/** Quatre espaces. Chacun s'ouvre à une étape de la progression. */
+/** Quatre espaces, ouverts dès le début : on les équipe dans l'ordre qu'on veut. */
 export const ROOMS = [
-  { id: 'chambre', name: 'Chambre', icon: 'bed', step: 1, x: 0 },
-  { id: 'sport', name: 'Sport', icon: 'glove', step: 2, x: 300 },
-  { id: 'atelier', name: 'Atelier', icon: 'hammer', step: 3, x: 600 },
-  { id: 'usine', name: 'Usine', icon: 'gear', step: 4, x: 900 },
+  { id: 'chambre', name: 'Chambre', icon: 'bed', x: 0 },
+  { id: 'sport', name: 'Sport', icon: 'glove', x: 300 },
+  { id: 'atelier', name: 'Atelier', icon: 'hammer', x: 600 },
+  { id: 'usine', name: 'Usine', icon: 'gear', x: 900 },
 ];
 export const roomById = (id) => ROOMS.find((r) => r.id === id);
 
-/** Cinq étapes, chacune apporte de vraies nouveautés de jeu. */
-export const STEPS = [
-  { n: 1, day: 1, title: 'Découverte', text: 'Attrape Mimo, lance-le, joue à la balle avec lui.' },
-  { n: 2, day: 3, title: 'La salle de sport', text: 'Sac de frappe, batte, panier : Mimo t\'encourage.' },
-  { n: 3, day: 6, title: 'L\'atelier', text: 'Un mannequin démontable, des outils, une presse, une boule de démolition.' },
-  { n: 4, day: 9, title: 'L\'usine', text: 'Un tapis roulant, une presse automatique : la production tourne seule.' },
-  { n: 5, day: 12, title: 'Automatisation', text: 'Améliore la ligne : cadence, tri automatique, double frappe.' },
-];
-export const stepOf = (day, endless) => (endless ? 5 : STEPS.filter((s) => day >= s.day).length);
+/** Niveau du joueur : il monte avec tout ce qu'on gagne (aucune mission). */
+export const levelNeed = (n) => Math.round(80 * Math.pow(n, 1.5)); // pièces gagnées au total pour passer du niveau n au niveau n + 1
+export function levelOf(earned) { let n = 1; while (earned >= levelNeed(n) && n < 99) n++; return n; }
+export const levelProg = (earned) => { const n = levelOf(earned); const a = n > 1 ? levelNeed(n - 1) : 0, b = levelNeed(n); return Math.max(0, Math.min(1, (earned - a) / (b - a))); };
+export const START_PTS = 100;
 
 /** Une journée de jeu : 4 minutes réelles. 0 = 6 h du matin. */
 export const DAY_LEN = 240;
@@ -28,45 +24,54 @@ export const NIGHT_F = (20.5 - 6) / 24;
 export const SLEEP_F = (22 - 6) / 24;
 export const isNight = (f) => f >= NIGHT_F;
 
-/** Campagne de 15 jours ; un événement tous les trois jours ouvre une étape. Ensuite, mode infini. */
+/** Quinze journées racontées, puis le mode infini. Rien n'est verrouillé par le calendrier. */
 export const CAMPAIGN = [
   { d: 1, title: 'Bonjour Mimo', intro: 'Il vient d\'arriver. Il t\'attend.' },
-  { d: 2, title: 'La balle', intro: 'Il a dormi avec la balle.' },
-  { d: 3, title: 'La salle de sport', event: 'sport', intro: 'Il a trouvé une porte au fond du couloir.' },
+  { d: 2, title: 'La balle', intro: 'Il a rêvé qu\'il était une balle.' },
+  { d: 3, title: 'Le couloir', intro: 'Il a trouvé une porte au fond du couloir.' },
   { d: 4, title: 'Échauffement', intro: 'Il fait des étirements. Enfin, il essaie.' },
-  { d: 5, title: 'Record', intro: 'Il compte tes paniers sur ses doigts.' },
-  { d: 6, title: 'L\'atelier', event: 'atelier', intro: 'Une odeur de sciure. Il est intrigué.' },
+  { d: 5, title: 'Record', intro: 'Il compte tes points sur ses doigts.' },
+  { d: 6, title: 'La sciure', intro: 'Une odeur de sciure. Il est intrigué.' },
   { d: 7, title: 'Le mannequin', intro: 'Il fait des signes au mannequin. Il ne répond pas.' },
   { d: 8, title: 'Bricolage', intro: 'Il a rangé les outils par taille.' },
-  { d: 9, title: 'L\'usine', event: 'usine', intro: 'On entend des machines derrière la porte.' },
+  { d: 9, title: 'Les machines', intro: 'On entend des machines derrière la porte.' },
   { d: 10, title: 'Production', intro: 'Il regarde le tapis roulant pendant des heures.' },
   { d: 11, title: 'Contrôle qualité', intro: 'Il a repéré une caisse abîmée avant toi.' },
-  { d: 12, title: 'Automatisation', event: 'auto', intro: 'Les machines peuvent tourner sans toi maintenant.' },
-  { d: 13, title: 'Cadence', intro: 'Il bat la mesure avec la presse.' },
+  { d: 12, title: 'Cadence', intro: 'Il bat la mesure avec la presse.' },
+  { d: 13, title: 'Mascotte', intro: 'Il s\'entraîne à rouler en boule.' },
   { d: 14, title: 'Veille', intro: 'Il veut te montrer quelque chose demain.' },
   { d: 15, title: 'Un dessin', event: 'finale', intro: 'Reste jusqu\'au soir.' },
 ];
 export const dayInfo = (d) => CAMPAIGN[Math.min(d, 15) - 1];
-export const energyMax = (step) => (step >= 5 ? 5 : step >= 4 ? 4 : 3);
 
-/** Boutique : dix équipements concrets. Chacun ajoute une mécanique. */
+/** Boutique : douze équipements concrets, tous visibles dès le début. Trois sont à portée avec les 100 pièces de départ.
+ *  Chaque équipement ajoute une mécanique ; aucun n'est décoratif. */
 export const SHOP = [
-  { id: 'ballon', room: 'chambre', step: 1, name: 'Ballon', icon: 'ball', price: 40, desc: 'Lance-le : Mimo court le chercher et te le rapporte.' },
-  { id: 'sac', room: 'sport', step: 2, name: 'Sac de frappe', icon: 'glove', price: 120, desc: 'Boxe : il se balance au bout de sa chaîne. Frappe-le quand il revient vers toi.' },
-  { id: 'batte', room: 'sport', step: 2, name: 'Batte de baseball', icon: 'bat', price: 200, desc: 'Baseball : Mimo lance, tu frappes au bon moment, la balle part loin.' },
-  { id: 'panier', room: 'sport', step: 2, name: 'Panier de basket', icon: 'hoop', price: 300, desc: 'Basketball : tire comme au lance-pierre, Mimo te renvoie la balle.' },
-  { id: 'mannequin', room: 'atelier', step: 3, name: 'Mannequin de test', icon: 'dummy', price: 150, desc: 'En bois, articulé et démontable. Il s\'abîme, se fend, perd ses membres.' },
-  { id: 'marteau', room: 'atelier', step: 3, name: 'Marteau', icon: 'hammer', price: 120, desc: 'Un outil : touche une pièce pour la frapper. Bosses, fissures, puis rupture.' },
-  { id: 'presse', room: 'atelier', step: 3, name: 'Presse hydraulique', icon: 'press', price: 400, desc: 'Pose une pièce dessous, appuie sur le bouton : elle s\'écrase lentement.' },
-  { id: 'boule', room: 'atelier', step: 3, name: 'Boule de démolition', icon: 'wrecking', price: 600, desc: 'Tire la boule, lâche-la : 60 kg d\'acier au bout d\'une chaîne.' },
-  { id: 'convoyeur', room: 'usine', step: 4, name: 'Ligne de convoyage', icon: 'conveyor', price: 500, desc: 'Distributeur, tapis roulant, bac d\'expédition : chaque bloc expédié rapporte.' },
-  { id: 'presse_auto', room: 'usine', step: 4, name: 'Presse automatique', icon: 'stamp', price: 900, desc: 'Emboutit chaque bloc qui passe : un produit vaut trois fois plus.' },
+  { id: 'ballon', room: 'chambre', name: 'Ballon', icon: 'ball', price: 40, desc: 'Lance-le : Mimo court le chercher et te le rapporte.' },
+  { id: 'sac', room: 'sport', name: 'Punching-ball Mimo', icon: 'glove', price: 90, game: 'boxe', desc: 'Boxe : un Mimo en mousse sur ressort. Tape, enchaîne, place des contres.' },
+  { id: 'mannequin', room: 'atelier', name: 'Mannequin de test', icon: 'dummy', price: 100, desc: 'En bois, articulé et démontable. Attrape un membre, tire, lance.' },
+  { id: 'panier', room: 'sport', name: 'Panier de basket', icon: 'hoop', price: 220, game: 'basket', desc: 'Basketball : Mimo est le ballon. Attrape-le, lance-le dans le panier.' },
+  { id: 'marteau', room: 'atelier', name: 'Marteau', icon: 'hammer', price: 250, desc: 'Touche une pièce du mannequin : bosses, fissures, puis rupture.' },
+  { id: 'batte', room: 'sport', name: 'Batte et lanceur', icon: 'bat', price: 350, game: 'baseball', desc: 'Baseball : la machine lance Mimo, tu tiens la batte. Timing, distance, rebonds.' },
+  { id: 'quilles', room: 'sport', name: 'Piste de bowling', icon: 'pins', price: 500, game: 'bowling', desc: 'Bowling : Mimo roule en boule. Tu choisis la direction et la puissance.' },
+  { id: 'cage', room: 'sport', name: 'Cage de foot', icon: 'goal', price: 700, game: 'foot', desc: 'Football : Mimo est le ballon. Vise les cibles dans les coins de la cage.' },
+  { id: 'presse', room: 'atelier', name: 'Presse hydraulique', icon: 'press', price: 800, desc: 'Pose une pièce dessous, appuie sur le bouton : elle s\'écrase lentement.' },
+  { id: 'convoyeur', room: 'usine', name: 'Ligne de convoyage', icon: 'conveyor', price: 1200, desc: 'Distributeur, tapis roulant, bac d\'expédition : la production tourne seule, même hors ligne.' },
+  { id: 'boule', room: 'atelier', name: 'Boule de démolition', icon: 'wrecking', price: 1400, desc: 'Tire la boule, lâche-la : 60 kg d\'acier au bout d\'une chaîne.' },
+  { id: 'presse_auto', room: 'usine', name: 'Presse automatique', icon: 'stamp', price: 2400, desc: 'Emboutit chaque bloc qui passe : un produit vaut trois fois plus.' },
 ];
 export const byId = (id) => SHOP.find((x) => x.id === id);
-/** Améliorations industrielles (étape 5). Chaque niveau change le fonctionnement, pas seulement un chiffre. */
+/** Améliorations : disponibles dès qu'on possède l'équipement. Chaque niveau change le fonctionnement, pas seulement un chiffre. */
 export const UPGRADES = {
-  convoyeur: [{ price: 600, name: 'Moteur renforcé', desc: 'Le tapis va 1,5 fois plus vite, le distributeur suit.' }, { price: 1200, name: 'Tri automatique', desc: 'Un bras écarte tout seul les blocs défectueux.' }],
-  presse_auto: [{ price: 800, name: 'Vérin rapide', desc: 'La presse frappe 1,6 fois plus souvent.' }, { price: 1500, name: 'Double matrice', desc: 'Deux produits par frappe.' }],
+  sac: [{ price: 300, name: 'Ressort renforcé', desc: 'Il revient plus vite et plus fort : les contres valent triple.' }],
+  panier: [{ price: 450, name: 'Panier mobile', desc: 'Le panier glisse de gauche à droite : chaque panier vaut double.' }],
+  batte: [{ price: 600, name: 'Batte en aluminium', desc: 'Mimo part 25 % plus vite, et chaque rebond rapporte plus.' }],
+  quilles: [{ price: 800, name: 'Piste cirée', desc: 'Mimo glisse mieux et les quilles volent plus loin : chaînes de quilles.' }],
+  cage: [{ price: 900, name: 'Gardien en mousse', desc: 'Un gardien défend la cage : chaque but vaut double.' }],
+  mannequin: [{ price: 500, name: 'Établi de remontage', desc: 'Le mannequin se remonte tout seul quand il est démonté.' }, { price: 1500, name: 'Recyclage des copeaux', desc: 'Chaque pièce cassée rapporte trois fois plus.' }],
+  marteau: [{ price: 900, name: 'Marteau automatique', desc: 'Un bras mécanique frappe le mannequin pendant que tu fais autre chose.' }],
+  convoyeur: [{ price: 1800, name: 'Moteur renforcé', desc: 'Le tapis va 1,5 fois plus vite, le distributeur suit.' }, { price: 3500, name: 'Tri automatique', desc: 'Un bras écarte tout seul les blocs défectueux.' }],
+  presse_auto: [{ price: 2500, name: 'Vérin rapide', desc: 'La presse frappe 1,6 fois plus souvent.' }, { price: 5000, name: 'Double matrice', desc: 'Deux produits par frappe.' }],
 };
 export const OFFLINE_CAP_H = 8;
 /** Production de l'usine : pièces par bloc et blocs par minute selon les machines et leurs niveaux. */
@@ -76,16 +81,18 @@ export function factoryRate(s) {
   return { perMin, value, loss };
 }
 
-/** Mini-jeux de la salle de sport (une énergie par partie). */
+/** Jeux d'arcade : Mimo devient une mascotte élastique (balle, ballon, boule). Pas d'énergie : on joue quand on veut. */
 export const GAMES = {
-  boxe: { name: 'Boxe', icon: 'glove', need: 'sac', dur: 20, k: 2.2 },
-  baseball: { name: 'Baseball', icon: 'bat', need: 'batte', pitches: 3, k: 1.2 },
-  basket: { name: 'Basketball', icon: 'hoop', need: 'panier', dur: 45, k: 2.6 },
+  boxe: { name: 'Boxe', icon: 'glove', need: 'sac', dur: 20, k: 2.4, desc: 'Frappe le punching-ball Mimo' },
+  basket: { name: 'Basketball', icon: 'hoop', need: 'panier', dur: 40, k: 2.4, desc: 'Lance Mimo dans le panier' },
+  baseball: { name: 'Baseball', icon: 'bat', need: 'batte', pitches: 3, k: 1.3, desc: 'Frappe Mimo le plus loin possible' },
+  bowling: { name: 'Bowling', icon: 'pins', need: 'quilles', frames: 3, k: 3, desc: 'Fais rouler Mimo sur les quilles' },
+  foot: { name: 'Football', icon: 'goal', need: 'cage', shots: 6, k: 2.6, desc: 'Tire Mimo dans les cibles' },
 };
-export const gamePts = (id, score) => Math.min(250, Math.round(GAMES[id].k * Math.sqrt(Math.max(0, score))));
+export const gamePts = (id, score) => Math.min(300, Math.round(GAMES[id].k * Math.sqrt(Math.max(0, score))));
 
 /** Points libres (jeu dans la chambre) par journée, avant de devenir rares. */
-export const FREE_CAP = 120;
+export const FREE_CAP = 150;
 
 /** Confiance de Mimo (0 à 100) : elle change sa posture, son regard, sa façon de bouger et de parler. */
 export const MOODS = [
