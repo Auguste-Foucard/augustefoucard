@@ -129,27 +129,30 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 - Captures et tests : `/play/aura/?demo=30&up=5` lance une démo sans sauvegarde (niveau 30, améliorations au niveau 5, formes qui se dessinent seules ;
   ajoute `&still` pour dessiner soi-même, `&clean` pour masquer l'interface).
 
-### LITTLE MONSTER · Hardcore (3D)
+### MIMO (3D)
 
-Bac à sable physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/little-monster-hardcore/`,
-rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/little-monster-hardcore/`, s'installe et fonctionne hors connexion.
+Bac à sable physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/mimo/`,
+rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/mimo/`, s'installe et fonctionne hors connexion.
+L'ancienne adresse `/play/little-monster-hardcore/` renvoie vers la nouvelle (page de redirection et service worker qui se désinscrit).
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : 6 stades, journée (4 min), campagne de 15 jours, boutique (déblocage par jour), machines, mini-jeux, objectifs, événements nocturnes |
-| `js/days.js` | Cycle jour/nuit, énergie, objectifs du matin, sommeil et rêves, nuits blanches, événements nocturnes, mémoire et paroles, campagne, bilan d'absence |
-| `js/physics.js` | Physique 2D du plan de jeu : cercles, segments (épaisseur), gravité, rebonds amortis, frottements, récupération si valeur invalide |
-| `js/creature.js` | Créature 3D toujours kawaii : six modèles (peluche, gelée, éponge), bosses élastiques, sommeil, transformations fantastiques |
-| `js/sandbox.js` | Gestes, IA (humeur, heure, mémoire), combos, chaînes, records |
-| `js/props.js` · `js/machines.js` | Objets physiques et éclats en orbite · six machines animées, améliorables, production hors connexion |
-| `js/minigames.js` | Boxe, Baseball (vraie batte, anticipation), Basketball (lance-pierre élastique) |
-| `js/game.js` | Économie (points libres plafonnés par jour), potions et combinaisons, transformations, garde-fous, retour fiable à la chambre |
-| `js/world.js` | La chambre et sa lumière selon l'heure (étoiles phosphorescentes la nuit) |
-| `js/engine.js` · `js/ui.js` · `hc.css` | Rendu et caméra · interface minimale (jour, soleil/lune, objectifs, points, énergie, deux boutons) |
+| `js/data.js` | **Équilibrage** : 4 espaces, 5 étapes, journée (4 min), campagne de 15 jours, boutique (10 équipements), améliorations de l'usine, mini-jeux, humeurs, nuit |
+| `js/days.js` | Cycle jour/nuit, énergie, objectifs du matin, sommeil et rêves, nuits blanches, campagne, bilan d'absence |
+| `js/physics.js` | Physique 2D du plan de jeu : cercles avec masse, segments (épaisseur, tapis roulants), liaisons rigides ou cordes, points fixes |
+| `js/rooms.js` | Les espaces : salle de sport (sac, panier), atelier (mannequin démontable, marteau, presse, boule de démolition), usine (ligne de production) |
+| `js/creature.js` | Mimo, toujours kawaii : bosses élastiques, posture et regard selon sa confiance, sommeil |
+| `js/sandbox.js` | Gestes, jeu de balle, IA selon la confiance, l'heure et la pièce |
+| `js/minigames.js` | Boxe (sac au bout de sa chaîne), Baseball (Mimo lance), Basketball (Mimo renvoie la balle) |
+| `js/game.js` | Économie, changement d'espace, achats et améliorations, production de l'usine, garde-fous |
+| `js/world.js` | La chambre et sa lumière selon l'heure |
+| `js/engine.js` · `js/ui.js` · `hc.css` | Rendu (qualité adaptée à l'iPhone) et caméra · interface minimale (jour, objectifs, pièces, énergie, espaces) |
 
-- Sauvegarde : `localStorage` (`lmhc.save.v3`). Une sauvegarde `v2` est convertie automatiquement (stade, objets, records gardés ; points rééquilibrés) et laissée intacte.
-- Captures et tests : `/play/little-monster-hardcore/?demo&day=6&h=21&stage=3&pts=3000&own=all&place=balle,chaise,anomalies`
-  (`day` 1 à 15, `endless` ; `h` heure ; `stage` 1 à 6 ; `en` énergie ; `own=all` ou une liste d'ids ; `place` pose des objets ou machines ; `mlv` niveau des machines ; `feat=antenne,ailes` ; `away=6` simule 6 h d'absence ; `mini=boxe|baseball|basket` ; `sheet=shop&tab=mine|journal` ; `intro`).
+- Sauvegarde : `localStorage` (`mimo.save.v4`). Les sauvegardes précédentes (`lmhc.save.v3`, `v2`) sont converties automatiquement
+  (jour, pièces, records, mémoire et équipements gardés ; les objets retirés sont remboursés) et laissées intactes.
+- Captures et tests : `/play/mimo/?demo&day=9&h=11&pts=3000&own=all&room=usine`
+  (`day` 1 à 15, `endless` ; `h` heure ; `room=chambre|sport|atelier|usine` ; `trust` 0 à 100 ; `en` énergie ; `own=all` ou une liste d'ids ;
+  `mlv=3` niveau des machines de l'usine ; `away=6` simule 6 h d'absence ; `mini=boxe|baseball|basket` ; `sheet=shop&tab=…` ; `intro`).
 
 ### Ajouter une expérimentation au LAB
 

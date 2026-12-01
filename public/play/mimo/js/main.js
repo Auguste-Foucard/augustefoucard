@@ -1,11 +1,11 @@
-// LITTLE MONSTER · Hardcore — point d'entrée : boucle 60 i/s, entrées tactiles et souris, PWA.
+// MIMO — point d'entrée : boucle 60 i/s, entrées tactiles et souris, PWA.
 import { Engine } from './engine.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { audio } from './audio.js';
 import { setHaptics } from './haptics.js';
 import { loadMeta, saveMeta, fresh } from './state.js';
-import { STAGES, SHOP } from './data.js';
+import { SHOP, stepOf, energyMax } from './data.js';
 
 const Q = new URLSearchParams(location.search); const DEMO = Q.has('demo');
 const canvas = document.getElementById('c'); const meta = loadMeta();
@@ -44,19 +44,20 @@ function boot() {
   if (!meta.warned && !DEMO) ui.warning(() => { meta.warned = true; saveMeta(meta); audio.unlock(); go(); }); else go();
   if (DEMO && Q.get('mini')) setTimeout(() => G.startMini(Q.get('mini')), 600);
   if (DEMO && Q.get('sheet')) setTimeout(() => ui.open(Q.get('sheet'), Q.get('tab')), 400);
+  // L'ancienne adresse (LITTLE MONSTER) avait son propre service worker : on le retire.
+  navigator.serviceWorker?.getRegistrations?.().then((rs) => rs.forEach((r) => { if (r.scope.includes('little-monster-hardcore')) r.unregister(); })).catch(() => {});
 }
 boot();
 document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); else if (audio.ctx?.state === 'suspended') audio.ctx.resume().catch(() => {}); });
 addEventListener('pagehide', () => G.save());
 
-// ---------- Démo (captures) : ?demo&stage=3&day=6&h=21&pts=5000&own=all&place=balle,chaise&mini=boxe ----------
+// ---------- Démo (captures) : ?demo&day=10&h=11&pts=3000&own=all&room=atelier&trust=70&mini=boxe ----------
 function demo() {
-  const s = fresh(); s.intro = !Q.has('intro'); const st = +(Q.get('stage') || 1); s.trauma = STAGES[st - 1].trauma + 1; s.pts = +(Q.get('pts') || 0); s.earned = s.pts; s.day = +(Q.get('day') || 2); s.energy = +(Q.get('en') ?? 4);
-  if (Q.get('h')) s.f = (((+Q.get('h') - 6) + 24) % 24) / 24; s.endless = Q.has('endless');
-  const own = (Q.get('own') || '').split(',').filter(Boolean); for (const i of SHOP) if (own.includes('all') || own.includes(i.id)) { if (i.cat === 'potion') s.potions[i.id] = 2; else s.owned[i.id] = true; }
-  for (const id of (Q.get('place') || '').split(',').filter(Boolean)) { s.owned[id] = true; s.placed[id] = true; }
-  if (Q.get('feat')) s.features = Q.get('feat').split(','); if (Q.get('mlv')) for (const id of Object.keys(s.owned)) s.mlv[id] = +Q.get('mlv');
-  G.s = s; G.save = () => {}; G.saveMeta = () => {}; meta.warned = true; G.away = +(Q.get('away') || 0) * 3600000; G.stage = st; G.creature.features = s.features; G.creature.setStage(st); G.world.setStage(st); G.cb.r = G.creature.radius();
+  const s = fresh(); s.intro = !Q.has('intro'); s.pts = +(Q.get('pts') || 0); s.earned = s.pts; s.day = +(Q.get('day') || 2); s.endless = Q.has('endless'); s.trust = +(Q.get('trust') ?? 75);
+  if (Q.get('h')) s.f = (((+Q.get('h') - 6) + 24) % 24) / 24; s.energy = +(Q.get('en') ?? energyMax(stepOf(s.day, s.endless)));
+  const own = (Q.get('own') || '').split(',').filter(Boolean); for (const i of SHOP) if (own.includes('all') || own.includes(i.id)) s.owned[i.id] = true;
+  if (Q.get('mlv')) for (const id of ['convoyeur', 'presse_auto']) s.mlv[id] = +Q.get('mlv'); if (Q.get('bag')) s.bagHp = +Q.get('bag'); s.room = Q.get('room') || 'chambre';
+  G.s = s; G.save = () => {}; G.saveMeta = () => {}; meta.warned = true; G.away = +(Q.get('away') || 0) * 3600000;
 }
 window.addEventListener('error', (e) => { try { G.save(); } catch { /* rien */ } console.error(e.error || e.message); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { G.save(); } catch { /* rien */ } setTimeout(() => location.reload(), 600); });

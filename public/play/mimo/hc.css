@@ -1,5 +1,5 @@
-/* LITTLE MONSTER · Hardcore — interface minimale, casual mobile premium.
-   Haut : niveau (gauche) et points (droite). Bas : trois boutons. Tout le reste est la scène. */
+/* MIMO — interface minimale, casual mobile premium.
+   Haut : jour, heure, objectifs | pièces, énergie. Bas : les quatre espaces + la boutique. Tout le reste est la scène. */
 :root {
   --ink: #4a2a5e; --sub: #9a7aa8; --glass: rgba(255, 255, 255, 0.86); --line: rgba(255, 255, 255, 0.95); --accent: #ff6fae; --gold: #ffc94d;
   --shadow: 0 8px 22px rgba(160, 60, 130, 0.22), 0 2px 0 rgba(255, 255, 255, 0.6) inset;
@@ -35,7 +35,7 @@ svg { width: 22px; height: 22px; flex: none; }
 .nrg svg { width: 15px; height: 15px; color: #ffb020; fill: #ffd36b; } .nrg i { width: 9px; height: 9px; border-radius: 50%; background: #eadcf0; } .nrg i.on { background: linear-gradient(180deg, #ffe07a, #ffb020); box-shadow: 0 0 6px rgba(255, 180, 30, 0.7); }
 .nrg.no { animation: shake 0.4s; }
 .dayp:active, .pts:active, .ffb:active, .objp:active { transform: scale(0.92); }
-body.inmini .hud, body.inmini .objp, body.inmini .dock { display: none; }
+body.inmini .hud, body.inmini .objp, body.inmini .dock, body.inmini .rbar { display: none; }
 
 /* ================= Messages (en haut, au centre) ================= */
 .lane { position: absolute; top: calc(var(--st) + 104px); left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -68,17 +68,24 @@ body.inmini .hud, body.inmini .objp, body.inmini .dock { display: none; }
 .fade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #3a2a7a, #120a2a); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity 1s; z-index: 20; } .fade b { color: #fff2c8; font-size: 30px; font-weight: 900; letter-spacing: 0.2em; } .fade.show { opacity: 1; pointer-events: auto; }
 .away { position: absolute; top: calc(var(--st) + 104px); left: 50%; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); padding: 12px 16px; border-radius: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--sub); animation: tin 0.4s; z-index: 8; }
 .away b { color: var(--ink); font-size: 14px; } .away span { display: flex; align-items: center; gap: 6px; color: var(--ink); } .away span svg { width: 16px; height: 16px; color: #b48cff; } .away i { font-style: normal; } .away small { opacity: 0.7; } .away.out { opacity: 0; transition: 0.4s; }
-.hint { position: absolute; left: 50%; bottom: calc(var(--sb) + 98px); transform: translate(-50%, 10px); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 20px; font-weight: 800; font-size: 14px; opacity: 0; transition: 0.35s; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+.hint { position: absolute; left: 50%; bottom: calc(var(--sb) + 150px); transform: translate(-50%, 10px); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 20px; font-weight: 800; font-size: 14px; opacity: 0; transition: 0.35s; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
 .hint.show { opacity: 1; transform: translate(-50%, 0); } .hint .hi svg { color: var(--accent); animation: wig 1.2s ease-in-out infinite; } @keyframes wig { 50% { transform: translate(4px, -4px) rotate(-12deg); } }
 
-/* ================= BAS : trois boutons ================= */
-.dock { position: absolute; left: 50%; bottom: calc(var(--sb) + 12px); transform: translateX(-50%); display: flex; gap: 10px; }
-.dock button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 104px; height: 64px; border-radius: 22px; transition: transform 0.15s; }
-.dock .ic svg { width: 26px; height: 26px; } .dock .lb { font-size: 12px; font-weight: 900; }
-.dock [data-k="shop"] .ic { color: #ff6fae; } .dock [data-k="games"] .ic { color: #4a8dff; } .dock [data-k="inv"] .ic { color: #2fae6a; }
-.dock button:active { transform: scale(0.92); }
-.dot { position: absolute; top: 6px; right: 12px; width: 12px; height: 12px; border-radius: 50%; background: #ff3d6e; border: 2px solid #fff; transform: scale(0); transition: transform 0.25s cubic-bezier(.3, 1.8, .5, 1); }
-.dock .on .dot { transform: scale(1); } .dock .on { animation: nudge 2.4s ease-in-out infinite; } @keyframes nudge { 0%, 88%, 100% { transform: none; } 92% { transform: rotate(-5deg) scale(1.05); } 96% { transform: rotate(5deg) scale(1.05); } }
+/* ================= BAS : les quatre espaces + la boutique ================= */
+.dock { position: absolute; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%); display: flex; gap: 6px; }
+.dock button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 66px; height: 60px; border-radius: 20px; transition: transform 0.15s, background 0.2s; }
+.dock .ic svg { width: 24px; height: 24px; color: var(--c, #ff6fae); } .dock .lb { font-size: 11px; font-weight: 900; }
+.dock .cur { background: #fff; box-shadow: 0 0 0 3px var(--c), var(--shadow); } .dock .locked { opacity: 0.55; } .dock .locked .ic { filter: grayscale(1); }
+.dock .lk { position: absolute; top: 4px; right: 6px; display: none; } .dock .locked .lk { display: block; } .dock .lk svg { width: 14px; height: 14px; color: var(--sub); }
+.dock .shopb .ic svg { color: #ff6fae; } .dock button:active { transform: scale(0.92); }
+.dot { position: absolute; top: 5px; right: 8px; width: 12px; height: 12px; border-radius: 50%; background: #ff3d6e; border: 2px solid #fff; transform: scale(0); transition: transform 0.25s cubic-bezier(.3, 1.8, .5, 1); }
+.dock .on .dot { transform: scale(1); } .dock .shopb.on { animation: nudge 2.4s ease-in-out infinite; } @keyframes nudge { 0%, 88%, 100% { transform: none; } 92% { transform: rotate(-5deg) scale(1.05); } 96% { transform: rotate(5deg) scale(1.05); } }
+.rbar { position: absolute; left: 50%; bottom: calc(var(--sb) + 78px); transform: translateX(-50%); display: flex; gap: 6px; max-width: calc(100vw - 20px); }
+.rbar button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 70px; padding: 6px 8px; border-radius: 16px; font-weight: 900; font-size: 12px; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--shadow); border: 2px solid var(--line); }
+.rbar button span svg { width: 22px; height: 22px; color: #4a8dff; } .rbar button small { display: flex; align-items: center; gap: 2px; font-size: 10px; color: var(--sub); } .rbar small svg { width: 11px; height: 11px; color: #ffb020; fill: #ffd36b; }
+.rbar button.on { background: #4a2a5e; color: #fff; } .rbar button.on span svg { color: #ffd36b; } .rbar button.off { opacity: 0.55; } .rbar button:active { transform: scale(0.94); }
+body.inmini .rbar { display: none; }
+.coin svg, .hpts svg, .gain svg, .buy svg { color: #e0a020 !important; fill: #ffe08a !important; }
 
 /* ================= Centre : bannières, compte à rebours, cartes ================= */
 .center { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -104,7 +111,7 @@ body.inmini .hud, body.inmini .objp, body.inmini .dock { display: none; }
 .card .rec { display: inline-block; padding: 3px 12px; border-radius: 12px; background: linear-gradient(180deg, #ffe680, #ffc94d); font-weight: 900; font-size: 13px; animation: bump 0.6s 0.4s; } .card .old { font-size: 13px; font-weight: 700; color: var(--sub); }
 .card .gain { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 12px; font-size: 20px; font-weight: 900; color: #e89a00; }
 .card .row { display: flex; gap: 10px; } .card .row .btn { flex: 1; }
-.card.warn .eic { background: linear-gradient(180deg, #c9a8ff, #8f6bff); } .card.warn .btn { width: 100%; margin-top: 6px; }
+.card.warn .eic { background: linear-gradient(180deg, #ffd36b, #ffb800); } .card.warn .btn { width: 100%; margin-top: 6px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 20px; border-radius: 18px; font-weight: 900; font-size: 16px; color: #fff; background: linear-gradient(180deg, #ff8fc0, #ff5fa2); box-shadow: 0 5px 0 #d9447f, 0 8px 16px rgba(255, 80, 150, 0.3); transition: transform 0.1s; white-space: nowrap; }
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #d9447f; } .btn.ghost { color: var(--ink); background: #fff; box-shadow: 0 5px 0 #e8d6ef, 0 8px 16px rgba(160, 60, 130, 0.12); } .btn.wide { width: 100%; margin-top: 10px; }
 .btn.sm { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 14px; box-shadow: 0 4px 0 #d9447f; } .btn svg { width: 18px; height: 18px; }
@@ -164,6 +171,6 @@ body.inmini .lane, body.inmini .hint, body.inmini .bubble, body.inmini .dream, b
 .gauge.full i { background: linear-gradient(90deg, #ff3d6e, #ffd36b, #ff3d6e); background-size: 200% 100%; animation: shine 0.6s linear infinite; } @keyframes shine { to { background-position: -200% 0; } }
 
 /* ================= Petits écrans et paysage ================= */
-@media (max-width: 360px) { .dock button { width: 84px; height: 60px; } .dock { gap: 8px; } .pts { font-size: 18px; height: 40px; } }
-@media (max-height: 520px) and (orientation: landscape) { .dock button { width: 78px; height: 50px; border-radius: 16px; } .dock .lb { font-size: 10px; } .dock .ic svg { width: 22px; height: 22px; } .lane { top: calc(var(--st) + 12px); } .hint { bottom: calc(var(--sb) + 70px); } .combo { top: calc(var(--st) + 60px); } .banner { margin-top: -10vh; } }
+@media (max-width: 360px) { .dock button { width: 58px; height: 56px; } .dock { gap: 4px; } .dock .lb { font-size: 10px; } .pts { font-size: 18px; height: 40px; } .rbar button { min-width: 60px; } }
+@media (max-height: 520px) and (orientation: landscape) { .rbar { bottom: calc(var(--sb) + 62px); } .rbar button { padding: 3px 8px; } .dock button { width: 70px; height: 48px; border-radius: 16px; } .dock .lb { font-size: 10px; } .dock .ic svg { width: 22px; height: 22px; } .lane { top: calc(var(--st) + 12px); } .hint { bottom: calc(var(--sb) + 70px); } .combo { top: calc(var(--st) + 60px); } .banner { margin-top: -10vh; } }
 @media (prefers-reduced-motion: reduce) { .word, .popn, .combo.show { animation-duration: 0.01s; } }

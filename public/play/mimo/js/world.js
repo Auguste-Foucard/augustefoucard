@@ -1,5 +1,5 @@
-// La chambre : meubles arrondis, couleurs chaudes, lumière douce. Elle reste kawaii quoi qu'il arrive :
-// seuls le ciel derrière la fenêtre (jour → nuit étoilée) et le dessin d'enfant accroché au mur suivent les stades.
+// La chambre de Mimo : meubles arrondis, couleurs chaudes, lumière qui suit l'heure (ciel, lampe, étoiles
+// phosphorescentes la nuit). Gère aussi l'éclairage des autres espaces (intérieur, lumière constante).
 import { THREE } from './engine.js';
 import { TAU, clamp, lerp } from './util.js';
 
@@ -16,10 +16,10 @@ const SKY = [ // haut, bas, soleil/lune
 
 export class World {
   constructor(engine) {
-    this.engine = engine; this.scene = engine.scene; this.t = 0; this.stage = 1; this.anim = [];
+    this.engine = engine; this.scene = engine.scene; this.t = 0; this.anim = []; this.indoor = null;
     this.scene.background = new THREE.Color('#ffd9e6'); this.scene.fog = new THREE.Fog('#ffd9e6', 30, 60);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffe6f0, 1.9); this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffffff, 2.2); this.sun.position.set(4, 12, 9); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun = new THREE.DirectionalLight(0xffffff, 2.2); this.sun.position.set(4, 12, 9); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(engine.mobile ? 512 : 1024);
     const sc = this.sun.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 12; sc.bottom = -3; sc.near = 1; sc.far = 40; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 4; this.scene.add(this.sun);
     this.fill = new THREE.DirectionalLight(0xc8d8ff, 0.55); this.fill.position.set(-6, 4, 6); this.scene.add(this.fill);
     this.lamp = new THREE.PointLight(0xffc98a, 0, 9, 1.4); this.lamp.position.set(4.2, 2.2, -3.2); this.scene.add(this.lamp);
@@ -90,9 +90,12 @@ export class World {
   }
 
   /** Stade : seuls le dessin et une teinte du ciel nocturne changent. La chambre reste chaleureuse. */
-  setStage(n) { this.stage = n; this.drawSky(); this.drawDrawing(); }
+  /** Les autres espaces sont éclairés comme en intérieur, toute la journée. */
+  setIndoor(ox) { this.indoor = ox; this.sun.position.set(ox - 3, 12, 9); this.sun.target.position.set(ox, 0, 0); this.sun.target.updateMatrixWorld(); this.sun.intensity = 1.9; this.sun.color.set('#fff6ec'); this.hemi.intensity = 1.7; this.hemi.color.set('#ffffff'); this.hemi.groundColor.set('#ffeedd'); this.scene.background = new THREE.Color('#f6e6d8'); this.scene.fog.color.copy(this.scene.background); this.lamp.intensity = 0; }
+  leaveIndoor() { this.indoor = null; this.sun.target.position.set(0, 0, 0); this.sun.target.updateMatrixWorld(); this.setTime(this.f ?? 0.2); }
   /** Heure (f : 0 = 6 h, 1 = 6 h le lendemain) : soleil qui se lève et se couche, lampe, guirlande, étoiles qui brillent. */
   setTime(f) {
+    if (this.indoor != null) { this.f = f; return; }
     this.f = f; const h = (6 + f * 24) % 24; const day = clamp(Math.sin(((h - 6) / 14.5) * Math.PI), 0, 1); const dusk = clamp(1 - Math.abs(h - 19.5) / 2.2) + clamp(1 - Math.abs(h - 6.5) / 1.6) * 0.6; const night = h >= 20.5 || h < 5.5 ? 1 : h >= 19.5 ? (h - 19.5) : h < 6.5 ? 6.5 - h : 0;
     this.night = clamp(night); const ang = ((h - 6) / 14.5) * Math.PI; this.sun.position.set(Math.cos(ang) * -10, 4 + Math.sin(ang) * 9, 9);
     this.sun.intensity = 0.95 + day * 1.3; this.sun.color.set('#ffffff').lerp(new THREE.Color('#ffb07a'), clamp(dusk)).lerp(new THREE.Color('#ffd8f4'), this.night * 0.6);
@@ -103,7 +106,7 @@ export class World {
   }
   drawSky() {
     const g = this.skyCanvas.getContext('2d'); const W = 256, H = 256; const t = this.t; const h = (6 + (this.f ?? 0.2) * 24) % 24; const n = this.night ?? 0; const dusk = clamp(1 - Math.abs(h - 19.5) / 2.2) + clamp(1 - Math.abs(h - 6.5) / 1.6);
-    const top = new THREE.Color('#7fd0ff').lerp(new THREE.Color('#ff9f7a'), clamp(dusk) * 0.7).lerp(new THREE.Color(this.stage >= 5 ? '#2a1a6a' : '#24306a'), n); const bot = new THREE.Color('#fff0f7').lerp(new THREE.Color('#ffd08a'), clamp(dusk)).lerp(new THREE.Color(this.stage >= 5 ? '#7a3aa8' : '#5a5aa8'), n);
+    const top = new THREE.Color('#7fd0ff').lerp(new THREE.Color('#ff9f7a'), clamp(dusk) * 0.7).lerp(new THREE.Color('#24306a'), n); const bot = new THREE.Color('#fff0f7').lerp(new THREE.Color('#ffd08a'), clamp(dusk)).lerp(new THREE.Color('#5a5aa8'), n);
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#' + top.getHexString()); gr.addColorStop(1, '#' + bot.getHexString()); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     if (n > 0.3) { for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(255,255,255,${(0.3 + 0.6 * Math.abs(Math.sin(t * 0.8 + i))) * n})`; g.fillRect((i * 97) % 256, (i * 53) % 170, 2, 2); } const wink = this.wink > 0 ? Math.abs(Math.sin(this.wink * 6)) : 1; g.fillStyle = '#fff6d8'; g.beginPath(); g.ellipse(190, 60, 26, 26 * wink, 0, 0, TAU); g.fill(); if (wink > 0.5) { g.fillStyle = '#' + top.getHexString(); g.beginPath(); g.arc(202, 52, 22, 0, TAU); g.fill(); } }
     if (n < 0.8) { const sunY = 200 - clamp(Math.sin(((h - 6) / 14.5) * Math.PI)) * 160; g.fillStyle = dusk > 0.3 ? '#ffd08a' : '#fff4b0'; g.globalAlpha = 1 - n; g.beginPath(); g.arc(70, sunY, 22, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; for (const [x, y] of [[50 + Math.sin(t * 0.05) * 20, 60], [150 + Math.sin(t * 0.04 + 2) * 20, 100]]) for (const [a, b, r] of [[0, 0, 22], [22, -8, 18], [40, 2, 16], [-18, 4, 14]]) { g.beginPath(); g.arc(x + a, y + b, r, 0, TAU); g.fill(); } g.globalAlpha = 1; }
@@ -112,26 +115,20 @@ export class World {
     this.skyTex.needsUpdate = true;
   }
   /** Dessin d'enfant de la créature : il se gâte un peu à chaque stade (traits rayés, larmes, gribouillis). */
+  /** Le dessin de Mimo accroché au mur : toi et lui, main dans la main. */
   drawDrawing() {
-    const g = this.drawing.getContext('2d'); const W = 192, H = 240, n = this.stage; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
+    const g = this.drawing.getContext('2d'); const W = 192, H = 240; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     g.fillStyle = '#9fe39a'; g.fillRect(0, 200, W, 40); g.fillStyle = '#ffd36b'; g.beginPath(); g.arc(160, 34, 18, 0, TAU); g.fill();
-    const col = ['#ffd36b', '#ff9fd0', '#c9a8ff', '#a58fdc', '#7a4aa8', '#c9a3b4'][n - 1]; g.lineWidth = 5; g.strokeStyle = '#4a2a5e'; g.fillStyle = col;
-    if (n <= 4) { g.beginPath(); g.ellipse(96, 150, 48, 44, 0, 0, TAU); g.fill(); g.stroke(); g.beginPath(); g.ellipse(96, 96, 52, 42, 0, 0, TAU); g.fill(); g.stroke(); if (n < 4) for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(96 + sd * 40, 54, 12, 24, sd * 0.4, 0, TAU); g.fill(); g.stroke(); } }
-    else if (n === 5) { g.beginPath(); for (let i = 0; i <= 24; i++) { const a = (i / 24) * TAU, r = 50 + Math.sin(i * 2.7) * 10; g.lineTo(96 + Math.cos(a) * r, 140 + Math.sin(a) * r * 0.8); } g.fill(); g.stroke(); }
-    else { g.strokeStyle = '#4a2a5e'; g.lineWidth = 3; for (let i = 0; i < 40; i++) { g.beginPath(); g.moveTo(60 + Math.random() * 72, 110 + Math.random() * 70); g.lineTo(60 + Math.random() * 72, 110 + Math.random() * 70); g.stroke(); } }
-    const ey = n === 5 ? 132 : 92; g.fillStyle = '#2b1d3a'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(96 + sd * 20, ey, n === 2 && sd < 0 ? 10 : 7, 0, TAU); g.fill(); }
-    g.lineWidth = 4; g.beginPath(); if (n <= 1) g.arc(96, ey + 14, 12, 0.2, Math.PI - 0.2); else { g.moveTo(84, ey + 22); g.lineTo(108, ey + 20); } g.stroke();
-    if (n >= 3) { g.strokeStyle = '#ff3da8'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 70); g.lineTo(84, 100); g.lineTo(76, 130); g.stroke(); }
-    if (n >= 2) { g.fillStyle = '#7fc8ff'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(96 + sd * 20, ey + 18, 3, 8, 0, 0, TAU); g.fill(); } }
-    g.fillStyle = '#ff7aa2'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(n <= 2 ? 'MON AMI ♥' : n <= 4 ? 'MON AMI' : 'TOUJOURS ♥', 96, 228);
-    if (n >= 4) { g.fillStyle = '#ffd36b'; for (const [x, y] of [[40, 70], [150, 80], [36, 150], [158, 160]]) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4 : 10; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }
-    this.drawTex.needsUpdate = true;
+    g.lineWidth = 5; g.strokeStyle = '#4a2a5e'; g.fillStyle = '#ffd36b'; g.beginPath(); g.ellipse(70, 160, 32, 30, 0, 0, TAU); g.fill(); g.stroke(); g.beginPath(); g.ellipse(70, 118, 36, 30, 0, 0, TAU); g.fill(); g.stroke();
+    for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(70 + sd * 26, 86, 9, 18, sd * 0.4, 0, TAU); g.fill(); g.stroke(); }
+    g.fillStyle = '#2b1d3a'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(70 + sd * 13, 116, 5, 0, TAU); g.fill(); } g.lineWidth = 3; g.beginPath(); g.arc(70, 126, 8, 0.2, Math.PI - 0.2); g.stroke();
+    g.strokeStyle = '#4a2a5e'; g.lineWidth = 5; g.beginPath(); g.arc(140, 100, 18, 0, TAU); g.moveTo(140, 118); g.lineTo(140, 175); g.moveTo(140, 175); g.lineTo(125, 205); g.moveTo(140, 175); g.lineTo(155, 205); g.moveTo(140, 135); g.lineTo(102, 150); g.moveTo(140, 135); g.lineTo(165, 150); g.stroke();
+    g.fillStyle = '#ff7aa2'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText('MIMO ♥ TOI', 96, 232); this.drawTex.needsUpdate = true;
   }
-
   update(dt, t) {
     this.t = t; const d = new Date(); const hh = (6 + (this.f ?? 0) * 24) % 24; this.hands[0].rotation.z = -((hh % 12) / 12) * TAU; this.hands[1].rotation.z = -((hh % 1)) * TAU;
     this.mobile.rotation.y += dt * 0.25; this.plant.rotation.z = Math.sin(t * 1.3) * 0.02; if (this.wink > 0) this.wink -= dt;
-    this.lamp.intensity = lerp(this.lamp.intensity, this.lampOn ? 2.6 : 0, 0.05); this.bulb.material.emissiveIntensity = this.lampOn ? 1.5 : 0.2;
+    if (this.indoor == null) this.lamp.intensity = lerp(this.lamp.intensity, this.lampOn ? 2.6 : 0, 0.05); this.bulb.material.emissiveIntensity = this.lampOn ? 1.5 : 0.2;
     this.skyT = (this.skyT || 0) - dt; if (this.skyT <= 0) { this.skyT = 0.4; this.drawSky(); }
   }
 }
