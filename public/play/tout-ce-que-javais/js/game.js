@@ -238,7 +238,7 @@ export class Game {
   updateAlbum() {
     const a = document.getElementById('album');
     a.innerHTML = '';
-    this.photos.slice(-3).forEach((p, i) => { const im = new Image(); im.src = p.src; im.style.setProperty('--r', (i - 1) * 7 + 'deg'); a.appendChild(im); });
+    this.photos.slice(-3).forEach((p, i) => { const d = document.createElement('div'); d.className = 'mini'; const im = new Image(); im.src = p.src; d.appendChild(im); d.style.setProperty('--r', (i - 1) * 7 + 'deg'); a.appendChild(d); });
     a.classList.toggle('on', this.photos.length > 0);
   }
 }

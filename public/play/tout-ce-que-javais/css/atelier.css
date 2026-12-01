@@ -54,3 +54,9 @@ pre.prompt { white-space: pre-wrap; font-family: inherit; font-size: 14.5px; bac
   .card dl { grid-template-columns: 1fr; }
   .card dt { margin-top: 6px; }
 }
+
+body.atelier { background: var(--paper) url(../art/t00/papier.webp) center / 1024px; }
+.refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 8px; }
+.refs figure { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.refs img { width: 100%; border-radius: 6px; box-shadow: 0 3px 12px rgba(30,20,30,.2); display: block; margin-bottom: 6px; }
+ol.lot { columns: 3 220px; font-size: 15px; } ol.lot li { break-inside: avoid; }

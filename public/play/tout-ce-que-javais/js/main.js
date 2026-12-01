@@ -1,5 +1,6 @@
 // TOUT CE QUE J'AVAIS — démonstration jouable.
-import { Game } from './game.js';
+import { Game, W, H, Snow, glow } from './game.js';
+import { lightMap } from './assets.js';
 import { Rencontre } from './scenes/s1-rencontre.js';
 import { Mains } from './scenes/s-mains.js';
 import { Eiffel } from './scenes/s-eiffel.js';
@@ -26,10 +27,37 @@ const STEPS = [
 
 const title = document.getElementById('title');
 
-// écran titre : l'illustration t00.titre (si elle existe) apparaît doucement derrière le titre
+// écran titre : l'illustration t00.titre, vivante (neige derrière la vitre, vapeur, flamme, lumières de la ville)
 class Titre {
-  async load() { this.img = await game.assets.get('t00.titre', { placeholder: false }); }
-  draw(g) { if (this.img) { g.globalAlpha = 1; g.drawImage(this.img.c, this.img.x, this.img.y, this.img.w, this.img.h); } }
+  async load() {
+    this.img = await game.assets.get('t00.titre', { placeholder: false });
+    this.snow = new Snow(260);
+    this.steam = [];
+  }
+  update(dt) {
+    if (!this.img) return;
+    this.snow.update(dt, 10);
+    const v = this.img.ancres.vapeur;
+    if (v && Math.random() < dt * 9) this.steam.push({ x: v[0] + (Math.random() - 0.5) * 60, y: v[1], r: 30, a: 0, t: 0, ph: Math.random() * 6 });
+    for (const s of this.steam) { s.t += dt; s.y -= 70 * dt; s.r += 26 * dt; s.x += Math.sin(s.t * 1.7 + s.ph) * 30 * dt; s.a = Math.min(1, s.t * 1.5) * Math.max(0, 1 - s.t / 3.2); }
+    this.steam = this.steam.filter((s) => s.t < 3.2);
+  }
+  draw(g) {
+    const im = this.img; if (!im) return;
+    const t = game.time;
+    g.drawImage(im.c, im.x, im.y, im.w, im.h);
+    const L = lightMap(im);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    if (L) { g.globalAlpha = 0.16 + 0.05 * Math.sin(t * 0.9) + 0.02 * Math.sin(t * 5.3); g.drawImage(L, 0, 0, W, H); g.globalAlpha = 1; }
+    const b = im.ancres.bougie;
+    if (b) glow(g, b[0], b[1], 260 + Math.sin(t * 11) * 14 + Math.sin(t * 17) * 8, '255,200,120', 0.32 + 0.06 * Math.sin(t * 13));
+    g.restore();
+    const f = im.ancres.fenetre;
+    if (f) { g.save(); g.beginPath(); g.rect(f[0], f[1], f[2], f[3]); g.clip(); this.snow.draw(g, 0.85); g.restore(); }
+    g.save();
+    for (const s of this.steam) { const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r); gr.addColorStop(0, `rgba(255,248,240,${0.16 * s.a})`); gr.addColorStop(1, 'rgba(255,248,240,0)'); g.fillStyle = gr; g.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2); }
+    g.restore();
+  }
 }
 game.register('titre', new Titre());
 const loading = title.querySelector('.loading i');
@@ -94,7 +122,10 @@ game.fade = 1; game.fadeTarget = 1;
 setTimeout(() => title.classList.add('on'), 200);
 game.ready.then(async () => {
   const t = game.scenes.titre; await t.load(); t.loaded = true;
-  if (t.img) { game.scene = t; game.fadeTarget = 0.5; }
+  if (t.img) { game.scene = t; game.fadeTarget = 0.06; title.classList.add('illustre'); game.focusX = W * 0.5; game.focusY = H * 0.42; }
+  // le cadre de photo instantanée (t00.polaroid) habille les photos, l'album et la fin
+  const pol = await game.assets.get('t00.polaroid', { placeholder: false });
+  if (pol) { document.body.style.setProperty('--polaroid', `url(${pol.c.toDataURL()})`); document.body.classList.add('cadre-photo'); }
   await preload(resumeAt);
   title.classList.add('ready');
 });

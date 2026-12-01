@@ -448,7 +448,10 @@
    "cadrage": "Planche de personnage sur fond papier crème : quatre vues en pied (face, trois-quarts, profil, dos) + un gros plan du visage de trois-quarts.",
    "personnages": "Lui seul.",
    "expression": "Neutre et doux ; un léger sourire sur le gros plan.",
-   "prompt": "Planche de personnage (model sheet) : le même homme vu de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : pull demi-zip bleu nuit, pantalon sombre, bandoulière en cuir, appareil photo à la main sur une des vues."
+   "prompt": "Planche de personnage (model sheet) : le même homme vu de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : pull demi-zip bleu nuit, pantalon sombre, bandoulière en cuir, appareil photo à la main sur une des vues.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE retenue pour lui (style peint, gouache réaliste). Écart avec le catalogue : cheveux châtain cuivré (catalogue : châtain moyen), pantalon large et baskets blanches. À trancher : adopter ces traits dans le texte du catalogue pour que texte et image disent la même chose."
   },
   {
    "id": "r00.elle",
@@ -464,7 +467,10 @@
    "cadrage": "Planche de personnage : face, trois-quarts, profil, dos (pour la longueur des cheveux), + gros plan du visage de trois-quarts.",
    "personnages": "Elle seule.",
    "expression": "Neutre, assurée, un sourire à peine esquissé ; sur le gros plan, le regard profond.",
-   "prompt": "Planche de personnage (model sheet) : la même femme vue de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : manteau long brun chocolat ouvert, pull crème torsadé, grande écharpe crème."
+   "prompt": "Planche de personnage (model sheet) : la même femme vue de face, de trois-quarts, de profil et de dos, en pied, plus un gros plan de son visage. Fond papier crème uni. Tenue : manteau long brun chocolat ouvert, pull crème torsadé, grande écharpe crème.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : RÉFÉRENCE PRINCIPALE retenue pour elle (même style peint que r00.lui). Écarts : cheveux légèrement ondulés avec reflets plus clairs (catalogue : lisses, brun très foncé), taches de rousseur, raie peu marquée. Grain de beauté et créoles conformes."
   },
   {
    "id": "r00.expressions-lui",
@@ -480,7 +486,10 @@
    "cadrage": "Grille de 12 têtes de trois-quarts, même angle, même lumière.",
    "personnages": "Lui.",
    "expression": "Admiratif (il la regarde) ; rire franc ; sourire timide ; concentré (il vise) ; espoir ; inquiétude ; attente (il regarde son téléphone) ; jalousie retenue ; épuisement ; chagrin, yeux rouges ; larmes silencieuses ; apaisé, regard au loin.",
-   "prompt": "Planche d’expressions : 12 têtes du même homme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : admiratif, rire, sourire timide, concentré, espoir, inquiétude, attente, jalousie retenue, épuisement, chagrin, larmes silencieuses, apaisé."
+   "prompt": "Planche d’expressions : 12 têtes du même homme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : admiratif, rire, sourire timide, concentré, espoir, inquiétude, attente, jalousie retenue, épuisement, chagrin, larmes silencieuses, apaisé.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : à utiliser pour les ÉMOTIONS seulement. Autre style (encré, plus « illustration ») et autre visage : mâchoire carrée, cheveux bruns foncés, écharpe bordeaux, air plus âgé. Ne pas joindre comme référence de visage. À refaire dans le style de r00.lui si possible."
   },
   {
    "id": "r00.expressions-elle",
@@ -496,7 +505,10 @@
    "cadrage": "Grille de 12 têtes de trois-quarts, même angle, même lumière.",
    "personnages": "Elle.",
    "expression": "Amusée (sourcil levé) ; rire, yeux fermés ; émerveillée (lumières) ; tendre ; curieuse ; sérieuse et sincère ; gênée, yeux baissés ; distraite (pensées ailleurs) ; fatiguée ; triste ; en larmes ; douce résignation.",
-   "prompt": "Planche d’expressions : 12 têtes de la même femme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : amusée, rire yeux fermés, émerveillée, tendre, curieuse, sérieuse et sincère, gênée yeux baissés, distraite, fatiguée, triste, en larmes, douce résignation."
+   "prompt": "Planche d’expressions : 12 têtes de la même femme, même angle de trois-quarts, en grille 4 × 3, fond papier crème. Expressions : amusée, rire yeux fermés, émerveillée, tendre, curieuse, sérieuse et sincère, gênée yeux baissés, distraite, fatiguée, triste, en larmes, douce résignation.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : émotions justes et lisibles, mais style encré différent de r00.elle (cheveux plus raides et plus sombres). Utiliser pour les émotions, pas pour le visage."
   },
   {
    "id": "r00.mains",
@@ -512,7 +524,10 @@
    "cadrage": "Études de mains, grandeur nature dans la page.",
    "personnages": "Leurs mains : lui (claires, fines, bague argentée, manche bleu nuit) ; elle (olive chaud, plus fines, ongles nus, bagues dorées, manche en maille crème).",
    "expression": "Posées à plat ; qui se cherchent ; doigts qui se touchent ; mains jointes ; elle qui retire sa main ; mains autour d’une tasse ; main qui tient un crayon ; main qui tient l’appareil.",
-   "prompt": "Planche d’études de mains, dessin peint au crayon et aquarelle : les mains d’un homme (claires, fines, bague argentée, manche de pull bleu nuit) et d’une femme (teint olive, plus fines, bagues dorées, manche de pull crème en grosse maille) dans huit poses : posées à plat, qui se cherchent, auriculaire contre index, mains jointes, main qui se retire, autour d’une tasse, qui tient un crayon, qui tient un appareil photo."
+   "prompt": "Planche d’études de mains, dessin peint au crayon et aquarelle : les mains d’un homme (claires, fines, bague argentée, manche de pull bleu nuit) et d’une femme (teint olive, plus fines, bagues dorées, manche de pull crème en grosse maille) dans huit poses : posées à plat, qui se cherchent, auriculaire contre index, mains jointes, main qui se retire, autour d’une tasse, qui tient un crayon, qui tient un appareil photo.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : très utile (balustrade, premier contact, main qui se retire). Incohérence : sur la vignette 4 la bague de lui est dorée ; la sienne doit rester argentée."
   },
   {
    "id": "r00.tenues",
@@ -528,7 +543,10 @@
    "cadrage": "Les deux personnages en pied, quatre tenues chacun.",
    "personnages": "Lui et elle.",
    "expression": "Neutres.",
-   "prompt": "Planche de tenues pour les deux personnages, en pied, fond papier : LUI — 1) pull demi-zip bleu nuit et bandoulière, 2) manteau de laine gris sur le pull (sorties du soir), 3) chemise blanche et veste sombre (dîner), 4) t-shirt gris et sweat (chez lui). ELLE — 1) manteau brun, pull et écharpe crème, 2) robe noire simple et créoles (dîner), 3) grand pull crème et chaussettes (chez elle), 4) trench beige et sac en cuir (journée de travail)."
+   "prompt": "Planche de tenues pour les deux personnages, en pied, fond papier : LUI — 1) pull demi-zip bleu nuit et bandoulière, 2) manteau de laine gris sur le pull (sorties du soir), 3) chemise blanche et veste sombre (dîner), 4) t-shirt gris et sweat (chez lui). ELLE — 1) manteau brun, pull et écharpe crème, 2) robe noire simple et créoles (dîner), 3) grand pull crème et chaussettes (chez elle), 4) trench beige et sac en cuir (journée de travail).",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : utile pour les vêtements uniquement ; les visages ne correspondent à aucune des deux planches principales."
   },
   {
    "id": "r00.charte",
@@ -544,7 +562,10 @@
    "cadrage": "Image de style (style frame) qui sert d’étalon de couleur et de matière.",
    "personnages": "Lui et elle, petits, de dos, sous les guirlandes.",
    "expression": "—",
-   "prompt": "Image étalon de style : une rue de Paris la nuit avant Noël, guirlandes dorées, pavés mouillés, deux silhouettes de dos bras dessus bras dessous. Montrer clairement la matière : papier à grain, lavis d’aquarelle, gouache, traits de crayon visibles."
+   "prompt": "Image étalon de style : une rue de Paris la nuit avant Noël, guirlandes dorées, pavés mouillés, deux silhouettes de dos bras dessus bras dessous. Montrer clairement la matière : papier à grain, lavis d’aquarelle, gouache, traits de crayon visibles.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : planche annotée (texte, palette, vignettes) et non image étalon plein cadre ; style encré, plus proche de r00.expressions que de r00.lui/r00.elle. Palette et intentions valables. Une image étalon plein cadre, sans texte, dans le style de r00.lui/r00.elle, reste à produire."
   },
   {
    "id": "t00.titre",
@@ -561,7 +582,32 @@
    "animations": "Neige qui tombe derrière la vitre (générée), vapeur de la tasse (générée), lumière des fenêtres lointaines qui respire.",
    "declinaisons": "Aucune.",
    "format": "PNG opaque 3072 × 2048",
-   "personnages": "Aucun (décor seul : la « plaque »)."
+   "personnages": "Aucun (décor seul : la « plaque »).",
+   "pret": true,
+   "ext": "webp",
+   "ancres": {
+    "fenetre": [
+     300,
+     0,
+     2400,
+     1270
+    ],
+    "titre": [
+     700,
+     140,
+     1700,
+     560
+    ],
+    "vapeur": [
+     2140,
+     1180
+    ],
+    "bougie": [
+     95,
+     1480
+    ]
+   },
+   "revue": "Lot 01 : conforme (carnet, tasse, appareil, Sacré-Cœur sous la neige). Agrandi par Lanczos et non par Upscayl : un peu doux en plein écran sur grand moniteur, acceptable. Animé par le jeu : neige derrière la vitre, vapeur de la tasse, flamme de la lanterne, lumières de la ville."
   },
   {
    "id": "t00.papier",
@@ -578,7 +624,10 @@
    "personnages": "—",
    "prompt": "Texture de papier aquarelle crème vue de face, grain fin et régulier, quelques fibres, éclairage uniforme, aucun objet, motif raccordable sans couture.",
    "animations": "Superposée à tout le jeu en mode « produit » ; légère « respiration » du grain (décalage toutes les 0,16 s).",
-   "declinaisons": "Une seule. (En attendant : texture générée par le code.)"
+   "declinaisons": "Une seule. (En attendant : texture générée par le code.)",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : conforme et raccordable (aucune couture visible). Très clair et peu contrasté : parfait en mode « produit »."
   },
   {
    "id": "t00.polaroid",
@@ -594,7 +643,10 @@
    "cadrage": "Cadre de photo instantanée vide (blanc cassé, légèrement gondolé), ouverture transparente 1040 × 1040 en haut.",
    "personnages": "—",
    "prompt": "Cadre de photo instantanée vide, papier blanc cassé légèrement gondolé et taché, vu de face, ouverture carrée transparente, ombre douce.",
-   "animations": "Sort de l’appareil, se développe (sépia → couleurs), puis rejoint l’album."
+   "animations": "Sort de l’appareil, se développe (sépia → couleurs), puis rejoint l’album.",
+   "pret": true,
+   "ext": "webp",
+   "revue": "Lot 01 : conforme. Ouverture carrée (1040 × 1040 à partir de x 80, y 80) : les photos prises en 3:2 y sont recadrées au centre."
   },
   {
    "id": "t00.gestes",
@@ -4446,5 +4498,260 @@
    "animations": "Respiration lente ; les cheveux bougent dans l’air du matin.",
    "format": "PNG transparent plein cadre 3072 × 2048 (le personnage à sa place exacte dans l’image maîtresse)"
   }
- ]
+ ],
+ "ambiances": [
+  {
+   "id": "r00.charte-alternative",
+   "scene": "r00",
+   "fichier": "ambiances/r00-charte-alternative",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Variante de la charte : même remarque de style."
+  },
+  {
+   "id": "s01.montmartre-photo.concept",
+   "scene": "s01",
+   "fichier": "ambiances/s01-montmartre-photo-concept",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Bonne intention pour s01 (lui de dos, l’écran de l’appareil, elle qui sourit). Cadrage plus serré que le catalogue : à garder comme modèle d’émotion, pas de composition."
+  },
+  {
+   "id": "s01.montmartre-promenade.concept",
+   "scene": "s01",
+   "fichier": "ambiances/s01-montmartre-promenade-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait : inutilisable tel quel. Belle référence de lumière (Montmartre, café, Sacré-Cœur)."
+  },
+  {
+   "id": "s02.cafe.concept",
+   "scene": "s02",
+   "fichier": "ambiances/s02-cafe-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait. Bonne ambiance pour s02 (terrasse vitrée, vin chaud)."
+  },
+  {
+   "id": "s04.montmartre.concept",
+   "scene": "s04",
+   "fichier": "ambiances/s04-montmartre-concept",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Ambiance des marches et des terrasses ; les visages diffèrent des planches."
+  },
+  {
+   "id": "s06.solitude.concept",
+   "scene": "s06",
+   "fichier": "ambiances/s06-solitude-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait. Juste pour l’émotion du chapitre 7 (lui seul, la nuit)."
+  },
+  {
+   "id": "s08.billard-alternative.concept",
+   "scene": "s08",
+   "fichier": "ambiances/s08-billard-alternative-concept",
+   "taille": [
+    1600,
+    900
+   ],
+   "note": "Style encré, visages différents ; ambiance seulement."
+  },
+  {
+   "id": "s08.billard-souvenirs.concept",
+   "scene": "s08",
+   "fichier": "ambiances/s08-billard-souvenirs-concept",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Idée intéressante (photos posées à côté) pour l’album du chapitre 7."
+  },
+  {
+   "id": "s08.billard.concept",
+   "scene": "s08",
+   "fichier": "ambiances/s08-billard-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait. Le meilleur modèle d’émotion pour s08 : elle vise, lui la regarde, menton dans la main."
+  },
+  {
+   "id": "s12.photo-noel.concept",
+   "scene": "s12",
+   "fichier": "ambiances/s12-photo-noel-concept",
+   "taille": [
+    1600,
+    900
+   ],
+   "note": "Très proche de l’intention de s12 (lui de dos avec l’appareil, elle les yeux fermés, la tour à droite). Le catalogue place la tour à gauche du centre : on peut adopter la composition de ce concept et déplacer les repères dans l’atelier."
+  },
+  {
+   "id": "s12.toits-alternative.concept",
+   "scene": "s12",
+   "fichier": "ambiances/s12-toits-alternative-concept",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Balcon et baiser : plutôt s16/s24."
+  },
+  {
+   "id": "s12.toits.concept",
+   "scene": "s12",
+   "fichier": "ambiances/s12-toits-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait ; scène de balcon : correspond plutôt à s16 ou s24 (baiser sur le front)."
+  },
+  {
+   "id": "s16.parenthese.concept",
+   "scene": "s16",
+   "fichier": "ambiances/s16-parenthese-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait. Bonne ambiance pour s16 (plaid, lumière chaude)."
+  },
+  {
+   "id": "s19.clichy-alternative.concept",
+   "scene": "s19",
+   "fichier": "ambiances/s19-clichy-alternative-concept",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Composition paysage utile pour s19 (statue, café), visages différents."
+  },
+  {
+   "id": "s19.clichy.concept",
+   "scene": "s19",
+   "fichier": "ambiances/s19-clichy-concept",
+   "taille": [
+    1122,
+    1402
+   ],
+   "note": "Format portrait. L’étreinte : exactement l’émotion de s19 (lui les yeux fermés)."
+  },
+  {
+   "id": "t00.titre.original",
+   "scene": "t00",
+   "fichier": "ambiances/t00-titre-original",
+   "taille": [
+    1536,
+    1024
+   ],
+   "note": "Version d’origine 1536 × 1024 du titre (avant agrandissement)."
+  }
+ ],
+ "prochainLot": {
+  "titre": "Lot 02 — la démonstration jouable",
+  "ordre": [
+   "s12.plaque",
+   "s12.elle",
+   "s12.lui",
+   "s12.elle~tourne",
+   "s12.elle~sourire",
+   "s12.elle~cligne",
+   "s12.plaque-froide",
+   "s12.lui-seul",
+   "s01.plaque",
+   "s01.lui",
+   "s01.elle.marche",
+   "s01.elle.arret",
+   "s01.elle.arret~tourne",
+   "s01.elle.arret~sourire",
+   "s01.elle.arret~cligne",
+   "s01.avant",
+   "s01.elle.proche",
+   "s01.elle.proche~regarde",
+   "s01.elle.proche~rit",
+   "s01.elle.proche~tendre",
+   "s01.elle.proche~cligne",
+   "s01.lui-montre",
+   "s03.plaque",
+   "s03.plaque-froide",
+   "s03.main-lui",
+   "s03.main-elle",
+   "s03.main-elle~approche",
+   "s03.main-elle~retrait",
+   "s21.fond",
+   "s21.elle",
+   "s21.elle~baisse",
+   "s21.lui",
+   "s21.lui~larmes",
+   "s24.plaque",
+   "s24.lui"
+  ],
+  "joindre": {
+   "lui": "r00.lui",
+   "elle": "r00.elle",
+   "mains": "r00.mains"
+  },
+  "scenes": [
+   {
+    "scene": "s12",
+    "maitresses": [
+     [
+      "s12.lui",
+      "s12.elle"
+     ]
+    ]
+   },
+   {
+    "scene": "s01",
+    "maitresses": [
+     [
+      "s01.lui",
+      "s01.elle.arret"
+     ]
+    ]
+   },
+   {
+    "scene": "s03",
+    "maitresses": [
+     [
+      "s03.main-lui",
+      "s03.main-elle"
+     ]
+    ]
+   },
+   {
+    "scene": "s21",
+    "maitresses": [
+     [
+      "s21.elle"
+     ],
+     [
+      "s21.lui"
+     ]
+    ]
+   },
+   {
+    "scene": "s24",
+    "maitresses": [
+     [
+      "s24.lui"
+     ]
+    ]
+   }
+  ]
+ }
 }

@@ -67,7 +67,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* ---- album (coin supérieur gauche) ---- */
 #album { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); width: 64px; height: 50px; opacity: 0; transition: opacity 1s; pointer-events: none; }
 #album.on { opacity: 0.9; }
-#album img { position: absolute; left: 0; top: 0; width: 54px; height: 40px; object-fit: cover; border: 4px solid #f6f0e6; border-bottom-width: 9px; box-shadow: 0 2px 6px rgba(20, 10, 20, 0.35); transform: rotate(var(--r)); }
+#album .mini { position: absolute; left: 0; top: 0; width: 54px; height: 50px; background: #f6f0e6; box-shadow: 0 2px 6px rgba(20, 10, 20, 0.35); transform: rotate(var(--r)); }
+#album .mini img { position: absolute; left: 4px; top: 4px; width: 46px; height: 36px; object-fit: cover; }
 
 .polaroid { position: fixed; left: 50%; top: 50%; width: min(44vw, 420px); padding: 3% 3% 9%; background: #f7f1e7; box-shadow: 0 10px 40px rgba(20, 10, 30, 0.45); transform: translate(-50%, -40%) rotate(-6deg) scale(0.6); opacity: 0; transition: transform 1.1s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.8s; pointer-events: none; }
 .polaroid img { width: 100%; display: block; filter: sepia(0.15) contrast(0.95); animation: develop 2.4s ease forwards; }
@@ -106,3 +107,20 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #rotate svg { width: 120px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; animation: rot 2.6s ease-in-out infinite; }
 #rotate .small { font-size: 15px; opacity: 0.6; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* ---- avec le cadre peint t00.polaroid (ouverture carrée : x 80, y 80, 1040 × 1040 sur 1200 × 1433) ---- */
+body.cadre-photo .polaroid { padding: 0; background: none; box-shadow: none; width: min(36vw, 380px); aspect-ratio: 1200 / 1433; }
+body.cadre-photo .polaroid img, body.cadre-photo #fin figure img, body.cadre-photo #album .mini img { position: absolute; left: 6.667%; top: 5.583%; width: 86.667%; height: 72.575%; object-fit: cover; }
+body.cadre-photo .polaroid::after, body.cadre-photo #fin figure::after, body.cadre-photo #album .mini::after { content: ''; position: absolute; inset: 0; background: var(--polaroid) center / 100% 100% no-repeat; pointer-events: none; }
+body.cadre-photo .polaroid { filter: drop-shadow(0 12px 30px rgba(20, 10, 30, 0.45)); }
+body.cadre-photo #fin figure { position: relative; padding: 0; background: none; box-shadow: none; aspect-ratio: 1200 / 1433; width: min(22vw, 220px); filter: drop-shadow(0 6px 18px rgba(20, 10, 30, 0.3)); }
+body.cadre-photo #album .mini { background: none; box-shadow: none; width: 46px; height: 55px; filter: drop-shadow(0 2px 4px rgba(20, 10, 20, 0.35)); }
+
+/* ---- titre posé dans le ciel de l'illustration ---- */
+#title.illustre { align-content: start; padding-top: max(7vh, calc(env(safe-area-inset-top) + 20px)); }
+#title.illustre .pre, #title.illustre .start, #title.illustre .note { color: #f6ecdf; text-shadow: 0 1px 12px rgba(40, 30, 70, 0.7); }
+#title.illustre h1 { color: #fff6ea; text-shadow: 0 2px 24px rgba(40, 30, 70, 0.65), 0 0 2px rgba(40, 30, 70, 0.4); }
+#title.illustre .loading { background: rgba(255, 246, 234, 0.25); }
+#title.illustre .loading i { background: #fff6ea; }
+#title.illustre .start { margin-top: 0.7em; }
+#title.illustre .note { margin-top: 0.8em; opacity: 0.85; }

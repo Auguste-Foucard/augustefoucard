@@ -137,6 +137,7 @@
 - **Personnages** : Aucun (décor seul : la « plaque »).
 - **Animations** : Neige qui tombe derrière la vitre (générée), vapeur de la tasse (générée), lumière des fenêtres lointaines qui respire.
 - **Déclinaisons** : Aucune.
+- **Repères** : fenetre (300, 0, 2400, 1270) ; titre (700, 140, 1700, 560) ; vapeur (2140, 1180) ; bougie (95, 1480)
 - **Description pour ChatGPT** : Rebord de fenêtre intérieur la nuit avant Noël : carnet de dessin fermé à couverture de toile, crayon, tasse fumante, appareil photo ; derrière la vitre embuée, toits de Paris sous la neige, flous et dorés. Composition calme, place pour un titre en haut au centre.
 
 ### `t00.papier` — Interface · priorité 1

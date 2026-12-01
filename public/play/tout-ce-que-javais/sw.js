@@ -1,6 +1,6 @@
 // Hors connexion : chaque fichier est mis en cache la première fois qu'il est chargé.
 // Après une mise à jour du jeu, incrémenter CACHE.
-const CACHE = 'tcja-v2';
+const CACHE = 'tcja-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('tcja-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

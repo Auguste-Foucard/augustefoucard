@@ -1,5 +1,6 @@
 // L'atelier : la liste exhaustive des illustrations, leur dépôt et le réglage de leurs repères.
 import { loadCatalogue, local, Assets, sourceOf, draw } from './assets.js';
+import { promptFor as promptForC } from './prompts.js';
 
 const C = await loadCatalogue();
 const T = C.toile;
@@ -55,29 +56,8 @@ function nav() {
 }
 function mark() { const s = location.hash.slice(1) || 'intro'; document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.s === s)); $('#pick').value = s; }
 
-// ---------- texte prêt pour ChatGPT ----------
-export function promptFor(a) {
-  const sc = C.scenes[a.scene] || {};
-  const who = (a.personnages || '') + ' ' + (a.prompt || '');
-  const parts = ['STYLE — ' + C.style];
-  if (/lui|homme|leurs|les deux|couple/i.test(who)) parts.push(C.lui);
-  if (/elle|femme|leurs|les deux|couple/i.test(who)) parts.push(C.elle);
-  if (a.type === 'variante') {
-    parts.push(`RETOUCHE de l’image « ${a.base} » (joindre cette image). Sélectionner uniquement ${a.patch ? 'le visage' : 'la zone concernée'} et ne rien changer d’autre : même cadrage, même lumière, même personne.`);
-    parts.push('Changement demandé : ' + a.prompt);
-  } else {
-    parts.push(`IMAGE « ${a.id} » — ${sc.titre || ''}`);
-    if (a.cadrage) parts.push('Cadrage : ' + a.cadrage);
-    if (a.personnages && a.personnages !== 'Aucun.' && a.personnages !== '—') parts.push('Personnages : ' + a.personnages);
-    if (a.expression && a.expression !== '—') parts.push('Expression et posture : ' + a.expression);
-    parts.push('Description : ' + a.prompt);
-  }
-  const w = a.taille[0], h = a.taille[1];
-  const fmt = a.type === 'reference' || a.type === 'photo' ? 'Format paysage 1536 × 1024.' : w === h ? 'Format carré 1024 × 1024.' : w > h ? 'Format paysage 1536 × 1024.' : 'Format portrait 1024 × 1536.';
-  parts.push(fmt + (/transparent/i.test(a.format || '') ? ' Fond transparent (PNG).' : ''));
-  if (a.type !== 'reference') parts.push('Mêmes personnages et même style que les planches de référence jointes. Aucun texte, aucun logo.');
-  return parts.join('\n\n');
-}
+// ---------- texte prêt pour ChatGPT : js/prompts.js ----------
+const promptFor = (a) => promptForC(C, a);
 
 // ---------- pages ----------
 function intro() {
@@ -85,6 +65,9 @@ function intro() {
   m.innerHTML = `<h2>Avant de commencer</h2>
   <div class="block"><h3>La toile</h3><p>Toutes les images sont pensées pour une toile de <b>${T.w} × ${T.h}</b> pixels (3:2). ${esc(T.generation)}.</p><p>${esc(T.zoneSureTexte)}</p></div>
   <div class="block"><h3>Le procédé, pas à pas</h3><div class="intro">${C.procede.map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
+  <div class="block"><h3>Les planches de référence (lot 01)</h3><p>À joindre à chaque demande : <b>r00.lui</b> et <b>r00.elle</b> pour les visages (référence principale), <b>r00.mains</b> pour les mains. Les planches d’expressions servent pour les émotions seulement.</p>
+    <div class="refs">${C.assets.filter((x) => x.type === 'reference').map((x) => `<figure><a href="art/${x.fichier}.webp" target="_blank"><img loading="lazy" src="art/${x.fichier}.webp" alt=""></a><figcaption><b>${x.id}</b>${x.revue ? ' — ' + esc(x.revue) : ''}</figcaption></figure>`).join('')}</div></div>
+  ${C.prochainLot ? `<div class="block"><h3>${esc(C.prochainLot.titre)}</h3><p>Dans cet ordre (la scène de la tour Eiffel d’abord : c’est le cœur de l’histoire, et le concept s12.photo-noel en est déjà très proche). La liste détaillée avec les textes est aussi dans <a href="LOT-02.md" target="_blank">LOT-02.md</a>.</p><ol class="lot">${C.prochainLot.ordre.map((id) => `<li><a href="#${C.byId[id].scene}">${id}</a> <span class="status ${status(C.byId[id])}">${status(C.byId[id]) === 'manquante' ? 'à produire' : 'prête'}</span></li>`).join('')}</ol></div>` : ''}
   <div class="block"><h3>Le style (à coller au début de chaque demande)</h3><pre class="prompt">${esc(C.style)}</pre><div class="actions"><button data-copy="style">Copier</button></div></div>
   <div class="block"><h3>Lui</h3><pre class="prompt">${esc(C.lui)}</pre><div class="actions"><button data-copy="lui">Copier</button></div></div>
   <div class="block"><h3>Elle</h3><pre class="prompt">${esc(C.elle)}</pre><div class="actions"><button data-copy="elle">Copier</button></div></div>
@@ -112,7 +95,8 @@ async function scenePage(sid) {
     ${sc.lieu && sc.lieu !== '—' ? `<p><i>Lieu :</i> ${esc(sc.lieu)}</p>` : ''}
     <p><i>Intention :</i> ${esc(sc.intention)}</p>
     ${sc.mecanique && sc.mecanique !== '—' ? `<p><i>Interaction :</i> ${esc(sc.mecanique)}</p>` : ''}
-    ${sc.musique && sc.musique !== '—' ? `<p><i>Musique :</i> ${esc(sc.musique)}</p>` : ''}</div>`;
+    ${sc.musique && sc.musique !== '—' ? `<p><i>Musique :</i> ${esc(sc.musique)}</p>` : ''}
+    ${(C.ambiances || []).some((x) => x.scene === sid) ? `<p><i>Images d’ambiance (référence seulement — jamais utilisées comme calques) :</i></p><div class="refs">${C.ambiances.filter((x) => x.scene === sid).map((x) => `<figure><a href="art/${x.fichier}.webp" target="_blank"><img loading="lazy" src="art/${x.fichier}.webp" alt=""></a><figcaption><b>${esc(x.id)}</b>${x.note ? ' — ' + esc(x.note) : ''}</figcaption></figure>`).join('')}</div>` : ''}</div>`;
   for (const a of list) m.appendChild(card(a));
   stats();
 }
@@ -139,6 +123,7 @@ function card(a) {
         ${row('Déclinaisons', a.declinaisons)}
         ${a.zone ? row('Place dans le cadre', `x ${a.zone[0]}, y ${a.zone[1]}, ${a.zone[2]} × ${a.zone[3]} px`) : ''}
         ${anchors.length ? row('Repères', anchors.join(', ') + ' (à placer sur l’image, à droite)') : ''}
+        ${a.revue ? row('Revue', a.revue) : ''}
       </dl>
       <pre class="prompt">${esc(promptFor(a))}</pre>
       <div class="actions"><button class="copy">Copier le texte pour ChatGPT</button></div>
@@ -186,7 +171,7 @@ async function render(a, cv) {
   const A = new Assets({ vs: 0.3, dpr: 1 });
   g.setTransform(cv.width / T.w, 0, 0, cv.height / T.h, 0, 0);
   g.fillStyle = '#d8cfc4'; g.fillRect(0, 0, T.w, T.h);
-  const flat = ['reference', 'photo', 'croquis', 'ui', 'sprite'].includes(a.type) && !(a.zone);
+  const flat = (['reference', 'photo', 'croquis', 'ui', 'sprite'].includes(a.type) && !(a.zone)) || a.scene === 't00';
   if (flat) {
     const src = await sourceOf(a);
     if (src) { const k = Math.min(T.w / src.im.naturalWidth, T.h / src.im.naturalHeight); const w = src.im.naturalWidth * k, h = src.im.naturalHeight * k; g.drawImage(src.im, (T.w - w) / 2, (T.h - h) / 2, w, h); }

@@ -148,6 +148,10 @@ Le code ne connaît que les identifiants ; une image manquante est remplacée pa
   (`s01.elle.arret.png`, `s01.elle.arret~sourire.png`), puis `pip install pillow && python3 scripts/tcja/prepare_art.py`.
   Les calques livrés plein cadre sont recadrés automatiquement ; les variantes d’expression sont découpées sur le visage.
 - Repères ajustés dans l’atelier : « Exporter le catalogue » puis remplacer `art/catalogue.json`.
+- Planches de référence (`r00.*`) et images d’ambiance (`art-src/references_visuelles/`) : converties par le même script
+  dans `art/r00/` et `art/ambiances/`, montrées dans l’atelier, jamais utilisées comme calques.
+- Prochain lot de production, scène par scène (image maîtresse → plaque → calques → variantes) : `LOT-02.md`
+  (régénérer : `node scripts/tcja/lot_to_md.mjs`).
 
 | Fichier | Rôle |
 |---|---|

@@ -62,7 +62,14 @@ def main():
             print('  ignoré (identifiant inconnu) :', name)
             continue
         if a['type'] == 'reference':
-            print('  référence (non copiée) :', name)
+            # planches de référence : copiées en WebP pour l'atelier (jamais affichées dans le jeu)
+            im = Image.open(os.path.join(SRC, name)).convert('RGB')
+            im.thumbnail((1536, 1536), Image.LANCZOS)
+            out = os.path.join(ROOT, 'art', a['fichier'] + '.webp')
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            im.save(out, 'WEBP', quality=84, method=6)
+            a['pret'] = True; a['ext'] = 'webp'; done += 1
+            print(f'  {aid} → art/{a["fichier"]}.webp (référence, pour l’atelier)')
             continue
         im = Image.open(os.path.join(SRC, name))
         im = im.convert('RGBA') if 'A' in im.getbands() or im.mode == 'P' else im.convert('RGB')
@@ -101,6 +108,24 @@ def main():
         a['ext'] = 'webp'
         done += 1
         print(f'  {aid} → art/{a["fichier"]}.webp  {res.size[0]}×{res.size[1]}' + (f'  box={a["box"]}' if 'box' in a else ''))
+    # images d'ambiance (art-src/references_visuelles/) : montrées dans l'atelier, jamais utilisées comme calques
+    amb_dir = os.path.join(SRC, 'references_visuelles')
+    if os.path.isdir(amb_dir):
+        known = {x['id']: x for x in cat.get('ambiances', [])}
+        for name in sorted(os.listdir(amb_dir)):
+            stem, ext = os.path.splitext(name)
+            if ext.lower() not in ('.png', '.webp', '.jpg', '.jpeg'):
+                continue
+            im = Image.open(os.path.join(amb_dir, name)).convert('RGB')
+            im.thumbnail((1600, 1600), Image.LANCZOS)
+            rel = 'ambiances/' + stem.replace('.', '-')
+            os.makedirs(os.path.join(ROOT, 'art', 'ambiances'), exist_ok=True)
+            im.save(os.path.join(ROOT, 'art', rel + '.webp'), 'WEBP', quality=82, method=6)
+            entry = known.get(stem, {'id': stem})
+            entry.update({'scene': stem.split('.')[0], 'fichier': rel, 'taille': list(im.size)})
+            known[stem] = entry
+            print(f'  ambiance {stem} → art/{rel}.webp')
+        cat['ambiances'] = sorted(known.values(), key=lambda x: x['id'])
     json.dump(cat, open(CAT, 'w'), ensure_ascii=False, indent=1)
     print(done, 'illustration(s) préparée(s). Catalogue mis à jour.')
 
