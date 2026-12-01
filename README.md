@@ -135,24 +135,27 @@ Bac à sable physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dan
 rangé dans « Expérimentations ». Il s'ouvre seul sur `/play/mimo/`, s'installe et fonctionne hors connexion.
 L'ancienne adresse `/play/little-monster-hardcore/` renvoie vers la nouvelle (page de redirection et service worker qui se désinscrit).
 
+Progression libre : 100 pièces au départ, douze équipements visibles dès le début, aucun ordre d'achat, aucune mission.
+Le niveau monte avec tout ce qu'on gagne. Dans les jeux d'arcade, Mimo devient la balle.
+
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : 4 espaces, 5 étapes, journée (4 min), campagne de 15 jours, boutique (10 équipements), améliorations de l'usine, mini-jeux, humeurs, nuit |
-| `js/days.js` | Cycle jour/nuit, énergie, objectifs du matin, sommeil et rêves, nuits blanches, campagne, bilan d'absence |
+| `js/data.js` | **Équilibrage** : espaces, niveau, journée (4 min), campagne de 15 jours, boutique (12 équipements), améliorations, jeux d'arcade, humeurs, nuit |
+| `js/minigames.js` | Jeux d'arcade avec Mimo en mascotte : Boxe (punching-ball en mousse), Basketball, Baseball (batte au doigt), Bowling, Football |
+| `js/gear.js` · `js/previews.js` | Maillages du matériel de sport · aperçus animés de la boutique (canvas 2D) |
+| `js/days.js` | Cycle jour/nuit, sommeil et rêves (coucher à 22 h), nuits blanches, campagne, bilan d'absence |
 | `js/physics.js` | Physique 2D du plan de jeu : cercles avec masse, segments (épaisseur, tapis roulants), liaisons rigides ou cordes, points fixes |
-| `js/rooms.js` | Les espaces : salle de sport (sac, panier), atelier (mannequin démontable, marteau, presse, boule de démolition), usine (ligne de production) |
-| `js/creature.js` | Mimo, toujours kawaii : bosses élastiques, posture et regard selon sa confiance, sommeil |
+| `js/rooms.js` | Les espaces : salle de sport (présentoir, toucher un équipement lance sa partie), atelier (mannequin, outils, automatismes), usine |
+| `js/creature.js` | Mimo, toujours kawaii (et sa version en mousse) : bosses élastiques, posture et regard selon sa confiance, sommeil |
 | `js/sandbox.js` | Gestes, jeu de balle, IA selon la confiance, l'heure et la pièce |
-| `js/minigames.js` | Boxe (sac au bout de sa chaîne), Baseball (Mimo lance), Basketball (Mimo renvoie la balle) |
-| `js/game.js` | Économie, changement d'espace, achats et améliorations, production de l'usine, garde-fous |
-| `js/world.js` | La chambre et sa lumière selon l'heure |
-| `js/engine.js` · `js/ui.js` · `hc.css` | Rendu (qualité adaptée à l'iPhone) et caméra · interface minimale (jour, objectifs, pièces, énergie, espaces) |
+| `js/game.js` | Économie, niveau, achats et améliorations, indications ponctuelles, production de l'usine, garde-fous |
+| `js/engine.js` · `js/ui.js` · `hc.css` | Rendu (qualité adaptée à l'iPhone) et caméra · interface : niveau, jour, pièces ; Lieux, Activités, Inventaire, Boutique |
 
 - Sauvegarde : `localStorage` (`mimo.save.v4`). Les sauvegardes précédentes (`lmhc.save.v3`, `v2`) sont converties automatiquement
   (jour, pièces, records, mémoire et équipements gardés ; les objets retirés sont remboursés) et laissées intactes.
-- Captures et tests : `/play/mimo/?demo&day=9&h=11&pts=3000&own=all&room=usine`
-  (`day` 1 à 15, `endless` ; `h` heure ; `room=chambre|sport|atelier|usine` ; `trust` 0 à 100 ; `en` énergie ; `own=all` ou une liste d'ids ;
-  `mlv=3` niveau des machines de l'usine ; `away=6` simule 6 h d'absence ; `mini=boxe|baseball|basket` ; `sheet=shop&tab=…` ; `intro`).
+- Captures et tests : `/play/mimo/?demo&day=9&h=11&pts=3000&own=all&room=sport&mini=bowling`
+  (`fresh` premier lancement ; `day` 1 à 15, `endless` ; `h` heure ; `room=chambre|sport|atelier|usine` ; `trust` 0 à 100 ; `pts`, `earned` ;
+  `own=all` ou une liste d'ids ; `mlv=2` niveau des équipements possédés ; `away=6` simule 6 h d'absence ; `mini=boxe|basket|baseball|bowling|foot` ; `sheet=shop|acts|inv|journal` ; `intro`).
 
 ### Ajouter une expérimentation au LAB
 

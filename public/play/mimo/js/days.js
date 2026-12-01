@@ -1,25 +1,9 @@
-// Journées de MIMO : cycle jour/nuit (4 min), énergie (sport), objectifs du matin, sommeil et rêves, nuits blanches,
-// petits moments de nuit, mémoire et paroles rares, campagne de 15 jours (une étape tous les 3 jours), bilan d'absence.
+// Journées de MIMO : cycle jour/nuit (4 min) qui rythme le jeu sans rien imposer, sommeil et rêves, nuits blanches,
+// petits moments de nuit, mémoire et paroles rares, quinze journées racontées puis mode infini, bilan d'absence.
 import { THREE } from './engine.js';
-import { DAY_LEN, FAST, NIGHT_F, SLEEP_F, hourOf, isNight, dayInfo, energyMax, stepOf, STEPS, byId, GAMES, NIGHT_EVENTS, factoryRate, OFFLINE_CAP_H, moodOf } from './data.js';
+import { DAY_LEN, FAST, NIGHT_F, SLEEP_F, hourOf, isNight, dayInfo, NIGHT_EVENTS, factoryRate, OFFLINE_CAP_H, moodOf } from './data.js';
 import { clamp, rand, pick, fmt } from './util.js';
 
-const OBJ = {
-  air: { text: (o) => `Fais-le planer ${o.n} secondes`, reward: 50 },
-  pet: { text: 'Fais-lui cinq petites tapes affectueuses', reward: 40 },
-  fetch: { text: (o) => `Joue ${o.n} fois à la balle avec lui`, reward: 70 },
-  dream: { text: 'Laisse-le dormir et regarde-le rêver', reward: 80 },
-  sleep: { text: 'Laisse-le dormir toute la nuit', reward: 90 },
-  mini: { text: (o) => `Fais ${fmt(o.n)} ${o.g === 'boxe' ? 'à la' : 'au'} ${GAMES[o.g].name}`, reward: 110 },
-  contre: { text: 'Place un contre au sac de frappe', reward: 70 },
-  hammer: { text: (o) => `Donne ${o.n} coups de marteau`, reward: 50 },
-  detach: { text: 'Démonte un membre du mannequin', reward: 80 },
-  press: { text: 'Aplatis une pièce à la presse', reward: 90 },
-  wreck: { text: 'Touche le mannequin avec la boule', reward: 90 },
-  ship: { text: (o) => `Expédie ${o.n} produits`, reward: 100 },
-  qc: { text: (o) => `Écarte ${o.n} blocs défectueux`, reward: 80 },
-  deprive: { text: 'Empêche-le de dormir cette nuit', reward: 110 },
-};
 const voice = (t, mood) => (mood === 'craintif' ? t.toLowerCase().replace(/\.$/, '…') : t);
 
 export class Days {
@@ -32,45 +16,20 @@ export class Days {
   get s() { return this.G.s; }
   get night() { return isNight(this.s.f); }
   get hour() { return hourOf(this.s.f); }
-  get step() { return stepOf(this.s.day, this.s.endless); }
   place() { const box = this.G.sandbox.box; if (this.G.room?.id !== 'chambre') return; this.bedX = (box.l + box.r) / 2 - 0.55; this.cushion.position.x = this.bedX; }
   say(t, sec = 2.4) { if (!t) return; this.G.ui.say(voice(t, moodOf(this.s.trust).id), sec); }
   remember(k, text) { const mem = this.s.mem; mem.events.push({ d: this.s.day, k, text }); if (mem.events.length > 30) mem.events.shift(); }
 
-  boot(away) { const s = this.s; if (!s.obj.list.length || s.obj.day !== s.day) this.makeObjectives(); this.G.world.setTime(s.f); this.place(); if (away > 600) this.awaySummary(away); this.G.ui.refresh(); }
+  boot(away) { const s = this.s; this.G.world.setTime(s.f); this.place(); if (away > 600) this.awaySummary(away); this.G.ui.refresh(); }
   awaySummary(sec) {
     const G = this.G, s = this.s; const h = Math.min(OFFLINE_CAP_H, sec / 3600); const r = factoryRate(s); const pts = Math.round(r.perMin * 60 * h * r.value * (1 - r.loss)); if (pts > 0) { G.addPts(pts, undefined, undefined, null, true); s.factory.shipped += Math.round(r.perMin * 60 * h); s.factory.earned += pts; }
     const ev = []; if (pts) ev.push('L\'usine a tourné pendant ton absence.'); if (sec > 3600) ev.push(s.trust >= 60 ? 'Mimo t\'a attendu près de la fenêtre.' : 'Mimo est resté dans son coin.');
     const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60); G.ui.away({ time: hh ? `${hh} h ${String(mm).padStart(2, '0')}` : `${mm} min`, pts, events: ev, capped: sec / 3600 > OFFLINE_CAP_H });
   }
-  spend(n) { const s = this.s; if (s.energy < n) { this.G.ui.toast('Plus d\'énergie pour le sport aujourd\'hui. Elle revient au matin.', 'energy'); this.G.audio.play('deny'); this.G.ui.energyShake(); return false; } s.energy -= n; this.G.ui.refresh(); this.G.dirty = true; return true; }
-
-  // ---------- Objectifs (3 maximum, selon ce qui est débloqué) ----------
-  makeObjectives() {
-    const G = this.G, s = this.s, o = s.owned; const c = []; const add = (x) => c.push(x);
-    add({ k: 'air', n: 1.5 }); add({ k: 'pet' }); if (o.ballon) add({ k: 'fetch', n: 3 }); if (s.day >= 2) { add({ k: 'dream' }); add({ k: 'sleep' }); }
-    for (const g of Object.keys(GAMES)) if (o[GAMES[g].need]) add({ k: 'mini', g, n: Math.round(Math.max({ boxe: 500, baseball: 2000, basket: 300 }[g], (s.rec[g] || 0) * 0.7) / 50) * 50 });
-    if (o.sac) add({ k: 'contre' }); if (o.marteau && o.mannequin) add({ k: 'hammer', n: 10 }); if (o.mannequin) add({ k: 'detach' }); if (o.presse && o.mannequin) add({ k: 'press' }); if (o.boule && o.mannequin) add({ k: 'wreck' });
-    if (o.convoyeur) { add({ k: 'ship', n: 15 }); if ((s.mlv.convoyeur || 1) < 3) add({ k: 'qc', n: 3 }); } if (s.day >= 4) add({ k: 'deprive' });
-    const list = []; const first = s.day === 1 ? ['air', 'pet'] : []; for (const k of first) { const x = c.find((y) => y.k === k); if (x) list.push(x); }
-    const recent = c.filter((x) => ['mini', 'contre', 'hammer', 'detach', 'press', 'wreck', 'ship', 'qc'].includes(x.k)); if (recent.length && list.length < 3) list.push(recent[(Math.random() * recent.length) | 0]);
-    while (list.length < 3 && c.length) { const x = c.splice((Math.random() * c.length) | 0, 1)[0]; if (!list.some((y) => y.k === x.k)) list.push(x); }
-    s.obj = { day: s.day, list: list.slice(0, 3).map((x) => ({ ...x, done: false, p: 0 })) }; G.ui.refresh();
-  }
-  objText(o) { const d = OBJ[o.k]; return typeof d.text === 'function' ? d.text(o) : d.text; }
-  /** Le jeu signale ce qui se passe : objectifs et mémoire avancent ensemble. */
-  note(kind, v) {
-    const G = this.G, s = this.s, mem = s.mem;
+  /** Le jeu signale ce qui se passe : Mimo s'en souvient (aucune mission, seulement sa mémoire). */
+  note(kind) {
+    const mem = this.s.mem;
     if (kind === 'throw') mem.throws++; if (kind === 'hit') mem.hits++; if (kind === 'poke') mem.pokes++; if (kind === 'catch') mem.catches++; if (kind === 'fetch') mem.fetches++; if (kind === 'mini') mem.minis++; if (kind === 'ship') mem.shipped++;
-    for (const o of s.obj.list) {
-      if (o.done) continue; let ok = false; const k = o.k;
-      if (k === 'air' && kind === 'air' && v >= o.n) ok = true; if (k === 'pet' && kind === 'poke') { o.p++; ok = o.p >= 5; } if (k === 'fetch' && kind === 'fetch') { o.p++; ok = o.p >= o.n; }
-      if (k === 'dream' && kind === 'dream') ok = true; if (k === 'sleep' && kind === 'rested') ok = true; if (k === 'deprive' && kind === 'deprived') ok = true;
-      if (k === 'mini' && kind === 'mini' && v.id === o.g && v.score >= o.n) ok = true; if (k === 'contre' && kind === 'contre') ok = true;
-      if (k === 'hammer' && kind === 'hammer') { o.p++; ok = o.p >= o.n; } if (k === 'detach' && kind === 'detach') ok = true; if (k === 'press' && kind === 'press') ok = true; if (k === 'wreck' && kind === 'wreck') ok = true;
-      if (k === 'ship' && kind === 'ship') { o.p++; ok = o.p >= o.n; } if (k === 'qc' && kind === 'qc') { o.p++; ok = o.p >= o.n; }
-      if (ok) { o.done = true; const r = OBJ[k].reward; G.addPts(r, undefined, undefined, null, true); G.ui.toast(`<small>Objectif réussi</small> ${this.objText(o)} <b>+${r}</b>`, 'check', 'obj'); G.audio.play('objective'); G.haptic('soft'); G.ui.refresh(); }
-    }
   }
 
   // ---------- Temps ----------
@@ -84,6 +43,7 @@ export class Days {
     const G = this.G, s = this.s; if (G.mini || G.ui.blocking() || !G.started) return;
     const dt = rdt * this.speed; const was = s.f; s.f += dt / DAY_LEN;
     if (was < NIGHT_F && s.f >= NIGHT_F) this.nightfall();
+    if (was < SLEEP_F && s.f >= SLEEP_F) G.onBedtime?.();
     if (s.f >= 1) { s.f -= 1; this.morning(); }
     G.world.setTime(s.f); G.audio.setNight?.(this.hour >= 20 || this.hour < 6 ? 1 : 0); if (this.speed > 1 && this.night) this.speed = 1;
     if (G.room.id === 'chambre') this.creatureClock(rdt); else if (this.night) { s.night.slept += dt / DAY_LEN; }
@@ -105,17 +65,17 @@ export class Days {
     s.night.woke++; this.wokeUntil = G.time + 9; G.creature.express({ eyeOpen: 0.55, brow: -0.6, mouth: 0.3, tears: s.night.woke >= 2 ? 0.5 : 0 }, 2.5);
     if (s.night.woke === 1) this.say('Laisse-moi dormir…'); else if (s.night.woke === 3) { this.say('Bon. Je ne dors pas, alors.'); s.night.deprived = true; G.discover('insomnie', 'Nuit blanche', 20); }
   }
-  nightfall() { const G = this.G; this.nextEv = rand(10, 16); G.audio.play('night'); if (G.room.id === 'chambre') G.ui.toast('La nuit tombe. Mimo bâille.', 'moon'); else G.ui.toast('La nuit tombe : Mimo est parti se coucher dans sa chambre.', 'moon'); this.s.night = { slept: 0, woke: 0, seen: [], deprived: false }; G.onNightfall?.(); }
+  nightfall() { const G = this.G; this.nextEv = rand(10, 16); G.audio.play('night'); G.ui.toast(G.room.id === 'chambre' ? 'La nuit tombe. Mimo bâille.' : 'La nuit tombe. Mimo ira se coucher à 22 h.', 'moon'); this.s.night = { slept: 0, woke: 0, seen: [], deprived: false }; G.onNightfall?.(); }
   morning() {
     const G = this.G, s = this.s, mem = s.mem; const n = s.night; const rested = n.slept > 0.11 && !n.deprived;
     if (n.deprived || (n.slept < 0.04 && n.woke >= 1)) { mem.deprived++; mem.debt = Math.min(3, mem.debt + 1); G.trust(-8); this.note('deprived'); this.remember('nuit', 'Il n\'a pas dormi.'); }
     else if (rested) { mem.sleeps++; mem.debt = Math.max(0, mem.debt - 1); G.trust(+4); this.note('rested'); }
     if (this.asleep) this.wake(true);
-    const stepBefore = this.step; s.day++; if (s.day > 15) s.endless = true; const stepNow = this.step;
-    s.energy = energyMax(stepNow); s.free = 0; s.night = { slept: 0, woke: 0, seen: [], deprived: false }; this.makeObjectives(); const info = dayInfo(s.day);
+    s.day++; if (s.day > 15) s.endless = true;
+    s.free = 0; s.night = { slept: 0, woke: 0, seen: [], deprived: false }; const info = dayInfo(s.day);
     G.ui.banner(s.day <= 15 ? `Jour ${s.day}` : `Jour ${s.day} · mode infini`, s.day <= 15 ? info.title : 'Les machines tournent, Mimo grandit.', 'day');
-    if (stepNow > stepBefore) { const st = STEPS[stepNow - 1]; G.tw.at(2.6, () => { G.ui.banner(`Étape ${stepNow} · ${st.title}`, st.text, 'event'); G.ui.dot('shop', true); G.ui.refresh(); G.audio.play('unlock'); }); }
-    G.tw.at(stepNow > stepBefore ? 5.4 : 3, () => this.say(n.deprived ? 'Je n\'ai pas dormi… tu étais là.' : s.day <= 15 ? info.intro : 'Encore un matin.', 3));
+    if (G.room.id !== 'chambre') G.placeMimo();
+    G.tw.at(3, () => this.say(n.deprived ? 'Je n\'ai pas dormi… tu étais là.' : s.day <= 15 ? info.intro : 'Encore un matin.', 3));
     G.save(); G.ui.refresh();
   }
 
@@ -158,5 +118,5 @@ export class Days {
   /** Jour 15 : Mimo t'offre son dessin. Puis le mode infini. */
   finale() { const G = this.G, s = this.s; s.events.finale = 1; this.walkTo = (G.sandbox.box.l + G.sandbox.box.r) / 2; G.ui.banner('Un dessin', 'Mimo a quelque chose pour toi.', 'event');
     G.tw.at(3, () => { G.creature.lookAt.set(0, 0); G.creature.express({ happy: 1, smile: 1.4, blush: 1.2, arm: 1 }, 3); this.say(s.trust >= 50 ? 'C\'est nous deux. Merci d\'être là.' : 'C\'est nous deux. Sois gentil, d\'accord ?', 3.5); });
-    G.tw.at(7, () => { s.endless = true; G.discover('finale', 'Fin de la campagne', 150); G.ui.banner('Mode infini', 'Les jours continuent, l\'usine aussi.', 'event'); G.save(); }); }
+    G.tw.at(7, () => { s.endless = true; G.discover('finale', 'Un dessin de Mimo', 150); G.ui.banner('Mode infini', 'Les jours continuent, l\'usine aussi.', 'event'); G.save(); }); }
 }

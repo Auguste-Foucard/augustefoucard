@@ -5,7 +5,7 @@ import { UI } from './ui.js';
 import { audio } from './audio.js';
 import { setHaptics } from './haptics.js';
 import { loadMeta, saveMeta, fresh } from './state.js';
-import { SHOP, stepOf, energyMax } from './data.js';
+import { SHOP, levelOf } from './data.js';
 
 const Q = new URLSearchParams(location.search); const DEMO = Q.has('demo');
 const canvas = document.getElementById('c'); const meta = loadMeta();
@@ -51,12 +51,12 @@ boot();
 document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); else if (audio.ctx?.state === 'suspended') audio.ctx.resume().catch(() => {}); });
 addEventListener('pagehide', () => G.save());
 
-// ---------- Démo (captures) : ?demo&day=10&h=11&pts=3000&own=all&room=atelier&trust=70&mini=boxe ----------
+// ---------- Démo (captures) : ?demo&day=10&h=11&pts=3000&own=all&room=atelier&trust=70&mini=boxe&mlv=2 (fresh : premier lancement) ----------
 function demo() {
-  const s = fresh(); s.intro = !Q.has('intro'); s.pts = +(Q.get('pts') || 0); s.earned = s.pts; s.day = +(Q.get('day') || 2); s.endless = Q.has('endless'); s.trust = +(Q.get('trust') ?? 75);
-  if (Q.get('h')) s.f = (((+Q.get('h') - 6) + 24) % 24) / 24; s.energy = +(Q.get('en') ?? energyMax(stepOf(s.day, s.endless)));
+  const s = fresh(); s.intro = !Q.has('intro'); s.pts = +(Q.get('pts') ?? 100); s.earned = +(Q.get('earned') ?? (Q.has('fresh') ? 0 : s.pts)); s.lvl = levelOf(s.earned); s.day = +(Q.get('day') || 2); s.endless = Q.has('endless'); s.trust = +(Q.get('trust') ?? 75);
+  if (Q.get('h')) s.f = (((+Q.get('h') - 6) + 24) % 24) / 24; if (Q.has('fresh')) { s.day = 1; s.intro = false; }
   const own = (Q.get('own') || '').split(',').filter(Boolean); for (const i of SHOP) if (own.includes('all') || own.includes(i.id)) s.owned[i.id] = true;
-  if (Q.get('mlv')) for (const id of ['convoyeur', 'presse_auto']) s.mlv[id] = +Q.get('mlv'); if (Q.get('bag')) s.bagHp = +Q.get('bag'); s.room = Q.get('room') || 'chambre';
+  if (Q.get('mlv')) for (const id of Object.keys(s.owned)) s.mlv[id] = +Q.get('mlv'); s.room = Q.get('room') || 'chambre';
   G.s = s; G.save = () => {}; G.saveMeta = () => {}; meta.warned = true; G.away = +(Q.get('away') || 0) * 3600000;
 }
 window.addEventListener('error', (e) => { try { G.save(); } catch { /* rien */ } console.error(e.error || e.message); });

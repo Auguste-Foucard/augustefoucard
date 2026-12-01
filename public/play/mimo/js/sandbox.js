@@ -19,7 +19,7 @@ export class Sandbox {
   // ---------- Gestes ----------
   down(sx, sy) {
     const G = this.G; const w = G.engine.toWorld(sx, sy); this.ptr = { sx, sy, x: w.x, y: w.y, t0: this.now, path: [[w.x, w.y, this.now]], moved: 0, body: null };
-    if (G.room.down?.(w, sx, sy)) { this.ptr.room = true; return; }
+    if (G.room.down?.(w, sx, sy)) { if (this.ptr) this.ptr.room = true; return; }
     const b0 = G.cb; if (moodOf(G.s.trust).id !== 'joueur' && G.s.mem.throws > 20 && !b0.held && !G.days.asleep && Math.hypot(b0.x - w.x, b0.y - w.y) < 2.2) { G.creature.express({ eyeOpen: 1.3, pupil: 0.6, brow: -0.6, cover: 0.5 }, 0.6); G.creature.kick(-4); }
     const b = G.physics.pick(w.x, w.y, 0.5, (o) => !o.ghost && !o.fixed && o.kind !== 'chip');
     if (!b) return;
