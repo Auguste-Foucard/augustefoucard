@@ -82,8 +82,16 @@ export class Room {
     // Guirlande de petites ampoules sous la moulure (elles s'allument le soir)
     this.bulbs = []; const cols = ['#ff7aa2', '#ffd36b', '#7fd8ff', '#9fe39a', '#c9a8ff']; const wire = []; for (let i = 0; i <= 60; i++) { const x = ROOM.L + 0.4 + ((ROOM.R - ROOM.L - 0.8) * i) / 60; const sag = Math.pow(Math.sin(((x - ROOM.L) / 2.4) * Math.PI), 2) * 0.28; wire.push(new THREE.Vector3(x, -0.42 - sag, BACKZ + 0.35)); }
     mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire), 200, 0.012, 4), M('#ffffff'), 0, 0, 0, this.ceilG, false); for (let i = 2; i < 60; i += 3) { const p = wire[i]; const bm = new THREE.MeshStandardMaterial({ color: cols[i % 5], emissive: cols[i % 5], emissiveIntensity: 0.15, roughness: 0.3 }); const b = mesh(new THREE.SphereGeometry(0.07, 12, 8), bm, p.x, p.y - 0.08, p.z, this.ceilG, false); b.scale.y = 1.3; this.bulbs.push(bm); }
+    // Taches de sang au sol (persistantes) et gyrophare rouge quand une machine tourne
+    const splat = tex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#8a0010'; c.beginPath(); for (let i = 0; i <= 24; i++) { const a = (i / 24) * TAU; const r = 34 + Math.sin(i * 2.7) * 10 + (i % 5 === 0 ? 16 : 0); c.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } c.fill(); for (let i = 0; i < 7; i++) { const a = i * 0.9; c.beginPath(); c.arc(64 + Math.cos(a) * 54, 64 + Math.sin(a) * 50, 4 + (i % 3) * 3, 0, TAU); c.fill(); } c.fillStyle = 'rgba(255,90,100,0.35)'; c.beginPath(); c.ellipse(52, 52, 14, 8, -0.6, 0, TAU); c.fill(); });
+    this.stainM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: splat, transparent: true, depthWrite: false, roughness: 0.2, polygonOffset: true, polygonOffsetFactor: -3 }), 90); this.stainM.count = 0; this.stainM.renderOrder = 1; this.stainM.frustumCulled = false; g.add(this.stainM); this.stainN = 0; this.stainO = new THREE.Object3D();
+    this.alarm = new THREE.PointLight('#ff1020', 0, 14, 1.4); this.alarm.position.set(4, 4.5, 1.5); g.add(this.alarm); this.alarmK = 0;
     this.setCeiling(6.2); this.setTime(0.2); this.setDays(0);
   }
+  addStain(x, z, s) { const i = this.stainN % 90; this.stainN++; const o = this.stainO; o.position.set(x, 0.013 + (i % 7) * 0.0004, clamp(z, -3.8, 2.4)); o.rotation.set(-Math.PI / 2, 0, (i * 2.39) % TAU); o.scale.setScalar(0.25 + s * 0.35); o.updateMatrix(); this.stainM.setMatrixAt(i, o.matrix); this.stainM.count = Math.min(90, this.stainN); this.stainM.instanceMatrix.needsUpdate = true; }
+  clearStains() { this.stainN = 0; this.stainM.count = 0; }
+  /** Gyrophare : la chambre vire au rouge et clignote pendant qu'une machine travaille. */
+  alarmTick(dt, on, t, x) { this.alarmK += ((on ? 1 : 0) - this.alarmK) * Math.min(1, dt * 4); this.alarm.position.x = x; this.alarm.intensity = this.alarmK * (8 + Math.sin(t * 9) * 6); this.hemi.intensity = (this.hemiBase ?? this.hemi.intensity) * (1 - this.alarmK * 0.45); if (this.alarmK < 0.01) this.hemiBase = this.hemi.intensity; }
   setCeiling(y) { this.ceilY = y; this.ceilG.position.y = y; }
   /** Physique de la pièce : sol, murs, plafond (la moulure), lit. */
   colliders(P) {

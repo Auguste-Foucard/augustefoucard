@@ -51,7 +51,7 @@ export class UI {
   /** Petits « z » qui montent quand Mimo dort. */
   zzz(p) { if (!p || p.z > 1) return; const el = $('<b class="zz">z</b>'); el.style.left = `${clamp(p.x + 24, 20, innerWidth - 20)}px`; el.style.top = `${clamp(p.y - 10, 100, innerHeight - 140)}px`; this.fxl.appendChild(el); setTimeout(() => el.remove(), 2400); }
   fade(on) { this.fadeEl.classList.toggle('show', on); }
-  welcome(go) { const el = $(`<div class="card welcome"><div class="face"></div><h1>MIMO</h1><p>Une petite mascotte en mousse, en tissu et en rivets. Sa chambre, tes machines, à ton rythme.</p><button class="btn">Jouer</button></div>`); this.center.appendChild(el); el.querySelector('button').onclick = () => { el.remove(); go(); }; }
+  welcome(go) { const el = $(`<div class="card welcome"><div class="face"></div><h1>MIMO</h1><p>Une petite mascotte en mousse, en tissu et en rivets. Sa chambre, tes machines… et ce qu'elles lui font.</p><p class="warnc">Horreur cartoon : du sang gicle quand les machines s'en prennent à Mimo. Tu peux le désactiver dans l'inventaire.</p><button class="btn">Jouer</button></div>`); this.center.appendChild(el); el.querySelector('button').onclick = () => { el.remove(); go(); }; }
 
   // ---------- Fiches : boutique et inventaire ----------
   open(k) { audio.play('open'); this.cur = k; this.sheet.classList.remove('hidden'); this.sheet.dataset.k = k; if (k === 'shop') { this.G.s.disc.shopSeen = 1; this.hint(null); } this.render(); this.refresh(); }
@@ -73,11 +73,11 @@ export class UI {
         <div class="lvrow"><b>Niveau ${lv}</b><div class="bar"><i style="width:${Math.round(levelProg(s.earned) * 100)}%"></i></div><small>${fmt(s.earned)} / ${fmt(levelNeed(lv))} points gagnés · un cadeau à chaque niveau</small></div>
         <h4>Mes machines</h4>${Object.keys(s.owned).length ? `<div class="list">${SHOP.filter((it) => s.owned[it.id]).map((it) => this.invRow(it)).join('')}</div>` : '<p class="note">Aucune pour l\'instant : la boutique t\'attend.</p>'}
         ${s.basket?.length ? `<p class="note">${ICON.sew} Dans le panier de la couseuse : ${s.basket.length} pièce${s.basket.length > 1 ? 's' : ''}.</p>` : ''}${s.owned.recycleur ? `<p class="note">${ICON.recycle} Matière dans le recycleur : ${s.stock || 0}.</p>` : ''}
-        <h4>Réglages</h4><div class="sets"><label>Musique<input type="range" min="0" max="1" step="0.05" value="${G.meta.settings.music}" data-s="music"></label><label>Sons<input type="range" min="0" max="1" step="0.05" value="${G.meta.settings.sfx}" data-s="sfx"></label><label class="ck">Vibrations<input type="checkbox" ${G.meta.settings.haptics ? 'checked' : ''} data-s="haptics"></label></div>
+        <h4>Réglages</h4><div class="sets"><label>Musique<input type="range" min="0" max="1" step="0.05" value="${G.meta.settings.music}" data-s="music"></label><label>Sons<input type="range" min="0" max="1" step="0.05" value="${G.meta.settings.sfx}" data-s="sfx"></label><label class="ck">Vibrations<input type="checkbox" ${G.meta.settings.haptics ? 'checked' : ''} data-s="haptics"></label><label class="ck">Sang<input type="checkbox" ${G.meta.settings.gore !== false ? 'checked' : ''} data-s="gore"></label></div>
         <button class="btn ghost wide danger" data-reset>Tout recommencer</button>`;
       body.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { if (G.upgrade(b.dataset.up)) this.render(); else { b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 400); } }));
       body.querySelectorAll('[data-see]').forEach((b) => (b.onclick = () => { this.close(); this.see(b.dataset.see); }));
-      body.querySelectorAll('[data-s]').forEach((i) => (i.oninput = () => { const st2 = G.meta.settings; st2[i.dataset.s] = i.type === 'checkbox' ? i.checked : +i.value; audio.setVolumes(st2.music, st2.sfx); setHaptics(st2.haptics); G.saveMeta?.(); }));
+      body.querySelectorAll('[data-s]').forEach((i) => (i.oninput = () => { const st2 = G.meta.settings; st2[i.dataset.s] = i.type === 'checkbox' ? i.checked : +i.value; audio.setVolumes(st2.music, st2.sfx); setHaptics(st2.haptics); if (i.dataset.s === 'gore') G.setGore(i.checked); G.saveMeta?.(); }));
       const rb = body.querySelector('[data-reset]'); rb.onclick = () => { if (rb.dataset.sure) G.reset(); else { rb.dataset.sure = 1; rb.textContent = 'Sûr ? Tout sera effacé. Touche encore.'; } };
     }
     body.scrollTop = 0; this.previews();

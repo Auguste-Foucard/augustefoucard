@@ -24,7 +24,7 @@ const brass = () => new THREE.MeshStandardMaterial({ color: '#e8b04a', roughness
 const steel = () => new THREE.MeshStandardMaterial({ color: '#c8d0dc', roughness: 0.35, metalness: 0.7 });
 
 /** Texture du tissu selon l'usure (0 à 1), les pièces cousues et la mousse recyclée. */
-function fabricTex(wear, patches, recycled, seed = 7) {
+function fabricTex(wear, patches, recycled, seed = 7, blood = 0) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); let a = seed; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
   const base = recycled ? '#f6dca0' : `rgb(${Math.round(255 - wear * 22)},${Math.round(222 - wear * 28)},${Math.round(150 - wear * 18)})`; g.fillStyle = base; g.fillRect(0, 0, 256, 256);
   g.fillStyle = 'rgba(255,255,255,0.18)'; for (let y = 0; y < 256; y += 4) for (let x = (y / 4) % 2 ? 0 : 2; x < 256; x += 4) g.fillRect(x, y, 1, 1); // trame
@@ -34,6 +34,7 @@ function fabricTex(wear, patches, recycled, seed = 7) {
   if (wear > 0.45) { g.strokeStyle = '#d8b878'; g.lineWidth = 1.5; for (let i = 0; i < (wear - 0.45) * 30; i++) { let x = r() * 256, y = r() * 256; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += (r() - 0.5) * 20; y += r() * 14; g.lineTo(x, y); } g.stroke(); } } // fils qui dépassent
   for (let i = 0; i < patches; i++) { const x = 30 + ((i * 97) % 190), y = 40 + ((i * 61) % 170), w = 34 + (i % 3) * 8; g.fillStyle = ['#ff9fc8', '#7fc8ff', '#9fe39a', '#ffd36b'][i % 4]; g.fillRect(x, y, w, w * 0.8); g.strokeStyle = '#ffffff'; g.setLineDash([4, 3]); g.lineWidth = 2; g.strokeRect(x + 3, y + 3, w - 6, w * 0.8 - 6); g.setLineDash([]); }
   g.strokeStyle = 'rgba(200,150,80,0.5)'; g.setLineDash([5, 4]); g.lineWidth = 2; g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.stroke(); g.setLineDash([]); // couture
+  if (blood > 0.02) { for (let i = 0; i < Math.ceil(blood * 22); i++) { const x = r() * 256, y = r() * 220, rad = 6 + r() * 16 * blood; g.fillStyle = `rgba(${130 + r() * 60 | 0},0,16,${0.55 + r() * 0.35})`; g.beginPath(); g.ellipse(x, y, rad, rad * (0.6 + r() * 0.5), r() * TAU, 0, TAU); g.fill(); g.fillRect(x - 2, y, 4, rad * (1 + r() * 2)); g.beginPath(); g.arc(x, y + rad * 2.4, 3.5, 0, TAU); g.fill(); } } // sang
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const foamTex = () => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff3c4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f4dc98'; for (let i = 0; i < 160; i++) { g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 0, TAU); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -45,7 +46,7 @@ export class Mimo {
     this.squash = new Spring(0, 220, 11); this.impSq = new Spring(0, 260, 9); this.impAng = 0; this.earL = new Spring(0, 70, 5); this.earR = new Spring(0, 70, 5);
     this.size = 1; this.facing = 0; this.walk = 0; this.walkAmt = 0; this.breath = 0; this.blinkT = 2; this.blink = 0; this.lookAt = new THREE.Vector2(); this.lookCur = new THREE.Vector2(); this.vPrev = new THREE.Vector2();
     this.sleep = 0; this.sleepT = 0; this.sit = 0; this.sitT = 0; this.arm = 0; this.wave = 0; this.cover = 0; this.shiver = 0; this.held = false; this.override = null; this.dents = [];
-    this.st = { wear: 0, flat: 0, squeeze: 0, dents: [], parts: {}, foam: 1, recycled: false, patches: 0 }; this.stKey = '';
+    this.st = { wear: 0, flat: 0, squeeze: 0, dents: [], parts: {}, foam: 1, recycled: false, patches: 0, blood: 0 }; this.stKey = '';
     this.build(); this.face = document.createElement('canvas'); this.face.width = 512; this.face.height = 360; this.fg = this.face.getContext('2d'); this.faceT = new THREE.CanvasTexture(this.face); this.faceT.colorSpace = THREE.SRGBColorSpace; this.faceMat.map = this.faceT; this.faceKey = ''; this.faceTimer = 0;
   }
   build() {
@@ -101,7 +102,7 @@ export class Mimo {
   /** Applique l'état matériel persistant au modèle (seulement quand il change). */
   setState(st) {
     this.st = { ...this.st, ...st, parts: { ...this.st.parts, ...(st.parts || {}) } }; const s = this.st; const frag = s.foam < 1;
-    const key = [Math.round(s.wear * 10), s.patches, s.recycled ? 1 : 0].join(','); if (key !== this.stKey) { this.stKey = key; this.fabric.map?.dispose(); this.fabric.map = fabricTex(s.wear, s.patches, s.recycled); this.fabric.needsUpdate = true; }
+    const bl = this.gore === false ? 0 : s.blood || 0; const key = [Math.round(s.wear * 10), s.patches, s.recycled ? 1 : 0, Math.round(bl * 12)].join(','); if (key !== this.stKey) { this.stKey = key; this.fabric.map?.dispose(); this.fabric.map = fabricTex(s.wear, s.patches, s.recycled, 7, bl); this.fabric.needsUpdate = true; }
     this.fabric.flatShading = !!s.recycled; this.fabric.needsUpdate = true;
     this.deform(this.headG, 0.62); this.deform(this.faceG, 0.625); this.deform(this.bodyG, 0.36, 0.6);
     for (const id of PARTS) { const on = s.parts[id] !== false; this.parts[id].g.visible = on && !frag; this.holes[id].visible = !on && !frag; }

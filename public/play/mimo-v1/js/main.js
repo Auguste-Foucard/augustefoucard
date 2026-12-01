@@ -8,7 +8,7 @@ import { SHOP } from './data.js';
 
 const META = 'mimov1.meta';
 const Q = new URLSearchParams(location.search); const DEMO = Q.has('demo');
-const loadMeta = () => { const b = { settings: { music: 0.5, sfx: 0.85, haptics: true }, welcomed: false }; try { const m = JSON.parse(localStorage.getItem(META) || 'null'); if (m) return { ...b, ...m, settings: { ...b.settings, ...m.settings } }; } catch { /* rien */ } return b; };
+const loadMeta = () => { const b = { settings: { music: 0.5, sfx: 0.85, haptics: true, gore: true }, welcomed: false }; try { const m = JSON.parse(localStorage.getItem(META) || 'null'); if (m) return { ...b, ...m, settings: { ...b.settings, ...m.settings } }; } catch { /* rien */ } return b; };
 const meta = loadMeta(); const saveMeta = () => { try { localStorage.setItem(META, JSON.stringify(meta)); } catch { /* rien */ } };
 const canvas = document.getElementById('c'); const E = new Engine(canvas); const ui = new UI();
 const G = new Game(E, ui, meta, DEMO ? demoState() : null); G.saveMeta = saveMeta; if (DEMO) { G.save = () => {}; G.saveMeta = () => {}; }

@@ -21,6 +21,9 @@ class Audio {
   play(name, o = {}) {
     if (!this.ok) return; const t = this.ctx.currentTime + 0.005, k = o.k ?? 0.6, dur = o.dur ?? 1;
     switch (name) {
+      case 'splat': this.noise(t, 0.18, 0.12 + k * 0.1, 500, 1.2, 'lowpass', 160); this.tone(180, t, 0.08 + k * 0.08, 0.12, 'sine', 0.4); this.noise(t + 0.03, 0.1, 0.05, 1600, 3, 'bandpass', 700); break;
+      case 'screech': for (let i = 0; i < 3; i++) this.tone(rand(1700, 2600), t + i * 0.07, 0.05, 0.45, 'sawtooth', rand(0.7, 1.3)); this.noise(t, 0.5, 0.06, 4000, 4, 'bandpass', 2500); break;
+      case 'drone': { const c = this.ctx; for (const f of [55, 58.3, 82.4]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.4); g.gain.linearRampToValueAtTime(0.0001, t + dur); const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 400; o.connect(fl); fl.connect(g); g.connect(this.sBus); o.start(t); o.stop(t + dur + 0.1); } break; }
       case 'click': this.tone(1400, t, 0.06, 0.04, 'square'); this.tone(700, t + 0.02, 0.05, 0.05, 'triangle'); break;
       case 'tap': this.tone(900, t, 0.05, 0.06, 'triangle'); break;
       case 'touch': this.tone(520, t, 0.08, 0.1, 'sine', 1.4); break;
@@ -55,6 +58,8 @@ class Audio {
   }
   /** Voix de Mimo : syllabes chantées, aiguës et rondes. */
   voice(kind = 'happy') { if (!this.ok) return; const t = this.ctx.currentTime + 0.01; const base = kind === 'giggle' ? 760 : kind === 'wee' ? 700 : 600; const n = kind === 'giggle' ? 4 : kind === 'wee' ? 1 : 2;
+    if (kind === 'scream') { const c = this.ctx, o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(700, t); o.frequency.linearRampToValueAtTime(1250, t + 0.25); o.frequency.linearRampToValueAtTime(900, t + 1.1); lfo.frequency.value = 11; lg.gain.value = 60; lfo.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.05); g.gain.linearRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(this.sBus); o.start(t); lfo.start(t); o.stop(t + 1.3); lfo.stop(t + 1.3); return; }
+    if (kind === 'sob') { for (let i = 0; i < 4; i++) this.tone(520 - i * 30, t + i * 0.22, 0.05, 0.18, 'triangle', 0.8); return; }
     for (let i = 0; i < n; i++) { const f = base * (1 + (i % 2) * 0.12) * rand(0.97, 1.03); this.tone(f, t + i * 0.09, 0.06, kind === 'wee' ? 0.5 : 0.09, 'triangle', kind === 'wee' ? 1.6 : 1.15); } }
   /** Boîte à musique très douce, en boucle. */
   startMusic() { const notes = [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 83, 79, 76, 74]; let i = 0; const step = () => { if (!this.ok) return; if (this.ctx.state === 'running' && this.music > 0.01) { const f = 440 * Math.pow(2, (notes[i % notes.length] - 69) / 12); this.tone(f, this.ctx.currentTime + 0.02, 0.05, 0.9, 'sine', 1, this.mBus); this.tone(f * 2, this.ctx.currentTime + 0.02, 0.012, 0.5, 'sine', 1, this.mBus); } i++; setTimeout(step, 560); }; step(); }
