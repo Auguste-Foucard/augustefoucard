@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 
 const GAMES = [
   { name: 'AURA', dir: 'dist/play/aura', token: '__AURA_VERSION__', css: 'aura.css' },
-  { name: 'MIMO', dir: 'dist/play/mimo', token: '__LMHC_VERSION__', css: 'hc.css' },
+  { name: 'MIMO', dir: 'dist/play/mimo-v1', token: '__MIMO1_VERSION__', css: 'style.css' },
 ];
 
 for (const { name, dir, token, css } of GAMES) {
