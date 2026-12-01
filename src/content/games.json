@@ -52,15 +52,15 @@
     "featured": false,
     "categories": ["experiment"],
     "accent": "#ff9f7a",
-    "genre": { "fr": "Bac à sable physique 3D kawaii : une mascotte, une chambre, huit machines", "en": "3D kawaii physics sandbox: one mascot, one room, eight machines" },
+    "genre": { "fr": "Horreur kawaii en 3D : une mascotte, une chambre, huit machines", "en": "3D kawaii horror: one mascot, one room, eight machines" },
     "year": 2026,
     "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
     "status": "released",
     "cover": "/media/games/mimo/cover.webp",
     "video": null,
     "summary": {
-      "fr": "Mimo est une petite mascotte animée faite de mousse, de tissu et de rivets en laiton. Joue avec lui dans sa chambre, achète des machines de plus en plus élaborées et regarde ses matériaux évoluer : neuf, usé, déformé, démonté, fragmenté, puis refait en matière recyclée.",
-      "en": "Mimo is a small animated mascot made of foam, fabric and brass rivets. Play with him in his bedroom, buy more and more elaborate machines and watch his materials change: new, worn, deformed, dismantled, fragmented, then remade from recycled matter."
+      "fr": "Mimo est une petite mascotte animée faite de mousse, de tissu et de rivets en laiton. Sa chambre est adorable ; les machines qu’on y installe, beaucoup moins. Il supplie, pleure, saigne, et se souvient de tout. Horreur cartoon, sang désactivable.",
+      "en": "Mimo is a small animated mascot made of foam, fabric and brass rivets. His bedroom is adorable; the machines you install in it, much less so. He begs, cries, bleeds, and remembers everything. Cartoon horror, blood can be turned off."
     },
     "concept": {
       "fr": "Une version repensée de zéro, volontairement resserrée : une seule pièce, un personnage très animé et huit équipements qui fonctionnent vraiment. Rouleaux, presse à mousse, convoyeur, compression, machine à coudre, démontage, effilocheuse et recycleur agissent chacun sur un composant de Mimo (tissu, mousse, rivets, cœur mécanique). Son état change réellement le modèle 3D et sa physique. Aucune mission, aucun ordre d’achat : le cycle jour/nuit rythme la vie de la chambre, et le recycleur produit des points même hors ligne.",

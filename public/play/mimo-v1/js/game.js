@@ -14,7 +14,7 @@ import { Tweens, clamp, damp, rand, pick, chance, lerp, fmt, TAU } from './util.
 const KEY = 'mimov1.save';
 export function freshState() {
   return { v: 1, pts: START_PTS, earned: 0, lvl: 1, day: 1, f: 0.08, owned: {}, lv: {}, belt: 1, stock: 0, basket: [], loose: [], disc: {}, hints: {},
-    mimo: { wear: 0, flat: 0, squeeze: 0, dents: [], parts: {}, foam: 1, recycled: false, patches: 0, gen: 1 }, mem: { throws: 0, pets: 0, sleeps: 0, reforms: 0 }, started: Date.now(), lastSeen: Date.now() };
+    mimo: { wear: 0, flat: 0, squeeze: 0, dents: [], parts: {}, foam: 1, recycled: false, patches: 0, gen: 1, blood: 0 }, stains: [], mem: { throws: 0, pets: 0, sleeps: 0, reforms: 0 }, started: Date.now(), lastSeen: Date.now() };
 }
 export function loadState() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v === 1) { const b = freshState(); for (const k in b) if (s[k] === undefined) s[k] = b[k]; s.mimo = { ...b.mimo, ...s.mimo }; s.mem = { ...b.mem, ...s.mem }; return s; } } catch { /* stockage indisponible */ } return null; }
 
@@ -28,7 +28,17 @@ export class Game {
     this.P.onImpact = (...a) => this.onImpact(...a); this.ai = { state: 'idle', t: 1, goal: -3.3, busy: null, sleep: false, look: 0 };
     E.onFit = () => { this.room.setCeiling(Math.min(E.view.top - 0.15, 9.5)); this.room.colliders(this.P); for (const m of this.machines) m.refresh(); };
     for (const l of this.s.loose) this.spawnLoose(l.kind, l.id, l.x, l.y, 0, 0);
+    // Le sang : gouttes qui tombent, taches qui restent au sol (sauvegardées)
+    this.mimo.gore = this.gore; E.debris.onSplat = (x, z, sz) => { if (!this.gore) return; this.room.addStain(x, z, sz); const st = this.s.stains; st.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, Math.round(sz * 100) / 100]); if (st.length > 90) st.shift(); this.dirty = true; };
+    if (this.gore) for (const [x, z, sz] of this.s.stains || []) this.room.addStain(x, z, sz);
   }
+  get gore() { return this.meta.settings.gore !== false; }
+  setGore(on) { this.meta.settings.gore = on; this.mimo.gore = on; this.mimo.stKey = ''; this.mimo.setState(this.s.mimo); for (const m of this.machines) m.applyGore(); this.room.clearStains(); if (on) for (const [x, z, sz] of this.s.stains || []) this.room.addStain(x, z, sz); }
+  /** Du sang gicle de Mimo : gouttes, son mouillé, vibration ; son tissu se tache. */
+  bleed(x, y, z, n, o = {}) { if (!this.gore) return; this.E.debris.burst(x, y, z, n, { kind: 'blood', colors: ['#d10f2e', '#a3001b', '#ff2440', '#7a0010'], speed: o.speed ?? 4, up: o.up ?? 2, vx: o.vx || 0, size: o.size ?? 1.1, life: 3 }); audio.play('splat', { k: Math.min(1, n / 12) }); this.haptic(n > 8 ? 'strong' : 'soft'); this.s.mimo.blood = clamp((this.s.mimo.blood || 0) + n * 0.006); this.bloodDirty = true; }
+  /** Une machine attrape Mimo : terreur, cris, la chambre passe au rouge. */
+  terror() { const m = this.mimo; m.express({ happy: 0, eyeOpen: 1.45, pupil: 0.4, tears: 1, mouth: 1, brow: -1, sweat: 1, smile: -0.6 }, 2.5); m.shiver = 1; audio.voice('scream'); audio.play('drone', { dur: 2.2 }); this.haptic('strong'); this.say(line('beg', this), 1.6); this.s.mem.pain = (this.s.mem.pain || 0) + 1; }
+  afterPain() { const m = this.mimo; m.shiver = 0.5; this.tw.at(2.5, () => (m.shiver = 0)); audio.voice('sob'); if (this.bloodDirty) { this.bloodDirty = false; this.mimo.setState(this.s.mimo); } }
   get beltY() { return this.s.owned.convoyeur ? 0.16 : 0; }
   haptic(k) { if (this.meta.settings.haptics) hap(k); }
   has(id) { return !!this.s.owned[id]; }
@@ -63,7 +73,7 @@ export class Game {
   /** ch : { wear, flat, squeeze, dent:[x,y,z,a], parts:{}, foam, patch, reform } */
   wearMimo(ch) {
     const m = this.s.mimo, before = stageOf(m).id;
-    if (ch.reform) { Object.assign(m, { wear: 0, flat: 0, squeeze: 0, dents: [], parts: {}, foam: 1, recycled: true, patches: 0 }); m.gen = (m.gen || 1) + 1; this.s.mem.reforms++; this.s.basket = []; }
+    if (ch.reform) { Object.assign(m, { wear: 0, flat: 0, squeeze: 0, dents: [], parts: {}, foam: 1, recycled: true, patches: 0, blood: 0 }); m.gen = (m.gen || 1) + 1; this.s.mem.reforms++; this.s.basket = []; }
     if (ch.wear) m.wear = clamp(m.wear + ch.wear); if (ch.flat) m.flat = clamp(m.flat + ch.flat * (m.recycled ? 0.7 : 1), 0, 0.8); if (ch.squeeze) m.squeeze = clamp(m.squeeze + ch.squeeze * (m.recycled ? 0.7 : 1), 0, 0.8);
     if (ch.dent) { m.dents = [...m.dents, ch.dent].slice(-6); } if (ch.parts) m.parts = { ...m.parts, ...ch.parts }; if (ch.foam) m.foam = clamp(m.foam + ch.foam); if (ch.patch) m.patches = Math.min(8, m.patches + 1);
     this.mimo.setState(m); this.applyBody(); this.dirty = true; const after = stageOf(m); if (after.id !== before) this.tw.at(1.8, () => { this.ui.toast(`<small>Mimo</small> ${after.name}`, 'heart'); this.say(line('stage_' + after.id, this), 2.6); });
@@ -140,7 +150,7 @@ export class Game {
     ai.t -= dt; const L = ROOM.L + 1.3, R = -1.7;
     if (ai.t <= 0) { const r = Math.random(); ai.state = 'idle'; ai.t = rand(2.5, 5);
       if (r < 0.35) { ai.state = 'go'; ai.goal = rand(L + 1.2, R); }
-      else if (r < 0.5) { const own = this.machines.filter((x) => x.owned); if (own.length) { const mm = pick(own); ai.state = 'go'; ai.goal = clamp(mm.x - 1.6, L, ROOM.R - 1); ai.look = mm.x; ai.t = 6; } }
+      else if (r < 0.5) { const own = this.machines.filter((x) => x.owned); if (own.length) { const mm = pick(own); ai.state = 'go'; ai.goal = clamp(mm.x - 3.4, L, R); ai.look = mm.x; ai.t = 6; if ((s.mem.pain || 0) > 0) { m.express({ eyeOpen: 1.3, pupil: 0.6, brow: -0.7, happy: 0, sweat: 0.6 }, 2.5); m.shiver = 0.4; this.tw.at(2.5, () => (m.shiver = 0)); } } }
       else if (r < 0.62) { m.sitT = 1; this.tw.at(rand(2.5, 4), () => (m.sitT = 0)); }
       else if (r < 0.72) { m.wave = 1.4; m.express({ happy: 1, smile: 1.5, mouth: 0.5 }, 1.2); }
       if (this.time > (this.sayT || 0) && chance(0.3)) this.say(line('idle', this), 2.2); }
@@ -180,7 +190,7 @@ export class Game {
     // La caméra suit Mimo (sauf si tu viens de faire glisser la vue) ; bord d'écran = défilement pendant qu'on tient un objet
     if (this.ptr?.body && this.ptr.lsx != null) { const k = this.ptr.lsx / E.w; const edge = k < 0.1 ? -1 : k > 0.9 ? 1 : 0; this.edgeT = edge ? (this.edgeT || 0) + rdt : 0; if (edge && this.edgeT > 0.35) { E.camTX = E.clampX(E.camTX + edge * 5 * rdt); this.panT = this.time + 2; } }
     else if (this.time > this.panT && !this.ptr) { const off = b.x - E.camTX; if (Math.abs(off) > E.view.w * 0.28 || b.speed > 3) E.camTX = E.clampX(damp(E.camTX, b.x, 3, rdt)); }
-    this.room.follow(E.camX); this.ui.bubbleAt(E.toScreen(this.mimo.headWorld()));
+    this.room.follow(E.camX); this.room.alarmTick(rdt, this.gore && this.machines.some((m) => m.busy), this.time, E.camX); this.ui.bubbleAt(E.toScreen(this.mimo.headWorld()));
     this.saveT -= rdt; if (this.saveT <= 0) { this.saveT = 5; if (this.dirty) this.save(); }
   }
   /** Rien ne sort de la chambre, rien ne reste coincé hors écran. */

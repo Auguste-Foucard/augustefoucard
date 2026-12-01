@@ -53,7 +53,8 @@ class Debris {
   constructor(scene) {
     this.max = 140; this.p = []; const foam = new THREE.IcosahedronGeometry(0.06, 1); const cloth = new THREE.PlaneGeometry(0.12, 0.09);
     this.foam = new THREE.InstancedMesh(foam, new THREE.MeshStandardMaterial({ roughness: 1 }), this.max); this.cloth = new THREE.InstancedMesh(cloth, new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide }), this.max);
-    for (const m of [this.foam, this.cloth]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+    this.blood = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.1 }), this.max);
+    for (const m of [this.foam, this.cloth, this.blood]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
     this.o = new THREE.Object3D(); this.c = new THREE.Color();
   }
   burst(x, y, z, n, o = {}) {
@@ -61,14 +62,15 @@ class Debris {
       this.p.push({ k: o.kind || 'foam', x: x + rand(-0.1, 0.1), y: y + rand(-0.1, 0.1), z: z + rand(-0.15, 0.15), vx: Math.cos(a) * sp + (o.vx || 0), vy: Math.abs(Math.sin(a)) * sp * 0.9 + (o.up ?? 1.5), vz: rand(-1, 1) * sp * 0.4, r: rand(TAU), vr: rand(-8, 8), s: rand(0.6, 1.3) * (o.size ?? 1), life: rand(1.8, 3) * (o.life ?? 1), t: 0, col: o.colors ? o.colors[(Math.random() * o.colors.length) | 0] : '#fff3c4' }); }
   }
   update(dt) {
-    let nf = 0, nc = 0; const keep = [];
+    let nf = 0, nc = 0, nb = 0; const keep = [];
     for (const q of this.p) {
       q.t += dt; if (q.t >= q.life) continue; keep.push(q); q.vy -= 9 * dt * (q.k === 'cloth' ? 0.5 : 1); const d = q.k === 'cloth' ? Math.exp(-dt * 2.5) : Math.exp(-dt * 0.6); q.vx *= d; q.vz *= d; if (q.k === 'cloth') q.vy *= Math.exp(-dt * 1.5);
-      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.y < 0.03) { q.y = 0.03; q.vy = -q.vy * 0.3; q.vx *= 0.6; q.vz *= 0.6; q.vr *= 0.5; }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.k === 'blood' && q.y < 0.03) { this.onSplat?.(q.x, q.z, q.s); keep.pop(); continue; } if (q.y < 0.03) { q.y = 0.03; q.vy = -q.vy * 0.3; q.vx *= 0.6; q.vz *= 0.6; q.vr *= 0.5; }
       const k = Math.min(1, (q.life - q.t) / 0.5); this.o.position.set(q.x, q.y, q.z); this.o.rotation.set(q.r, q.r * 0.7, q.r * 0.3); this.o.scale.setScalar(q.s * k); this.o.updateMatrix();
-      const m = q.k === 'cloth' ? this.cloth : this.foam; const i = q.k === 'cloth' ? nc++ : nf++; if (i >= this.max) continue; m.setMatrixAt(i, this.o.matrix); m.setColorAt(i, this.c.set(q.col));
+      if (q.k === 'blood') { const sp = Math.hypot(q.vx, q.vy) * 0.12; this.o.scale.set(q.s * (1 - sp * 0.3), q.s * (1 + sp), q.s * (1 - sp * 0.3)); this.o.updateMatrix(); }
+      const m = q.k === 'cloth' ? this.cloth : q.k === 'blood' ? this.blood : this.foam; const i = q.k === 'cloth' ? nc++ : q.k === 'blood' ? nb++ : nf++; if (i >= this.max) continue; m.setMatrixAt(i, this.o.matrix); m.setColorAt(i, this.c.set(q.col));
     }
-    this.p = keep; this.foam.count = Math.min(nf, this.max); this.cloth.count = Math.min(nc, this.max);
-    for (const m of [this.foam, this.cloth]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    this.p = keep; this.foam.count = Math.min(nf, this.max); this.cloth.count = Math.min(nc, this.max); this.blood.count = Math.min(nb, this.max);
+    for (const m of [this.foam, this.cloth, this.blood]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 }
