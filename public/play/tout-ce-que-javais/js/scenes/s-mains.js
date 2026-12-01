@@ -3,6 +3,7 @@
 // (repère « bout ») rejoigne le bout de l'index d'elle (repère « bout »).
 import { W, H, U, clamp, glow } from '../game.js';
 import { draw } from '../assets.js';
+import { panelRect } from './tableau.js';
 import { Character } from './character.js';
 
 export class Mains {
@@ -13,6 +14,9 @@ export class Mains {
     this.his = await new Character(g, 's03.main-lui').load();
     this.her = await new Character(g, 's03.main-elle', { variants: ['approche', 'retrait'] }).load();
     this.his.breathe = 0.002; this.her.breathe = 0.002;
+    // tant que les calques des mains manquent : les vignettes de r00.mains, fondues au rythme du geste
+    this.prov = this.his.base.placeholder || this.her.base.placeholder || this.his.base.provisoire || this.her.base.provisoire;
+    if (this.prov) { this.pv = {}; for (const k of ['1', '2', '3', '4', '5']) this.pv[k] = await A.get('prov.mains.' + k, { placeholder: false }); }
   }
   enter() {
     const g = this.game;
@@ -37,6 +41,7 @@ export class Mains {
       g.music.goTo('rupture', { at: 'bar', fade: 4 });
     }
     this.hint = g.hint('drag-right', hintAt[0], hintAt[1]);
+    if (/[?&]auto/.test(location.search)) setTimeout(() => (this.mode === 'meet' ? this.touch() : this.separate()), 2500);
   }
   exit() { this.hint && this.hint.remove(); }
 
@@ -126,7 +131,28 @@ export class Mains {
     g.reflowUI();
   }
 
+  drawProv(g) {
+    g.fillStyle = '#e9e0d4'; g.fillRect(-W, -H, W * 3, H * 3);
+    const v = this.pv, ref = v['1'];
+    if (!ref) return;
+    const rect = panelRect({ ...ref, small: true }, 'center', 1.25);
+    const meet = this.mode === 'meet';
+    // quelles vignettes, avec quel poids
+    let mixes;
+    if (meet) mixes = this.p < 0.5 ? [['1', 1 - this.p * 2], ['2', this.p * 2]] : [['2', 1 - (this.p - 0.5) * 2], ['3', (this.p - 0.5) * 2]];
+    else if (this.phase !== 'separate') mixes = [['2', 1 - Math.min(1, this.p * 1.6)], [this.reached || this.attempts ? '5' : '3', Math.min(1, this.p * 1.6)]];
+    else mixes = [['5', 1 - this.sep]];
+    if (meet && this.touched) mixes = [['3', 1 - Math.min(1, this.warm * 1.5)], ['4', Math.min(1, this.warm * 1.5)]];
+    g.save();
+    g.translate(rect.x + rect.w / 2, rect.y + rect.h / 2); g.rotate(-0.012); g.translate(-rect.x - rect.w / 2, -rect.y - rect.h / 2);
+    g.fillStyle = 'rgba(45,34,48,0.28)'; g.fillRect(rect.x + 14 * U, rect.y + 22 * U, rect.w, rect.h);
+    g.fillStyle = '#f4eee4'; g.fillRect(rect.x - 12 * U, rect.y - 12 * U, rect.w + 24 * U, rect.h + 24 * U);
+    for (const [k, a] of mixes) if (v[k] && a > 0.01) { g.globalAlpha = a; g.drawImage(v[k].c, rect.x, rect.y, rect.w, rect.h); }
+    g.restore();
+  }
+
   draw(g) {
+    if (this.prov) return this.drawProv(g);
     draw(g, this.plaque);
     // ombres portées sur la pierre
     g.save(); g.globalAlpha = 0.2; g.fillStyle = '#3c2f3e';

@@ -136,7 +136,7 @@ Pas encore listé dans « Mes créations » (`games.json`).
 
 | Page | Rôle |
 |---|---|
-| `/play/tout-ce-que-javais/` | Le jeu (démonstration : ch. 1, 3, 6, 7 et l’album) |
+| `/play/tout-ce-que-javais/` | Le jeu complet : 8 chapitres, 34 étapes (≈ 25 min) |
 | `/play/tout-ce-que-javais/musique.html` | La musique seule : démo complète, chaque état séparé avec remarques, moteur adaptatif en direct |
 | `/play/tout-ce-que-javais/atelier.html` | **L’atelier des illustrations** : liste exhaustive, texte prêt pour ChatGPT, dépôt d’images (visibles aussitôt dans le jeu, dans ce navigateur), réglage des repères |
 
@@ -166,7 +166,11 @@ Le code ne connaît que les identifiants ; une image manquante est remplacée pa
 | `CREDITS.md` | Licences : Salamander Grand Piano (CC BY 3.0, crédit obligatoire), VSCO-2 CE (CC0) |
 
 - Réenregistrer la musique avec le moteur du jeu : `node scripts/tcja/render-demo.mjs demo.wav [état]` (Playwright).
-- Tester une scène : `/play/tout-ce-que-javais/#step2` (0 rencontre · 1 mains · 2 tour Eiffel · 3 rupture · 4 seul · 5 fin).
+- Le scénario des tableaux (chapitres 1 à 8) est dans `js/chapitres.js`, le moteur dans `js/scenes/tableau.js`.
+- Images provisoires (vignettes de planches, images d’ambiance) : `art/provisoires.json` ; elles s’effacent d’elles-mêmes
+  quand la vraie illustration existe. Ce qu’il reste à produire : `MANQUES.md` (régénérer : `node scripts/tcja/manques.mjs`).
+- Tester une étape : `/play/tout-ce-que-javais/#step9` (0 à 33, voir `STEPS` dans `js/main.js`) ; ajouter `?auto`
+  pour que les gestes s’accomplissent seuls.
 - Après une mise à jour, incrémenter `CACHE` dans `sw.js`. Sauvegarde : `localStorage` (`tcja.save.v1`).
 
 ### MIMO (3D)

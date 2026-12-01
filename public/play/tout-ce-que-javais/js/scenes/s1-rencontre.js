@@ -34,6 +34,7 @@ export class Rencontre {
     setTimeout(() => g.sfx.bell(0.06), 1800);
     const e = this.lui.anchor('ecran');
     this.hintDrag = g.hint('drag', e[0], e[1] - 300 * U / 2);
+    if (/[?&]auto/.test(location.search)) setTimeout(async () => { this.onDown(); await g.wait(6); this.subject = true; this.takePhoto(); await g.wait(9); this.showPhoto(); }, 2500);
   }
   exit() { this.hintDrag && this.hintDrag.remove(); this.hintHold && this.hintHold.remove(); this.hintTap && this.hintTap.remove(); }
 

@@ -5,6 +5,7 @@ import { Rencontre } from './scenes/s1-rencontre.js';
 import { Mains } from './scenes/s-mains.js';
 import { Eiffel } from './scenes/s-eiffel.js';
 import { Fin } from './scenes/s-fin.js';
+import { TABLEAUX } from './chapitres.js';
 
 const game = new Game();
 window.__game = game;
@@ -14,14 +15,43 @@ game.register('eiffel3', new Eiffel('with'));
 game.register('mains6', new Mains('apart'));
 game.register('eiffel7', new Eiffel('alone'));
 game.register('fin', new Fin());
+for (const [k, sc] of Object.entries(TABLEAUX)) game.register(k, sc);
 
 // Le déroulé : chaque étape est un chapitre (ou une scène d'un chapitre).
 const STEPS = [
   { chapter: ['Chapitre 1', 'Toi'], scene: 'rencontre' },
+  { scene: 'cafe' },
   { scene: 'mains1' },
-  { chapter: ['Chapitre 3', 'Je te donnerai le monde'], scene: 'eiffel3' },
-  { chapter: ['Chapitre 6', 'Je ne peux pas'], scene: 'mains6' },
-  { chapter: ['Chapitre 7', 'Partout, sauf ici'], scene: 'eiffel7' },
+  { chapter: ['Chapitre 2', 'Je ne suis pas prête'], scene: 'metro' },
+  { scene: 'chambre2' },
+  { chapter: ['Chapitre 3', 'Je te donnerai le monde'], scene: 'billard' },
+  { scene: 'promenade' },
+  { scene: 'vitrine' },
+  { scene: 'emballer' },
+  { scene: 'eiffel3' },
+  { scene: 'illuminations' },
+  { scene: 'cinema' },
+  { scene: 'chezelle' },
+  { chapter: ['Chapitre 4', 'Encore un peu'], scene: 'chambre4' },
+  { scene: 'agenda' },
+  { scene: 'bijou' },
+  { scene: 'diner' },
+  { chapter: ['Chapitre 5', 'Choisis-moi'], scene: 'telephone' },
+  { scene: 'clichy' },
+  { scene: 'vitre' },
+  { scene: 'canape' },
+  { chapter: ['Chapitre 6', 'Je ne peux pas'], scene: 'marches6' },
+  { scene: 'rupture' },
+  { scene: 'mains6' },
+  { chapter: ['Chapitre 7', 'Partout, sauf ici'], scene: 'chambre7' },
+  { scene: 'montmartre7' },
+  { scene: 'billard7' },
+  { scene: 'clichy7' },
+  { scene: 'eiffel7' },
+  { scene: 'album' },
+  { scene: 'reves' },
+  { chapter: ['Chapitre 8', 'Moi aussi'], scene: 'matin' },
+  { scene: 'final' },
   { scene: 'fin' },
 ];
 
@@ -76,6 +106,7 @@ async function run(from = 0) {
     game.save.step = i; game.persist();
     menu.update(i);
     const ready = preload(i);
+    game.fadeColor = null;
     if (s.chapter) {
       game.fadeTarget = 1;
       await game.wait(0.8);

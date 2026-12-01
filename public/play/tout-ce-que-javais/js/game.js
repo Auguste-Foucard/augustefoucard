@@ -190,11 +190,12 @@ export class Game {
 
   // ---------- textes manuscrits ----------
   clearUI() { this.ui.querySelectorAll('.line,.hint').forEach((n) => n.remove()); }
-  say(text, { x = W / 2, y = H * 0.86, who = '', dur = 4, size = 1, delay = 0 } = {}) {
+  say(text, { x = W / 2, y = H * 0.86, who = '', dur = 4, size = 1, delay = 0, maxw = 0 } = {}) {
     return new Promise((res) => setTimeout(() => {
       const el = document.createElement('div');
       el.className = 'line ' + who;
       el.style.setProperty('--s', size);
+      if (maxw) { el.classList.add('wrap'); el.style.maxWidth = Math.max(140, maxw * this.vs) + 'px'; }
       [...text].forEach((ch, i) => { const sp = document.createElement('span'); sp.textContent = ch; sp.style.animationDelay = (i * 0.045).toFixed(3) + 's'; el.appendChild(sp); });
       this.ui.appendChild(el);
       const place = () => { const [sx, sy] = this.toScreen(x, y); el.style.left = sx + 'px'; el.style.top = sy + 'px'; };

@@ -45,6 +45,7 @@ export class Eiffel {
     }
     const e = this.lui.anchor('ecran');
     this.hintDrag = g.hint('drag', e[0], e[1] - 150 * U);
+    if (/[?&]auto/.test(location.search)) setTimeout(() => { this.onDown(); setTimeout(() => this.takePhoto(), 2000); }, 2500);
   }
   exit() { this.hintDrag && this.hintDrag.remove(); this.hintHold && this.hintHold.remove(); }
 

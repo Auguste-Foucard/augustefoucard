@@ -20,11 +20,12 @@ const assetsOf = (sid) => C.assets.filter((a) => a.scene === sid && (!$('#onlyP1
 function status(a) {
   if (localKeys.has('img:' + a.id)) return 'atelier';
   if (fileStatus[a.id] === true || a.pret) return 'fichier';
+  if (C.provisoires && C.provisoires[a.id]) return 'provisoire';
   return 'manquante';
 }
 function stats() {
-  const n = C.assets.length, done = C.assets.filter((a) => status(a) !== 'manquante').length;
-  const p1 = C.assets.filter((a) => a.priorite === 1), p1d = p1.filter((a) => status(a) !== 'manquante').length;
+  const n = C.assets.length, done = C.assets.filter((a) => ['fichier', 'atelier'].includes(status(a))).length;
+  const p1 = C.assets.filter((a) => a.priorite === 1), p1d = p1.filter((a) => ['fichier', 'atelier'].includes(status(a))).length;
   $('#stats').innerHTML = `<b>${done}</b> / ${n} illustrations prêtes<br>priorité 1 : <b>${p1d}</b> / ${p1.length}<br>${Object.keys(C.scenes).length} lieux · 8 chapitres`;
 }
 
@@ -108,7 +109,7 @@ function card(a) {
   const row = (k, v) => (v && v !== '—' ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
   const anchors = Object.keys(Object.assign({}, a.type === 'variante' ? (C.byId[a.base] || {}).ancres : {}, a.ancres));
   el.innerHTML = `<div>
-      <h3><span class="id">${esc(a.id)}</span> <span class="status ${st}">${st === 'manquante' ? 'à produire' : st === 'atelier' ? 'image locale' : 'fichier en place'}</span>
+      <h3><span class="id">${esc(a.id)}</span> <span class="status ${st}">${st === 'manquante' ? 'à produire' : st === 'atelier' ? 'image locale' : st === 'provisoire' ? 'provisoire en place — à produire' : 'fichier en place'}</span>
       ${a.priorite === 1 ? '<span class="tag p1">priorité 1</span>' : ''}${a.jeu ? '<span class="tag jouable">dans la démo</span>' : ''}</h3>
       <dl>
         ${row('Type', TYPES[a.type] || a.type)}

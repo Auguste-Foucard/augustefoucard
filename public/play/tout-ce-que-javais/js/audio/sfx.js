@@ -144,6 +144,17 @@ export class Sfx {
       o.connect(g).connect(this.distance); o.start(t); o.stop(t + d + 0.1);
     }
   }
+  // deux verres qui trinquent
+  clink(gain = 0.08) {
+    const c = this.ctx, t = c.currentTime;
+    for (const [f, a, d] of [[2093, 1, 1.4], [3136, 0.6, 1], [4186, 0.4, 0.7], [5274, 0.25, 0.5]]) {
+      const o = c.createOscillator(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004);
+      const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * a, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(this.out); o.start(t); o.stop(t + d + 0.05);
+    }
+  }
+  // des boules de billard qui s'entrechoquent
+  clack(gain = 1) { const t = this.ctx.currentTime; this.blip(t, 2600, 0.03, 0.35 * gain, this.out, 3); this.blip(t + 0.002, 1200, 0.05, 0.25 * gain, this.out, 2); }
   // un petit froissement doré : quand les lumières de la tour scintillent
   sparkle(gain = 0.03) { const t = this.ctx.currentTime; for (let i = 0; i < 18; i++) this.blip(t + Math.random() * 1.2, 6000 + Math.random() * 5000, 0.04, gain * Math.random(), this.out, 6); }
 }

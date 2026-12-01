@@ -1,0 +1,586 @@
+{
+ "prov.elle.amusee": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   30,
+   75,
+   340,
+   275
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.rire": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   410,
+   75,
+   345,
+   275
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.emerveillee": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   780,
+   75,
+   340,
+   275
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.tendre": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   1150,
+   75,
+   350,
+   275
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.curieuse": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   30,
+   412,
+   340,
+   235
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.serieuse": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   410,
+   412,
+   345,
+   235
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.genee": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   780,
+   412,
+   340,
+   235
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.distraite": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   1150,
+   412,
+   350,
+   235
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.fatiguee": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   30,
+   712,
+   340,
+   238
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.triste": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   410,
+   712,
+   345,
+   238
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.larmes": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   780,
+   712,
+   340,
+   238
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.elle.resignation": {
+  "src": "r00/expressions-elle",
+  "crop": [
+   1150,
+   712,
+   350,
+   238
+  ],
+  "note": "visage d’elle (planche d’expressions)"
+ },
+ "prov.lui.admiratif": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   40,
+   78,
+   330,
+   262
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.rire": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   400,
+   78,
+   335,
+   262
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.timide": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   760,
+   78,
+   340,
+   262
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.concentre": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   1130,
+   78,
+   375,
+   262
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.espoir": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   40,
+   392,
+   330,
+   245
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.inquiet": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   400,
+   392,
+   335,
+   245
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.attente": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   760,
+   392,
+   340,
+   245
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.jalousie": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   1130,
+   392,
+   375,
+   245
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.epuise": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   40,
+   688,
+   330,
+   265
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.chagrin": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   400,
+   688,
+   335,
+   265
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.larmes": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   760,
+   688,
+   340,
+   265
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.lui.apaise": {
+  "src": "r00/expressions-lui",
+  "crop": [
+   1130,
+   688,
+   375,
+   265
+  ],
+  "note": "visage de lui (planche d’expressions)"
+ },
+ "prov.mains.1": {
+  "src": "r00/mains",
+  "crop": [
+   10,
+   95,
+   435,
+   245
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.2": {
+  "src": "r00/mains",
+  "crop": [
+   462,
+   95,
+   365,
+   240
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.3": {
+  "src": "r00/mains",
+  "crop": [
+   838,
+   95,
+   350,
+   245
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.4": {
+  "src": "r00/mains",
+  "crop": [
+   10,
+   420,
+   375,
+   215
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.5": {
+  "src": "r00/mains",
+  "crop": [
+   395,
+   420,
+   405,
+   215
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.6": {
+  "src": "r00/mains",
+  "crop": [
+   805,
+   420,
+   385,
+   215
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.7": {
+  "src": "r00/mains",
+  "crop": [
+   20,
+   705,
+   590,
+   240
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.mains.8": {
+  "src": "r00/mains",
+  "crop": [
+   640,
+   705,
+   520,
+   245
+  ],
+  "note": "vignette de r00.mains"
+ },
+ "prov.couple": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   15,
+   65,
+   1025,
+   685
+  ],
+  "note": "grande image du couple de la charte"
+ },
+ "prov.couple2": {
+  "src": "r00/charte",
+  "crop": [
+   10,
+   70,
+   755,
+   460
+  ],
+  "note": "image du couple de la charte (variante)"
+ },
+ "prov.metro": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   600,
+   797,
+   135,
+   163
+  ],
+  "note": "vignette « attente » de la charte (métro)"
+ },
+ "prov.seul-marches": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   748,
+   797,
+   135,
+   163
+  ],
+  "note": "vignette « rupture et solitude » de la charte"
+ },
+ "prov.balcon": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   895,
+   797,
+   135,
+   163
+  ],
+  "note": "vignette « reconstruction » de la charte"
+ },
+ "prov.nuit": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   1065,
+   640,
+   212,
+   112
+  ],
+  "note": "vignette « nuit d’hiver » de la charte"
+ },
+ "prov.matin": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   1290,
+   640,
+   215,
+   112
+  ],
+  "note": "vignette « matin d’hiver » de la charte"
+ },
+ "prov.buee": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   1440,
+   855,
+   80,
+   95
+  ],
+  "note": "vignette « buée » de la charte"
+ },
+ "prov.verres": {
+  "src": "r00/charte",
+  "crop": [
+   275,
+   810,
+   250,
+   150
+  ],
+  "note": "vignette « terrasse du café » de la charte"
+ },
+ "prov.appart": {
+  "src": "r00/charte",
+  "crop": [
+   1025,
+   810,
+   255,
+   150
+  ],
+  "note": "vignette « son appartement » de la charte"
+ },
+ "prov.carnet": {
+  "src": "r00/charte",
+  "crop": [
+   1295,
+   810,
+   225,
+   150
+  ],
+  "note": "vignette « le carnet » de la charte"
+ },
+ "s02.plaque": {
+  "src": "ambiances/s02-cafe-concept",
+  "note": "concept « café » (lot 01)"
+ },
+ "s04.plaque": {
+  "src": "ambiances/s04-montmartre-concept",
+  "note": "concept « Montmartre » (lot 01)"
+ },
+ "s05.plaque": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   600,
+   797,
+   135,
+   163
+  ],
+  "note": "vignette métro de la charte"
+ },
+ "s06.plaque": {
+  "src": "t00/titre",
+  "note": "l’illustration du titre : sa fenêtre, son carnet, son appareil"
+ },
+ "s06.lui-sol": {
+  "src": "ambiances/s06-solitude-concept",
+  "note": "concept « solitude » (lot 01)"
+ },
+ "s08.plaque": {
+  "src": "ambiances/s08-billard-concept",
+  "note": "concept « billard » (lot 01)"
+ },
+ "s08.souvenirs": {
+  "src": "ambiances/s08-billard-souvenirs-concept",
+  "note": "concept « billard, souvenirs » (lot 01)"
+ },
+ "s09.plaque": {
+  "src": "ambiances/s01-montmartre-promenade-concept",
+  "note": "concept « promenade à Montmartre » (lot 01)"
+ },
+ "s13.plaque": {
+  "src": "ambiances/r00-charte-alternative",
+  "crop": [
+   15,
+   65,
+   1025,
+   685
+  ],
+  "note": "grande image du couple de la charte"
+ },
+ "s16.plaque": {
+  "src": "ambiances/s16-parenthese-concept",
+  "note": "concept « parenthèse » (lot 01)"
+ },
+ "s16.dorment~baiser": {
+  "src": "ambiances/s12-toits-concept",
+  "note": "concept « baiser sur le front » (lot 01)"
+ },
+ "s19.plaque": {
+  "src": "ambiances/s19-clichy-alternative-concept",
+  "note": "concept « place de Clichy » (lot 01)"
+ },
+ "s19.etreinte": {
+  "src": "ambiances/s19-clichy-concept",
+  "note": "concept « étreinte à Clichy » (lot 01)"
+ },
+ "s22.photo.toits": {
+  "src": "ambiances/s12-toits-alternative-concept",
+  "note": "concept « toits » (lot 01)"
+ },
+ "s22.photo.noel": {
+  "src": "ambiances/s12-photo-noel-concept",
+  "note": "concept « photo de Noël » (lot 01)"
+ },
+ "s22.photo.eiffel1": {
+  "src": "ambiances/s12-maitresse-alternative-1",
+  "note": "première version de la tour Eiffel (lot 02)"
+ },
+ "s22.photo.montmartre": {
+  "src": "ambiances/s01-montmartre-photo-concept",
+  "note": "concept « photo à Montmartre » (lot 01)"
+ },
+ "s22.photo.billard": {
+  "src": "ambiances/s08-billard-alternative-concept",
+  "note": "concept « billard » alternatif (lot 01)"
+ },
+ "s24.plaque": {
+  "src": "t00/titre",
+  "crop": [
+   300,
+   0,
+   2400,
+   1270
+  ],
+  "note": "la vue par la fenêtre du titre"
+ },
+ "s03.plaque": {
+  "src": "r00/mains",
+  "crop": [
+   10,
+   95,
+   435,
+   245
+  ],
+  "note": "vignettes 1 à 5 de r00.mains, fondues au rythme du geste"
+ },
+ "s03.plaque-froide": {
+  "src": "r00/mains",
+  "crop": [
+   395,
+   420,
+   405,
+   215
+  ],
+  "note": "vignettes 1 à 5 de r00.mains, fondues au rythme du geste"
+ },
+ "s03.main-lui": {
+  "src": "r00/mains",
+  "crop": [
+   462,
+   95,
+   365,
+   240
+  ],
+  "note": "vignettes 1 à 5 de r00.mains, fondues au rythme du geste"
+ },
+ "s03.main-elle": {
+  "src": "r00/mains",
+  "crop": [
+   838,
+   95,
+   350,
+   245
+  ],
+  "note": "vignettes 1 à 5 de r00.mains, fondues au rythme du geste"
+ },
+ "s03.main-elle~approche": {
+  "src": "r00/mains",
+  "crop": [
+   838,
+   95,
+   350,
+   245
+  ],
+  "note": "vignettes 1 à 5 de r00.mains, fondues au rythme du geste"
+ },
+ "s03.main-elle~retrait": {
+  "src": "r00/mains",
+  "crop": [
+   395,
+   420,
+   405,
+   215
+  ],
+  "note": "vignettes 1 à 5 de r00.mains, fondues au rythme du geste"
+ }
+}

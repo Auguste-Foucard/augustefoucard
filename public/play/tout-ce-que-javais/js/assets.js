@@ -38,6 +38,8 @@ export async function loadCatalogue() {
   const c = await (await fetch(BASE + 'catalogue.json', { cache: 'no-cache' })).json();
   c.byId = {};
   for (const a of c.assets) c.byId[a.id] = a;
+  // illustrations provisoires : vignettes et images d'ambiance déjà fournies, utilisées tant que la vraie manque
+  try { c.provisoires = await (await fetch(BASE + 'provisoires.json', { cache: 'no-cache' })).json(); } catch (e) { c.provisoires = {}; }
   // repères ajustés dans l'atelier
   for (const k of await local.keys()) {
     if (!k.startsWith('ancres:')) continue;
@@ -101,9 +103,25 @@ export class Assets {
   }
   release(prefix) { for (const k of [...this.cache.keys()]) if (k.startsWith(prefix)) this.cache.delete(k); }
 
+  // une image provisoire (recadrée dans une planche ou une image d'ambiance) : affichée « en vignette »
+  async provisoire(id) {
+    const pv = catalogue.provisoires && catalogue.provisoires[id];
+    if (!pv) return null;
+    const im = await loadImage(BASE + pv.src + '.webp');
+    if (!im) return null;
+    const [cx, cy, cw, ch] = pv.crop ? scaleCrop(pv.crop, im, pv.src) : [0, 0, im.naturalWidth, im.naturalHeight];
+    const c = canvas(cw, ch);
+    c.getContext('2d').drawImage(im, cx, cy, cw, ch, 0, 0, cw, ch);
+    return { id, spec: this.spec(id) || { id, type: 'provisoire' }, from: 'provisoire', provisoire: true, note: pv.note, c, x: 0, y: 0, w: cw, h: ch, aspect: cw / ch, ancres: {} };
+  }
+
   async build(id, zoom, placeholder) {
     const spec = this.spec(id);
-    if (!spec) throw new Error('Illustration inconnue : ' + id);
+    if (!spec) {
+      const pv = await this.provisoire(id);
+      if (pv) return pv;
+      throw new Error('Illustration inconnue : ' + id);
+    }
     const T = this.toile;
     const src = await sourceOf(spec);
     const d = this.density(spec, spec.zoomable ? zoom : 1);
@@ -115,6 +133,8 @@ export class Assets {
         this._secours.delete(id);
         if (s) return Object.assign({}, s, { id, spec, from: 'secours:' + spec.secours, ancres: Object.assign({}, spec.ancres, s.ancres) });
       }
+      const pv = await this.provisoire(id);
+      if (pv) return pv;
       return placeholder ? this.placeholder(spec, d) : null;
     }
     const im = src.im, W = im.naturalWidth, H = im.naturalHeight;
@@ -214,6 +234,11 @@ export class Assets {
   }
 }
 
+// les recadrages sont notés sur une planche de 1536 px de large : on les ramène à la taille réelle du fichier
+function scaleCrop(crop, im, src) {
+  const k = /^t00\//.test(src) ? im.naturalWidth / 3072 : im.naturalWidth / 1536;
+  return crop.map((v) => Math.round(v * k));
+}
 function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function wrap(g, text, x, y, maxW, lh, maxLines) {
   const words = text.split(' '); let line = '', n = 0;
