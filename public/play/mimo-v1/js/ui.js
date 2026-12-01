@@ -48,6 +48,8 @@ export class UI {
   hint(text, icon, ifText) { const h = this.hintEl; if (!text) { if (!ifText || h.dataset.t === ifText) h.classList.remove('show'); return; } h.dataset.t = text; h.innerHTML = `<span class="hi">${ICON[icon] || ICON.hand}</span>${esc(text)}`; h.classList.add('show'); }
   banner(title, sub) { this.cq.push({ title, sub }); if (!this.cOn) this.nextBanner(); }
   nextBanner() { const m = this.cq.shift(); if (!m) { this.cOn = false; return; } this.cOn = true; const el = $(`<div class="banner"><b>${esc(m.title)}</b>${m.sub ? `<span>${esc(m.sub)}</span>` : ''}</div>`); this.center.appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); this.nextBanner(); }, 400); }, 2300); }
+  /** Petits « z » qui montent quand Mimo dort. */
+  zzz(p) { if (!p || p.z > 1) return; const el = $('<b class="zz">z</b>'); el.style.left = `${clamp(p.x + 24, 20, innerWidth - 20)}px`; el.style.top = `${clamp(p.y - 10, 100, innerHeight - 140)}px`; this.fxl.appendChild(el); setTimeout(() => el.remove(), 2400); }
   fade(on) { this.fadeEl.classList.toggle('show', on); }
   welcome(go) { const el = $(`<div class="card welcome"><div class="face"></div><h1>MIMO</h1><p>Une petite mascotte en mousse, en tissu et en rivets. Sa chambre, tes machines, à ton rythme.</p><button class="btn">Jouer</button></div>`); this.center.appendChild(el); el.querySelector('button').onclick = () => { el.remove(); go(); }; }
 

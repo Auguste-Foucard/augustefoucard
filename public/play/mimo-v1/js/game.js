@@ -134,7 +134,7 @@ export class Game {
     if (b.groundT > 0.2 && b.speed < 2) { b.av = 0; b.angle = damp(b.angle, Math.round(b.angle / TAU) * TAU, 6, dt); }
     // Expression de fond selon l'état (il reste content, mais on voit ce qu'il traverse)
     const tired = h >= 19 || h < 7 ? 0.4 : 0; Object.assign(m.target, { happy: stage === 'neuf' || stage === 'recycle' ? 1 : 0, smile: { neuf: 1.2, use: 0.9, deforme: 1.0, demonte: 0.7, fragmente: 0.8, recycle: 1.3 }[stage], eyeOpen: 1 - tired * 0.3, blush: 0.6, squint: stage === 'deforme' ? 0.2 : 0, brow: stage === 'demonte' ? -0.15 : 0, sweat: 0, tears: 0, star: 0 });
-    if (ai.sleep) { b.walk = 0; return; }
+    if (ai.sleep) { b.walk = 0; this.zT = (this.zT ?? 1) - dt; if (this.zT <= 0) { this.zT = 1.4; this.ui.zzz(this.E.toScreen(m.headWorld())); } return; }
     // La nuit : il va se coucher
     if (isNight(s.f) || h < 7) { if (!this.bedTry || this.time > this.bedTry) { this.bedTry = this.time + 1; this.goToBed(); } return; }
     ai.t -= dt; const L = ROOM.L + 1.3, R = -1.7;

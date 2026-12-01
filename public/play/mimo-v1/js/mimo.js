@@ -26,7 +26,7 @@ const steel = () => new THREE.MeshStandardMaterial({ color: '#c8d0dc', roughness
 /** Texture du tissu selon l'usure (0 à 1), les pièces cousues et la mousse recyclée. */
 function fabricTex(wear, patches, recycled, seed = 7) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); let a = seed; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
-  const base = recycled ? '#f6e2b0' : `rgb(${Math.round(255 - wear * 22)},${Math.round(236 - wear * 30)},${Math.round(176 - wear * 20)})`; g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  const base = recycled ? '#f6dca0' : `rgb(${Math.round(255 - wear * 22)},${Math.round(222 - wear * 28)},${Math.round(150 - wear * 18)})`; g.fillStyle = base; g.fillRect(0, 0, 256, 256);
   g.fillStyle = 'rgba(255,255,255,0.18)'; for (let y = 0; y < 256; y += 4) for (let x = (y / 4) % 2 ? 0 : 2; x < 256; x += 4) g.fillRect(x, y, 1, 1); // trame
   if (recycled) { const cols = ['#ff9fc8', '#7fc8ff', '#9fe39a', '#ffb07a', '#c9a8ff', '#ffffff']; for (let i = 0; i < 420; i++) { g.fillStyle = cols[i % cols.length]; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(r() * 256, r() * 256, 1.5 + r() * 3, 1 + r() * 2, r() * TAU, 0, TAU); g.fill(); } g.globalAlpha = 1; }
   if (wear > 0.15) { g.fillStyle = `rgba(255,255,255,${0.25 + wear * 0.3})`; for (let i = 0; i < wear * 260; i++) { g.beginPath(); g.arc(r() * 256, r() * 256, 1 + r() * 2.2, 0, TAU); g.fill(); } } // bouloches
@@ -49,7 +49,7 @@ export class Mimo {
     this.build(); this.face = document.createElement('canvas'); this.face.width = 512; this.face.height = 360; this.fg = this.face.getContext('2d'); this.faceT = new THREE.CanvasTexture(this.face); this.faceT.colorSpace = THREE.SRGBColorSpace; this.faceMat.map = this.faceT; this.faceKey = ''; this.faceTimer = 0;
   }
   build() {
-    this.fabric = dentable(std('#ffffff', { roughness: 0.92 })); this.inner = dentable(std('#ffb3cf', { roughness: 0.8 })); this.foamM = std('#ffffff', { map: foamTex(), roughness: 1 }); this.metal = steel(); this.brass = brass();
+    const MOB = /iPhone|iPad|Android/i.test(navigator.userAgent); this.fabric = dentable(std('#ffffff', { roughness: 0.9 })); void MOB; /* tissu mat et chaud */ this.inner = dentable(std('#ffb3cf', { roughness: 0.8 })); this.foamM = std('#ffffff', { map: foamTex(), roughness: 1 }); this.metal = steel(); this.brass = brass();
     this.sA = new THREE.Group(); this.root.add(this.sA); this.sS = new THREE.Group(); this.sA.add(this.sS); this.sB = new THREE.Group(); this.sS.add(this.sB);
     this.roll = new THREE.Group(); this.sB.add(this.roll); this.lift = new THREE.Group(); this.roll.add(this.lift); this.scaleG = new THREE.Group(); this.lift.add(this.scaleG); this.pivot = new THREE.Group(); this.scaleG.add(this.pivot); this.spin = new THREE.Group(); this.pivot.add(this.spin);
     // Tête-corps : une grosse tête ronde en tissu rembourré, un petit corps
@@ -85,6 +85,9 @@ export class Mimo {
     this.gears = []; for (const [x, y, r] of [[0.15, 0.12, 0.12], [-0.14, -0.04, 0.09], [0.02, -0.18, 0.08]]) { const gear = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 16), this.brass); disc.rotation.x = Math.PI / 2; gear.add(disc); for (let k = 0; k < 8; k++) { const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.04), this.brass); const a = (k * TAU) / 8; tooth.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); tooth.rotation.z = a; gear.add(tooth); } gear.position.set(x, y, 0.3); this.core.add(gear); this.gears.push(gear); }
     const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 10), this.metal); spine.position.y = -0.42; this.core.add(spine);
     this.tufts = []; for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; const tf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), this.foamM); tf.position.set(Math.cos(a) * 0.4, 0.22 + Math.sin(a) * 0.38, -0.05 + Math.sin(a * 2) * 0.1); tf.scale.setScalar(0.8 + (i % 3) * 0.2); tf.castShadow = true; this.spin.add(tf); tf.visible = false; this.tufts.push(tf); }
+    // Petite couverture étoilée, posée sur lui quand il dort
+    const bt = document.createElement('canvas'); bt.width = bt.height = 128; const bg2 = bt.getContext('2d'); bg2.fillStyle = '#8fb4ff'; bg2.fillRect(0, 0, 128, 128); bg2.fillStyle = '#ffffff'; for (let i = 0; i < 14; i++) { const x = (i * 37) % 128, y = (i * 53) % 128; bg2.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 2.5 : 6; bg2.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } bg2.fill(); }
+    const btx = new THREE.CanvasTexture(bt); btx.colorSpace = THREE.SRGBColorSpace; this.blanket = new THREE.Mesh(new THREE.SphereGeometry(0.75, 28, 14, 0, TAU, 0, Math.PI / 2), std('#ffffff', { map: btx, roughness: 1, side: THREE.DoubleSide })); this.blanket.scale.set(1.25, 0.55, 0.95); this.blanket.castShadow = true; this.blanket.visible = false; this.root.add(this.blanket);
     // Ombre douce au sol
     const sc = document.createElement('canvas'); sc.width = sc.height = 64; const sg = sc.getContext('2d'); const gr = sg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(120,50,30,0.35)'); gr.addColorStop(1, 'rgba(120,50,30,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; this.shadow.renderOrder = 1; this.root.parent.add(this.shadow);
@@ -144,7 +147,7 @@ export class Mimo {
       this.lift.position.y = 0.81 * this.size - r + Math.abs(Math.sin(this.walk)) * 0.07 * this.walkAmt; // pieds au sol, petit rebond de marche
     }
     this.earL.step(dt); this.earR.step(dt); this.breath += dt * 2.2 * (1 - this.sleep * 0.5);
-    this.sleep = damp(this.sleep, this.sleepT, 3, dt); this.sit = damp(this.sit, this.sitT, 5, dt); this.wave = Math.max(0, this.wave - dt);
+    this.sleep = damp(this.sleep, this.sleepT, 3, dt); this.blanket.visible = this.sleep > 0.25; if (this.blanket.visible) { const k = Math.min(1, (this.sleep - 0.25) / 0.5); this.blanket.position.set(0.05, -0.55 + Math.sin(this.breath) * 0.02, 0.05); this.blanket.scale.set(1.25 * k, 0.55 * k + Math.sin(this.breath) * 0.02, 0.95 * k); } this.sit = damp(this.sit, this.sitT, 5, dt); this.wave = Math.max(0, this.wave - dt);
     for (const id of ['earL', 'earR']) { const p = this.parts[id]; const s = id === 'earL' ? this.earL.v : this.earR.v; p.g.rotation.z = -p.sd * (0.28 + this.sleep * 0.5) + s; p.g.rotation.x = this.sleep * 0.3; }
     this.spin.rotation.y = this.facing; const br = Math.sin(this.breath) * (0.02 + this.sleep * 0.025);
     this.pivot.scale.set(1 - br * 0.5 + this.sit * 0.05, 1 + br - this.sit * 0.1, 1 - br * 0.5); this.pivot.rotation.z = -this.sleep * 1.3; this.pivot.position.set(-this.sleep * 0.5, -this.sleep * 0.2, 0);
