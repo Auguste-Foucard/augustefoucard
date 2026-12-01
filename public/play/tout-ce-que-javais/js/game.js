@@ -57,8 +57,16 @@ export class Game {
     this.music = new Director(this.engine);
     this.sfx = new Sfx(this.engine);
     // le piano d'abord (on peut commencer), les cordes ensuite, en arrière-plan
-    this.audioReady = this.engine.load(['piano'], (p) => (this.loadProgress = p));
-    this.audioReady.then(() => this.engine.load(['cello', 'violin']));
+    // la nuance moyenne du piano suffit pour commencer ; le reste arrive pendant le jeu
+    this.audioReady = this.engine.load(['piano'], (p) => (this.loadProgress = p), { layers: ['p'] });
+  }
+  // le reste des sons (cordes, autres nuances du piano) : seulement une fois la première scène affichée,
+  // pour ne pas lui voler la bande passante
+  async loadRest() {
+    if (this.restLoading) return; this.restLoading = true;
+    await this.audioReady;
+    await this.engine.load(['cello', 'violin'], null, { layers: ['p'] });
+    await this.engine.load(['piano', 'cello', 'violin']);
   }
 
   haptic(ms) { haptic(ms); }

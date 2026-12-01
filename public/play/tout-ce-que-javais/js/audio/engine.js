@@ -3,6 +3,31 @@
 
 const BASE = new URL('../../audio/', import.meta.url).href;
 
+// ---------- téléchargement anticipé (avant même que le son soit autorisé) ----------
+const RAW = new Map();
+let MANIFEST = null;
+export function loadManifest() { return (MANIFEST ||= fetch(BASE + 'manifest.json').then((r) => r.json())); }
+export function filesOf(manifest, instruments, layers = null) {
+  const out = [];
+  for (const k of instruments) {
+    const ins = manifest.instruments[k];
+    for (const l of ins.layers) if (!layers || layers.includes(l.name)) for (const z of l.zones) out.push(z.file);
+    for (const r of ins.release || []) out.push(r.file);
+  }
+  return out;
+}
+// les octets d'un fichier, téléchargés une seule fois quel que soit le demandeur
+const DECODED = new Set();
+function bytes(f) { if (!RAW.has(f)) RAW.set(f, fetch(BASE + f).then((r) => r.arrayBuffer())); return RAW.get(f); }
+// récupère les octets des fichiers, sans les décoder (possible dès l'écran titre)
+export async function prefetch(instruments, layers = null) {
+  const m = await loadManifest();
+  const files = filesOf(m, instruments, layers).filter((f) => !DECODED.has(f));
+  let i = 0;
+  const worker = async () => { while (i < files.length) { const f = files[i++]; if (!DECODED.has(f)) await bytes(f).catch(() => {}); } };
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
+
 // ---------- Réverbération naturelle : réponse impulsionnelle d'une petite salle boisée ----------
 function makeImpulse(ctx, seconds = 3.4, predelay = 0.018) {
   const sr = ctx.sampleRate;
@@ -93,42 +118,43 @@ export class Engine {
     this.buses[name] = { input, level, send: sendG, far: farG };
   }
 
-  async load(instruments = ['piano', 'cello', 'violin'], onProgress) {
-    if (!this.manifest) this.manifest = await (await fetch(BASE + 'manifest.json')).json();
-    const files = [];
-    for (const k of instruments) {
-      const ins = this.manifest.instruments[k];
-      for (const l of ins.layers) for (const z of l.zones) files.push(z.file);
-      for (const r of ins.release || []) files.push(r.file);
-    }
+  // layers : seulement certaines nuances (ex. ['p'] pour démarrer vite)
+  async load(instruments = ['piano', 'cello', 'violin'], onProgress, { layers = null } = {}) {
+    if (!this.manifest) this.manifest = await loadManifest();
+    const todo = filesOf(this.manifest, instruments, layers).filter((f) => !this.buffers.has(f));
     let done = 0;
-    const todo = files.filter((f) => !this.buffers.has(f));
-    const pool = 6;
     const queue = todo.slice();
     const worker = async () => {
       while (queue.length) {
         const f = queue.shift();
-        const ab = await (await fetch(BASE + f)).arrayBuffer();
-        const buf = await new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej));
-        this.buffers.set(f, buf);
+        try {
+          const ab = await bytes(f);
+          const buf = await new Promise((res, rej) => this.ctx.decodeAudioData(ab.slice(0), res, rej));
+          this.buffers.set(f, buf);
+          DECODED.add(f); RAW.set(f, Promise.resolve(new ArrayBuffer(0))); // on libère la mémoire
+        } catch (e) {}
         done++;
         onProgress && onProgress(done / todo.length);
       }
     };
-    await Promise.all(Array.from({ length: pool }, worker));
+    await Promise.all(Array.from({ length: 6 }, worker));
   }
 
+  // l'échantillon le plus proche parmi ceux déjà chargés (la nuance demandée d'abord)
   zone(inst, layerName, midi) {
     if (!this.manifest) return { z: { file: '' }, layer: null };
     const ins = this.manifest.instruments[inst];
-    const layer = ins.layers.find((l) => l.name === layerName) || ins.layers[0];
-    let best = null, bd = 1e9;
-    for (const z of layer.zones) {
-      // on préfère transposer vers le bas (timbre plus naturel)
-      const d = Math.abs(z.midi - midi) + (z.midi < midi ? 0.4 : 0);
-      if (d < bd) { bd = d; best = z; }
+    let best = null, bd = 1e9, bl = null;
+    for (const layer of ins.layers) {
+      const pen = layer.name === layerName ? 0 : 1.5;
+      for (const z of layer.zones) {
+        if (!this.buffers.has(z.file)) continue;
+        // on préfère transposer vers le bas (timbre plus naturel)
+        const d = Math.abs(z.midi - midi) + (z.midi < midi ? 0.4 : 0) + pen;
+        if (d < bd) { bd = d; best = z; bl = layer; }
+      }
     }
-    return { z: best, layer };
+    return { z: best || { file: '' }, layer: bl || ins.layers[0] };
   }
 
   // ---------- PIANO FEUTRÉ ----------

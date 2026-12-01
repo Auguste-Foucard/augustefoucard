@@ -1,6 +1,7 @@
 // TOUT CE QUE J'AVAIS — démonstration jouable.
 import { Game, W, H, Snow, glow } from './game.js';
 import { lightMap } from './assets.js';
+import { prefetch } from './audio/engine.js';
 import { Rencontre } from './scenes/s1-rencontre.js';
 import { Mains } from './scenes/s-mains.js';
 import { Eiffel } from './scenes/s-eiffel.js';
@@ -151,19 +152,23 @@ game.updateAlbum();
 requestAnimationFrame(game.loop);
 game.fade = 1; game.fadeTarget = 1;
 setTimeout(() => title.classList.add('on'), 200);
+// l'écran titre est utilisable dès que le catalogue est lu ; son illustration apparaît quand elle arrive,
+// puis le piano (nuance moyenne) et la première scène se téléchargent pendant qu'on le regarde
 game.ready.then(async () => {
+  title.classList.add('ready');
   const t = game.scenes.titre; await t.load(); t.loaded = true;
-  if (t.img) { game.scene = t; game.fadeTarget = 0.06; title.classList.add('illustre'); game.focusX = W * 0.5; game.focusY = H * 0.42; }
+  if (t.img && !game.started) { game.scene = t; game.fadeTarget = 0.06; title.classList.add('illustre'); game.focusX = W * 0.5; game.focusY = H * 0.42; }
   // le cadre de photo instantanée (t00.polaroid) habille les photos, l'album et la fin
   const pol = await game.assets.get('t00.polaroid', { placeholder: false });
   if (pol) { document.body.style.setProperty('--polaroid', `url(${pol.c.toDataURL()})`); document.body.classList.add('cadre-photo'); }
-  await preload(resumeAt);
-  title.classList.add('ready');
+  prefetch(['piano'], ['p']).catch(() => {});
+  preload(resumeAt);
 });
 
 title.addEventListener('click', async () => {
   if (title.classList.contains('go')) return;
   title.classList.add('go');
+  game.started = true;
   await game.startAudio();
   const iv = setInterval(() => { loading.style.width = ((game.loadProgress || 0) * 100).toFixed(0) + '%'; }, 100);
   await game.audioReady;
@@ -175,6 +180,7 @@ title.addEventListener('click', async () => {
   title.remove();
   if (hashStep) history.replaceState(null, '', location.pathname + location.search);
   run(resumeAt);
+  setTimeout(() => game.loadRest(), 4000);
 });
 
 // ---- paysage conseillé sur téléphone ----
