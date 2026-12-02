@@ -429,7 +429,7 @@ export class Lumieres extends Geste {
     this.d0 = dist(this.A.x, this.A.y, this.B.x, this.B.y); this.sep = 0; this.unis = 0; this.tries = 0; this.hintAfter = o.mode === 'rompre' ? 30 : 8; this.lastVib = 0;
   }
   pick(p) { const da = dist(p.x, p.y, this.A.x, this.A.y), db = dist(p.x, p.y, this.B.x, this.B.y); const m = Math.min(da, db); if (m > 160) return null; return da < db ? this.A : this.B; }
-  down(p) { const l = this.pick(p); if (!l) return; l.drag = p.id; l.ox = l.x - p.x; l.oy = l.y - p.y; this.tries++; this.S.haptic(6); this.S.progress(); }
+  down(p) { const l = this.pick(p); if (!l) return; l.drag = p.id; l.ox = l.x - p.x; l.oy = l.y - p.y; l.tx = l.x; l.ty = l.y; this.tries++; this.S.haptic(6); this.S.progress(); }
   move(p) { for (const l of [this.A, this.B]) if (l.drag === p.id) { l.tx = p.x + l.ox; l.ty = p.y + l.oy; } }
   up(p) { for (const l of [this.A, this.B]) if (l.drag === p.id) l.drag = null; }
   update(dt) {
@@ -450,7 +450,9 @@ export class Lumieres extends Geste {
       // retour doux vers la place d'origine (verticalement)
       fy += ((sgn > 0 ? o.a[1] : o.b[1]) - l.y) * 2;
       l.vx = (l.vx + fx * dt) * Math.exp(-3 * dt); l.vy = (l.vy + fy * dt) * Math.exp(-3 * dt);
+      const vm = Math.hypot(l.vx, l.vy); if (vm > 1400) { l.vx *= 1400 / vm; l.vy *= 1400 / vm; }
       l.x += l.vx * dt; l.y += l.vy * dt;
+      if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) { l.x = sgn > 0 ? o.a[0] : o.b[0]; l.y = sgn > 0 ? o.a[1] : o.b[1]; l.vx = l.vy = 0; }
     }
     // battements : ils s'accordent en se rapprochant (unir), se désaccordent en s'éloignant (rompre)
     const close = clamp(1 - (d - 60) / 300);
