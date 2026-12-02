@@ -54,7 +54,9 @@ class Machine {
   /** Toucher le bouton. */
   press() { if (this.busy) return; this.pressFx(); if (this.canRun()) this.run(); else this.empty(); }
   canRun() { return this.mimoIn(); }
-  empty() { this.G.audio.play('beep'); this.wiggle = 0.4; }
+  empty() { this.G.audio.play('beep'); this.wiggle = 0.4; this.G.machineHelp(this.id); }
+  /** Zone de dépôt (repère lumineux affiché pendant qu'on tient Mimo). */
+  zone() { return { x: this.x, y: this.G.beltY + 0.03 }; }
   auto() { return false; }
   update(dt, t) {
     if (!this.owned) return; if (this.lamp && this.busy) this.lamp.material.emissiveIntensity = Math.sin(t * 18) > 0 ? 2 : 0.2; this.wiggle = Math.max(0, (this.wiggle || 0) - dt); if (this.wiggle) this.g.rotation.z = Math.sin(t * 50) * 0.01 * this.wiggle;
@@ -80,6 +82,7 @@ class Rouleaux extends Machine {
   get signPos() { return [0, 3.4, -0.9]; }
   colliders(P) { const x = this.x; for (const sd of [-1, 1]) this.segs.push(P.seg(x + sd * 1.05, 2.75, x + sd * 0.3, 1.95, { kind: 'funnel', r: 0.05, bounce: 0.2, friction: 0.6 })); }
   canRun() { const b = this.mb; return !b.held && !b.locked && Math.abs(b.x - this.x) < 0.55 && b.y > 1.7 && b.y < 4 && b.speed < 3; }
+  zone() { return { x: this.x, y: 2.15 }; }
   auto() { return true; }
   run() {
     const G = this.G, b = this.mb, m = G.mimo; this.capture(); G.audio.play('motor', { dur: 1.6 }); G.say(line('beg', G), 1.6); m.express(SOB, 2.4);
@@ -116,6 +119,7 @@ class Presse extends Machine {
 
 // ---------------------------------------------------------------- 3. CONVOYEUR INDUSTRIEL
 class Convoyeur extends Machine {
+  zone() { return null; }
   build() {
     const g = this.g; this.L = 1.75; this.R = 12.55; const len = this.R - this.L; const cx = (this.L + this.R) / 2 - this.x;
     this.beltT = tex(256, 32, (c) => { c.fillStyle = '#4a4a5e'; c.fillRect(0, 0, 256, 32); c.fillStyle = '#ffb86b'; for (let i = 0; i < 16; i++) c.fillRect(i * 16, 0, 6, 32); }, [len * 2, 1]);
@@ -168,6 +172,7 @@ class Couseuse extends Machine {
   }
   get signPos() { return [0.3, 2.65, -0.9]; }
   canRun() { return this.mimoIn(0.6, 1.4, 0); }
+  zone() { return { x: this.x, y: 0.03 }; }
   stored() { return (this.G.s.basket || []).filter((id) => this.G.s.mimo.parts[id] === false); }
   run() {
     const G = this.G, b = this.mb, m = G.mimo, s = G.s; const parts = this.stored(); const torn = s.mimo.wear > 0.12 && s.mimo.foam >= 1;
@@ -253,6 +258,7 @@ class Recycleur extends Machine {
   screenTex(n) { return tex(128, 80, (c) => { c.fillStyle = '#2b3a4a'; c.fillRect(0, 0, 128, 80); c.fillStyle = '#9fe39a'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.fillText('MATIÈRE', 64, 26); c.font = 'bold 34px sans-serif'; c.fillText(String(n), 64, 64); }); }
   /** Bouton : reformer Mimo s'il est fragmenté et posé devant, sinon rien à faire. */
   canRun() { const b = this.mb; return !b.held && !b.locked && b.x > this.x - 1.3 && b.y < b.r + 1 && this.G.mimoFree(); }
+  zone() { return { x: this.x - 0.75, y: this.G.beltY + 0.03 }; }
   run() {
     const G = this.G, b = this.mb, m = G.mimo, s = G.s; if (s.mimo.foam >= 1) { this.empty(); G.say('Je suis encore tout entier !', 1.6); b.vx = -2.5; b.vy = 3; return; }
     if ((s.stock || 0) < 4) { this.empty(); G.say(`Il faut 4 matières pour me refaire. Il y en a ${s.stock || 0}.`, 2.2); return; }

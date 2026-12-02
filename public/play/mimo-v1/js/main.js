@@ -17,11 +17,11 @@ ui.init(G); audio.setVolumes(meta.settings.music, meta.settings.sfx); setHaptics
 function resize() { document.documentElement.style.setProperty('--vh', innerHeight + 'px'); E.resize(innerWidth, innerHeight); ui.layout(); }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 300)); resize();
 
-// Un seul doigt actif à la fois
+// Un seul doigt actif à la fois (sauf au flipper : un doigt par côté)
 let active = null;
-canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (ui.blocking() || active !== null || !G.started) return; active = e.pointerId; canvas.setPointerCapture?.(e.pointerId); G.down(e.clientX, e.clientY); });
+canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (ui.blocking() || !G.started) return; const mm = G.mini; if (mm?.multi) { canvas.setPointerCapture?.(e.pointerId); mm.pdown(e.pointerId, e.clientX, e.clientY); return; } if (active !== null) return; active = e.pointerId; canvas.setPointerCapture?.(e.pointerId); G.down(e.clientX, e.clientY); });
 canvas.addEventListener('pointermove', (e) => { if (e.pointerId === active) G.move(e.clientX, e.clientY); });
-const up = (e) => { if (e.pointerId !== active) return; active = null; G.up(e.clientX, e.clientY); };
+const up = (e) => { const mm = G.mini; if (mm?.multi) { mm.pup(e.pointerId); if (e.pointerId === active) active = null; return; } if (e.pointerId !== active) return; active = null; G.up(e.clientX, e.clientY); };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); document.addEventListener('gesturestart', (e) => e.preventDefault());
 addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 
@@ -42,7 +42,9 @@ function demoState() {
   if (Q.get('stock')) s.stock = +Q.get('stock'); s.disc.hello = Q.has('intro') ? 0 : 1; meta.welcomed = true; return s;
 }
 if (DEMO && Q.get('x')) setTimeout(() => { G.mb.x = +Q.get('x'); G.E.camTX = +Q.get('x'); G.panT = G.time + 3; }, 300);
-if (DEMO && Q.get('sheet')) setTimeout(() => ui.open(Q.get('sheet')), 500);
+if (DEMO && Q.get('sheet')) setTimeout(() => ui.open(Q.get('sheet'), Q.get('tab') || undefined), 500);
+if (DEMO && Q.get('mini')) setTimeout(() => G.startMini(Q.get('mini')), 400);
+if (DEMO && Q.get('rec')) { for (const id of ['punch', 'basket', 'baseball', 'bowling', 'flipper']) G.s.rec[id] = +Q.get('rec'); }
 
 // PWA : service worker, vérification de version
 const VERSION = document.querySelector('meta[name="mimo-version"]')?.content || ''; const VERSIONED = /^[0-9a-f]{10}$/.test(VERSION);

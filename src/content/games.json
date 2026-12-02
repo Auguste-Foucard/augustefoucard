@@ -52,7 +52,7 @@
     "featured": false,
     "categories": ["experiment"],
     "accent": "#ff9f7a",
-    "genre": { "fr": "Horreur kawaii en 3D : une mascotte, une chambre, huit machines", "en": "3D kawaii horror: one mascot, one room, eight machines" },
+    "genre": { "fr": "Horreur kawaii en 3D : une mascotte, une chambre, huit machines, cinq mini-jeux", "en": "3D kawaii horror: one mascot, one room, eight machines, five mini-games" },
     "year": 2026,
     "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
     "status": "released",
@@ -72,8 +72,9 @@
       { "fr": "Six états persistants qui modifient le modèle et la physique : neuf, usé, déformé, démonté, fragmenté, matière recyclée. Mimo reste reconnaissable et attachant à chaque stade.", "en": "Six persistent states that change the model and the physics: new, worn, deformed, dismantled, fragmented, recycled matter. Mimo stays recognisable and endearing at every stage." },
       { "fr": "Pièces détachées et morceaux de mousse en vrais objets physiques : on les dépose dans le panier de la couseuse ou on les pousse vers le recycleur.", "en": "Loose parts and foam chunks are real physical objects: drop them into the sewing basket or push them towards the recycler." },
       { "fr": "Améliorations qui automatisent : presse et compression automatiques, tapis rapide qui s’arrête sous les machines, recycleur à production continue.", "en": "Upgrades that automate: automatic press and compression, a fast belt that stops under the machines, a recycler with continuous output." },
-      { "fr": "Cycle jour/nuit : lit et lampe de chevet, Mimo va se coucher, la plante pousse et ses dessins s’accrochent au mur au fil des jours.", "en": "Day/night cycle: a bed and bedside lamp, Mimo goes to sleep, the plant grows and his drawings appear on the wall as days go by." },
-      { "fr": "Quatre éléments d’interface seulement (niveau, points, boutique, inventaire), sauvegarde automatique, installable et jouable hors connexion sur iPhone, Android et ordinateur.", "en": "Only four interface elements (level, points, shop, inventory), automatic saving, installable and playable offline on iPhone, Android and desktop." }
+      { "fr": "Cinq mini-jeux physiques avec une mascotte en mousse à l’image de Mimo : punching-ball (combos et contres), basket (sans trajectoire affichée), baseball (batte au doigt, distance et rebonds), bowling (strikes et spares) et flipper (bumpers, réactions en chaîne, multiplicateurs).", "en": "Five physical mini-games with a foam mascot shaped like Mimo: punching ball (combos and counters), basketball (no trajectory shown), baseball (finger-driven bat, distance and bounces), bowling (strikes and spares) and pinball (bumpers, chain reactions, multipliers)." },
+      { "fr": "Une journée en cinq moments (matin, journée, soirée, nuit, sommeil) avec leur lumière, leurs gestes et leurs répliques ; un bouton « Demain » pour passer au lendemain. La plante pousse et ses dessins s’accrochent au mur au fil des jours.", "en": "A day in five moments (morning, daytime, evening, night, sleep), each with its own light, gestures and lines; a “Tomorrow” button skips to the next day. The plant grows and his drawings appear on the wall as days go by." },
+      { "fr": "Une interface réduite à l’essentiel (niveau et jour, points, inventaire, mini-jeux, boutique), des zones de dépôt qui s’allument quand on tient Mimo, sauvegarde automatique, installable et jouable hors connexion sur iPhone, Android et ordinateur.", "en": "An interface cut down to essentials (level and day, points, inventory, mini-games, shop), drop zones that light up while you hold Mimo, automatic saving, installable and playable offline on iPhone, Android and desktop." }
     ],
     "intentions": {
       "fr": "Préférer une petite chose parfaitement finie à un jeu immense : un rendu 3D cartoon chaleureux, un personnage expressif et des machines qu’on comprend au premier regard.",
@@ -87,7 +88,8 @@
     "gallery": [
       { "src": "/media/games/mimo/shot-1.webp", "alt": { "fr": "Mimo dans sa chambre, sous la presse à mousse et sous la cloche de l’effilocheuse", "en": "Mimo in his bedroom, under the foam press and under the fibre-opener’s dome" } },
       { "src": "/media/games/mimo/shot-2.webp", "alt": { "fr": "La boutique, l’inventaire et la nuit dans la chambre", "en": "The shop, the inventory and night in the bedroom" } },
-      { "src": "/media/games/mimo/shot-3.webp", "alt": { "fr": "La ligne de machines, avec Mimo refait en mousse recyclée", "en": "The row of machines, with Mimo remade from recycled foam" } }
+      { "src": "/media/games/mimo/shot-3.webp", "alt": { "fr": "La ligne de machines, avec Mimo refait en mousse recyclée", "en": "The row of machines, with Mimo remade from recycled foam" } },
+      { "src": "/media/games/mimo/shot-4.webp", "alt": { "fr": "Les mini-jeux : flipper, bowling, baseball et punching-ball avec la mascotte en mousse", "en": "The mini-games: pinball, bowling, baseball and punching ball with the foam mascot" } }
     ],
     "play": { "type": "embed", "url": "/play/mimo-v1/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [

@@ -15,6 +15,8 @@ export const SHOP = [
   { id: 'recycleur', x: 11.75, price: 1600, name: 'Recycleur de matériaux', icon: 'recycle', desc: 'Avale mousse, tissu et pièces, produit des points même hors ligne, et peut reformer Mimo en mousse recyclée.' },
 ];
 export const byId = (id) => SHOP.find((m) => m.id === id);
+/** Mode d'emploi court de chaque machine (affiché quand on la touche sans que Mimo soit dedans). */
+export const HOW = { rouleaux: 'Dépose Mimo dans l\'entonnoir, en haut des rouleaux.', presse: 'Pose Mimo sous la presse, puis touche le bouton.', convoyeur: 'Le bouton change le sens du tapis, ou l\'arrête.', compression: 'Pose Mimo entre les plaques, puis touche le bouton.', couseuse: 'Pose Mimo sur le tapis rond, puis touche le bouton. Les pièces détachées vont dans le panier.', demontage: 'Pose Mimo sous les bras, puis touche le bouton.', effilocheuse: 'Pose Mimo sous la cloche, puis touche le bouton.', recycleur: 'Pousse les morceaux devant : ils deviennent des points. Avec 4 matières, Mimo fragmenté y est reformé.' };
 
 export const UPGRADES = {
   rouleaux: [{ price: 220, name: 'Rouleaux crantés', desc: 'Chaque passage rapporte le double.' }],
@@ -40,13 +42,25 @@ export const DAY_LEN = 360;
 export const hourOf = (f) => (7 + f * 24) % 24;
 export const NIGHT_F = (21 - 7) / 24;
 export const isNight = (f) => f >= NIGHT_F;
+/** Moments de la journée (le sommeil, c'est quand Mimo dort). */
+export function phaseOf(f, asleep) { const h = hourOf(f); if (asleep) return { id: 'sommeil', name: 'Sommeil', icon: 'moon' }; if (h >= 7 && h < 11) return { id: 'matin', name: 'Matin', icon: 'sun' }; if (h >= 11 && h < 18) return { id: 'jour', name: 'Journée', icon: 'sun' }; if (h >= 18 && h < 21) return { id: 'soir', name: 'Soirée', icon: 'sunset' }; return { id: 'nuit', name: 'Nuit', icon: 'moon' }; }
+
+/** Mini-jeux : une mascotte en mousse à l'image de Mimo (inanimée, élastique). Gratuits, jouables à toute heure. */
+export const GAMES = {
+  punch: { name: 'Punching-ball', icon: 'glove', desc: 'Frappe la mascotte en mousse : combos et contres.', dur: 20, k: 2.6 },
+  basket: { name: 'Basket', icon: 'hoop', desc: 'Attrape la mascotte et lance-la dans le panier.', dur: 40, k: 2.4 },
+  baseball: { name: 'Baseball', icon: 'bat', desc: 'La machine lance, tu frappes : distance et rebonds.', pitches: 3, k: 1.3 },
+  bowling: { name: 'Bowling', icon: 'pins', desc: 'Fais rouler la mascotte sur les quilles.', frames: 3, k: 3 },
+  flipper: { name: 'Flipper', icon: 'flipper', desc: 'Garde la mascotte en jeu, touche les bumpers.', balls: 3, k: 1.6 },
+};
+export const gamePts = (id, score) => Math.min(300, Math.round(GAMES[id].k * Math.sqrt(Math.max(0, score))));
 
 /** États de Mimo (du plus récent au plus avancé). */
 export function stageOf(m) {
   const missing = ['earL', 'earR', 'armL', 'armR', 'key'].filter((p) => m.parts?.[p] === false).length;
   if (m.foam < 1) return { id: 'fragmente', name: 'Fragmenté' };
-  if (missing) return { id: 'demonte', name: 'Démonté' };
+  if (missing) return { id: 'demonte', name: 'Détérioré' };
   if (m.flat + m.squeeze > 0.3 || (m.dents?.length || 0) >= 3) return { id: 'deforme', name: 'Déformé' };
   if (m.wear > 0.3) return { id: 'use', name: 'Usé' };
-  return m.recycled ? { id: 'recycle', name: 'Matière recyclée' } : { id: 'neuf', name: 'Neuf' };
+  return m.recycled ? { id: 'recycle', name: 'Résidu de matériaux' } : { id: 'neuf', name: 'Neuf' };
 }

@@ -24,6 +24,17 @@ class Audio {
       case 'splat': this.noise(t, 0.18, 0.12 + k * 0.1, 500, 1.2, 'lowpass', 160); this.tone(180, t, 0.08 + k * 0.08, 0.12, 'sine', 0.4); this.noise(t + 0.03, 0.1, 0.05, 1600, 3, 'bandpass', 700); break;
       case 'screech': for (let i = 0; i < 3; i++) this.tone(rand(1700, 2600), t + i * 0.07, 0.05, 0.45, 'sawtooth', rand(0.7, 1.3)); this.noise(t, 0.5, 0.06, 4000, 4, 'bandpass', 2500); break;
       case 'drone': { const c = this.ctx; for (const f of [55, 58.3, 82.4]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.4); g.gain.linearRampToValueAtTime(0.0001, t + dur); const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 400; o.connect(fl); fl.connect(g); g.connect(this.sBus); o.start(t); o.stop(t + dur + 0.1); } break; }
+      case 'punch': this.tone(lerp(120, 80, k), t, 0.16 + k * 0.14, 0.16, 'sine', 0.5); this.noise(t, 0.09, 0.07 + k * 0.08, 900, 0.8, 'lowpass', 220); this.noise(t, 0.04, 0.03, 3000, 1.5); break;
+      case 'whistle': this.tone(2100, t, 0.05, 0.18, 'sine', 1.02); this.tone(2100, t + 0.22, 0.05, 0.35, 'sine', 0.98); break;
+      case 'rim': this.tone(520, t, 0.06, 0.3, 'triangle', 0.97); this.tone(1310, t, 0.025, 0.25, 'sine'); break;
+      case 'swish': this.noise(t, 0.35, 0.07, 2500, 0.6, 'bandpass', 900); this.tone(990, t + 0.05, 0.03, 0.3, 'sine'); break;
+      case 'smack': this.noise(t, 0.05, 0.12 + k * 0.1, 2400, 1.2, 'bandpass', 800); this.tone(lerp(300, 180, k), t, 0.12 + k * 0.1, 0.12, 'triangle', 0.6); break;
+      case 'roll': this.noise(t, 1.6, 0.025 + k * 0.03, 260, 0.6, 'lowpass', 140); break;
+      case 'pins': for (let i = 0; i < 3 + k * 4; i++) { const u = t + rand(0, 0.12); this.tone(rand(700, 1100), u, 0.03 + k * 0.03, 0.12, 'triangle', 0.8); this.noise(u, 0.05, 0.03, 2200, 2); } break;
+      case 'flip': this.tone(240, t, 0.07, 0.06, 'square', 0.7); this.noise(t, 0.04, 0.05, 1400, 1.5); break;
+      case 'bump': this.tone(lerp(600, 900, k), t, 0.07, 0.15, 'sine', 1.3); this.tone(lerp(1200, 1800, k), t + 0.02, 0.03, 0.1, 'triangle'); break;
+      case 'plunger': this.noise(t, 0.12, 0.08, 1200, 1, 'bandpass', 300); this.tone(180, t, 0.08, 0.1, 'sine', 0.6); break;
+      case 'tick': this.tone(1800, t, 0.03, 0.03, 'square'); break;
       case 'click': this.tone(1400, t, 0.06, 0.04, 'square'); this.tone(700, t + 0.02, 0.05, 0.05, 'triangle'); break;
       case 'tap': this.tone(900, t, 0.05, 0.06, 'triangle'); break;
       case 'touch': this.tone(520, t, 0.08, 0.1, 'sine', 1.4); break;

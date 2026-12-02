@@ -33,6 +33,8 @@ export class Engine {
   }
   place(x, yc) { const cam = this.camera; cam.position.set(x, yc + this.dist * 0.3, this.dist); cam.lookAt(x, yc, -0.5); cam.updateMatrixWorld(true); }
   /** Bornes de la caméra : la pièce ne sort jamais du cadre. */
+  /** Cadre un rectangle du plan z = 0 (largeur w, centre cx, cy) pour un mini-jeu ; renvoie la caméra à utiliser. */
+  frame(cx, cy, w, h, tilt = 0.12) { const fov = this.h > this.w ? 40 : 34; const tv = Math.tan((fov * Math.PI) / 360); const asp = this.w / this.h; const d = Math.max(w / 2 / (tv * asp), h / 2 / tv); return { fov, pos: { x: cx, y: cy + d * tilt, z: d }, look: { x: cx, y: cy, z: 0 } }; }
   clampX(x) { const half = this.view.w / 2; const lo = ROOM.L + half - 0.2, hi = ROOM.R - half + 0.2; return lo > hi ? 0 : clamp(x, lo, hi); }
   toWorld(sx, sy, z = 0) { const cam = this.camera; const v = new THREE.Vector3((sx / this.w) * 2 - 1, -(sy / this.h) * 2 + 1, 0.5).unproject(cam); const dir = v.sub(cam.position).normalize(); const k = (z - cam.position.z) / dir.z; return cam.position.clone().addScaledVector(dir, k); }
   toScreen(v) { const p = v.clone().project(this.camera); return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h, z: p.z }; }
@@ -44,7 +46,10 @@ export class Engine {
   }
   render(dt) {
     this.camX = damp(this.camX, this.clampX(this.camTX), 6, dt); this.shakeA *= Math.exp(-dt * 9); const s = this.shakeA * 0.012;
-    this.place(this.camX + (Math.random() - 0.5) * s, this.yc + (Math.random() - 0.5) * s); this.debris.update(dt); this.renderer.render(this.scene, this.camera);
+    const o = this.override; // un mini-jeu pilote sa propre caméra
+    if (o) { const cam = this.camera; if (o.fov && cam.fov !== o.fov) { cam.fov = o.fov; cam.updateProjectionMatrix(); } cam.position.set(o.pos.x + (Math.random() - 0.5) * s, o.pos.y + (Math.random() - 0.5) * s, o.pos.z); cam.lookAt(o.look.x, o.look.y, o.look.z); cam.updateMatrixWorld(true); }
+    else this.place(this.camX + (Math.random() - 0.5) * s, this.yc + (Math.random() - 0.5) * s);
+    this.debris.update(dt); this.renderer.render(this.scene, this.camera);
   }
 }
 

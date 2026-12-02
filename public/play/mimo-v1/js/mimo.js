@@ -40,8 +40,9 @@ function fabricTex(wear, patches, recycled, seed = 7, blood = 0) {
 const foamTex = () => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff3c4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f4dc98'; for (let i = 0; i < 160; i++) { g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 0, TAU); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
 export class Mimo {
-  constructor(scene) {
-    this.root = new THREE.Group(); scene.add(this.root);
+  /** opts.mascot : mascotte en mousse inanimée (mini-jeux) — même silhouette, tissu plus pâle, regard fixe. */
+  constructor(scene, opts = {}) {
+    this.root = new THREE.Group(); scene.add(this.root); this.mascot = !!opts.mascot;
     this.e = { ...EXPR }; this.target = { ...EXPR }; this.react = null; this.reactT = 0; this.t = 0;
     this.squash = new Spring(0, 220, 11); this.impSq = new Spring(0, 260, 9); this.impAng = 0; this.earL = new Spring(0, 70, 5); this.earR = new Spring(0, 70, 5);
     this.size = 1; this.facing = 0; this.walk = 0; this.walkAmt = 0; this.breath = 0; this.blinkT = 2; this.blink = 0; this.lookAt = new THREE.Vector2(); this.lookCur = new THREE.Vector2(); this.vPrev = new THREE.Vector2();
@@ -156,6 +157,7 @@ export class Mimo {
     for (const id of ['armL', 'armR']) { const p = this.parts[id]; const wv = p.sd > 0 && this.wave > 0 ? Math.sin(this.t * 14) * 0.5 + 1.8 : 0; p.g.rotation.z = p.sd * (0.12 + this.arm * 2.1 + wv) + (this.held ? Math.sin(t * 15 + p.sd) * 0.25 : 0) + Math.sin(this.walk + (p.sd > 0 ? 0 : Math.PI)) * 0.35 * this.walkAmt; p.g.rotation.x = -this.cover * 2; }
     for (const f of this.feet) { f.m.position.y = -0.72 + (this.held ? Math.sin(t * 14 + f.sd) * 0.06 : Math.max(0, Math.sin(this.walk + (f.sd > 0 ? Math.PI : 0))) * 0.09 * this.walkAmt); f.m.position.z = 0.06 + this.sit * 0.2; }
     this.keyBow.rotation.z += dt * (this.sleep > 0.5 ? 0.4 : 1.6); this.gears.forEach((g, i) => (g.rotation.z += dt * (i % 2 ? -2 : 2.6)));
+    if (this.mascot) { this.lookAt.set(0, 0); this.blinkT = 9; }
     this.lookCur.x = damp(this.lookCur.x, this.lookAt.x, 7, dt); this.lookCur.y = damp(this.lookCur.y, this.lookAt.y, 7, dt);
     this.head.rotation.set(-this.lookCur.y * 0.12, this.lookCur.x * 0.3, Math.sin(t * 0.9) * 0.03); this.spin.position.x = this.shiver ? Math.sin(t * 60) * 0.02 * this.shiver : 0;
     for (let i = 0; i < 4; i++) { const d = this.dents[i]; const v = U.uImp.value[i], w = U.uImpD.value[i]; if (!d) { v.w = 0; continue; } d.t += dt; const a = d.a * Math.exp(-d.t * 5) * Math.cos(d.t * 20); v.set(d.p.x, d.p.y, d.p.z, a); w.set(d.dir.x, d.dir.y, d.dir.z, d.r); } this.dents = this.dents.filter((d) => d.t < 1.4);
