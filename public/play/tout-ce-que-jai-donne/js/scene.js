@@ -17,10 +17,20 @@ export class Scene {
     this.feel = 1; this.feelT = 1;
     this.inter = null; this.lastProgress = 0; this.mots = []; this.anims = []; this.suivi = null; this.memo = {};
     this.layer = document.getElementById('mots');
+    this.consigneEl = document.getElementById('consigne');
     core.handler = this;
   }
   get t() { return this.core.time; }
-  progress() { this.lastProgress = this.core.time; }
+  progress() { this.lastProgress = this.core.time; if (this.inter) this.inter.progressed = true; }
+  // la consigne : une phrase claire, en bas de l'écran, tant que le geste n'est pas accompli
+  consigne(text) {
+    const el = this.consigneEl; if (!el) return;
+    if (!text) { el.classList.remove('on'); return; }
+    if (el.textContent === text && el.classList.contains('on')) return;
+    el.classList.remove('on');
+    clearTimeout(this._cT);
+    this._cT = setTimeout(() => { el.textContent = text; el.classList.add('on'); }, el.textContent ? 350 : 0);
+  }
   ajoute(c) { this.persos.push(c); return c; }
   retire(c) { this.persos = this.persos.filter((x) => x !== c); }
 
@@ -52,7 +62,7 @@ export class Scene {
   }
   clearMots() { for (const m of this.mots) m.el.remove(); this.mots = []; }
   // remet la scène à zéro entre deux chapitres
-  reset() { this.clearMots(); this.persos = []; this.fils = []; this.voyages = []; this.effets = []; this.anims.forEach((a) => a.res()); this.anims = []; this.suivi = null; this.inter = null; this.lui = null; this.elle = null; this.parts.a = []; }
+  reset() { this.consigne(null); this.clearMots(); this.persos = []; this.fils = []; this.voyages = []; this.effets = []; this.anims.forEach((a) => a.res()); this.anims = []; this.suivi = null; this.inter = null; this.lui = null; this.elle = null; this.parts.a = []; }
 
   // ---------- son, toucher ----------
   tone(i, vel = 0.08, o = {}) { const S = this.son; if (!S || !S.sfx) return; const m = SCALE[clamp(Math.round(i), 0, SCALE.length - 1)]; S.sfx.chime(m + 12, vel * (0.25 + 0.75 * this.feel), o); }
@@ -81,10 +91,11 @@ export class Scene {
 
   // ---------- gestes ----------
   run(inter) {
-    this.inter = inter; inter.S = this; this.progress();
+    this.inter = inter; inter.S = this; this.progress(); inter.progressed = false; inter.t0 = this.t;
+    if (inter.o.consigne) this.consigne(inter.o.consigne);
     return new Promise((res) => { inter._res = res; inter.start && inter.start(); if (AUTO && inter.auto) setTimeout(() => this.inter === inter && inter.auto(), 1600); });
   }
-  finish(inter, v) { if (this.inter !== inter) return; this.inter = null; this.progress(); inter._res(v); }
+  finish(inter, v) { if (this.inter !== inter) return; this.inter = null; this.progress(); this.consigne(null); inter._res(v); }
   down(p, ps) {
     if (this.inter && this.inter.down) this.inter.down(p, ps);
     // une goutte de lumière là où l'on touche : on sent toujours que l'écran répond
@@ -127,8 +138,48 @@ export class Scene {
     this.parts.draw(g, W);
     const lv = this.hintLevel();
     if (lv && this.inter) (this.inter.hint ? this.inter.hint(g, lv) : hintCoeur(this, g, lv));
+    // le doigt fantôme : il montre le geste tout de suite, tant qu'on ne l'a pas encore fait, puis revient si l'on hésite
+    const I = this.inter;
+    if (I && I.chemin && !this.core.holding && !I.noDemo) {
+      const idle = this.t - this.lastProgress, since = this.t - (I.t0 || 0);
+      if ((!I.progressed && since > 1.1) || idle > (I.hintAfter || 6)) { const c = I.chemin(); if (c) doigt(this, g, c, I); }
+    }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
+}
+
+// un doigt de lumière qui mime le geste attendu : appuyer, glisser le long du chemin, relâcher
+function doigt(S, g, c, I) {
+  const k = S.core.k, R = 17 / k;
+  g.globalCompositeOperation = 'source-over';
+  if (c.tap) {
+    const [x, y] = c.tap; let u = (S.t * 0.8) % 1, press = u < 0.18 ? u / 0.18 : u < 0.3 ? 1 - (u - 0.18) / 0.12 : 0;
+    if (c.press != null) { press = c.press; u = c.press > 0.95 ? 0.2 : 0; }
+    g.globalAlpha = 0.85; g.fillStyle = 'rgba(255,248,230,0.9)';
+    g.beginPath(); g.arc(x, y - R * 1.2 * (1 - press), R * (1 - press * 0.15), 0, TAU); g.fill();
+    if (u > 0.18) { const v = (u - 0.18) / 0.82; g.globalAlpha = 0.7 * (1 - v); g.strokeStyle = 'rgba(255,240,176,1)'; g.lineWidth = 3 / k; g.beginPath(); g.arc(x, y, R + 70 / k * v, 0, TAU); g.stroke(); }
+    g.globalAlpha = 1; return;
+  }
+  const pts = c.pts || c; if (!pts || pts.length < 2) return;
+  const segs = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const d = dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); segs.push(d); L += d; }
+  const T = 1.2 + Math.min(3.2, L / 420), u = ((S.t - (I.t0 || 0)) % T) / T;
+  const a0 = 0.16, a1 = 0.82; // appui — glissé — relâché
+  const m = u < a0 ? 0 : u > a1 ? 1 : ease((u - a0) / (a1 - a0));
+  const at = (q) => { let r = q * L; for (let i = 0; i < segs.length; i++) { if (r <= segs[i] || i === segs.length - 1) { const f = segs[i] ? Math.min(1, r / segs[i]) : 0; return [lerp(pts[i][0], pts[i + 1][0], f), lerp(pts[i][1], pts[i + 1][1], f)]; } r -= segs[i]; } return pts[pts.length - 1]; };
+  const fade = u < 0.06 ? u / 0.06 : u > 0.9 ? 1 - (u - 0.9) / 0.1 : 1;
+  // la trace
+  g.globalAlpha = 0.5 * fade; g.strokeStyle = 'rgba(255,240,176,1)'; g.lineWidth = 4 / k; g.lineCap = 'round'; g.setLineDash([2 / k, 12 / k]);
+  g.beginPath(); for (let q = 0; q <= m + 1e-6; q += 0.02) { const [x, y] = at(Math.min(q, m)); q ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+  // la cible : un anneau qui attend
+  const [ex, ey] = pts[pts.length - 1]; g.globalAlpha = 0.35 * fade; g.lineWidth = 2 / k; g.beginPath(); g.arc(ex, ey, R * 1.6, 0, TAU); g.stroke();
+  // le doigt
+  const [x, y] = at(m), pressed = u > a0 * 0.6 && u < a1 + 0.04;
+  g.globalCompositeOperation = 'lighter'; glow(g, x, y, R * 3.2, CREME, 0.35 * fade); g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 0.92 * fade; g.fillStyle = 'rgba(255,250,236,1)';
+  g.beginPath(); g.arc(x, y - (pressed ? 0 : R * 0.9), pressed ? R * 0.9 : R, 0, TAU); g.fill();
+  g.globalAlpha = 0.6 * fade; g.strokeStyle = 'rgba(120,100,150,1)'; g.lineWidth = 2 / k; g.stroke();
+  g.globalAlpha = 1;
 }
 
 // aide discrète : le cœur appelle doucement, puis une lueur fantôme montre le chemin (sans le faire à votre place)
@@ -200,7 +251,15 @@ export class Donner extends Geste {
     if (this.o.fini && this.o.fini()) this.done(c);
   }
   update() { if (this.o.fini && this.o.fini() && !(this.fil && this.fil.state === 'pull')) { this.from.armOverride = null; if (this.fil) this.fil.release(); this.done(null); } }
-  hint(g, lv) { const c = this.cibles()[0]; hintCoeur(this.S, g, lv, c ? [c.x, c.y] : null); }
+  hint(g, lv) { hintCoeur(this.S, g, 1); }
+  chemin() {
+    if (this.fil && this.fil.state === 'pull') return null;
+    const h = this.from.heartPos(), c = this.cibles()[0];
+    if (c) return [h, [c.x, c.y]];
+    if (this.o.peindre && this.S.elle) { const e = this.S.elle, y = groundY(e.x) - 30; return [h, [e.x - 260, y], [e.x - 120, y - 30], [e.x, y + 6], [e.x + 130, y - 30], [e.x + 260, y]]; }
+    if (this.o.libre) return [h, [h[0] + 200, h[1] - 330]];
+    return null;
+  }
   auto() {
     const c = this.cibles()[0] || (this.o.libre ? { x: this.from.x + 200, y: this.from.y - 200, libre: true } : null);
     const go = (cc) => { const f = new Filament(this.S, () => this.from.heartPos(), { c: this.from.heart.c }); this.S.fils.push(f); f.send([cc.x, cc.y], (pos) => this.arrive(cc, pos)); };
@@ -211,7 +270,7 @@ export class Donner extends Geste {
 
 // ---------- APPROCHER : faire avancer le personnage en glissant ----------
 export class Approcher extends Geste {
-  start() { this.drag = false; this.tries = 0; this.moved = 0; this.hintAfter = 7; }
+  start() { this.drag = false; this.tries = 0; this.moved = 0; this.hintAfter = 6; }
   get qui() { return this.o.qui || this.S.lui; }
   down(p) { this.drag = true; this.px = p.x; this.tries++; }
   move(p) {
@@ -233,13 +292,14 @@ export class Approcher extends Geste {
     const c = this.qui, [x, y] = c.heartPos(), t = this.S.t, dir = Math.sign(this.o.vers.x - c.x) || 1, u = (t * 0.6) % 1;
     g.globalCompositeOperation = 'lighter'; glow(g, x + dir * (40 + 120 * ease(u)), y + 40, 22, CREME, 0.45 * Math.sin(Math.PI * u)); g.globalCompositeOperation = 'source-over';
   }
+  chemin() { const c = this.qui, [x, y] = c.heartPos(), dir = Math.sign(this.o.vers.x - c.x) || 1; return [[x, y + 30], [x + dir * 320, y + 30]]; }
   auto() { this.qui.tx = this.o.vers.x - Math.sign(this.o.vers.x - this.qui.x) * ((this.o.seuil || 180) - 20); this.moved = 9999; this.tries = 9; }
 }
 
 // ---------- ACCORDER : toucher son cœur quand la lumière d'elle arrive ----------
 // Elle envoie des ondes ; toucher au moment où l'onde l'atteint accorde les deux battements.
 export class Accorder extends Geste {
-  start() { this.ondes = []; this.next = 0.6; this.sync = 0; this.taps = 0; this.good = 0; this.auto_ = false; this.hintAfter = 8; }
+  start() { this.ondes = []; this.next = 0.6; this.sync = 0; this.taps = 0; this.good = 0; this.auto_ = false; this.hintAfter = 6; }
   get a() { return this.S.lui; } get b() { return this.S.elle; }
   update(dt) {
     const S = this.S, [ax, ay] = this.a.heartPos(), [bx, by] = this.b.heartPos(), D = dist(ax, ay, bx, by);
@@ -281,12 +341,13 @@ export class Accorder extends Geste {
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
   hint(g, lv) { hintCoeur(this.S, g, 1); }
+  chemin() { const o = this.ondes.find((w) => !w.used && Math.abs(w.t - w.dur) < 0.45); if (!o) return null; return { tap: this.a.heartPos(), press: clamp(1 - Math.abs(o.t - o.dur) / 0.3) }; }
   auto() { this.good = 9; }
 }
 
 // ---------- RELIER : dessiner une constellation, étoile après étoile ----------
 export class Relier extends Geste {
-  start() { this.fil = null; this.chain = []; this.hintAfter = 8; }
+  start() { this.fil = null; this.chain = []; this.hintAfter = 6; }
   get stars() { return this.o.etoiles; }
   down(p) {
     const from = this.chain.length ? this.chain[this.chain.length - 1] : null;
@@ -312,7 +373,12 @@ export class Relier extends Geste {
     }
   }
   up() { if (this.fil) { this.fil.release(); this.fil = null; } }
-  hint(g, lv) { const s = this.stars.find((x) => !this.chain.includes(x)); hintCoeur(this.S, g, lv, s ? [s.x, s.y] : null); }
+  hint(g, lv) { if (!this.chain.length) hintCoeur(this.S, g, 1); }
+  chemin() {
+    if (this.fil) return null;
+    const last = this.chain[this.chain.length - 1], from = last ? [last.x, last.y] : this.S.lui.heartPos();
+    return [from, ...this.stars.filter((x) => !this.chain.includes(x)).slice(0, 3).map((s) => [s.x, s.y])];
+  }
   auto() { let prev = null; for (const s of this.stars) { s.light(); if (prev) this.S.W.liens.push({ a: prev, b: s, t: 0 }); prev = s; } this.done(); }
 }
 
@@ -321,7 +387,7 @@ export class Rassembler extends Geste {
   start() {
     const [cx, cy] = this.o.centre;
     this.eclats = Array.from({ length: this.o.n || 7 }, (_, i) => ({ x: cx + Math.cos(i * 1.9) * (180 + i * 22), y: cy - 120 - Math.sin(i * 1.3) * 90, ph: i, pris: false }));
-    this.fil = null; this.hintAfter = 8;
+    this.fil = null; this.hintAfter = 6;
   }
   down(p) { const [hx, hy] = this.S.lui.heartPos(); if (dist(p.x, p.y, hx, hy) > 130) return; this.fil = new Filament(this.S, () => this.S.lui.heartPos(), { c: OR }); this.fil.target = [p.x, p.y]; this.S.fils.push(this.fil); this.S.progress(); }
   move(p) {
@@ -344,13 +410,19 @@ export class Rassembler extends Geste {
     });
   }
   draw(g) { g.globalCompositeOperation = 'lighter'; for (const e of this.eclats) { glow(g, e.x, e.y, 32, OR, 0.5); glow(g, e.x, e.y, 7, CREME, 0.95); } g.globalCompositeOperation = 'source-over'; }
-  hint(g, lv) { const e = this.eclats.find((x) => !x.pris); hintCoeur(this.S, g, lv, e ? [e.x, e.y] : this.o.centre); }
+  hint(g, lv) { hintCoeur(this.S, g, 1); }
+  chemin() {
+    if (this.fil) return null;
+    const pts = [this.S.lui.heartPos()], rest = this.eclats.filter((e) => !e.pris);
+    while (rest.length) { const [px, py] = pts[pts.length - 1]; rest.sort((a, b) => dist(px, py, a.x, a.y) - dist(px, py, b.x, b.y)); const e = rest.shift(); pts.push([e.x, e.y]); }
+    pts.push(this.o.centre); return pts;
+  }
   auto() { this.eclats.forEach((e) => (e.pris = true)); this.done(); }
 }
 
 // ---------- NOUER : tracer une boucle autour d'un point ----------
 export class Nouer extends Geste {
-  start() { this.acc = 0; this.last = null; this.trail = []; this.hintAfter = 7; }
+  start() { this.acc = 0; this.last = null; this.trail = []; this.hintAfter = 6; }
   down(p) { this.last = Math.atan2(p.y - this.o.centre[1], p.x - this.o.centre[0]); this.trail = [[p.x, p.y]]; }
   move(p) {
     if (this.last === null) return;
@@ -372,6 +444,7 @@ export class Nouer extends Geste {
     const [cx, cy] = this.o.centre, a = this.S.t * 2.2;
     g.globalCompositeOperation = 'lighter'; glow(g, cx + Math.cos(a) * 110, cy + Math.sin(a) * 70, 20, CREME, 0.5); g.globalCompositeOperation = 'source-over';
   }
+  chemin() { if (this.last !== null) return null; const [cx, cy] = this.o.centre; return Array.from({ length: 33 }, (_, i) => { const a = -Math.PI / 2 + (i / 32) * TAU; return [cx + Math.cos(a) * 130, cy + Math.sin(a) * 85]; }); }
   auto() { this.o.onP && this.o.onP(1); this.done(); }
 }
 
@@ -390,12 +463,13 @@ export class Voyager extends Geste {
   up() { this.drag = false; }
   update() { if (this.dist >= this.o.longueur) this.done(); }
   hint(g, lv) { const C = this.S.core, v = C.view(), u = (this.S.t * 0.5) % 1, x = lerp(v.x1 - v.w * 0.2, v.x0 + v.w * 0.35, ease(u)); g.globalCompositeOperation = 'lighter'; glow(g, x, 600, 26, CREME, 0.5 * Math.sin(Math.PI * u)); g.globalCompositeOperation = 'source-over'; }
+  chemin() { if (this.drag) return null; const v = this.S.core.view(), y = v.y0 + v.h * 0.62; return [[v.x1 - v.w * 0.15, y], [v.x0 + v.w * 0.3, y]]; }
   auto() { const step = () => { if (this.S.inter !== this) return; this.dist += 120; this.S.core.camT.x += 120; this.o.onMove && this.o.onMove(this.dist); setTimeout(step, 120); }; step(); }
 }
 
 // ---------- CADRER : tracer un cadre autour d'eux, relâcher pour garder le souvenir ----------
 export class Cadrer extends Geste {
-  start() { this.a = null; this.b = null; this.hintAfter = 8; }
+  start() { this.a = null; this.b = null; this.hintAfter = 6; }
   down(p) { this.a = [p.x, p.y]; this.b = [p.x, p.y]; this.S.tone(3, 0.05); }
   move(p) { if (this.a) { this.b = [p.x, p.y]; this.S.progress(); } }
   rect() { return this.a ? { x0: Math.min(this.a[0], this.b[0]), y0: Math.min(this.a[1], this.b[1]), x1: Math.max(this.a[0], this.b[0]), y1: Math.max(this.a[1], this.b[1]) } : null; }
@@ -416,6 +490,7 @@ export class Cadrer extends Geste {
     g.strokeStyle = rgba(CREME, 0.35 * Math.sin(Math.PI * u)); g.lineWidth = 2; g.setLineDash([8, 10]);
     g.strokeRect(x0, y0, (x1 - x0) * u, (y1 - y0) * u); g.setLineDash([]);
   }
+  chemin() { if (this.a) return null; const xs = this.o.sujets.map((c) => c.x), y = this.o.sujets[0].y; return [[Math.min(...xs) - 120, y - 250], [Math.max(...xs) + 120, y + 25]]; }
   auto() { const xs = this.o.sujets.map((c) => c.x); this.done({ x0: Math.min(...xs) - 140, x1: Math.max(...xs) + 140, y0: this.o.sujets[0].y - 260, y1: this.o.sujets[0].y + 30 }); }
 }
 
@@ -426,12 +501,13 @@ export class Lumieres extends Geste {
     const o = this.o;
     this.A = { x: o.a[0], y: o.a[1], vx: 0, vy: 0, c: o.ca || OR, ph: 0, per: 1.2, drag: null };
     this.B = { x: o.b[0], y: o.b[1], vx: 0, vy: 0, c: o.cb || hex('#FFD3A6'), ph: 0.4, per: 0.92, drag: null };
-    this.d0 = dist(this.A.x, this.A.y, this.B.x, this.B.y); this.sep = 0; this.unis = 0; this.tries = 0; this.hintAfter = o.mode === 'rompre' ? 30 : 8; this.lastVib = 0;
+    this.d0 = dist(this.A.x, this.A.y, this.B.x, this.B.y); this.sep = 0; this.unis = 0; this.tries = 0; this.hintAfter = 6; this.lastVib = 0; this.stage = 1;
   }
   pick(p) { const da = dist(p.x, p.y, this.A.x, this.A.y), db = dist(p.x, p.y, this.B.x, this.B.y); const m = Math.min(da, db); if (m > 160) return null; return da < db ? this.A : this.B; }
   down(p) { const l = this.pick(p); if (!l) return; l.drag = p.id; l.ox = l.x - p.x; l.oy = l.y - p.y; l.tx = l.x; l.ty = l.y; this.tries++; this.S.haptic(6); this.S.progress(); }
   move(p) { for (const l of [this.A, this.B]) if (l.drag === p.id) { l.tx = p.x + l.ox; l.ty = p.y + l.oy; } }
-  up(p) { for (const l of [this.A, this.B]) if (l.drag === p.id) l.drag = null; }
+  up(p) { for (const l of [this.A, this.B]) if (l.drag === p.id) { l.drag = null; if (this.o.mode === 'rompre' && this.sep < 0.3) this.versSeparer(); } }
+  versSeparer() { if (this.stage === 2) return; this.stage = 2; this.progressed = false; this.t0 = this.S.t; this.S.consigne(this.o.consigne2 || 'Elles ne peuvent plus s’unir. Éloigne-les l’une de l’autre.'); }
   update(dt) {
     const S = this.S, A = this.A, B = this.B, o = this.o;
     const d = dist(A.x, A.y, B.x, B.y), dx = (B.x - A.x) / (d || 1), dy = (B.y - A.y) / (d || 1);
@@ -466,6 +542,7 @@ export class Lumieres extends Geste {
     }
     if (o.mode === 'unir' && this.unis > 0.95) this.done();
     if (o.mode === 'rompre' && this.sep >= 1) { S.haptic(30); this.done(); }
+    if (o.mode === 'rompre' && this.stage === 1 && S.t - this.t0 > 12) this.versSeparer();
   }
   draw(g) {
     const t = this.S.t;
@@ -487,6 +564,12 @@ export class Lumieres extends Geste {
     g.beginPath(); g.arc(l.x, l.y, 30 + 80 * u, 0, TAU); g.stroke();
     if (this.o.mode === 'rompre' && lv > 1) { glow(g, l.x - 60 - 100 * ease(u), l.y, 18, CREME, 0.3 * Math.sin(Math.PI * u)); glow(g, this.B.x + 60 + 100 * ease(u), this.B.y, 18, CREME, 0.3 * Math.sin(Math.PI * u)); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  chemin() {
+    if (this.A.drag != null || this.B.drag != null) return null;
+    if (this.o.mode === 'unir') return [[this.A.x, this.A.y], [this.B.x - 40, this.B.y]];
+    if (this.stage === 2) return [[this.A.x, this.A.y], [this.A.x - 380, this.A.y]];
+    return [[this.A.x, this.A.y], [this.B.x - 50, this.B.y]];
   }
   auto() { if (this.o.mode === 'unir') { this.B.x = this.A.x + 60; this.unis = 1; this.done(); } else { this.sep = 1; this.o.onP && this.o.onP(1); this.done(); } }
 }
@@ -520,6 +603,13 @@ export class Lacher extends Geste {
     for (const l of this.l) { l.a += dt * l.sp * (1 + this.chaos * 3); l.r += Math.sin(S.t * 3 + l.a) * this.chaos * 40 * dt; l.j = Math.max(0, l.j - dt * 2); }
     if (!holding && this.calm > 1.5 && this.l.length > 7) this.l.splice(7 + Math.floor(Math.random() * (this.l.length - 7)), 1);
     this.o.onP && this.o.onP(this.chaos, this.calm);
+    // la consigne évolue : retenir… s'affoler… et si l'on ne touchait plus à rien ?
+    const since = S.t - this.t0;
+    if (this.etape === undefined) this.etape = 0;
+    if (this.etape === 0 && this.chaos > 0.45) { this.etape = 1; this.tE = S.t; S.consigne('Plus il les retient, plus elles s’affolent…'); }
+    if (this.etape === 1 && S.t - this.tE > 5) { this.etape = 2; S.consigne('Et s’il ne touchait plus à rien ?'); }
+    if (this.etape === 0 && since > 16 && this.touched > 0) { this.etape = 2; S.consigne('Et s’il ne touchait plus à rien ?'); }
+    if (this.etape >= 1 && this.etape < 3 && !holding && this.calm > 2) { this.etape = 3; S.consigne('Laisse-les vivre. Juste un instant.'); }
     if (this.touched > 0 && this.calm > 5 && this.chaos < 0.15) this.done('lache');
     if (this.touched === 0 && this.calm > 11) this.done('jamais');
   }
@@ -558,7 +648,7 @@ export class Attendre extends Geste {
 
 // ---------- SOUVENIRS : toucher un lieu, le revoir un instant, garder ce qu'il en reste ----------
 export class Souvenirs extends Geste {
-  start() { this.vus = new Set(); this.libres = []; this.besoin = this.o.besoin || this.o.lieux.length; this.busy = false; this.hintAfter = 10; }
+  start() { this.vus = new Set(); this.libres = []; this.besoin = this.o.besoin || this.o.lieux.length; this.busy = false; this.hintAfter = 7; }
   down(p) {
     const S = this.S;
     // une petite lumière restée là : on la ramène à son cœur
@@ -581,6 +671,8 @@ export class Souvenirs extends Geste {
       S.say(l.mot, { at: S.lui, who: 'mot-don', dur: 2.6, wait: false }); S.tone(8, 0.09); S.haptic(10);
       this.o.pris && this.o.pris(l);
     } });
+    const reste = this.besoin - this.libres.filter((x) => x.pris).length;
+    if (reste > 0) S.consigne(reste === 1 ? 'Encore un souvenir. Touche un endroit qui brille.' : 'Touche un autre endroit qui brille.');
     S.progress();
   }
   async joue(L) {
@@ -589,6 +681,8 @@ export class Souvenirs extends Geste {
     await L.rejoue(S);
     const l = { x: L.x, y: L.y - 60, c: L.c || hex('#FFE6B0'), mot: L.mot, pris: false, drag: null, t: 0 };
     this.libres.push(l); this.busy = false; S.progress();
+    S.consigne('Une petite lumière est restée là. Glisse-la jusqu’à son cœur.');
+    if (this.libres.length === 1) { this.progressed = false; this.t0 = S.t; }
   }
   update(dt) {
     for (const l of this.libres) { l.t += dt; if (l.drag == null && !l.pris) l.y += Math.sin(this.S.t * 1.5 + l.x) * 6 * dt; }
@@ -609,6 +703,13 @@ export class Souvenirs extends Geste {
     else if (L) { g.globalAlpha = 0.4 * (1 - u); g.strokeStyle = rgba(CREME); g.lineWidth = 2; g.beginPath(); g.arc(L.x, L.y, 30 + 60 * u, 0, TAU); g.stroke(); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
+  chemin() {
+    const l = this.libres.find((x) => !x.pris && x.drag == null);
+    if (l) return [[l.x, l.y], this.S.lui.heartPos()];
+    if (this.busy) return null;
+    const [hx] = this.S.lui.heartPos(), L = this.o.lieux.filter((x) => !this.vus.has(x)).sort((a, b) => Math.abs(a.x - hx) - Math.abs(b.x - hx))[0];
+    return L ? { tap: [L.x, L.y] } : null;
+  }
   async auto() { for (const L of this.o.lieux) { if (this.vus.has(L)) continue; await this.joue(L); const l = this.libres[this.libres.length - 1]; this.prend(l); if (this.S.inter !== this) return; } }
 }
 
@@ -620,5 +721,6 @@ export class Avancer extends Geste {
   up() { this.drag = false; }
   update() { this.o.onP && this.o.onP(this.S.lui.x - this.x0); if (this.S.lui.x - this.x0 > this.o.longueur) this.done(); }
   hint(g) { const [x, y] = this.S.lui.heartPos(), u = (this.S.t * 0.6) % 1; g.globalCompositeOperation = 'lighter'; glow(g, x + 40 + 140 * ease(u), y + 40, 22, CREME, 0.45 * Math.sin(Math.PI * u)); g.globalCompositeOperation = 'source-over'; }
+  chemin() { if (this.drag) return null; const [x, y] = this.S.lui.heartPos(); return [[x, y + 30], [x + 320, y + 30]]; }
   auto() { this.S.lui.tx = this.x0 + this.o.longueur + 40; }
 }

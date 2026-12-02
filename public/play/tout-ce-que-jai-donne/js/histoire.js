@@ -57,17 +57,20 @@ const prologue = {
     lui.gaze = [lui.x - 300, 600];
     await S.wait(2.5);
     lui.gaze = [lui.x - 100, 300]; await S.wait(1.5); lui.gaze = null;
-    await S.say('Un petit monde. Le sien.', { at: 'haut', dur: 3 });
+    await S.say('Lui. Il vit dans un petit monde, le sien.', { at: 'haut', dur: 3.2 });
+    await S.say('Dans sa poitrine, une lumière. C’est avec elle qu’il fait vivre ce qu’il aime.', { at: 'haut', dur: 3.6 });
     // il rallume ce qu'il aime : sa maison, ses amis, sa plante, ses toiles, son ciel
     const cibles = ['maison', 'amis', 'plante', 'chevalet', 'arbre', 'horloge'];
     let allumes = 0, etoiles = 0;
     await S.run(new Donner({
+      consigne: 'Pose ton doigt sur son cœur, puis glisse jusqu’à sa maison pour la rallumer.',
       cibles: () => cibles.filter((k) => F[k].lifeT < 0.9).map((k) => { const [x, y] = lieu(F[k]); return { x, y, r: 90, k }; }),
       libre: (tip) => tip[1] < 520,
       fini: () => allumes >= 4 && (etoiles >= 1 || allumes >= 6),
       don: (c) => {
         if (c.libre) { const e = W.etoile(c.x, c.y, { r: 3 + Math.random() * 2 }); e.light(); etoiles++; S.eclore(c.x, c.y, { c: CREME, big: 0.6 }); lui.gaze = [c.x, c.y]; return; }
         const o = F[c.k]; o.lifeT = 1; o.flash = 1; allumes++;
+        if (allumes === 1) S.consigne('Rallume aussi ses amis, sa plante, ses toiles… ou dessine une étoile dans le ciel.');
         S.eclore(c.x, c.y, { c: OR, big: 0.8 });
         lui.gaze = [c.x, c.y]; lui.set({ smile: 0.4 + allumes * 0.08 });
         if (c.k === 'amis') setTimeout(() => lui.laugh(1), 400);
@@ -79,7 +82,7 @@ const prologue = {
     lui.set({ sit: 1 }); lui.gaze = [lui.x + 60, 180];
     await S.wait(2);
     W.filante(); S.tone(11, 0.05);
-    await S.say('Une lumière discrète. Mais stable.', { at: 'haut', dur: 3.4 });
+    await S.say('Une lumière discrète. Mais stable. Elle lui suffit.', { at: 'haut', dur: 3.4 });
     await S.wait(1.5);
   },
 };
@@ -102,16 +105,18 @@ const toi = {
     // au loin, une autre lumière
     S.core.frame(-100, 1150);
     elle.alphaT = 1; await S.wait(1.4);
+    S.say('Un soir, une autre lumière, au loin.', { at: 'haut', dur: 3, wait: false });
     lui.coeur({ flicker: 0.5 }); lui.gaze = elle; S.tone(9, 0.06); S.haptic(8);
     await S.wait(0.6); lui.coeur({ flicker: 0 }); lui.hop();
     await S.wait(1.4);
     S.suivi = suivre(S, 300);
-    await S.run(new Approcher({ vers: elle, seuil: 250, onMove: (d) => { if (d < 520) { elle.gaze = lui; elle.set({ smile: 0.35 }); } } }));
+    await S.run(new Approcher({ consigne: 'Glisse ton doigt vers la droite pour aller vers elle.', vers: elle, seuil: 250, onMove: (d) => { if (d < 520) { elle.gaze = lui; elle.set({ smile: 0.35 }); } } }));
     S.suivi = null; S.core.frame(lui.x - 260, elle.x + 260, { maxZ: 1.45 });
     lui.tx = lui.x;
     await S.wait(1);
     // leurs lumières ne battent pas au même rythme : on accorde
-    await S.run(new Accorder());
+    await S.say('Leurs cœurs ne battent pas au même rythme.', { at: 'haut', dur: 2.6 });
+    await S.run(new Accorder({ consigne: 'Quand sa lumière à elle arrive sur son cœur, touche son cœur.' }));
     sync(S);
     W.pal.to('rencontre', 5);
     S.musique(null, { flag: 'her', set: { warmth: 0.6, intensity: 0.45 } });
@@ -126,6 +131,7 @@ const toi = {
       n++;
       if (n % 4 === 0) (n % 8 ? elle : lui).laugh(0.8);
     }, 480);
+    S.say('Ils se parlent. Tout devient facile. Le monde fleurit.', { at: 'haut', dur: 3.6, delay: 0.8, wait: false });
     await S.wait(7);
     clearInterval(iv);
     elle.tx = lui.x + 150; elle.speed = 60;
@@ -164,7 +170,8 @@ const pasPrete = {
     await S.wait(1.5);
     // il lui donne une toute petite lumière : une fleur entre eux
     const mx = (lui.x + elle.x + 46) / 2;
-    await S.run(new Donner({ cibles: [{ x: mx, y: groundY(mx) - 10, r: 90 }], don: () => {} }));
+    await S.say('Il ne demande rien. Il lui offre juste un peu de lumière.', { at: 'haut', dur: 3 });
+    await S.run(new Donner({ consigne: 'Glisse de son cœur jusqu’au sol, entre eux deux.', cibles: [{ x: mx, y: groundY(mx) - 10, r: 90 }], don: () => {} }));
     const f = W.fleur(mx, groundY(mx) + 4, { h: 46, size: 14, c: hex('#F3C078'), front: true });
     S.eclore(mx, groundY(mx) - 40, { c: OR, big: 0.8 });
     await S.wait(1.6);
@@ -176,7 +183,7 @@ const pasPrete = {
     sync(S);
     S.musique('rencontre', { set: { warmth: 0.5 } });
     await S.wait(1.5);
-    await S.say('Il y croit.', { at: 'haut', dur: 3 });
+    await S.say('Elle sourit. Alors il y croit.', { at: 'haut', dur: 3 });
   },
 };
 
@@ -196,8 +203,10 @@ const monde = {
     S.amb({ wind: 0.15 });
     // --- les fleurs : des cercles du doigt, un jardin autour d'elle
     elle.set({ smile: 0.5 });
+    await S.say('Il veut lui donner le monde.', { at: 'haut', dur: 2.6 });
     let longueur = 0, nf = 0, last = null;
     await S.run(new Donner({
+      consigne: 'Depuis son cœur, glisse et promène la lumière sur le sol autour d’elle : des fleurs poussent.',
       peindre: (tip) => {
         if (last) longueur += dist(tip[0], tip[1], last[0], last[1]);
         last = tip.slice();
@@ -234,7 +243,7 @@ const monde = {
     lui.gaze = etoiles[0]; elle.gaze = [cx, 280];
     await S.wait(1.2);
     lui.gaze = elle;
-    await S.run(new Relier({ etoiles }));
+    await S.run(new Relier({ consigne: 'Depuis son cœur, relie les étoiles une à une, sans lever le doigt.', etoiles }));
     S.arpege(6, 5, 0.1, 0.12);
     for (const e of etoiles) { e.c = [255, 228, 180]; e.pop = 1; }
     for (let i = 0; i < 8; i++) setTimeout(() => W.filante(), i * 450);
@@ -255,7 +264,7 @@ const monde = {
     for (let i = 0; i < 3; i++) {
       const [tx, ty] = table.center();
       const cand = [tx - 28 * table.s, tx, tx + 28 * table.s][i];
-      await S.run(new Donner({ cibles: [{ x: cand, y: ty - 18, r: 40 }] }));
+      await S.run(new Donner({ consigne: ['Un dîner. Glisse de son cœur jusqu’à une bougie pour l’allumer.', 'Allume la deuxième bougie.', 'Et la dernière.'][i], cibles: [{ x: cand, y: ty - 18, r: 40 }] }));
       table.d.lit[i] = 1; S.eclore(cand, ty - 22, { c: hex('#ffb35a'), big: 0.5 });
       elle.set({ smile: 0.5 + i * 0.15 });
     }
@@ -271,12 +280,12 @@ const monde = {
     elle.tx = lui.x + 200;
     await S.wait(1);
     const gx = (lui.x + elle.x) / 2 + 20;
-    await S.run(new Rassembler({ centre: [gx, groundY(gx) - 30], n: 7 }));
+    await S.run(new Rassembler({ consigne: 'Un cadeau. Depuis son cœur, attrape tous les éclats, puis relâche entre eux deux.', centre: [gx, groundY(gx) - 30], n: 7 }));
     const cadeau = W.add(new Objet('cadeau', gx, { d: { formT: 1 }, front: true }));
     S.eclore(gx, groundY(gx) - 30, { c: OR, big: 0.7 });
     elle.gaze = [gx, groundY(gx) - 20]; elle.set({ smile: 0.6 });
     await S.wait(1);
-    await S.run(new Nouer({ centre: [gx, groundY(gx) - 30], onP: (p) => (cadeau.d.ribbonT = p) }));
+    await S.run(new Nouer({ consigne: 'Fais le tour du cadeau avec ton doigt pour nouer le ruban.', centre: [gx, groundY(gx) - 30], onP: (p) => (cadeau.d.ribbonT = p) }));
     cadeau.d.ribbonT = 1; S.arpege(7, 3, 0.1);
     await S.wait(0.8);
     elle.set({ pose: 'offrir' }); await S.wait(0.6);
@@ -300,7 +309,7 @@ const monde = {
     const pays = [W.paysage('ville', x0 + 500), W.paysage('lac', x0 + 900), W.paysage('montagnes', x0 + 1250), W.paysage('lanternes', x0 + 1650)];
     S.suivi = () => { const cx = C.camT.x; lui.tx = cx - 80; elle.tx = cx + 70; lui.speed = elle.speed = 520; };
     C.frame(x0 - 500, x0 + 500, { maxZ: 1.1 });
-    await S.run(new Voyager({ longueur: 1900, onMove: (d) => { for (const l of pays) l.reveal = clamp((C.cam.x - (l.ax - 650)) / 500); } }));
+    await S.run(new Voyager({ consigne: 'Un voyage. Glisse vers la gauche pour avancer ensemble.', longueur: 1900, onMove: (d) => { for (const l of pays) l.reveal = clamp((C.cam.x - (l.ax - 650)) / 500); } }));
     for (const l of pays) l.reveal = Math.max(l.reveal, 0.0);
     S.suivi = null; lui.gaze = elle; elle.gaze = [elle.x + 400, 400];
     await S.wait(1.5);
@@ -308,7 +317,7 @@ const monde = {
     // --- la photographie : cadrer leur silhouette
     lui.set({ pose: 'repos' }); elle.set({ pose: 'main' });
     elle.gaze = lui;
-    const r = await S.run(new Cadrer({ sujets: [lui, elle] }));
+    const r = await S.run(new Cadrer({ consigne: 'Une photo. Trace un cadre autour d’eux deux, en diagonale.', sujets: [lui, elle] }));
     C.grade.flash = 0.9; S.son && S.son.sfx && S.son.sfx.shutter(); S.haptic(20);
     // le souvenir devient un petit objet lumineux
     const shot = document.createElement('canvas'); shot.width = 220; shot.height = 176;
@@ -327,7 +336,7 @@ const monde = {
     await S.wait(1.6);
     const [ax, ay] = lui.heartPos(), [bx, by] = elle.heartPos();
     lui.coeur({ bright: 0.15 }); elle.coeur({ bright: 0.15 });
-    await S.run(new Lumieres({ mode: 'unir', a: [ax - 40, ay - 80], b: [bx + 40, by - 80], onP: (k) => { S.musique(null, { set: { intensity: 0.5 + 0.4 * k } }); } }));
+    await S.run(new Lumieres({ consigne: 'Glisse une de leurs lumières vers l’autre.', mode: 'unir', a: [ax - 40, ay - 80], b: [bx + 40, by - 80], onP: (k) => { S.musique(null, { set: { intensity: 0.5 + 0.4 * k } }); } }));
     S.eclore((ax + bx) / 2, ay - 80, { c: CREME, big: 1.3 });
     lui.coeur({ bright: 1.2 }); elle.coeur({ bright: 1.2 }); sync(S);
     await S.anime(1.6, (k) => { elle.offset[0] = -40 * k; elle.v.lean = -0.4 * k; lui.v.lean = 0.25 * k; });
@@ -367,9 +376,11 @@ const encore = {
       { k: 'tirelire', fn: (o) => { o.d.coinsT = 0; } },
     ];
     const cadeaux = ['fleur', 'etoile', 'lanterne', 'fleur', 'etoile', 'lanterne'];
+    const dits = ['Ses amis s’éloignent.', 'Sa plante fane.', 'Il ne peint plus.', 'Sa maison s’éteint.', 'Il ne dort plus.', 'Il n’a plus rien de côté.'];
+    await S.say('Il continue de donner. Toujours plus.', { at: 'haut', dur: 2.8 });
     for (let i = 0; i < pertes.length; i++) {
       const k = i / (pertes.length - 1);
-      await S.run(new Donner({ cibles: () => [{ x: elle.heartPos()[0], y: elle.heartPos()[1], r: 90 }], resist: 0.1 + 0.55 * k, don: () => {} }));
+      await S.run(new Donner({ consigne: i === 0 ? 'Glisse de son cœur à lui jusqu’au cœur d’elle.' : i === 1 ? 'Donne encore. Regarde ce que ça lui coûte.' : 'Donne encore.', cibles: () => [{ x: elle.heartPos()[0], y: elle.heartPos()[1], r: 90 }], resist: 0.1 + 0.55 * k, don: () => {} }));
       // ce qu'il lui offre
       const ex = elle.x + (Math.random() - 0.5) * 240;
       const type = cadeaux[i];
@@ -383,6 +394,7 @@ const encore = {
       const p = pertes[i], o = F[p.k];
       S.envoie(() => o.center(), () => lui.heartPos(), { c: ARDOISE, arc: -140, dur: 1.4, onArrive: () => lui.pulseNow(0.4) });
       p.fn(o); o.greyT = 0.75;
+      S.say(dits[i], { at: [o.x, o.y - 230], dur: 2.2, wait: false, delay: 0.6 });
       if (p.k === 'horloge') { W.moon.showT = 0.4; }
       lui.coeur({ size: 1 - (i + 1) * 0.12, bright: 1 - (i + 1) * 0.1 });
       lui.set({ slump: k * 0.5 });
@@ -393,6 +405,7 @@ const encore = {
     }
     await S.wait(1.2);
     lui.gaze = elle; elle.gaze = [elle.x + 400, 300];
+    await S.say('Sa lumière à lui a presque disparu.', { at: 'haut', dur: 3 });
     await S.say('Encore un peu.', { at: lui, who: 'lui', dur: 3 });
     await S.wait(1.5);
   },
@@ -415,29 +428,32 @@ const choisis = {
     S.musique('attente', { set: { fragility: 0.35 } });
     S.amb({ wind: 0.35 });
     elle.gaze = [elle.x + 300, 350];
-    await S.wait(1.5);
+    await S.wait(1);
+    await S.say('Il voudrait qu’elle le choisisse.', { at: 'haut', dur: 2.8 });
     // plus il insiste, plus elle s'éloigne doucement
     S.suivi = suivre(S, 300);
-    await S.run(new Approcher({ vers: elle, fuite: 0.85, max: 2400, fini: (a) => (a.tries >= 3 && a.moved > 500) || a.moved > 1000 }));
+    await S.run(new Approcher({ consigne: 'Glisse vers la droite pour aller vers elle.', vers: elle, fuite: 0.85, max: 2400, fini: (a) => (a.tries >= 3 && a.moved > 500) || a.moved > 1000 }));
     S.suivi = null; lui.tx = lui.x;
     lui.set({ slump: 0.6, pose: 'tendre' }); await S.wait(1.4); lui.set({ pose: 'repos' });
     elle.gaze = lui; await S.wait(0.8); elle.gaze = [elle.x + 300, 350];
     S.core.frame(lui.x - 300, elle.x + 300);
-    await S.wait(1);
+    await S.say('Plus il s’approche, plus elle s’éloigne.', { at: 'haut', dur: 3 });
     // sa vie à elle : des lumières autour d'elle ; plus il veut les contrôler, plus tout s'emballe
-    await S.run(new Lacher({ onP: (chaos, calm) => { S.core.grade.cold = 0.1 + chaos * 0.4; S.musique(null, { set: { fragility: 0.35 + chaos * 0.6 } }); lui.set({ slump: 0.45 + chaos * 0.3 }); } }));
+    await S.run(new Lacher({ consigne: 'Autour d’elle, les lumières de sa vie à elle. Essaie de les retenir.', onP: (chaos, calm) => { S.core.grade.cold = 0.1 + chaos * 0.4; S.musique(null, { set: { fragility: 0.35 + chaos * 0.6 } }); lui.set({ slump: 0.45 + chaos * 0.3 }); } }));
     S.core.grade.cold = 0.1;
     elle.set({ smile: 0.4 }); lui.set({ slump: 0.5 });
-    await S.wait(1.5);
+    await S.say('Sa vie à elle ne lui appartient pas.', { at: 'haut', dur: 3 });
     // l'attente
     elle.tx = elle.x + 380; elle.speed = 60; elle.gaze = [elle.x + 900, 300]; elle.coeur({ bright: 0.6 });
     S.core.frame(lui.x - 250, elle.x + 500);
     await S.wait(3);
-    await S.run(new Attendre({ onTap: (n) => { S.musique(null, { set: { fragility: Math.min(1, 0.4 + n * 0.05) } }); lui.coeur({ size: Math.max(0.22, 0.3 - n * 0.005) }); } }));
+    await S.say('Alors il attend une réponse.', { at: 'haut', dur: 2.6 });
+    await S.run(new Attendre({ consigne: 'Tu peux toucher son cœur pour l’appeler… ou simplement attendre.', onTap: (n) => { S.musique(null, { set: { fragility: Math.min(1, 0.4 + n * 0.05) } }); lui.coeur({ size: Math.max(0.22, 0.3 - n * 0.005) }); } }));
     await S.wait(1.5);
     // une lumière part d'elle… minuscule, et tard
     S.envoie(() => elle.heartPos(), () => lui.heartPos(), { c: ROSE, dur: 3.2, size: 0.45, arc: -60, onArrive: () => { lui.pulseNow(0.5); S.tone(3, 0.04); } });
-    await S.wait(4);
+    await S.wait(1.6);
+    await S.say('Une réponse. Minuscule. Et tard.', { at: 'haut', dur: 3 });
   },
 };
 
@@ -467,7 +483,8 @@ const rupture = {
     lui.alphaT = 0.35; elle.alphaT = 0.35;
     C.frame(ax - 600, bx + 600, { dy: -60 });
     S.feelT = 0.25;
-    await S.run(new Lumieres({ mode: 'rompre', a: [ax - 30, ay - 140], b: [bx + 30, by - 140], ca: hex('#F3C078'), cb: hex('#FFD3A6'), distance: Math.min(900, C.view().w * 0.55), onP: (sep) => {
+    S.say('Leurs deux lumières, comme au premier jour.', { at: 'haut', dur: 3, wait: false });
+    await S.run(new Lumieres({ consigne: 'Rapproche leurs lumières, comme avant.', mode: 'rompre', a: [ax - 30, ay - 140], b: [bx + 30, by - 140], ca: hex('#F3C078'), cb: hex('#FFD3A6'), distance: Math.min(900, C.view().w * 0.55), onP: (sep) => {
       const m = S.son && S.son.music; if (m) m.p.dissolve = Math.min(1, sep * 1.1);
       C.grade.desat = 0.2 + sep * 0.6; S.feelT = 0.25 * (1 - sep) + 0.05;
       S.son && S.son.sfx && S.son.sfx.setDistance(sep * 0.7, 0.5);
@@ -478,6 +495,7 @@ const rupture = {
     elle.alphaT = 0.7; elle.gaze = [elle.x + 900, 400]; elle.coeur({ bright: 0.6 });
     await S.wait(1.5);
     elle.tx = elle.x + 1400; elle.speed = 70;
+    S.say('Elle s’en va.', { at: 'haut', dur: 3, delay: 1.5, wait: false });
     lui.alphaT = 1; lui.coeur({ size: 0.25, bright: 0.4 }); lui.gaze = elle; lui.set({ pose: 'tendre' });
     await S.wait(2.2); lui.set({ pose: 'repos', slump: 0.7 });
     await S.wait(3); elle.alphaT = 0;
@@ -515,7 +533,9 @@ const reste = {
     const W = S.W, lui = S.lui, M = S.memo.lieux7, C = S.core;
     S.musique('solitude', { set: { fragility: 0.2, dissolve: 0 } });
     S.amb({ wind: 0.3 }, 0.5);
-    await S.wait(2);
+    await S.wait(1.5);
+    await S.say('Tout est devenu gris. Il croit avoir tout perdu.', { at: 'haut', dur: 3.2 });
+    await S.say('Mais leurs souvenirs sont encore là.', { at: 'haut', dur: 2.8 });
     lui.set({ pose: 'repos' });
     // un souvenir qui revient : les couleurs, le motif, et les silhouettes d'eux deux, un instant
     const rejoue = (x, fn) => async (S) => {
@@ -537,7 +557,7 @@ const reste = {
       { x: 1140, y: groundY(1140) - 190, r: 120, mot: 'la créativité', c: hex('#C6D4EA'), rejoue: rejoue(1140, async (a, b) => { C.grade.flash = 0.5; setTimeout(() => (C.grade.flash = 0), 300); b.laugh(1); await S.wait(1); }) },
       { x: 1310, y: groundY(1310) - 40, mot: 'le courage', c: hex('#B7A6E0'), rejoue: rejoue(1310, async (a, b) => { a.set({ pose: 'main' }); b.set({ pose: 'main' }); a.tx = a.x + 260; b.tx = b.x + 260; await S.wait(1.6); }) },
     ];
-    await S.run(new Souvenirs({ lieux, besoin: 5, pris: () => { lui.set({ slump: Math.max(0.15, lui.t_.slump - 0.1) }); } }));
+    await S.run(new Souvenirs({ consigne: 'Touche un endroit qui brille faiblement pour revoir un souvenir.', lieux, besoin: 5, pris: () => { lui.set({ slump: Math.max(0.15, lui.t_.slump - 0.1) }); } }));
     await S.wait(1);
     lui.set({ slump: 0.15 });
     lui.gaze = [lui.x, 200];
@@ -562,7 +582,9 @@ const moiAussi = {
     S.musique('reconstruction', { set: { color: 0, fragility: 0.15, intensity: 0.35 } });
     S.amb({ wind: 0.2 }, 0.2);
     lui.gaze = [lui.x, lui.y - 70]; // il regarde sa propre lumière
-    await S.wait(2.4);
+    await S.wait(1.2);
+    await S.say('Cette lumière qu’il donnait… elle est toujours là.', { at: 'haut', dur: 3 });
+    await S.say('Et s’il la gardait un peu pour lui ?', { at: 'haut', dur: 2.8 });
     lui.gaze = null;
     let n = 0;
     const restaure = new Set();
@@ -577,6 +599,7 @@ const moiAussi = {
     };
     let last = null, trait = null;
     await S.run(new Donner({
+      consigne: 'Glisse de son cœur vers sa maison, sa plante, ses toiles… pour rallumer son monde. Tu peux aussi dessiner.',
       cibles: () => ['maison', 'plante', 'chevalet', 'horloge', 'tirelire', 'arbre'].filter((k) => !restaure.has(k)).map((k) => { const [x, y] = F[k].center(); return { x, y, r: 80, k }; }),
       libre: true, partout: false,
       peindre: (tip, fil) => {
@@ -633,12 +656,13 @@ const horizon = {
     // il avance dans sa propre direction — et, pour la première fois, il regarde devant lui
     lui.gaze = null;
     S.suivi = () => C.frame(lui.x - 450, lui.x + 650);
-    await S.run(new Avancer({ longueur: 700, onP: (d) => { lui.gaze = [lui.x + 600, 420 - d * 0.1]; } }));
+    await S.say('Elle restera un beau souvenir. Il ne la suit pas.', { at: 'haut', dur: 3 });
+    await S.run(new Avancer({ consigne: 'Glisse vers la droite pour qu’il avance, sur son propre chemin.', longueur: 700, onP: (d) => { lui.gaze = [lui.x + 600, 420 - d * 0.1]; } }));
     S.suivi = null; lui.tx = lui.x;
     lui.gaze = [lui.x + 300, 250];
     await S.wait(1);
     // le dernier geste : sa lumière s'étend et remplit le ciel
-    await S.run(new Donner({ cibles: [], libre: (tip) => tip[1] < lui.y - 200 }));
+    await S.run(new Donner({ consigne: 'Une dernière fois : glisse de son cœur vers le ciel.', cibles: [], libre: (tip) => tip[1] < lui.y - 200 }));
     lui.set({ pose: 'ciel' }); S.eclore(lui.x + 200, 200, { c: CREME, big: 2.4 });
     W.starsT = 1;
     const v = C.view();

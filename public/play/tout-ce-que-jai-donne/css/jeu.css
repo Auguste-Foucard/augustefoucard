@@ -63,3 +63,17 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #generique p { font-size: 19px; opacity: 0.8; }
 #generique .petit { font-size: 15px; opacity: 0.55; line-height: 1.6; }
 #generique button { font: inherit; font-family: 'Caveat', cursive; font-size: 26px; background: none; border: 0; color: var(--creme); cursor: pointer; margin-top: 1em; }
+
+/* ---- la consigne : ce qu'il faut faire, toujours lisible ---- */
+#consigne { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: min(92vw, 620px); padding: 10px 20px 11px; border-radius: 999px; background: rgba(24, 20, 44, 0.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 240, 176, 0.22); color: #fff6dc; font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; font-size: clamp(15px, 1.7vw, 19px); line-height: 1.3; text-align: center; letter-spacing: 0.01em; pointer-events: none; opacity: 0; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 5; }
+#consigne.on { opacity: 1; transform: translate(-50%, 0); }
+#consigne::before { content: '✦'; color: #F3C078; margin-right: 0.5em; }
+@media (max-height: 440px) { #consigne { bottom: calc(8px + env(safe-area-inset-bottom)); padding: 7px 16px 8px; font-size: 15px; } }
+#titre .pitch { font-style: italic; font-size: clamp(17px, 2vw, 22px); color: #f3e6d8; opacity: 0.8; margin: 0.2em 0 0; }
+
+/* ---- à la verticale sur un téléphone : on invite à tourner l'écran ---- */
+#tourne { display: none; position: fixed; inset: 0; z-index: 20; background: #1b1830; place-items: center; text-align: center; color: #fff0d8; font-style: italic; font-size: 24px; padding: 0 10vw; }
+#tourne .petit { font-size: 16px; opacity: 0.6; }
+#tourne .tel { width: 44px; height: 74px; margin: 0 auto 18px; border: 2px solid #F3C078; border-radius: 9px; animation: tourne 2.4s ease-in-out infinite; }
+@keyframes tourne { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) and (max-width: 760px) { #tourne { display: grid; } }
