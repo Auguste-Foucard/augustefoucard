@@ -1,0 +1,65 @@
+@font-face { font-family: 'Caveat'; src: url(../fonts/caveat-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url(../fonts/caveat-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Cormorant'; src: url(../fonts/cormorant-garamond-latin-300-italic.woff2) format('woff2'); font-weight: 300; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cormorant'; src: url(../fonts/cormorant-garamond-latin-400-italic.woff2) format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cormorant'; src: url(../fonts/cormorant-garamond-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+
+:root { --nuit: #111827; --indigo: #252D43; --lavande: #8F86AA; --rose: #C6A6B4; --ardoise: #A0AEC4; --or: #F3C078; --creme: #FFF0B0; --texte: #f4ecdf; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--nuit); overflow: hidden; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; color: var(--texte); font-family: 'Cormorant', Georgia, serif; }
+#jeu { position: fixed; inset: 0; display: block; touch-action: none; }
+#mots { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+/* ---- les mots : peu nombreux, écrits à la main ---- */
+.mot { position: absolute; left: 0; top: 0; max-width: min(80vw, 760px); text-align: center; font-family: 'Caveat', cursive; font-size: clamp(22px, 3vw, 36px); line-height: 1.2; color: var(--texte); text-shadow: 0 0 18px rgba(10, 8, 30, 0.9), 0 1px 3px rgba(10, 8, 30, 0.8); transition: opacity 1.3s ease, filter 1.3s ease; will-change: transform; }
+.mot .m { display: inline-block; white-space: pre; }
+.mot .m span { display: inline-block; opacity: 0; animation: ecrit 0.55s ease forwards; white-space: pre; }
+.mot.elle { color: #ffe0e8; font-size: clamp(24px, 3.2vw, 38px); }
+.mot.lui { color: #dfe8ff; }
+.mot.mot-don { color: var(--creme); font-size: clamp(20px, 2.6vw, 30px); }
+.mot.final { font-family: 'Cormorant', serif; font-style: italic; font-weight: 300; font-size: clamp(24px, 3.4vw, 42px); }
+.mot.out { opacity: 0; filter: blur(4px); }
+@keyframes ecrit { from { opacity: 0; transform: translateY(4px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* ---- titre ---- */
+#titre { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: env(safe-area-inset-top) 6vw env(safe-area-inset-bottom); opacity: 0; transition: opacity 2s ease; cursor: pointer; }
+#titre.on { opacity: 1; }
+#titre.out { opacity: 0; pointer-events: none; }
+#titre h1 { margin: 0 0 0.2em; font-weight: 300; font-style: italic; font-size: clamp(40px, 7.5vw, 96px); letter-spacing: 0.01em; color: #fbf3e6; text-shadow: 0 0 40px rgba(243, 192, 120, 0.25); }
+#titre .go { font-family: 'Caveat', cursive; font-size: clamp(22px, 2.6vw, 30px); color: var(--creme); opacity: 0.85; animation: respire 3.4s ease-in-out infinite; margin: 1.2em 0 0.6em; }
+#titre.parti .go { animation: none; opacity: 0.35; }
+#titre .charge { width: 140px; height: 2px; margin: 0 auto; background: rgba(255, 240, 176, 0.15); border-radius: 2px; overflow: hidden; opacity: 0; transition: opacity 0.6s; }
+#titre.parti .charge { opacity: 1; }
+#titre .charge i { display: block; height: 100%; width: 0; background: var(--creme); transition: width 0.3s; }
+#titre .note { font-style: italic; font-size: 16px; opacity: 0.55; margin-top: 2em; }
+@keyframes respire { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+/* ---- cartes de chapitre ---- */
+#carte { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; padding: 0 8vw; }
+#carte.on { opacity: 1; }
+#carte .num { font-family: 'Caveat', cursive; font-size: clamp(20px, 2.4vw, 28px); color: var(--or); opacity: 0.8; }
+#carte .titre { font-style: italic; font-weight: 300; font-size: clamp(34px, 6vw, 72px); margin-top: 0.15em; color: #fbf3e6; }
+
+/* ---- réglages (discrets) ---- */
+#coin { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); width: 34px; height: 34px; border-radius: 50%; border: 0; background: radial-gradient(circle, rgba(255, 240, 176, 0.35) 0 3px, rgba(255, 240, 176, 0.08) 4px 16px, transparent 17px); opacity: 0.5; cursor: pointer; z-index: 5; }
+#menu { position: fixed; right: 12px; top: 12px; width: min(340px, 88vw); max-height: calc(100vh - 24px); overflow: auto; padding: 18px 22px; background: rgba(22, 26, 46, 0.94); border: 1px solid rgba(255, 240, 176, 0.12); border-radius: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); opacity: 0; transform: translateY(-10px); pointer-events: none; transition: 0.35s; z-index: 6; font-size: 18px; }
+#menu.on { opacity: 1; transform: none; pointer-events: auto; }
+#menu h2 { margin: 0 0 10px; font-weight: 300; font-style: italic; font-size: 28px; }
+#menu h3 { margin: 16px 0 4px; font-weight: 400; font-size: 18px; opacity: 0.7; }
+#menu label { display: grid; gap: 4px; margin: 10px 0; font-size: 16px; opacity: 0.9; }
+#menu input[type=range] { width: 100%; accent-color: var(--or); }
+#menu select { font: inherit; font-size: 16px; background: rgba(255, 255, 255, 0.06); color: var(--texte); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 4px 8px; }
+#menu ul { list-style: none; padding: 0; margin: 0; }
+#menu li { padding: 6px 0; cursor: pointer; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+#menu li.ferme { opacity: 0.3; cursor: default; }
+#menu button { font: inherit; background: none; border: 0; color: var(--creme); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 4px; }
+#menu .fermer { position: absolute; right: 14px; top: 10px; text-decoration: none; font-size: 26px; }
+
+/* ---- générique ---- */
+#generique { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #05060c; opacity: 0; pointer-events: none; transition: opacity 3s; padding: 8vw; }
+#generique.on { opacity: 1; pointer-events: auto; }
+#generique h1 { font-weight: 300; font-style: italic; font-size: clamp(32px, 5vw, 60px); margin: 0 0 0.6em; }
+#generique p { font-size: 19px; opacity: 0.8; }
+#generique .petit { font-size: 15px; opacity: 0.55; line-height: 1.6; }
+#generique button { font: inherit; font-family: 'Caveat', cursive; font-size: 26px; background: none; border: 0; color: var(--creme); cursor: pointer; margin-top: 1em; }

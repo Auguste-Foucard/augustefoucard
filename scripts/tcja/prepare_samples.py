@@ -8,7 +8,7 @@ Sources (licences compatibles avec une exploitation commerciale) :
             Paquet npm @minicut/music-samples-2 (dossier VSCO-2-CE/Strings).
 
 Usage :
-  python3 -I scripts/tcja/prepare_samples.py <dossier_téléchargements> <dossier_sortie>
+  python3 -I scripts/tcja/prepare_samples.py <dossier_téléchargements> public/play/tout-ce-que-jai-donne/audio
 
 Le dossier de téléchargements contient les paquets npm décompressés :
   <dl>/music-samples-2/package/VSCO-2-CE/...

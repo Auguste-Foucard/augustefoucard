@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tout ce que j’ai donné">
+<meta name="description" content="Un jeu sur l’amour qu’on donne, sur ce qu’on oublie de se garder, et sur ce qui reste.">
+<title>Tout ce que j’ai donné</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="css/jeu.css">
+<link rel="preload" href="fonts/caveat-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cormorant-garamond-latin-300-italic.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<canvas id="jeu"></canvas>
+<div id="mots" aria-live="polite"></div>
+
+<section id="titre">
+  <div>
+    <h1>Tout ce que j’ai donné</h1>
+    <p class="go">Toucher pour commencer</p>
+    <div class="charge"><i></i></div>
+    <p class="note">Avec un casque, c’est mieux.</p>
+  </div>
+</section>
+
+<section id="carte"><div class="num"></div><div class="titre"></div></section>
+
+<button id="coin" aria-label="Réglages"></button>
+<section id="menu">
+  <h2>Pause</h2>
+  <label>Volume <input type="range" id="volume" min="0" max="1" step="0.01"></label>
+  <label>Effets visuels
+    <select id="qualite"><option value="auto">automatique</option><option value="doux">légers</option><option value="riche">riches</option></select>
+  </label>
+  <h3>Chapitres</h3>
+  <ul></ul>
+  <p><button class="recommencer">Recommencer depuis le début</button></p>
+  <button class="fermer" aria-label="Fermer">×</button>
+</section>
+
+<section id="generique">
+  <div>
+    <h1>Tout ce que j’ai donné</h1>
+    <p>Musique originale, écrite pour le jeu.</p>
+    <p class="petit">Piano : Salamander Grand Piano V3 — Alexander Holm (CC BY 3.0).<br>Violoncelles et violons : VSCO-2 Community Edition — Versilian Studios (CC0).<br>Images, lumière, sons et animations : entièrement générés par le code.</p>
+    <p><button class="rejouer">Rejouer</button></p>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

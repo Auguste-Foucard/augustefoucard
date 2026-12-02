@@ -1,0 +1,13 @@
+{
+  "name": "Tout ce que j’ai donné",
+  "short_name": "Tout ce que j’ai donné",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

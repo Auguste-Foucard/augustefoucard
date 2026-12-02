@@ -129,49 +129,27 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 - Captures et tests : `/play/aura/?demo=30&up=5` lance une démo sans sauvegarde (niveau 30, améliorations au niveau 5, formes qui se dessinent seules ;
   ajoute `&still` pour dessiner soi-même, `&clean` pour masquer l'interface).
 
-### TOUT CE QUE J’AVAIS (roman graphique interactif — en production)
+### TOUT CE QUE J’AI DONNÉ (jeu narratif — 20 à 30 min)
 
-Jeu narratif web autonome (aucune dépendance, aucun build) dans `public/play/tout-ce-que-javais/`.
-Pas encore listé dans « Mes créations » (`games.json`).
-
-| Page | Rôle |
-|---|---|
-| `/play/tout-ce-que-javais/` | Le jeu complet : 8 chapitres, 34 étapes (≈ 25 min) |
-| `/play/tout-ce-que-javais/musique.html` | La musique seule : démo complète, chaque état séparé avec remarques, moteur adaptatif en direct |
-| `/play/tout-ce-que-javais/atelier.html` | **L’atelier des illustrations** : liste exhaustive, texte prêt pour ChatGPT, dépôt d’images (visibles aussitôt dans le jeu, dans ce navigateur), réglage des repères |
-
-**Illustrations.** Tout passe par `art/catalogue.json` (198 illustrations, 26 lieux) : identifiant, dimensions, cadrage,
-personnages, expressions, calques, animations, déclinaisons, repères (visage, écran de l’appareil, bout des doigts…).
-Le code ne connaît que les identifiants ; une image manquante est remplacée par une maquette au crayon.
-- Version lisible : `ILLUSTRATIONS.md` (régénérer : `node scripts/tcja/catalogue_to_md.mjs`).
-- Intégrer des images : les déposer dans `art-src/` à la racine (ignoré par git), nommées par identifiant
-  (`s01.elle.arret.png`, `s01.elle.arret~sourire.png`), puis `pip install pillow && python3 scripts/tcja/prepare_art.py`.
-  Les calques livrés plein cadre sont recadrés automatiquement ; les variantes d’expression sont découpées sur le visage.
-- Repères ajustés dans l’atelier : « Exporter le catalogue » puis remplacer `art/catalogue.json`.
-- Planches de référence (`r00.*`) et images d’ambiance (`art-src/references_visuelles/`) : converties par le même script
-  dans `art/r00/` et `art/ambiances/`, montrées dans l’atelier, jamais utilisées comme calques.
-- **Méthode rapide** (`PACK-RAPIDE.md`) : 20 messages ChatGPT pour toute la démo ; Claude détoure les personnages par segmentation :
-  `python3 scripts/tcja/detourer.py image.png s12.lui 0,0,790,1024` (voir l’en-tête du script).
-  Une illustration absente peut avoir un « secours » (champ `secours` du catalogue, même cadrage), utilisé en attendant.
-- Prochain lot de production, scène par scène (image maîtresse → plaque → calques → variantes) : `LOT-02.md`
-  (régénérer : `node scripts/tcja/lot_to_md.mjs`).
+Jeu web autonome (aucune dépendance, aucun build) dans `public/play/tout-ce-que-jai-donne/`, sur
+`/play/tout-ce-que-jai-donne/` ; installable (PWA) et jouable hors connexion. Pas encore listé dans `games.json`.
+Tout est dessiné, animé et mis en lumière par le code (Canvas 2D) : aucune illustration externe.
+L’ancienne version (« Tout ce que j’avais ») est archivée dans `archives/tout-ce-que-javais/` ; son adresse redirige ici.
 
 | Fichier | Rôle |
 |---|---|
-| `js/assets.js` | Chargement des illustrations (atelier → fichier → maquette), recadrage, flou de profondeur, carte de lumière, sépia |
-| `js/scenes/character.js` | Personnage = base + variantes (fondus, clignements, respiration, souvenir) |
-| `js/scenes/*.js` | Scènes jouables (photo, mains, tour Eiffel, fin) — positions lues dans les repères du catalogue |
-| `js/audio/score.js` · `director.js` · `engine.js` · `sfx.js` | Partition, moteur musical adaptatif, échantillonneur, sound design |
-| `audio/` | Banques de sons + `demo/` (démo complète et un fichier par état) |
-| `CREDITS.md` | Licences : Salamander Grand Piano (CC BY 3.0, crédit obligatoire), VSCO-2 CE (CC0) |
+| `js/histoire.js` | **Le scénario** : prologue, chapitres 1 à 8, l’horizon (décor + mise en scène de chacun) |
+| `js/scene.js` | Les gestes : donner sa lumière, approcher, accorder les battements, relier les étoiles, cueillir, nouer, voyager, cadrer, rapprocher/séparer les lumières, lâcher prise, attendre, souvenirs, avancer ; aides discrètes |
+| `js/creature.js` | Les deux personnages (respiration, regards, clignements, rire, poses, cœur lumineux) |
+| `js/fx.js` | Le cœur, le filament de lumière (chaîne souple qui suit le doigt), les particules |
+| `js/monde.js` | Ciel, nébuleuses, collines en parallaxe, lavis d’aquarelle, fleurs, étoiles, paysages, objets de sa vie |
+| `js/palette.js` | Les couleurs de chaque émotion (nuit, rencontre, amour, attachement, rupture, vide, renouveau, aube) |
+| `js/audio/score.js` | **La partition** : le motif mi♭ – si♭ – la♭ – fa et ses variations ; `director.js` la joue de façon adaptative |
 
-- Réenregistrer la musique avec le moteur du jeu : `node scripts/tcja/render-demo.mjs demo.wav [état]` (Playwright).
-- Le scénario des tableaux (chapitres 1 à 8) est dans `js/chapitres.js`, le moteur dans `js/scenes/tableau.js`.
-- Images provisoires (vignettes de planches, images d’ambiance) : `art/provisoires.json` ; elles s’effacent d’elles-mêmes
-  quand la vraie illustration existe. Ce qu’il reste à produire : `MANQUES.md` (régénérer : `node scripts/tcja/manques.mjs`).
-- Tester une étape : `/play/tout-ce-que-javais/#step9` (0 à 34, voir `STEPS` dans `js/main.js`) ; ajouter `?auto`
-  pour que les gestes s’accomplissent seuls.
-- Après une mise à jour, incrémenter `CACHE` dans `sw.js`. Sauvegarde : `localStorage` (`tcja.save.v1`).
+- Reprendre à un chapitre : `/play/tout-ce-que-jai-donne/#ch3` (0 = prologue … 9 = l’horizon) ; `?auto` accomplit les gestes seul (tests).
+- Sauvegarde : `localStorage` (`tcjad.save.v1`) ; volume et qualité visuelle dans le menu (rond lumineux en haut à droite).
+- Après une mise à jour, incrémenter `CACHE` dans `sw.js`.
+- Crédits audio : Salamander Grand Piano V3 (CC BY 3.0, crédit obligatoire, affiché au générique), VSCO-2 CE (CC0).
 
 ### MIMO (3D)
 
