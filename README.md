@@ -135,22 +135,25 @@ Jeu physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public
 Le dossier est autonome : il peut aussi être déployé seul sur Cloudflare Pages (dossier de sortie `public/play/mimo-v1`, aucune commande de build ;
 son propre fichier `_headers` évite les caches périmés). Les anciennes adresses `/play/mimo/` et `/play/little-monster-hardcore/` y redirigent.
 
-Une seule pièce, Mimo (mousse, tissu, rivets, cœur mécanique) et huit machines. Aucune mission, aucun ordre d'achat.
+Une seule pièce, Mimo (mousse, tissu, rivets, cœur mécanique), huit machines et cinq mini-jeux. Aucune mission, aucun ordre d'achat.
+La journée passe par cinq moments (matin, journée, soirée, nuit, sommeil) ; le bouton « Demain » (deux touchers) passe au lendemain.
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : boutique (8 machines, prix, positions), améliorations, niveau, durée de la journée, états de Mimo |
+| `js/data.js` | **Équilibrage** : boutique (8 machines, prix, positions, mode d'emploi), améliorations, niveau, durée et moments de la journée, mini-jeux (durée, points gagnés), états de Mimo |
 | `js/mimo.js` | Mimo : modèle, visage peint, expressions, animations ; six états persistants (neuf, usé, déformé, démonté, fragmenté, recyclé) qui changent le modèle et la physique |
 | `js/machines.js` | Les huit machines : mécanisme, bouton, animation, effet sur les matériaux de Mimo |
 | `js/game.js` | Gestes (attraper, lancer, chatouiller, glisser la vue), comportement de Mimo, points, niveau, jour/nuit, objets détachés, sauvegarde, production hors ligne |
 | `js/room.js` | La chambre : lit, lampe, fenêtre (ciel selon l'heure), plante qui pousse, dessins au mur, plafond visible (même hauteur que sa physique) |
+| `js/minis.js` | Les cinq mini-jeux (punching-ball, basket, baseball, bowling, flipper) : décor, physique et caméra propres, mascotte en mousse inanimée (jamais deux Mimo à l'écran) |
 | `js/physics.js` · `js/engine.js` | Physique 2D (disques, segments, tapis roulant) · rendu, cadrage, particules de mousse et de tissu |
-| `js/ui.js` · `js/previews.js` · `style.css` | Quatre éléments (niveau, points, boutique, inventaire), fiches, aperçus animés de la boutique |
+| `js/ui.js` · `js/previews.js` · `style.css` | Cinq éléments (niveau + jour, points, inventaire, mini-jeux, boutique), fiches, onglets de la boutique, barre et carte de fin des mini-jeux, aperçus animés |
 | `js/story.js` · `js/audio.js` | Paroles de Mimo selon son état et les jours · sons mécaniques et musique (Web Audio) |
 
 - Sauvegarde : `localStorage` (`mimov1.save`), automatique toutes les 5 secondes et à la fermeture.
 - Captures et tests : `/play/mimo-v1/?demo&own=all&pts=3000&h=10&day=4&wear=0.5&flat=0.3&squeeze=0.2&foam=0.4&recycled&parts=earL,armR&stock=6&x=5&sheet=shop`
-  (aucune de ces valeurs n'est enregistrée ; `h` heure, `own=all` ou une liste d'ids, `lv` niveau des machines, `x` position de Mimo, `intro` rejoue l'arrivée).
+  (aucune de ces valeurs n'est enregistrée ; `h` heure, `own=all` ou une liste d'ids, `lv` niveau des machines, `x` position de Mimo, `intro` rejoue l'arrivée,
+  `sheet=games|shop|inv` et `tab=upgrades` ouvrent une fiche, `mini=punch|basket|baseball|bowling|flipper` lance un mini-jeu).
 
 ### Ajouter une expérimentation au LAB
 
