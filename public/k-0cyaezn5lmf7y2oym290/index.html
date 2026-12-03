@@ -19,12 +19,12 @@
     <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
     <link rel="preload" as="image" href="./assets/kiki/splash-portrait.webp" />
     <script>
-      /* iPhone (application installée) : la fenêtre est parfois plus courte que l'écran (hauteur de la barre d'état) → bande vide en bas.
-         Corrigé dès la première image, avant le chargement du jeu (même logique que src/ui/viewport.ts). */
+      /* iPhone (application installée) : le jeu prend toujours la hauteur réelle de l'écran (iOS raccourcit parfois la fenêtre de la
+         hauteur de la barre d'état → bande vide en bas). Dès la première image, avant le chargement du jeu (même règle que src/ui/viewport.ts). */
       (function () { try {
-        var n = navigator, st = n.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-        var pt = innerHeight >= innerWidth, sh = pt ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = sh - innerHeight;
-        if (st && pt && gap > 4 && gap <= 80) { var r = document.documentElement; r.style.setProperty('--app-h', sh + 'px'); r.classList.add('fix-h'); }
+        if (navigator.standalone !== true) return;
+        var w = innerWidth, h = innerHeight, sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+        if (h >= w && Math.abs(sw - w) <= 2 && sh - h <= 120 && h - sh <= 2) { var r = document.documentElement; r.style.setProperty('--app-h', Math.max(sh, h) + 'px'); r.classList.add('fix-h'); }
       } catch (e) {} })();
     </script>
     <style>
@@ -140,9 +140,9 @@
         .sp-rays, .sp-ring::before, .sp-ring::after, .sp-word::after, .sp-heart, .sp-gem, .sp-halo, .sp-fill::after, .sp-tip { animation: none !important; }
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-DNrQdw71.js"></script>
+    <script type="module" crossorigin src="./assets/index-Dyq6dRMN.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/phaser-0YPJO2g1.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-qIOUbFWo.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-C-Bw6T5A.css">
   </head>
   <body>
     <div id="app">
