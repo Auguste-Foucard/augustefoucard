@@ -1,11 +1,12 @@
 // Chapitre trois — Les premiers petits bonheurs. Les rideaux, le café (verser, puis savourer), la pluie dans la main.
 import { G, SAVE, save, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, ink } from './ink.js';
-import { glow, burst, chestLight, hsl, Filament, ribbon } from './light.js';
+import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, rainbowArc } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
-import { Hero, tube } from './hero.js';
+import { Hero, tube , arm } from './hero.js';
+import { mixPose } from './hand.js';
 import { GOM } from './sticker.js';
 import { obj, wash, label, floor, hatch, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
 import { drawCat, catState, catUpdate } from './cat.js';
@@ -15,7 +16,7 @@ const N = (v) => +v.toFixed(1);
 /** Fin d'une activité : la lumière se condense. Première fois : une gommette. Moment revécu : une étoile de plus. */
 export async function gather(scene, id, at) {
   const hues = GOM[id].hues; burst(G.P, at.x, at.y, { n: 70, speed: 110, hues, life: 2.2, k: 1, s: 3, drag: 2, grav: 0, tur: 10, ring: true }); burst(G.P, at.x, at.y, { n: 30, speed: 40, hues, life: 3, k: 0, s: 9, drag: 1, grav: -12 });
-  audio.arp([7, 9, 12, 14], { kind: 'bell', vel: 0.26, gap: 0.1 }); audio.swell(1, 4); haptic('soft');
+  audio.arp([7, 9, 12, 14], { kind: 'bell', vel: 0.26, gap: 0.1 }); audio.swell(1, 4); haptic('soft'); rainbowBloom(G.P, at.x, at.y, G.t);
   if (scene.opts?.replay) {
     const [sx, sy] = GOM[id].sky; SAVE.stars.push({ id, x: clamp(sx + rand(-0.3, 0.3), -0.9, 0.9), y: clamp(sy + rand(-0.25, 0.3), -0.85, 0.85), t: Date.now() }); save();
     G.P.add(at.x, at.y, 0, -320, { h: hues[0], life: 2.2, k: 4, s: 9, drag: 0.3, grav: -60, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.3 });
@@ -72,8 +73,11 @@ export class Curtains {
 const MUG = { x: 225, rim: 482, base: 520 }; const KH = { x: 321, y: 369 }; const KREST = { x: 321, y: 490 }; const GRIP = [-6, 6];
 function kettle(ctx, x, y, a) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(-a); ctx.scale(-1, 1); ctx.translate(-GRIP[0], -GRIP[1]);
-  obj(ctx, 'M14 -14 Q38 -24 62 -14 L66 28 Q38 36 10 28 Z', { w: 1.6, seed: 130, wash: 'peche', wa: 0.2 });
-  stroke(ctx, 'M22 -16 Q38 -22 54 -16 M36 -21 L36 -27 M32 -27 L40 -27', { w: 1.2 });
+  // corps émaillé tout rond, couvercle bombé, petit bouton ; un reflet de fenêtre sur le flanc
+  const kb = 'M12 28 C2 14 6 -10 26 -16 Q38 -20 50 -16 C70 -10 74 14 64 28 Q38 35 12 28 Z';
+  obj(ctx, kb, { w: 1.6, seed: 130, fill: '#3d3768', wash: 'sauge', wa: 0.35 });
+  stroke(ctx, 'M20 -14 Q38 -24 56 -14', { w: 1.3, seed: 133 }); const kn = blob(38, -24, 4.2, 3.4, 2, 0.08); fill(ctx, [kn], '#3d3768'); stroke(ctx, [kn], { w: 1.2 });
+  stroke(ctx, 'M18 16 C14 6 18 -4 26 -9', { w: 2, a: 0.55, double: false, halo: 0.6 }); stroke(ctx, 'M22 22 L24 21', { w: 2, a: 0.4, double: false, halo: 0 });
   stroke(ctx, 'M14 -10 C-8 -14 -12 24 12 24', { w: 1.8 });
   stroke(ctx, 'M64 22 C82 28 86 2 92 -10 Q96 -20 104 -20 M64 15 C78 18 80 -2 87 -13 Q92 -24 104 -23', { w: 1.3 });
   ctx.restore();
@@ -82,7 +86,8 @@ export function kettleTip(x, y, a) { const lx = -(104 - GRIP[0]), ly = -21.5 - G
 function mug(ctx, x, y, fill1, o = {}) {
   const r = y - MUG.base; const R = (v) => N(v + r); const X = (v) => N(v - MUG.x + x);
   const body = `M${X(207)} ${R(482)} L${X(210)} ${R(516)} Q${X(225)} ${R(523)} ${X(240)} ${R(516)} L${X(243)} ${R(482)} Q${X(225)} ${R(488)} ${X(207)} ${R(482)} Z`;
-  obj(ctx, body, { w: 1.5, seed: 131, wash: 'peche', wa: 0.4 });
+  obj(ctx, body, { w: 1.5, seed: 131, fill: '#e4cfae', wash: 'peche', wa: 0.25 });
+  stroke(ctx, `M${X(209)} ${R(499)} Q${X(225)} ${R(504)} ${X(241)} ${R(499)}`, { w: 2.2, color: '#d98a7a', a: 0.8, double: false, halo: 0 });
   stroke(ctx, `M${X(207)} ${R(490)} Q${X(193)} ${R(492)} ${X(195)} ${R(502)} Q${X(197)} ${R(511)} ${X(209)} ${R(509)}`, { w: 1.4 });
   if (fill1 > 0.02) { const ly = 482 + r + (1 - fill1) * 8; ctx.save(); ctx.beginPath(); ctx.ellipse(x, 482 + r, 18, 5.5, 0, 0, TAU); ctx.clip(); ctx.fillStyle = '#2a1a14'; ctx.beginPath(); ctx.ellipse(x, ly + 1, 18, 5.5, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(240,200,160,0.5)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(x + Math.sin(G.t * 3) * 3, ly + 1, 6 + fill1 * 4, 1.5, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
   stroke(ctx, `M${X(207)} ${R(482)} Q${X(225)} ${R(476)} ${X(243)} ${R(482)}`, { w: 1.3 });
@@ -91,7 +96,7 @@ function steam(ctx, x, y, k, t) { if (k < 0.02) return; let d = ''; for (let i =
 export class Cafe {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.step = 'pour'; this.fill = 0; this.tilt = 0; this.tiltT = 0; this.lift = 0; this.kpos = { ...KREST }; this.drag = null; this.flow = 0; this.heat = 0; this.held = false; this.prog = 0; this.hk = 0; this.fil = []; this.lastSpawn = 0; this.noteI = 0; this.armK = 0; this.chest = 0.3; this.done = false;
-    this.hero = new Hero({ x: 128, y: 590, s: 1.35, pose: 'table' }); this.hero.hunchK = 0.7; this.mugP = { x: MUG.x, y: MUG.base };
+    this.hero = new Hero({ x: 128, y: 590, s: 1.35, pose: 'table' }); this.hero.hunchK = 0.7; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.mugP = { x: MUG.x, y: MUG.base };
   }
   async enter() {
     camSet(268, 455, 2.0); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
@@ -152,22 +157,35 @@ export class Cafe {
     // table et chaise
     stroke(ctx, `M150 520 L${N(Math.max(420, v.x1 + 10))} 520 M150 520 L150 530 L${N(Math.max(420, v.x1 + 10))} 530 M170 530 L170 680`, { w: 1.5, seed: 140 });
     obj(ctx, 'M60 600 L130 600 L130 610 L60 610 Z M66 610 L66 680 M124 610 L124 680 M64 600 L58 470', { w: 1.4, seed: 141 });
+    // derrière : la fenêtre du matin et l'étagère
+    const kw = 'M236 262 L364 262 L364 430 L236 430 Z'; const sky = ctx.createLinearGradient(0, 262, 0, 430); sky.addColorStop(0, '#2a2f6a'); sky.addColorStop(0.7, '#7a5a7a'); sky.addColorStop(1, '#e0a27c');
+    fill(ctx, kw, sky, 0.55 + 0.35 * G.color.or, 142, 0.4);
+    stroke(ctx, 'M236 430 L262 418 L282 424 L300 408 L322 420 L346 412 L364 418', { w: 1, a: 0.35, double: false });
+    stroke(ctx, kw, { w: 1.6, seed: 143 }); stroke(ctx, 'M300 262 L300 430 M236 346 L364 346', { w: 1.2, seed: 144 });
+    obj(ctx, 'M226 430 L374 430 L370 439 L230 439 Z', { w: 1.3, seed: 145, fill: '#2b2445' });
+    stroke(ctx, 'M40 372 L150 372', { w: 1.5, seed: 146 });
+    for (const [jx, jh, c] of [[58, 30, 'or'], [84, 22, 'peche'], [112, 34, 'sauge']]) obj(ctx, `M${jx - 9} 372 L${jx - 10} ${372 - jh + 4} Q${jx} ${372 - jh - 2} ${jx + 10} ${372 - jh + 4} L${jx + 9} 372 Z`, { w: 1.2, seed: jx, wash: c, wa: 0.35 });
     if (this.step !== 'pour') this.hero.draw(ctx, (c) => mug(c, this.mugP.x, this.mugP.y, this.fill));
     else mug(ctx, MUG.x, MUG.base, this.fill);
     steam(ctx, this.mugP.x, this.mugP.y - 42, this.heat * (1 - this.hk * 0.8) * (this.done ? 0.4 : 1), G.t);
     // bouilloire et la main qui la tient
     kettle(ctx, this.kpos.x, this.kpos.y, this.tilt);
-    if (this.armK > 0.01) { const gx = this.kpos.x + 4, gy = this.kpos.y + 2; const off = (1 - this.armK) * 160; tube(ctx, [[gx + 140 + off, gy + 210 + off], [gx + 66 + off * 0.8, gy + 100 + off], [gx + 6, gy + 10 + off * 0.3]], 26, 22, 150); const m = blob(gx + 2, gy + 6 + off * 0.3, 12, 11, 3, 0.05); fill(ctx, [m]); stroke(ctx, [m], { w: 1.4 }); }
+    if (this.armK > 0.01) { const gx = this.kpos.x + 6, gy = this.kpos.y + 4; const off = (1 - this.armK) * 160; const ex = gx + 66 + off * 0.8, ey = gy + 100 + off; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy);
+      arm(ctx, [[gx + 150 + off, gy + 220 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 30, w1: 22, pose: 'grip', hand: 19, flip: true, seed: 150, bend: -0.25, trail: { key: 'cafe', k: 0.6 } }); }
     if (this.flow > 0.03) { const tp = kettleTip(this.kpos.x, this.kpos.y, this.tilt); const ly = 482 + (1 - this.fill) * 8; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85; ctx.lineWidth = 0.8 + this.flow * 1.6; ctx.beginPath(); ctx.moveTo(tp.x, tp.y); for (let i = 1; i <= 10; i++) { const u = i / 10; ctx.lineTo(lerp(tp.x, MUG.x + 2, u * u) + Math.sin(G.t * 30 + i) * 0.4, lerp(tp.y, ly, u)); } ctx.stroke(); ctx.globalAlpha = 1; }
   }
   light(ctx) {
+    // le rayon de soleil qui tombe de la fenêtre sur la table
+    const ok = 0.4 + 0.6 * G.color.or; const g = ctx.createLinearGradient(330, 270, 200, 540); g.addColorStop(0, `hsla(38,90%,70%,${0.13 * ok})`); g.addColorStop(1, 'hsla(30,90%,60%,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(250, 268); ctx.lineTo(360, 268); ctx.lineTo(300, 560); ctx.lineTo(120, 560); ctx.closePath(); ctx.fill();
+    glow(ctx, 300, 330, 90, 34, 0.12 * ok);
     if (this.flow > 0.03) glow(ctx, MUG.x, 482, 22 + this.flow * 14, 40, 0.3 * this.flow);
     if (this.step === 'pour') return;
     const h = this.hero; const c = h.chest(); const conv = this.conv || 0; const br = Math.sin(h.ph);
     chestLight(ctx, c.x, c.y, this.chest * (0.7 + this.hk * 0.3), G.t, [42, 30], br);
     if (this.hk > 0.05) glow(ctx, c.x + 10, c.y - 30, 200, 38, 0.06 * this.hk + this.prog * 0.06);
     for (const f of this.fil) { if (conv > 0) { f.r *= 1 - conv * 0.06; f.cx = lerp(f.cx, c.x, conv * 0.1); f.cy = lerp(f.cy, c.y, conv * 0.1); } else { f.cx = c.x + 10; f.cy = c.y - 34; f.x0 = this.mugP.x; f.y0 = this.mugP.y - 42; }
-      ribbon(ctx, f.build(G.t, br), { width: f.w, alpha: 0.75, strands: 1, t: G.t, hueOf: (u) => f.h + u * 12, sat: 82 }); }
+      ribbon(ctx, f.build(G.t, br), { width: f.w * 0.8, alpha: 0.42, strands: 1, t: G.t, hueOf: (u) => f.h + u * 12, sat: 82 }); }
     if (this.done && this.fill) glow(ctx, c.x, c.y, 50 + conv * 60, 44, 0.3 * conv);
   }
 }
@@ -175,14 +193,10 @@ export class Cafe {
 // ---------- La pluie dans la main ----------
 const WIN = { x0: 40, x1: 360, top: 104, mid: 440, bot: 770 };
 const MEL = [7, 9, 12, 9, 10, 12, 14, 12, 9, 7, 9, 10, 12, 14, 16, 14];
-function openHand(ctx, x, y, s, close, dip) {
-  ctx.save(); ctx.translate(x, y + dip); ctx.scale(s, s); ink.local = s;
-  const fingers = [[-17, -12, -0.22, 20], [-6, -16, -0.07, 24], [6, -16, 0.07, 23], [17, -12, 0.22, 19]];
-  for (const [fx, fy, a, L] of fingers) { const l = L * (1 - close * 0.55); const ex = fx + Math.sin(a) * l, ey = fy - Math.cos(a) * l + close * 6; tube(ctx, [[fx, fy + 6], [N((fx + ex) / 2), N((fy + ey) / 2)], [N(ex), N(ey)]], 9.5, 8.5, 160 + fx); }
-  const palm = blob(0, 2, 28, 19, 4, 0.04); obj(ctx, [palm], { w: 1.5, seed: 161 });
-  tube(ctx, [[-22, 8], [N(-34 + close * 8), -2], [N(-38 + close * 14), N(-14 + close * 8)]], 10, 9, 162);
-  stroke(ctx, 'M-14 6 Q0 12 14 4', { w: 0.9, a: 0.4, double: false });
-  ctx.restore(); ink.local = 1;
+// La main tendue sous la pluie : paume vers le ciel, doigts légèrement ouverts ; elle se referme sur ce qu'elle a recueilli.
+function rainArm(ctx, x, y, close, dip) {
+  const size = 50; const wy = y + 27 + dip; const pose = mixPose('cup', 'hold', close);
+  return arm(ctx, [[N(x * 0.4 + 150), 1010], [N(x * 0.75 + 50), N((y + 1000) / 2 + 30)], [x, wy]], { w0: 50, w1: 40, pose, hand: size, seed: 180, bend: 0, trail: { key: 'pluie', rainbow: close * 0.6, k: 0.8 } });
 }
 export class Pluie {
   constructor(dir, opts = {}) {
@@ -240,8 +254,12 @@ export class Pluie {
   draw(ctx) {
     const { x0, x1, top, mid, bot } = WIN; const ot = this.openTop; const v = view();
     // dehors
-    fill(ctx, `M${x0} ${top} L${x1} ${top} L${x1} ${bot} L${x0} ${bot} Z`, '#0c1738'); wash(ctx, `M${x0} ${top} L${x1} ${top} L${x1} ${bot} L${x0} ${bot} Z`, 'ciel', 0.14, 0, 0);
-    stroke(ctx, 'M40 520 L70 520 L70 470 L120 440 L170 470 L170 500 L220 500 L220 455 L236 455 L236 430 L246 430 L246 455 L290 455 L290 488 L330 470 L360 486', { w: 1.1, a: 0.45, double: false });
+    const sk = ctx.createLinearGradient(0, top, 0, bot); sk.addColorStop(0, '#0b1636'); sk.addColorStop(0.45, '#1d2a5c'); sk.addColorStop(0.62, '#3a3f6e'); sk.addColorStop(1, '#141a3e');
+    fill(ctx, `M${x0} ${top} L${x1} ${top} L${x1} ${bot} L${x0} ${bot} Z`, sk, 1, 0, 0.5); wash(ctx, `M${x0} ${top} L${x1} ${top} L${x1} ${bot} L${x0} ${bot} Z`, 'ciel', 0.14, 0, 0);
+    // la ville sous la pluie : silhouettes pleines, quelques fenêtres allumées
+    const city = 'M40 520 L70 520 L70 470 L120 440 L170 470 L170 500 L220 500 L220 455 L236 455 L236 430 L246 430 L246 455 L290 455 L290 488 L330 470 L360 486 L360 770 L40 770 Z';
+    fill(ctx, city, '#161638', 1, 77, 0.5); stroke(ctx, 'M40 520 L70 520 L70 470 L120 440 L170 470 L170 500 L220 500 L220 455 L236 455 L236 430 L246 430 L246 455 L290 455 L290 488 L330 470 L360 486', { w: 1.1, a: 0.45, double: false });
+    ctx.fillStyle = '#f2c27a'; for (const [wx, wy] of [[84, 492], [100, 506], [138, 480], [190, 516], [256, 470], [270, 500], [306, 506], [338, 500]]) { ctx.globalAlpha = 0.35 + 0.2 * Math.sin(G.t * 0.4 + wx); ctx.fillRect(wx, wy, 5, 7); } ctx.globalAlpha = 1;
     stroke(ctx, 'M150 470 L150 420 M140 430 L160 430 M144 422 L156 422', { w: 0.9, a: 0.35, double: false });
     this.rain.draw(ctx, [x0, top, x1, bot]);
     // vitres : gouttes posées, avec un léger voile
@@ -258,12 +276,15 @@ export class Pluie {
     // rebord intérieur, le mur
     obj(ctx, `M${N(v.x0 - 10)} ${bot + 6} L${N(v.x1 + 10)} ${bot + 6} L${N(v.x1 + 10)} ${bot + 22} L${N(v.x0 - 10)} ${bot + 22} Z`, { w: 1.5, seed: 173 });
     // le bras et la main
-    const H = this.hand; if (H.y < 960) { tube(ctx, [[N(H.x * 0.4 + 150), 1000], [N(H.x * 0.75 + 50), N((H.y + 1000) / 2 + 20)], [N(H.x), N(H.y + 22)]], 46, 40, 180); openHand(ctx, H.x, H.y, 1.25, this.close, this.dip); }
+    const H = this.hand; if (H.y < 960) rainArm(ctx, H.x, H.y, this.close, this.dip);
   }
   light(ctx) {
+    if (this.step === 'after') { this.arcK = Math.min(1, (this.arcK || 0) + G.dt * 0.35); ctx.save(); ctx.beginPath(); ctx.rect(WIN.x0, WIN.top, WIN.x1 - WIN.x0, WIN.bot - WIN.top); ctx.clip(); rainbowArc(ctx, 200, 640, 300, this.arcK, 40); ctx.restore(); }
     const H = this.hand; const k = clamp(this.caught / 24, 0, 1);
     if (H.y < 960) { glow(ctx, H.x, H.y, 30 + k * 70, lerp(198, 160, k), 0.15 + k * 0.45); glow(ctx, H.x, H.y, 12 + k * 14, 190, 0.3 + k * 0.5); }
     ctx.lineWidth = 0.8; for (const r of this.ripples) { const a = (G.t - r.t) / 0.9; ctx.globalAlpha = (1 - a) * 0.7; ctx.strokeStyle = hsl(195, 85); ctx.beginPath(); ctx.ellipse(H.x + r.x, H.y + r.y + this.dip, 3 + a * 16, 1.5 + a * 6, 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1;
     if (this.sash > 10) glow(ctx, 200, this.openTop + this.sash / 2, 160, 205, 0.05);
+    for (const [wx, wy] of [[86, 495], [140, 483], [258, 473], [308, 509]]) glow(ctx, wx, wy, 14, 38, 0.12);
+    glow(ctx, 0, 820, 220, 36, 0.12); glow(ctx, 400, 820, 160, 36, 0.08); // la lampe de la pièce, hors champ
   }
 }

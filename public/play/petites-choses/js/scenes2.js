@@ -2,7 +2,7 @@
 // pliée en trois, et le moment où tout s'arrête : « j'espère que t'es heureux, parce que moi oui !! ».
 import { G, SAVE, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, PAPER, ink } from './ink.js';
-import { glow, burst, chestLight, hsl, Filament, ribbon } from './light.js';
+import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp, hush } from './ui.js';
@@ -25,7 +25,7 @@ const TOP = { fl: [140, 560], fr: [300, 560], bl: [152, 500], br: [288, 500] }; 
 export class Carton {
   constructor(dir) {
     this.dir = dir; this.step = 'look'; this.bins = new Array(12).fill(0); this.flap = { L: { th: 0, v: 0, T: 0 }, R: { th: 0, v: 0, T: 0 } }; this.lid = 0; this.lidPop = 0; this.lidV = { x: 0, y: 0, r: 0 };
-    this.hero = new Hero({ x: 66, y: 650, s: 1.2, pose: 'hug' });
+    this.hero = new Hero({ x: 66, y: 650, s: 1.2, pose: 'hug' }); this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'relax');
   }
   async enter() {
     camSet(190, 560, 1.3); audio.loop('room', true, 0.5); this.noCarnet = true;
@@ -118,14 +118,22 @@ export class Carton {
 }
 
 // ---------- La boîte « trésor », vue de dessus ----------
-function sheep(ctx, x, y, sx, sy, t) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy);
-  for (const [lx, ly] of [[-30, 34], [-8, 40], [18, 40], [38, 32]]) stroke(ctx, `M${lx} ${ly - 6} L${lx} ${ly + 6}`, { w: 4, double: false, a: 0.8 });
-  const pts = []; for (let k = 0; k <= 44; k++) { const a = (k / 40) * TAU; const r = 1 + 0.1 * Math.abs(Math.sin(a * 5)); pts.push(Math.cos(a) * 60 * r, Math.sin(a) * 42 * r); }
-  obj(ctx, [pts], { w: 1.5, seed: 80, wash: 'rose', wa: 0.2 });
-  for (let i = 0; i < 5; i++) stroke(ctx, `M${-30 + i * 14} ${-8 + (i % 2) * 10} q4 -5 8 0`, { w: 0.9, a: 0.4, double: false, seed: i });
-  const hd = blob(-62, -2, 17, 21, 3, 0.03); obj(ctx, [hd], { w: 1.5 });
-  stroke(ctx, 'M-74 -18 Q-88 -26 -84 -10 M-52 -20 Q-40 -30 -42 -12', { w: 1.3 }); stroke(ctx, 'M-71 -2 q3 2 6 0 M-60 -2 q3 2 6 0 M-67 9 q2 2 4 0', { w: 1.1, double: false });
+/** Le mouton en peluche : une toison de petites boucles crème, une tête douce aux oreilles tombantes. */
+export function sheep(ctx, x, y, sx, sy, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy); const wool = '#efdcc0', face = '#f6e6d2', line = '#a07a5c';
+  const legs = [[-30, 34], [-8, 40], [18, 40], [38, 32]].map(([lx, ly]) => blob(lx, ly + 4, 8, 9, lx, 0.05, 14));
+  const puffs = []; for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU; puffs.push(blob(Math.cos(a) * 46, Math.sin(a) * 30, 17, 15, k, 0.08, 14)); } puffs.push(blob(0, 0, 50, 34, 9, 0.05, 20));
+  const head = blob(-64, -4, 19, 22, 3, 0.04, 20); const ears = [blob(-84, -10, 9, 14, 5, 0.05, 14), blob(-44, -12, 9, 14, 6, 0.05, 14)];
+  for (const q of [...legs, ...puffs, ...ears, head]) stroke(ctx, [q], { w: 3.6, double: false, halo: 1.3 });
+  for (const q of legs) fill(ctx, [q], '#d7c0a8', 1, 2, 0.4);
+  for (const q of puffs) fill(ctx, [q], wool, 1, 3, 0.35);
+  let d = ''; for (let i = 0; i < 9; i++) { const cx = -30 + (i % 5) * 15 + (i > 4 ? 8 : 0), cy = -12 + (i > 4 ? 16 : 0); d += `M${cx - 4} ${cy + 1} q1 -5 5 -4 q4 1 2 5 `; } stroke(ctx, d, { w: 1, color: line, a: 0.45, double: false, halo: 0 });
+  for (const q of ears) fill(ctx, [q], '#e8c8b4', 1, 4, 0.4);
+  fill(ctx, [head], face, 1, 5, 0.35); stroke(ctx, [head], { w: 0.9, color: line, a: 0.4, double: false, halo: 0 });
+  const tuft = []; for (const [cx, cy, r] of [[-72, -24, 7], [-64, -28, 8], [-55, -24, 7]]) tuft.push(blob(cx, cy, r, r * 0.8, cx, 0.08, 12)); for (const q of tuft) fill(ctx, [q], wool, 1, 6, 0.3);
+  ctx.fillStyle = '#3a2830'; for (const ex of [-71, -57]) { ctx.beginPath(); ctx.ellipse(ex, -3, 1.8, 2.3, 0, 0, TAU); ctx.fill(); }
+  stroke(ctx, 'M-67 8 q3 3 6 0', { w: 1.2, color: '#7a4a48', double: false, halo: 0 });
+  for (const bx of [-76, -52]) { const gr = ctx.createRadialGradient(bx, 5, 0, bx, 5, 6); gr.addColorStop(0, 'rgba(240,140,140,0.4)'); gr.addColorStop(1, 'rgba(240,140,140,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - 6, -1, 12, 12); }
   ctx.restore();
 }
 function envelopeFront(ctx, x, y, rot, s = 1) {
@@ -306,7 +314,7 @@ export class Letter {
 
 // ---------- Prise de conscience ----------
 export class Realize {
-  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 110, y: 650, s: 1.3, pose: 'hold' }); this.hero.hunchK = 1.2; this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; }
+  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 110, y: 650, s: 1.3, pose: 'hold' }); this.hero.hunchK = 1.2; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; }
   async enter() {
     const h0 = this.hero; h0.update(0); const hp = h0.hand('b'); camSet(hp.x - 10, hp.y - 10, 2.2); camTo(200, 520, 1.05, 0.35);
     audio.loop('room', true, 0.15); await sleep(3);
@@ -318,7 +326,7 @@ export class Realize {
     await this.dir.stick('soleil', { sheet: true });
     // la première couleur
     colorOn('or'); warmTo(0.2); this.chestT = 0.55; this.hero.smileX = 0.35; this.hero.blushX = 0.25; audio.swell(0.9, 5); audio.setWarm(0.2);
-    const c = this.hero.chest(); burst(G.P, c.x, c.y, { n: 50, speed: 80, hues: [44, 30, 18], life: 3, k: 3, s: 3, drag: 1.2, grav: -10, tur: 18 });
+    const c = this.hero.chest(); burst(G.P, c.x, c.y, { n: 50, speed: 80, hues: [44, 30, 18], life: 3, k: 3, s: 3, drag: 1.2, grav: -10, tur: 18 }); rainbowBloom(G.P, c.x, c.y - 10, G.t, { r: 60, n: 6, life: 7 });
     for (let i = 0; i < 4; i++) this.fil.push(new Filament({ x0: c.x, y0: c.y, cx: c.x + 8, cy: c.y - 30, r: 64 + i * 14, ry: 0.55, turns: 0.55, len: 40, h: 40 + i * 6, born: G.t + i * 0.3, life: 7 }));
     await sleep(3.5); this.hero.smileX = 0.12; await sleep(2.5); this.dir.next();
   }
@@ -328,7 +336,7 @@ export class Realize {
     obj(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', { w: 1.5, seed: 72 }); stroke(ctx, 'M220 560 L196 520 M330 560 L354 524 M232 560 L240 530 L312 530 L318 560', { w: 1.3, seed: 73 });
     wash(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', 'or', 0.12);
     handText(ctx, 'souvenirs', 238, 626, { size: 22, font: 'Caveat', color: INK, a: 0.85, seed: 9 });
-    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 4, my = (a.y + b.y) / 2 - 22; c.save(); c.translate(mx, my); c.rotate(-0.12); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.92; c.fillRect(-20, -28, 40, 54); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-14, -20 + i * 8, 22 + (i % 3) * 4, 1); c.restore(); c.globalAlpha = 1; });
+    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 4, my = (a.y + b.y) / 2 - 10; c.save(); c.translate(mx, my); c.rotate(-0.12); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.92; c.fillRect(-20, -28, 40, 54); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-14, -20 + i * 8, 22 + (i % 3) * 4, 1); c.restore(); c.globalAlpha = 1; });
   }
   light(ctx) {
     const c = this.hero.chest(); chestLight(ctx, c.x, c.y, this.chest, G.t, [44, 30], Math.sin(this.hero.ph));
