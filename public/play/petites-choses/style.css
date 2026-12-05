@@ -1,0 +1,75 @@
+/* Les petites choses — interface éditoriale : crème sur bleu nuit, beaucoup de vide, trois voix typographiques. */
+@font-face { font-family: 'Schoolbell'; src: url('./fonts/schoolbell-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('./fonts/caveat-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; font-style: italic; font-weight: 400; src: url('./fonts/cormorant-garamond-latin-400-italic.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; font-style: italic; font-weight: 500; src: url('./fonts/cormorant-garamond-latin-500-italic.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 400; src: url('./fonts/cormorant-garamond-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Jost'; font-weight: 300 400; src: url('./fonts/jost-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Jost'; font-weight: 500; src: url('./fonts/jost-latin-500-normal.woff2') format('woff2'); font-display: swap; }
+
+:root { --ink: #f1e6cf; --night: #0a1230; --deep: #050a1f; --vh: 100vh; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--deep); overflow: hidden; overscroll-behavior: none; }
+body { color: var(--ink); font-family: 'Jost', system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+canvas { position: fixed; inset: 0; display: block; touch-action: none; opacity: 0; transition: opacity 1.2s ease; }
+body.ready canvas { opacity: 1; }
+#ui { position: fixed; inset: 0; pointer-events: none; height: var(--vh); }
+#ui button { pointer-events: auto; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+/* Voix */
+.line { position: absolute; left: 0; right: 0; bottom: calc(13% + var(--safe-b)); padding: 0 34px; text-align: center; opacity: 0; transition: opacity 0.8s ease; }
+.line.high { bottom: auto; top: calc(12% + var(--safe-t)); }
+.line.on { opacity: 1; }
+.line span { display: inline-block; opacity: 0; filter: blur(4px); transform: translateY(3px); }
+.line.on span { animation: word 1.1s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes word { to { opacity: 1; filter: blur(0); transform: none; } }
+.line.inner { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: clamp(22px, 6vw, 30px); line-height: 1.25; letter-spacing: 0.01em; }
+.line.child { font-family: 'Schoolbell', 'Comic Sans MS', cursive; font-size: clamp(19px, 5.2vw, 25px); line-height: 1.35; color: #f6e7c4; }
+.line.quiet { font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; opacity: 0; }
+.line.quiet.on { opacity: 0.7; }
+
+/* Carton de chapitre */
+.card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--deep); opacity: 0; transition: opacity 1.1s ease; }
+.card.on { opacity: 1; }
+.card .num { font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; opacity: 0.6; }
+.card .ttl { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: clamp(30px, 8.4vw, 44px); text-align: center; padding: 0 30px; line-height: 1.1; }
+.card.on .ttl { animation: word 1.6s 0.25s cubic-bezier(.2,.7,.2,1) both; }
+.stamp { position: absolute; top: calc(7% + var(--safe-t)); left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0; transition: opacity 1.2s ease; }
+.stamp.on { opacity: 0.65; }
+
+/* Écran-titre */
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: calc(19% + var(--safe-t)); opacity: 0; transition: opacity 1.4s ease; }
+.title.on { opacity: 1; }
+.title h1 { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; font-size: clamp(40px, 12vw, 64px); letter-spacing: 0.005em; line-height: 1; text-align: center; }
+.title .by { margin: 18px 0 0; font-size: 10.5px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.55; }
+.title .acts { position: absolute; bottom: calc(12% + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.title .go { pointer-events: auto; padding: 14px 34px; border: 1px solid rgba(241,230,207,0.55) !important; border-radius: 999px; font-size: 12px !important; letter-spacing: 0.3em; text-transform: uppercase; transition: background 0.3s, border-color 0.3s; }
+.title .go:hover, .title .go:focus-visible { background: rgba(241,230,207,0.08); border-color: var(--ink) !important; outline: none; }
+.title .ghost { font-family: 'Cormorant Garamond', Georgia, serif !important; font-style: italic; font-size: 16px !important; opacity: 0.55; }
+.title .tip { position: absolute; bottom: calc(5% + var(--safe-b)); margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 15px; opacity: 0.4; }
+
+/* Carnet */
+.carnet-btn { position: absolute; top: calc(14px + var(--safe-t)); right: 14px; width: 48px; height: 48px; display: grid; place-items: center; opacity: 0; transform: translateY(-6px); transition: opacity 0.8s, transform 0.8s; pointer-events: none !important; }
+.carnet-btn.on { opacity: 0.85; transform: none; pointer-events: auto !important; }
+.carnet-btn svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.carnet-btn.pulse { animation: pulse 1.6s ease 2; }
+@keyframes pulse { 50% { transform: scale(1.18); opacity: 1; filter: drop-shadow(0 0 8px rgba(255,214,140,0.8)); } }
+.close-x, .gear { position: absolute; opacity: 0; transition: opacity 0.5s; pointer-events: none !important; }
+.close-x { top: calc(14px + var(--safe-t)); right: 14px; width: 48px; height: 48px; display: grid; place-items: center; }
+.close-x svg { width: 22px; height: 22px; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
+.gear { bottom: calc(16px + var(--safe-b)); left: 0; right: 0; margin: auto; width: 140px; height: 40px; font-size: 10.5px !important; letter-spacing: 0.3em; text-transform: uppercase; }
+.close-x.on, .gear.on { opacity: 0.75; pointer-events: auto !important; }
+
+/* Réglages */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; margin: auto; max-width: 420px; padding: 26px 26px calc(26px + var(--safe-b)); background: #0b1433; border-top: 1px solid rgba(241,230,207,0.25); border-radius: 18px 18px 0 0; transform: translateY(105%); transition: transform 0.5s cubic-bezier(.2,.8,.2,1); pointer-events: auto; display: flex; flex-direction: column; gap: 6px; }
+.sheet.on { transform: none; }
+.sheet .h { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 26px; margin-bottom: 8px; }
+.sheet .tog { display: flex; align-items: center; justify-content: space-between; padding: 12px 2px !important; border-bottom: 1px solid rgba(241,230,207,0.12) !important; font-size: 15px !important; text-align: left; }
+.sheet .tog i { width: 36px; height: 20px; border-radius: 10px; border: 1px solid rgba(241,230,207,0.5); position: relative; transition: background 0.3s; }
+.sheet .tog i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); opacity: 0.5; transition: transform 0.3s, opacity 0.3s; }
+.sheet .tog.on i { background: rgba(241,230,207,0.14); }
+.sheet .tog.on i::after { transform: translateX(16px); opacity: 1; }
+.sheet .danger { opacity: 0.6; }
+.sheet .close { margin-top: 14px; align-self: center; padding: 10px 24px !important; font-size: 11px !important; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) { .line span, .card .ttl { animation-duration: 0.01s !important; } }

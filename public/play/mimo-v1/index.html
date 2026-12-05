@@ -1,25 +1,21 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>MIMO</title>
-  <meta name="description" content="MIMO — une mascotte kawaii en mousse, en tissu et en rivets, sa chambre et huit machines. Jeu physique en 3D, jouable hors connexion." />
-  <meta name="theme-color" content="#ffd7bf" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="MIMO" />
-  <meta name="mimo-version" content="__MIMO1_VERSION__" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" href="./icons/favicon-64.png" type="image/png" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Les petites choses</title>
+<meta http-equiv="refresh" content="0; url=/play/petites-choses/">
+<link rel="canonical" href="/play/petites-choses/">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a1230;color:#f1e6cf;font:italic 19px Georgia,serif;text-align:center;padding:16px}a{color:inherit}</style>
 </head>
-<body class="entering">
-  <canvas id="c" aria-label="La chambre de Mimo"></canvas>
-  <div id="ui"></div>
-  <noscript><p style="font-family:system-ui;padding:2rem;color:#4a2a3e">MIMO a besoin de JavaScript et de WebGL.</p></noscript>
-  <script type="module" src="./js/main.js"></script>
+<body>
+<p>Ce jeu a laissé sa place à <a href="/play/petites-choses/">Les petites choses</a>.</p>
+<script>
+// Ancien jeu : on retire son service worker et ses caches, puis on part vers Les petites choses.
+try { navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { if (r.scope.indexOf('/play/mimo-v1/') >= 0) r.unregister(); }); }); } catch (e) {}
+try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^(mimo|lm-hardcore)/.test(k)) caches.delete(k); }); }); } catch (e) {}
+location.replace('/play/petites-choses/');
+</script>
 </body>
 </html>
