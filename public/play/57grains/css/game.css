@@ -170,6 +170,11 @@ button:focus-visible, a:focus-visible { outline: 2px dashed var(--accent); outli
 .score-line { margin: 0; font: 500 14px/1.2 var(--f-text); color: var(--taupe); }
 .score-line b { font: 800 17px/1 var(--f-title); }
 .end-actions { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: clamp(2px, 1cqh, 10px); }
+.end-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; }
+.end-links .ghost { display: inline-flex; align-items: center; gap: 5px; }
+.pdf-btn svg { width: 17px; height: 17px; flex: none; overflow: visible; }
+.pdf-btn svg path { fill: none; stroke: currentColor; stroke-width: 1.6px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pdf-btn[aria-busy="true"] { opacity: .6; }
 .end-foot { margin-top: 6px; font: 400 11px/1.3 var(--f-text); color: var(--taupe); opacity: .75; }
 
 /* ---------- ticket ---------- */

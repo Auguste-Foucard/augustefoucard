@@ -10,6 +10,7 @@ import { cappuccino, cookie, brownie, scone, steam, leaf, bean } from './art/obj
 import { Dog } from './dog.js';
 import { Fx } from './fx.js';
 import { Game } from './game.js';
+import { ticketPDF, savePDF } from './ticket-pdf.js';
 import { audio, buzz } from './audio.js';
 import { onFrame, Seq, ease, rand, pick, clamp, reduced, tween } from './anim.js';
 
@@ -617,7 +618,7 @@ const win = (() => {
       <div class="stamp">${stampSVG()}</div>
     </div>
     <p class="disclaimer">${esc(rw.disclaimer)}</p>
-    <div class="end-actions pop"><button class="cta replay" type="button">${esc(t.replay)}</button><button class="ghost home-btn" type="button">${esc(t.home)}</button></div>`;
+    <div class="end-actions pop"><button class="cta replay" type="button">${esc(t.replay)}</button><div class="end-links"><button class="ghost pdf-btn" type="button" aria-label="${esc(t.savePdfLong)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2V12.6M6 8.8L10 12.8L14 8.8M4 15.8Q10 16.4 16 15.8"/></svg><span>${esc(t.savePdf)}</span></button><button class="ghost home-btn" type="button">${esc(t.home)}</button></div></div>`;
   const $ = (s) => el.querySelector(s);
   const dog = new Dog($('.wdog'), { id: 'wdog', manual: true });
   const fx = new Fx($('.wfx'), cfg.palette);
@@ -646,6 +647,47 @@ const win = (() => {
     audio.pop();
     go('home');
   });
+  // Ticket en PDF : préparé dès que le ticket est tamponné, pour que le partage
+  // (iPhone : « Enregistrer dans Fichiers ») parte directement du geste du joueur.
+  const pdfBtn = $('.pdf-btn');
+  const pdfLabel = pdfBtn.querySelector('span');
+  let lastStats = null;
+  let pdf = null;
+  const makePDF = () => {
+    const job = { ready: null };
+    job.promise = ticketPDF({ cfg, art, stats: lastStats, date: new Date() }).then(
+      (r) => (job.ready = r),
+      (e) => {
+        console.warn('Ticket PDF', e);
+        return null;
+      },
+    );
+    return job;
+  };
+  const pdfState = (txt, busy = false) => {
+    pdfLabel.textContent = txt;
+    pdfBtn.disabled = busy;
+    pdfBtn.setAttribute('aria-busy', String(busy));
+  };
+  pdfBtn.addEventListener('click', async () => {
+    audio.paper();
+    pdf ??= makePDF();
+    let file = pdf.ready;
+    if (!file) {
+      pdfState(t.savingPdf, true);
+      file = await pdf.promise;
+    }
+    if (!file) {
+      pdf = null;
+      pdfState(t.savePdfError);
+      setTimeout(() => pdfState(t.savePdf), 2600);
+      return;
+    }
+    const res = await savePDF(file);
+    if (res === 'cancelled') return pdfState(t.savePdf);
+    pdfState(t.savedPdf);
+    setTimeout(() => pdfState(t.savePdf), 2400);
+  });
   let stop = null;
   let seq = null;
   let steamOn = false;
@@ -667,6 +709,9 @@ const win = (() => {
   const CUP = { x: -20, y: -4, s: 0.5 };
   return {
     prepare(stats) {
+      lastStats = stats;
+      pdf = null;
+      pdfState(t.savePdf);
       const secs = stats.time.toFixed(1).replace('.', ',');
       $('.score-line').innerHTML = `<b>${stats.score}</b> grains récoltés en <b>${secs} s</b>`;
       el.querySelectorAll('.reveal').forEach((r) => r.classList.remove('in'));
@@ -762,6 +807,7 @@ const win = (() => {
       $('.disclaimer').style.transition = 'opacity .5s';
       $('.disclaimer').style.opacity = 1;
       actions.classList.add('in');
+      pdf ??= makePDF();
       el.removeEventListener('pointerdown', skip);
       // état final garanti
       el.querySelectorAll('.reveal').forEach((x) => x.classList.add('in'));

@@ -86,6 +86,11 @@ export default {
     failLine: 'Plus que {n} grains. {mascot} y croit très fort.',
     replay: 'Rejouer',
     home: 'Accueil',
+    savePdf: 'Ticket en PDF',
+    savePdfLong: 'Enregistrer le ticket en PDF',
+    savingPdf: 'Préparation…',
+    savedPdf: 'Ticket enregistré',
+    savePdfError: 'Réessayez',
     prototype: 'Prototype non officiel — PLAYSHOP',
   },
 };
