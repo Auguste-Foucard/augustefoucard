@@ -16,6 +16,9 @@
   Cache-Control: no-cache
 
 
+/play/petites-choses/*
+  Cache-Control: no-cache
+
 /play/mimo-v1/*
   Cache-Control: no-cache
 

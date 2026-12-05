@@ -47,53 +47,52 @@
     ]
   },
   {
-    "slug": "mimo",
-    "title": "MIMO",
-    "featured": false,
-    "categories": ["experiment"],
-    "accent": "#ff9f7a",
-    "genre": { "fr": "Horreur kawaii en 3D : une mascotte, une chambre, huit machines, cinq mini-jeux", "en": "3D kawaii horror: one mascot, one room, eight machines, five mini-games" },
+    "slug": "les-petites-choses",
+    "title": "Les petites choses",
+    "featured": true,
+    "categories": ["impact"],
+    "accent": "#f3d79a",
+    "genre": { "fr": "Récit interactif : une lettre d’enfance, des gommettes et une journée", "en": "Interactive story: a childhood letter, stickers and a single day" },
     "year": 2026,
-    "role": { "fr": "Game Design, Sound Design", "en": "Game Design, Sound Design" },
-    "status": "released",
-    "cover": "/media/games/mimo/cover.webp",
+    "role": { "fr": "Game Design, Narrative Design, Sound Design", "en": "Game Design, Narrative Design, Sound Design" },
+    "status": "prototype",
+    "cover": "/media/games/les-petites-choses/cover.webp",
     "video": null,
     "summary": {
-      "fr": "Mimo est une petite mascotte animée faite de mousse, de tissu et de rivets en laiton. Sa chambre est adorable ; les machines qu’on y installe, beaucoup moins. Il supplie, pleure, saigne, et se souvient de tout. Horreur cartoon, sang désactivable.",
-      "en": "Mimo is a small animated mascot made of foam, fabric and brass rivets. His bedroom is adorable; the machines you install in it, much less so. He begs, cries, bleeds, and remembers everything. Cartoon horror, blood can be turned off."
+      "fr": "Un adulte qui vit en pilote automatique retrouve, dans un carton jamais ouvert, une lettre écrite enfant à son « moi du futur ». Avec elle, une planche de gommettes.",
+      "en": "An adult living on autopilot finds, in a box he never unpacked, a letter he wrote as a child to his “future self”. With it, a sheet of stickers."
     },
     "concept": {
-      "fr": "Une version repensée de zéro, volontairement resserrée : une seule pièce, un personnage très animé et huit équipements qui fonctionnent vraiment. Rouleaux, presse à mousse, convoyeur, compression, machine à coudre, démontage, effilocheuse et recycleur agissent chacun sur un composant de Mimo (tissu, mousse, rivets, cœur mécanique). Son état change réellement le modèle 3D et sa physique. Aucune mission, aucun ordre d’achat : le cycle jour/nuit rythme la vie de la chambre, et le recycleur produit des points même hors ligne.",
-      "en": "A version rebuilt from scratch and deliberately focused: one room, one highly animated character and eight pieces of equipment that really work. Rollers, foam press, conveyor, compression, sewing machine, dismantling, fibre-opener and recycler each act on one of Mimo’s components (fabric, foam, rivets, mechanical heart). His state really changes the 3D model and its physics. No missions, no purchase order: a day/night cycle paces life in the room, and the recycler earns points even offline."
+      "fr": "La lettre rêvait d’astronaute, de chien qui s’appelle Cookie et de voiture qui vole. Rien de tout ça n’est arrivé, mais le P.S. demande seulement s’il est heureux. Le jeu se joue ensuite par petits gestes : ouvrir les rideaux, verser un café, tendre la main sous la pluie, caresser un chat. Chaque moment fait naître une lumière dans la poitrine du personnage, qui se condense en gommette à décoller et à coller dans un carnet, puis devient une étoile.",
+      "en": "The letter dreamed of being an astronaut, of a dog called Cookie and of a flying car. None of it came true, but the P.S. only asks whether he is happy. The game is then played through small gestures: opening the curtains, pouring a coffee, holding a hand out in the rain, stroking a cat. Each moment kindles a light in the character’s chest, which condenses into a sticker to peel off and stick in a notebook, and then becomes a star."
     },
     "mechanics": [
-      { "fr": "Manipulation directe : attraper Mimo, le lancer, le chatouiller, le déposer dans une machine ; collisions précises, inertie, rebonds amortis.", "en": "Direct handling: grab Mimo, throw him, tickle him, drop him into a machine; precise collisions, inertia, damped bounces." },
-      { "fr": "Huit machines en crescendo, chacune avec son mécanisme, son gros bouton et son animation : rouleaux, presse à mousse, convoyeur, compression, couture, démontage, effilocheuse, recycleur.", "en": "Eight machines in a crescendo, each with its own mechanism, big button and animation: rollers, foam press, conveyor, compression, sewing, dismantling, fibre-opener, recycler." },
-      { "fr": "Six états persistants qui modifient le modèle et la physique : neuf, usé, déformé, démonté, fragmenté, matière recyclée. Mimo reste reconnaissable et attachant à chaque stade.", "en": "Six persistent states that change the model and the physics: new, worn, deformed, dismantled, fragmented, recycled matter. Mimo stays recognisable and endearing at every stage." },
-      { "fr": "Pièces détachées et morceaux de mousse en vrais objets physiques : on les dépose dans le panier de la couseuse ou on les pousse vers le recycleur.", "en": "Loose parts and foam chunks are real physical objects: drop them into the sewing basket or push them towards the recycler." },
-      { "fr": "Améliorations qui automatisent : presse et compression automatiques, tapis rapide qui s’arrête sous les machines, recycleur à production continue.", "en": "Upgrades that automate: automatic press and compression, a fast belt that stops under the machines, a recycler with continuous output." },
-      { "fr": "Cinq mini-jeux physiques avec une mascotte en mousse à l’image de Mimo : punching-ball (combos et contres), basket (sans trajectoire affichée), baseball (batte au doigt, distance et rebonds), bowling (strikes et spares) et flipper (bumpers, réactions en chaîne, multiplicateurs).", "en": "Five physical mini-games with a foam mascot shaped like Mimo: punching ball (combos and counters), basketball (no trajectory shown), baseball (finger-driven bat, distance and bounces), bowling (strikes and spares) and pinball (bumpers, chain reactions, multipliers)." },
-      { "fr": "Une journée en cinq moments (matin, journée, soirée, nuit, sommeil) avec leur lumière, leurs gestes et leurs répliques ; un bouton « Demain » pour passer au lendemain. La plante pousse et ses dessins s’accrochent au mur au fil des jours.", "en": "A day in five moments (morning, daytime, evening, night, sleep), each with its own light, gestures and lines; a “Tomorrow” button skips to the next day. The plant grows and his drawings appear on the wall as days go by." },
-      { "fr": "Une interface réduite à l’essentiel (niveau et jour, points, inventaire, mini-jeux, boutique), des zones de dépôt qui s’allument quand on tient Mimo, sauvegarde automatique, installable et jouable hors connexion sur iPhone, Android et ordinateur.", "en": "An interface cut down to essentials (level and day, points, inventory, mini-games, shop), drop zones that light up while you hold Mimo, automatic saving, installable and playable offline on iPhone, Android and desktop." }
+      { "fr": "Tout passe par le geste : couper le scotch d’un carton, déplier une lettre, tirer des rideaux, incliner une bouilloire, maintenir une tasse, caresser dans le sens du poil.", "en": "Everything happens through gesture: cutting the tape on a box, unfolding a letter, drawing curtains, tilting a kettle, holding a mug, stroking with the grain." },
+      { "fr": "Des gommettes qu’on décolle vraiment : le papier se plie, résiste, crisse et vibre avant de se détacher.", "en": "Stickers you really peel: the paper folds, resists, crackles and vibrates before it comes off." },
+      { "fr": "Un monde qui commence en noir et blanc et se colore une teinte à la fois : or, pêche, bleu ciel, sauge, rose.", "en": "A world that starts in black and white and gains one colour at a time: gold, peach, sky blue, sage, pink." },
+      { "fr": "Une lumière dans la poitrine, des filaments et des particules qui suivent la respiration et la musique.", "en": "A light in the chest, with filaments and particles that follow the breathing and the music." },
+      { "fr": "Un carnet et une constellation : chaque moment revécu ajoute une étoile.", "en": "A notebook and a constellation: each moment relived adds a star." },
+      { "fr": "Musique et bruitages générés en direct ; installable sur iPhone, fonctionne hors connexion.", "en": "Music and foley generated live; installable on iPhone, works offline." }
     ],
     "intentions": {
-      "fr": "Préférer une petite chose parfaitement finie à un jeu immense : un rendu 3D cartoon chaleureux, un personnage expressif et des machines qu’on comprend au premier regard.",
-      "en": "Prefer a small, polished thing to a huge game: a warm cartoon 3D look, an expressive character and machines you understand at first glance."
+      "fr": "Faire ressentir, sans jamais l’écrire, que le bonheur se trouve dans les petites choses. Pas de jauge de bonheur, pas de score : les gommettes ne servent à rien acheter, elles se gardent. Le bonheur n’est pas acquis non plus : d’une session à l’autre, la lumière baisse un peu, et on revient à ces petits gestes.",
+      "en": "To make players feel, without ever spelling it out, that happiness is found in small things. No happiness meter, no score: stickers buy nothing, they are just kept. Happiness isn’t permanent either: between sessions the light fades a little, and you come back to those small gestures."
     },
     "work": [
-      { "fr": "Game design, écriture et équilibrage.", "en": "Game design, writing and balancing." },
-      { "fr": "Personnage, chambre, machines et physique en 3D temps réel (Three.js).", "en": "Real-time 3D character, room, machines and physics (Three.js)." },
-      { "fr": "Sons mécaniques et musique générés en direct (Web Audio).", "en": "Live-generated mechanical sounds and music (Web Audio)." }
+      { "fr": "Écriture, game design et mise en scène.", "en": "Writing, game design and staging." },
+      { "fr": "Trait dessiné à la main généré en code, lumière et particules issues du moteur d’AURA.", "en": "Hand-drawn line art generated in code, with light and particles from the AURA engine." },
+      { "fr": "Bruitages et musique évolutive en Web Audio.", "en": "Foley and evolving music with Web Audio." },
+      { "fr": "Version web jouable, installable sur iPhone.", "en": "Playable web version, installable on iPhone." }
     ],
     "gallery": [
-      { "src": "/media/games/mimo/shot-1.webp", "alt": { "fr": "Mimo dans sa chambre, sous la presse à mousse et sous la cloche de l’effilocheuse", "en": "Mimo in his bedroom, under the foam press and under the fibre-opener’s dome" } },
-      { "src": "/media/games/mimo/shot-2.webp", "alt": { "fr": "La boutique, l’inventaire et la nuit dans la chambre", "en": "The shop, the inventory and night in the bedroom" } },
-      { "src": "/media/games/mimo/shot-3.webp", "alt": { "fr": "La ligne de machines, avec Mimo refait en mousse recyclée", "en": "The row of machines, with Mimo remade from recycled foam" } },
-      { "src": "/media/games/mimo/shot-4.webp", "alt": { "fr": "Les mini-jeux : flipper, bowling, baseball et punching-ball avec la mascotte en mousse", "en": "The mini-games: pinball, bowling, baseball and punching ball with the foam mascot" } }
+      { "src": "/media/games/les-petites-choses/shot-1.webp", "alt": { "fr": "L’écran titre, les journées en pilote automatique et la lettre retrouvée dans le carton", "en": "The title screen, days on autopilot and the letter found in the box" } },
+      { "src": "/media/games/les-petites-choses/shot-2.webp", "alt": { "fr": "Le P.S. de la lettre, puis le premier café qu’on verse et qu’on savoure", "en": "The letter’s P.S., then the first coffee, poured and savoured" } },
+      { "src": "/media/games/les-petites-choses/shot-3.webp", "alt": { "fr": "La pluie dans la main, le chat qu’on caresse et le soir sous la constellation", "en": "Rain in the hand, the cat being stroked and the evening under the constellation" } },
+      { "src": "/media/games/les-petites-choses/shot-4.webp", "alt": { "fr": "Le carnet de gommettes et le ciel des petites choses", "en": "The sticker notebook and the sky of small things" } }
     ],
-    "play": { "type": "embed", "url": "/play/mimo-v1/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
+    "play": { "type": "embed", "url": "/play/petites-choses/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [
-      { "label": { "fr": "Ouvrir MIMO en plein écran (à installer sur le téléphone)", "en": "Open MIMO full screen (install it on your phone)" }, "url": "/play/mimo-v1/" }
+      { "label": { "fr": "Ouvrir Les petites choses en plein écran (à installer sur l’iPhone)", "en": "Open Les petites choses full screen (install it on iPhone)" }, "url": "/play/petites-choses/" }
     ]
   }
 ]

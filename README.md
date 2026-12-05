@@ -129,31 +129,29 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 - Captures et tests : `/play/aura/?demo=30&up=5` lance une démo sans sauvegarde (niveau 30, améliorations au niveau 5, formes qui se dessinent seules ;
   ajoute `&still` pour dessiner soi-même, `&clean` pour masquer l'interface).
 
-### MIMO (3D, V1)
+### Les petites choses (récit interactif, « Jeux à impact »)
 
-Jeu physique en 3D (Three.js fourni dans `js/vendor/`, aucun build) dans `public/play/mimo-v1/`, rangé dans « Expérimentations ».
-Le dossier est autonome : il peut aussi être déployé seul sur Cloudflare Pages (dossier de sortie `public/play/mimo-v1`, aucune commande de build ;
-son propre fichier `_headers` évite les caches périmés). Les anciennes adresses `/play/mimo/` et `/play/little-monster-hardcore/` y redirigent.
+Jeu web autonome (aucun build, aucune dépendance) dans `public/play/petites-choses/`. Un adulte en pilote automatique retrouve une lettre
+écrite enfant à son « moi du futur » et une planche de gommettes ; il réapprend le goût des petites choses par des gestes.
+Il remplace MIMO : les anciennes adresses `/play/mimo-v1/`, `/play/mimo/` et `/play/little-monster-hardcore/` y redirigent (et retirent l'ancien service worker),
+`/games/mimo` redirige vers `/games/les-petites-choses`.
 
-Une seule pièce, Mimo (mousse, tissu, rivets, cœur mécanique), huit machines et cinq mini-jeux. Aucune mission, aucun ordre d'achat.
-La journée passe par cinq moments (matin, journée, soirée, nuit, sommeil) ; le bouton « Demain » (deux touchers) passe au lendemain.
+Déroulé : titre → réveil → pilote automatique → carton → boîte à souvenirs → lettre → prise de conscience (1re gommette) → rideaux → café → pluie → chat → le soir (carnet et constellation).
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | **Équilibrage** : boutique (8 machines, prix, positions, mode d'emploi), améliorations, niveau, durée et moments de la journée, mini-jeux (durée, points gagnés), états de Mimo |
-| `js/mimo.js` | Mimo : modèle, visage peint, expressions, animations ; six états persistants (neuf, usé, déformé, démonté, fragmenté, recyclé) qui changent le modèle et la physique |
-| `js/machines.js` | Les huit machines : mécanisme, bouton, animation, effet sur les matériaux de Mimo |
-| `js/game.js` | Gestes (attraper, lancer, chatouiller, glisser la vue), comportement de Mimo, points, niveau, jour/nuit, objets détachés, sauvegarde, production hors ligne |
-| `js/room.js` | La chambre : lit, lampe, fenêtre (ciel selon l'heure), plante qui pousse, dessins au mur, plafond visible (même hauteur que sa physique) |
-| `js/minis.js` | Les cinq mini-jeux (punching-ball, basket, baseball, bowling, flipper) : décor, physique et caméra propres, mascotte en mousse inanimée (jamais deux Mimo à l'écran) |
-| `js/physics.js` · `js/engine.js` | Physique 2D (disques, segments, tapis roulant) · rendu, cadrage, particules de mousse et de tissu |
-| `js/ui.js` · `js/previews.js` · `style.css` | Cinq éléments (niveau + jour, points, inventaire, mini-jeux, boutique), fiches, onglets de la boutique, barre et carte de fin des mini-jeux, aperçus animés |
-| `js/story.js` · `js/audio.js` | Paroles de Mimo selon son état et les jours · sons mécaniques et musique (Web Audio) |
+| `js/story.js` | Le metteur en scène : ordre des scènes, reprise de la sauvegarde, carnet, réglages, fin et mode « revivre un moment » |
+| `js/scenes1.js` … `js/scenes4.js` | Les scènes (titre, réveil, pilote automatique · carton, boîte, lettre, prise de conscience · rideaux, café, pluie · chat, le soir) |
+| `js/ink.js` · `js/draw.js` | Trait dessiné à la main (tremblé, crème sur bleu nuit) · décors et objets, aplats de couleur qui apparaissent avec la chaleur |
+| `js/light.js` | Lumière, particules et filaments (repris du moteur d'AURA), lumière dans la poitrine |
+| `js/hero.js` · `js/cat.js` | Le personnage (poses, respiration, regard, clignements) · le chat (pelage, ronronnement, oreilles, queue) |
+| `js/sticker.js` · `js/carnet.js` | Gommettes qu'on décolle (pli du papier, résistance), carnet, ciel des étoiles |
+| `js/audio.js` · `js/haptics.js` | Bruitages et musique générés en direct (Web Audio) · vibrations |
+| `js/engine.js` · `js/main.js` · `js/ui.js` | Horloge, caméra, sauvegarde · boucle de rendu et gestes · textes, cartes de chapitre, boutons |
 
-- Sauvegarde : `localStorage` (`mimov1.save`), automatique toutes les 5 secondes et à la fermeture.
-- Captures et tests : `/play/mimo-v1/?demo&own=all&pts=3000&h=10&day=4&wear=0.5&flat=0.3&squeeze=0.2&foam=0.4&recycled&parts=earL,armR&stock=6&x=5&sheet=shop`
-  (aucune de ces valeurs n'est enregistrée ; `h` heure, `own=all` ou une liste d'ids, `lv` niveau des machines, `x` position de Mimo, `intro` rejoue l'arrivée,
-  `sheet=games|shop|inv` et `tab=upgrades` ouvrent une fiche, `mini=punch|basket|baseball|bowling|flipper` lance un mini-jeu).
+- Sauvegarde : `localStorage` (`petiteschoses.save`). La chaleur baisse un peu d'une session à l'autre : le bonheur ne se garde pas tout seul.
+- Tests : `/play/petites-choses/?beat=cafe` ouvre directement une scène (`wake`, `autopilot`, `carton`, `tresor`, `letter`, `realize`, `curtains`, `cafe`, `pluie`, `chat`, `night`) ;
+  `?beat=night&hub` ouvre la fin avec le carnet ; `?reset` efface la sauvegarde.
 
 ### Ajouter une expérimentation au LAB
 

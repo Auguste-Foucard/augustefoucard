@@ -1,0 +1,167 @@
+// Le son : tout est synthétisé, rien n'est enregistré. La musique (reprise du moteur d'AURA : ré majeur pentatonique,
+// nappe à deux oscillateurs désaccordés, réverbération générée) commence presque silencieuse et s'enrichit à mesure que
+// le personnage se réchauffe. Les bruitages sont des bruits filtrés modelés à la main : papier, carton, adhésif,
+// gommette qu'on décolle, eau, pluie, ronronnement, porcelaine.
+import { clamp, rand } from './util.js';
+
+const PENTA = [0, 2, 4, 7, 9]; const ROOT = 62;
+const CHORDS = [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 57, 59, 66], [45, 52, 57, 59, 64]];
+const MASTER = 0.6; const PAD = 0.16;
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+export const degreeToMidi = (d) => { const o = Math.floor(d / 5); const i = ((d % 5) + 5) % 5; return ROOT + o * 12 + PENTA[i]; };
+
+class Audio {
+  constructor() { this.ctx = null; this.ok = false; this.on = true; this.warm = 0; this.voices = 0; this.chordIx = 0; this.padNodes = []; this.loops = {}; this.musicOn = false; }
+
+  unlock() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ctx = new AC({ latencyHint: 'interactive' }); this.build(); }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    if (!this.started) { const b = this.ctx.createBuffer(1, 1, 22050); const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0); this.started = true; }
+    this.ok = true;
+  }
+  get t() { return this.ctx ? this.ctx.currentTime : 0; }
+  live() { return this.ok && this.on && this.ctx && this.ctx.state === 'running'; }
+
+  build() {
+    const c = this.ctx;
+    this.master = c.createGain(); this.master.gain.value = this.on ? MASTER : 0;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 16; comp.ratio.value = 5; comp.attack.value = 0.008; comp.release.value = 0.35;
+    this.master.connect(comp); comp.connect(c.destination);
+    this.dry = c.createGain(); this.dry.gain.value = 0.85; this.dry.connect(this.master);
+    this.verb = c.createConvolver(); this.verb.buffer = this.impulse(3.6, 2.4);
+    this.verbIn = c.createGain(); this.verbIn.gain.value = 0.4; this.verbIn.connect(this.verb); const vo = c.createGain(); vo.gain.value = 0.85; this.verb.connect(vo); vo.connect(this.master);
+    this.delay = c.createDelay(2); this.delay.delayTime.value = 0.45; this.fb = c.createGain(); this.fb.gain.value = 0.28;
+    const dLp = c.createBiquadFilter(); dLp.type = 'lowpass'; dLp.frequency.value = 2800; this.delayIn = c.createGain(); this.delayIn.gain.value = 0.1;
+    this.delayIn.connect(this.delay); this.delay.connect(dLp); dLp.connect(this.fb); this.fb.connect(this.delay); dLp.connect(this.verbIn); dLp.connect(this.dry);
+    // Musique : un bus à part, qu'on peut faire taire d'un coup pour le moment de la lettre.
+    this.music = c.createGain(); this.music.gain.value = 1; this.music.connect(this.dry); this.music.connect(this.verbIn);
+    this.padBus = c.createGain(); this.padBus.gain.value = 0;
+    this.padLp = c.createBiquadFilter(); this.padLp.type = 'lowpass'; this.padLp.frequency.value = 700; this.padLp.Q.value = 0.4; this.padBus.connect(this.padLp); this.padLp.connect(this.music);
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.06; const lg = c.createGain(); lg.gain.value = 260; lfo.connect(lg); lg.connect(this.padLp.frequency); lfo.start();
+    // Ambiance (pluie, chambre) : passe par un filtre qu'on ouvre quand la fenêtre s'ouvre.
+    this.amb = c.createGain(); this.amb.gain.value = 1; this.ambLp = c.createBiquadFilter(); this.ambLp.type = 'lowpass'; this.ambLp.frequency.value = 900; this.amb.connect(this.ambLp); this.ambLp.connect(this.dry); this.ambLp.connect(this.verbIn);
+    const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.brown = c.createBuffer(2, c.sampleRate * 4, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const b = this.brown.getChannelData(ch); let last = 0; for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.4; } }
+  }
+  impulse(sec, decay) { const c = this.ctx; const len = Math.floor(c.sampleRate * sec); const b = c.createBuffer(2, len, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay) * (i < 300 ? i / 300 : 1); } return b; }
+
+  setOn(v) { this.on = v; if (this.master) this.master.gain.setTargetAtTime(v ? MASTER : 0, this.t, 0.15); }
+  /** Chaleur 0..1 : la musique s'épaissit, le filtre s'ouvre, l'écho s'allonge. */
+  setWarm(w) {
+    this.warm = w; if (!this.ctx) return; const t = this.t;
+    this.padLp.frequency.setTargetAtTime(600 + w * 900, t, 2); this.delayIn.gain.setTargetAtTime(0.08 + w * 0.08, t, 1); this.fb.gain.setTargetAtTime(0.25 + w * 0.08, t, 1);
+    if (this.musicOn) this.padBus.gain.setTargetAtTime(PAD * (0.35 + w * 0.65), t, 2.5);
+  }
+  /** Démarre / arrête la nappe. */
+  startMusic() { if (!this.ctx || this.musicOn) return; this.musicOn = true; this.nextChord(); this.padBus.gain.setTargetAtTime(PAD * (0.35 + this.warm * 0.65), this.t, 3); clearInterval(this._padT); this._padT = setInterval(() => this.nextChord(), 14000); }
+  stopMusic(fade = 2) { if (!this.ctx) return; this.musicOn = false; this.padBus.gain.setTargetAtTime(0, this.t, fade / 3); clearInterval(this._padT); }
+  /** Silence total de la musique (lettre) puis retour. */
+  hush(on, fade = 1.5) { if (!this.ctx) return; this.music.gain.setTargetAtTime(on ? 0 : 1, this.t, fade / 3); }
+  swell(amount, dur = 3) { if (!this.ctx || !this.musicOn) return; const t = this.t; const base = PAD * (0.35 + this.warm * 0.65); const g = this.padBus.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(base * (1 + amount * 0.7), t + dur * 0.4); g.linearRampToValueAtTime(base, t + dur); }
+  nextChord() {
+    if (!this.ctx) return; const c = this.ctx; const t = c.currentTime; const chord = CHORDS[this.chordIx++ % CHORDS.length]; this.chord = chord;
+    for (const n of this.padNodes) { n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t); n.g.gain.linearRampToValueAtTime(0, t + 5); n.o.stop(t + 5.2); }
+    this.padNodes = []; const notes = chord.slice(0, 3 + Math.round(this.warm * 2)); if (this.warm > 0.6) notes.push(chord[0] - 12);
+    for (const m of notes) for (let k = 0; k < 2; k++) {
+      const o = c.createOscillator(); o.type = k ? 'triangle' : 'sine'; o.frequency.value = mtof(m); o.detune.value = (k ? 6 : -6) + rand(-3, 3);
+      const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime((k ? 0.13 : 0.08) / Math.sqrt(notes.length), t + 5.5); o.connect(g); g.connect(this.padBus); o.start(t); this.padNodes.push({ o, g });
+    }
+  }
+
+  /** Note pentatonique. kind : keys | harp | piano | bell | glass | drop | kalimba */
+  note(degree, { kind = 'keys', vel = 0.5, pan = 0, delay = 0, dur = 1, bus } = {}) {
+    if (!this.live() || this.voices > 16) return; const c = this.ctx; const t = c.currentTime + 0.005 + delay; const f = mtof(degreeToMidi(degree));
+    const out = c.createGain(); out.gain.value = 0; const p = c.createStereoPanner ? c.createStereoPanner() : null; const dest = bus || this.dry;
+    if (p) { p.pan.value = clamp(pan, -0.9, 0.9); out.connect(p); p.connect(dest); p.connect(this.verbIn); p.connect(this.delayIn); } else { out.connect(dest); out.connect(this.verbIn); }
+    const parts = {
+      kalimba: [[1, 1, 1], [5.4, 0.14, 0.08], [2, 0.1, 0.5]], keys: [[1, 1, 1], [2, 0.3, 0.55], [3, 0.08, 0.35], [0.5, 0.1, 1.2]], harp: [[1, 0.8, 1], [2, 0.25, 0.6], [3, 0.08, 0.4]],
+      piano: [[1, 0.9, 1], [2, 0.32, 0.7], [3, 0.12, 0.5], [4.01, 0.05, 0.35]], bell: [[1, 0.8, 1], [2.76, 0.3, 0.7], [5.4, 0.12, 0.5], [0.5, 0.22, 1.1]], glass: [[4, 0.4, 1], [10.8, 0.1, 0.4]], drop: [[1, 1, 1]],
+    }[kind] || [[1, 1, 1]];
+    const decay = { kalimba: 1.4, keys: 2.1, harp: 2.2, piano: 3.2, bell: 4.5, glass: 1.8, drop: 0.45 }[kind] * dur; const atk = kind === 'piano' ? 0.004 : 0.003;
+    out.gain.linearRampToValueAtTime(vel * 0.16, t + atk); out.gain.setTargetAtTime(0, t + atk, decay / 4); const os = [];
+    for (const [r, gn, df] of parts) { const o = c.createOscillator(); o.type = kind === 'harp' && r === 1 ? 'triangle' : 'sine'; o.frequency.value = f * r; if (kind === 'drop') { o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); }
+      const g = c.createGain(); g.gain.value = gn; g.gain.setTargetAtTime(0, t, (decay * df) / 4); o.connect(g); g.connect(out); o.start(t); o.stop(t + decay * 1.3 + 0.1); os.push(o); }
+    this.voices++; os[0].onended = () => { this.voices--; out.disconnect(); };
+  }
+  /** Note proche d'une note de l'accord en cours (pour que tout ce que fait le joueur sonne juste). */
+  snap(deg) { const pcs = new Set((this.chord || CHORDS[0]).map((m) => m % 12)); for (const o of [0, -1, 1, -2, 2]) if (pcs.has(degreeToMidi(deg + o) % 12)) return deg + o; return deg; }
+  arp(seq, { kind = 'keys', vel = 0.4, gap = 0.11, pan = 0 } = {}) { seq.forEach((d, i) => this.note(d, { kind, vel, delay: i * gap, pan: pan + (i - seq.length / 2) * 0.1 })); }
+
+  // ---------- Bruitages ----------
+  /** Bruit filtré bref : brique de base de tous les bruitages. */
+  hiss({ f = 2000, q = 1, type = 'bandpass', a = 0.2, atk = 0.005, dec = 0.1, dur, delay = 0, pan = 0, f2, bus, rate = 1 } = {}) {
+    if (!this.live()) return; const c = this.ctx; const t = c.currentTime + delay; const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = rate;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + (dur || dec * 3));
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + atk); g.gain.setTargetAtTime(0, t + atk, dec / 3);
+    s.connect(fl); fl.connect(g); let o = g; if (c.createStereoPanner && pan) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); o = p; }
+    o.connect(bus || this.dry); o.connect(this.verbIn); const L = dur || atk + dec * 2.5; s.start(t, Math.random() * 1.5); s.stop(t + L + 0.05);
+  }
+  /** Coup sourd (objet posé, carton). */
+  thock(f = 140, a = 0.3, delay = 0, d = 0.12) {
+    if (!this.live()) return; const c = this.ctx; const t = c.currentTime + delay; const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.03);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * 0.5, t + 0.003); g.gain.setTargetAtTime(0, t + 0.004, d / 3); o.connect(g); g.connect(this.dry); g.connect(this.verbIn); o.start(t); o.stop(t + d * 3);
+    this.hiss({ f: f * 8, q: 0.8, a: a * 0.25, dec: 0.03, delay });
+  }
+  paper(a = 0.18) { for (let i = 0; i < 3; i++) this.hiss({ f: rand(2500, 6000), q: rand(0.6, 2), a: a * rand(0.5, 1), dec: rand(0.02, 0.08), delay: i * rand(0.02, 0.06) }); }
+  /** Froissement continu, piloté par la vitesse du geste. */
+  rustle(speed) { if (!this.live()) return; const now = this.t; if (now - (this._rus || 0) < 0.04) return; this._rus = now; if (speed < 0.05) return; this.hiss({ f: rand(1800, 5200), q: rand(0.7, 1.6), a: clamp(speed, 0, 1) * 0.12, dec: rand(0.03, 0.07) }); }
+  cardboard(a = 0.3) { this.thock(90, a); this.hiss({ f: 700, q: 0.7, a: a * 0.4, dec: 0.12 }); }
+  /** Scotch qu'on tranche : des petits craquements serrés. */
+  tape(speed) { if (!this.live()) return; const now = this.t; if (now - (this._tap || 0) < 0.025) return; this._tap = now; this.hiss({ f: rand(3000, 7000), q: 3, a: 0.06 + clamp(speed, 0, 1) * 0.1, dec: 0.012 }); if (Math.random() < 0.3) this.hiss({ f: 900, q: 2, a: 0.05, dec: 0.02 }); }
+  /** Gommette qu'on décolle : crépitement de l'adhésif, plus serré quand on tire vite. */
+  peel(speed) { if (!this.live()) return; const now = this.t; if (now - (this._peel || 0) < 0.018) return; this._peel = now; if (speed < 0.02) return; this.hiss({ f: rand(4000, 9000), q: 4, a: 0.03 + clamp(speed, 0, 1.2) * 0.07, dec: 0.008 }); }
+  unstick() { this.hiss({ f: 5200, q: 2, a: 0.16, dec: 0.03 }); this.hiss({ f: 1800, q: 1, a: 0.08, dec: 0.05, delay: 0.01 }); }
+  stick() { this.thock(220, 0.22); this.hiss({ f: 3000, q: 0.8, a: 0.06, dec: 0.06, delay: 0.01 }); }
+  clink(deg = 14) { this.note(deg, { kind: 'glass', vel: 0.35 }); this.thock(320, 0.12); }
+  curtain(speed) { if (!this.live()) return; const now = this.t; if (now - (this._cur || 0) < 0.05) return; this._cur = now; if (speed < 0.05) return; this.hiss({ f: rand(900, 1600), q: 0.5, a: clamp(speed, 0, 1) * 0.1, dec: 0.12, type: 'lowpass' }); }
+  creak(speed) { if (!this.live()) return; const now = this.t; if (now - (this._crk || 0) < 0.07) return; this._crk = now; if (speed < 0.05) return; this.hiss({ f: rand(500, 900), q: 9, a: clamp(speed, 0, 1) * 0.07, dec: 0.05 }); }
+  /** Réveil : vibration de téléphone (bourdonnement grave, haché). */
+  buzz(dur = 0.5) {
+    if (!this.live()) return; const c = this.ctx; const t = c.currentTime; const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 74; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const g = c.createGain(); g.gain.value = 0; for (let k = 0; k < dur / 0.12; k++) { g.gain.setValueAtTime(0.06, t + k * 0.12); g.gain.setValueAtTime(0.012, t + k * 0.12 + 0.08); } g.gain.setValueAtTime(0, t + dur);
+    o.connect(lp); lp.connect(g); g.connect(this.dry); o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  /** Miaulement : une voix filtrée qui glisse (mrrp court, ou miaou). */
+  meow(short = false, pitch = 1) {
+    if (!this.live()) return; const c = this.ctx; const t = c.currentTime; const d = short ? 0.28 : 0.6; const o = c.createOscillator(); o.type = 'sawtooth';
+    const f0 = 430 * pitch; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * (short ? 1.5 : 1.8), t + d * 0.35); o.frequency.linearRampToValueAtTime(f0 * 1.2, t + d);
+    const b1 = c.createBiquadFilter(); b1.type = 'bandpass'; b1.frequency.setValueAtTime(900, t); b1.frequency.linearRampToValueAtTime(1700, t + d * 0.4); b1.frequency.linearRampToValueAtTime(1100, t + d); b1.Q.value = 4;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.04); g.gain.setValueAtTime(0.09, t + d * 0.7); g.gain.linearRampToValueAtTime(0, t + d);
+    if (short) { const am = c.createGain(); am.gain.value = 0.6; const l = c.createOscillator(); l.frequency.value = 28; const lg = c.createGain(); lg.gain.value = 0.4; l.connect(lg); lg.connect(am.gain); l.start(t); l.stop(t + d); o.connect(b1); b1.connect(am); am.connect(g); }
+    else o.connect(b1), b1.connect(g);
+    g.connect(this.dry); g.connect(this.verbIn); o.start(t); o.stop(t + d + 0.05);
+  }
+
+  // ---------- Boucles d'ambiance ----------
+  loop(name, on, level = 1, fade = 1.5) {
+    if (!this.ctx) return; const c = this.ctx; const t = c.currentTime; let L = this.loops[name];
+    if (on && !L) {
+      const s = c.createBufferSource(); s.loop = true; const g = c.createGain(); g.gain.value = 0; const f = c.createBiquadFilter(); let extra = null;
+      if (name === 'rain') { s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.35; }
+      else if (name === 'room') { s.buffer = this.brown; f.type = 'lowpass'; f.frequency.value = 260; }
+      else if (name === 'pour') { s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 3; }
+      else if (name === 'purr') { s.buffer = this.brown; f.type = 'lowpass'; f.frequency.value = 220; f.Q.value = 2;
+        const am = c.createGain(); am.gain.value = 0.5; const lfo = c.createOscillator(); lfo.frequency.value = 25; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); lfo.start(); extra = { am, lfo }; }
+      s.connect(f); if (extra) { f.connect(extra.am); extra.am.connect(g); } else f.connect(g); g.connect(name === 'rain' || name === 'room' ? this.amb : this.dry);
+      s.start(t, Math.random()); L = this.loops[name] = { s, g, f, extra };
+    }
+    if (!L) return; const base = { rain: 0.22, room: 0.25, pour: 0.18, purr: 0.55 }[name];
+    L.g.gain.setTargetAtTime(on ? base * level : 0, t, fade / 3);
+    if (!on) { clearTimeout(L.kill); L.kill = setTimeout(() => { if (this.loops[name] !== L) return; try { L.s.stop(); L.extra?.lfo.stop(); } catch { /* déjà arrêté */ } delete this.loops[name]; }, fade * 1000 + 600); }
+    else clearTimeout(L.kill);
+  }
+  /** Réglage fin d'une boucle (hauteur de l'eau qui monte, ronronnement qui s'amplifie). */
+  tune(name, { f, level, rate } = {}) {
+    const L = this.loops[name]; if (!L) return; const t = this.t; const base = { rain: 0.22, room: 0.25, pour: 0.18, purr: 0.55 }[name];
+    if (f) L.f.frequency.setTargetAtTime(f, t, 0.08); if (level !== undefined) L.g.gain.setTargetAtTime(base * level, t, 0.1); if (rate && L.extra) L.extra.lfo.frequency.setTargetAtTime(rate, t, 0.3);
+  }
+  /** Fenêtre : la pluie passe de feutrée à claire. */
+  open(k) { if (this.ambLp) this.ambLp.frequency.setTargetAtTime(900 + k * 7000, this.t, 0.15); }
+  drop(pan = 0) { this.hiss({ f: rand(2500, 5000), q: 6, a: 0.05, dec: 0.015, pan }); }
+
+  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
+  resume() { if (this.ctx && this.ctx.state !== 'running' && this.ok) this.ctx.resume().catch(() => {}); }
+}
+export const audio = new Audio();
