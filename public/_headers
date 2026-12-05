@@ -25,9 +25,6 @@
 /play/mimo/*
   Cache-Control: no-cache
 
-/play/little-monster-hardcore/*
-  Cache-Control: no-cache
-
 # Page privée (non listée, non indexée) : accessible seulement avec le lien complet.
 /k-0cyaezn5lmf7y2oym290/*
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex

@@ -14,7 +14,7 @@
 <script>
 // Ancien jeu : on retire son service worker et ses caches, puis on part vers Les petites choses.
 try { navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { if (r.scope.indexOf('/play/mimo/') >= 0) r.unregister(); }); }); } catch (e) {}
-try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^(mimo|lm-hardcore)/.test(k)) caches.delete(k); }); }); } catch (e) {}
+try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^mimo/.test(k)) caches.delete(k); }); }); } catch (e) {}
 location.replace('/play/petites-choses/');
 </script>
 </body>

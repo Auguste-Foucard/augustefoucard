@@ -133,7 +133,7 @@ s'ouvre aussi seul sur `/play/aura/`, où il s'installe sur l'iPhone (Partager �
 
 Jeu web autonome (aucun build, aucune dépendance) dans `public/play/petites-choses/`. Un adulte en pilote automatique retrouve une lettre
 écrite enfant à son « moi du futur » et une planche de gommettes ; il réapprend le goût des petites choses par des gestes.
-Il remplace MIMO : les anciennes adresses `/play/mimo-v1/`, `/play/mimo/` et `/play/little-monster-hardcore/` y redirigent (et retirent l'ancien service worker),
+Il remplace MIMO : les anciennes adresses `/play/mimo-v1/` et `/play/mimo/` y redirigent (et retirent l'ancien service worker),
 `/games/mimo` redirige vers `/games/les-petites-choses`.
 
 Déroulé : titre → réveil → pilote automatique → carton → boîte à souvenirs → lettre → prise de conscience (1re gommette) → rideaux → café → pluie → chat → le soir (carnet et constellation).
