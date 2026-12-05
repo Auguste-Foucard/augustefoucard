@@ -9,9 +9,9 @@ export const PAL = { or: [44, 85, 70], peche: [22, 85, 74], ciel: [204, 62, 72],
 const N = (v) => +v.toFixed(1);
 
 /** Lavis pastel (mode « écran » : la couleur éclaire le bleu nuit au lieu de le salir). */
-export function wash(ctx, d, key, a = 0.32, dx = 2.5, dy = 2) {
+export function wash(ctx, d, key, a = 0.32, dx = 0, dy = 0) {
   const k = (G.color[key] || 0) * a; if (k < 0.01) return; const [h, s, l] = PAL[key];
-  ctx.save(); ctx.translate(dx, dy); ctx.globalCompositeOperation = 'screen'; fill(ctx, d, `hsl(${h},${s}%,${l}%)`, k); ctx.restore();
+  ctx.save(); ctx.translate(dx, dy); ctx.globalCompositeOperation = 'screen'; fill(ctx, d, `hsl(${h},${s}%,${l}%)`, k, 0, 0); ctx.restore();
 }
 /** Objet : masque de nuit, lavis éventuel, trait. */
 export function obj(ctx, d, o = {}) { fill(ctx, d, o.fill ?? NIGHT, 1, o.seed || 0); if (o.wash) wash(ctx, d, o.wash, o.wa ?? 0.32); stroke(ctx, d, o); }

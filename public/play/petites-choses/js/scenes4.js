@@ -5,9 +5,10 @@ import { glow, burst, chestLight, hsl } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp, carnetButton, pulseCarnet } from './ui.js';
-import { Hero, tube } from './hero.js';
+import { Hero, tube, arm } from './hero.js';
+import { mixPose, fingertips } from './hand.js';
 import { drawSky } from './sticker.js';
-import { obj, wash, floor, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
+import { obj, wash, floor, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
 import { drawCat, catState, catUpdate, spineWorld } from './cat.js';
 import { gather } from './scenes3.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist } from './util.js';
@@ -15,23 +16,21 @@ import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist } from './util.js';
 const N = (v) => +v.toFixed(1);
 function nearest(pts, x, y) { let best = { d: 1e9, u: 0, x: 0, y: 0 }; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1]; const dx = bx - ax, dy = by - ay; const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1); const px = ax + dx * t, py = ay + dy * t; const d = Math.hypot(x - px, y - py); if (d < best.d) best = { d, u: (i + t) / (pts.length - 1), x: px, y: py }; } return best; }
 
-// Une main vue de dessus, posée à plat : paume, quatre doigts qui suivent la courbe du dos, le pouce un peu écarté.
-function drawHand(ctx, x, y, soft) {
-  const ax = -0.66, ay = -0.75; x += 14; y += 17; const px = -ay, py = ax; // axe du bras, et sa perpendiculaire
-  tube(ctx, [[N(x + 230), N(y + 420)], [N(x + 120), N(y + 190)], [N(x - ax * 30), N(y - ay * 30)]], 40, 30, 195);
-  const P = (u, v) => [N(x + ax * u + px * v), N(y + ay * u + py * v)];
-  const curl = 2 + soft * 2;
-  [[-13, 30], [-4, 35], [5, 33], [13, 26]].forEach(([v, L], i) => { const a = P(14, v), m = P(14 + L * 0.55, v * 1.15 - curl), b = P(14 + L, v * 1.25 - curl * 1.6); tube(ctx, [a, m, b], 9.5, 8, 197 + i); });
-  tube(ctx, [P(-6, 20), P(6, 30), P(18, 34)], 10, 8.5, 202);
-  const palm = blob(x, y, 25, 22, 3, 0.04); fill(ctx, [palm]); stroke(ctx, [palm], { w: 1.5, seed: 196 });
-  stroke(ctx, `M${P(4, -14).join(' ')} Q${P(10, 0).join(' ')} ${P(4, 14).join(' ')}`, { w: 0.8, a: 0.4, double: false });
+// La main qui caresse : un vrai bras de pull venu du bas de l'écran, main posée à plat, doigts serrés qui épousent le dos.
+function strokingArm(ctx, x, y, soft, press) {
+  y += 16; const ex = x + 175, ey = y + 62; const dx = x - ex, dy = y - ey; const l = Math.hypot(dx, dy); const ux = dx / l, uy = dy / l; const size = 44;
+  const wx = x - ux * size * 0.62, wy = y - uy * size * 0.62 + press * 2;
+  const pose = mixPose('flat', 'relax', 0.25 + soft * 0.2);
+  return arm(ctx, [[x + 330, y + 260], [ex, ey], [wx, wy]], { w0: 46, w1: 34, pose, hand: size, flip: true, seed: 195, bend: 0.12, trail: { key: 'chat', rainbow: soft * 0.8, k: 0.7 + soft } });
 }
 
 // ---------- Le chat ----------
 const CAT = { x: 210, y: 574, s: 1 };
+const CW = { x0: 236, y0: 262, x1: 376, y1: 452 }; // la fenêtre (il pleut encore, il vient de rentrer)
 export class Chat {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.st = catState(); this.purr = 0; this.prog = 0; this.hand = { x: 470, y: 900, on: 0 }; this.lastU = null; this.contactT = -9; this.startU = null; this.pulses = []; this.grumbleT = -9; this.shake = 0; this.scratch = 0; this.noteI = 0;
+    this.rain = new Rain(CW.x0, CW.y0, CW.x1, CW.y1, 26, { a: 0.32, speed: 480, len: 14 });
   }
   async enter() {
     camSet(206, 540, 0.95); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.2); audio.open(0.2); if (!audio.musicOn) audio.startMusic();
@@ -43,7 +42,7 @@ export class Chat {
     colorOn('rose'); warmTo(0.76); audio.setWarm(0.76); await sleep(1.4); audio.loop('purr', false, 1, 2); this.dir.next();
   }
   update(dt) {
-    const st = this.st; catUpdate(st, dt); this.shake = Math.max(0, this.shake - dt * 1.4);
+    this.rain.update(dt); const st = this.st; catUpdate(st, dt); this.shake = Math.max(0, this.shake - dt * 1.4);
     const touching = G.touching && this.ptr; const H = this.hand; const tx = touching ? this.ptr.x : 470, ty = touching ? this.ptr.y : 900;
     H.x = lerp(H.x, tx, 1 - Math.exp(-dt * (touching ? 22 : 5))); H.y = lerp(H.y, ty, 1 - Math.exp(-dt * (touching ? 22 : 5)));
     const recent = G.t - this.contactT < 1.4; const target = recent ? clamp(0.3 + this.prog * 0.75, 0, 1) : this.prog * 0.35; this.purr = lerp(this.purr, Math.max(target, st.kneadT > 0 ? 1 : 0), 1 - Math.exp(-dt * (recent ? 1.5 : 0.5)));
@@ -73,14 +72,23 @@ export class Chat {
   }
   up() { this.ptr = null; this.lastU = null; this.startU = null; }
   draw(ctx) {
+    // la pièce : une fenêtre où il pleut encore, une lampe qui fait une flaque de lumière chaude
+    const win = `M${CW.x0} ${CW.y0} L${CW.x1} ${CW.y0} L${CW.x1} ${CW.y1} L${CW.x0} ${CW.y1} Z`; fill(ctx, win, '#0b1030', 1, 70, 0.4);
+    ctx.save(); ctx.beginPath(); ctx.rect(CW.x0, CW.y0, CW.x1 - CW.x0, CW.y1 - CW.y0); ctx.clip(); this.rain.draw(ctx); stroke(ctx, `M${CW.x0} 430 L262 414 L280 424 L304 404 L326 418 L344 410 L${CW.x1} 420`, { w: 1, a: 0.3, double: false }); ctx.restore();
+    stroke(ctx, win, { w: 1.7, seed: 71 }); stroke(ctx, `M${(CW.x0 + CW.x1) / 2} ${CW.y0} L${(CW.x0 + CW.x1) / 2} ${CW.y1} M${CW.x0} 352 L${CW.x1} 352`, { w: 1.3, seed: 72 });
+    obj(ctx, `M${CW.x0 - 12} ${CW.y1} L${CW.x1 + 12} ${CW.y1} L${CW.x1 + 8} ${CW.y1 + 9} L${CW.x0 - 8} ${CW.y1 + 9} Z`, { w: 1.4, seed: 73, fill: '#2b2445' });
+    plant(ctx, 350, CW.y1 - 1, 0.62, Math.sin(G.t * 0.6) * 0.03);
+    stroke(ctx, 'M52 640 Q50 520 54 404 M34 640 Q52 632 72 640', { w: 1.6, seed: 74 });
+    obj(ctx, 'M28 404 Q30 378 40 356 Q54 350 70 356 Q80 378 82 404 Q55 410 28 404 Z', { w: 1.6, seed: 75, fill: '#3b2f4e', wash: 'or', wa: 0.4 });
     floor(ctx, 640);
     const cush = 'M70 618 Q60 596 100 590 Q210 576 320 590 Q356 596 350 618 Q340 640 210 642 Q80 640 70 618 Z'; obj(ctx, cush, { w: 1.5, seed: 190, wash: 'peche', wa: 0.3 }); stroke(ctx, 'M110 604 Q210 596 310 604', { w: 0.9, a: 0.4, double: false });
     const sx = this.shake > 0 ? Math.sin(G.t * 60) * this.shake * 4 : 0; drawCat(ctx, CAT.x + sx, CAT.y, CAT.s, this.st);
-    const H = this.hand; if (H.y < 880) drawHand(ctx, H.x, H.y, this.purr);
+    const H = this.hand; if (H.y < 880) strokingArm(ctx, H.x, H.y, this.purr, G.t - this.contactT < 0.2 ? 1 : 0);
   }
   light(ctx) {
     const sp = spineWorld(CAT.x, CAT.y, CAT.s, this.st.breath);
     for (const p of this.pulses) { const i = clamp(Math.floor(p.u * 24), 0, 24); const a = Math.sin(clamp(p.u, 0, 1) * Math.PI); glow(ctx, sp[i][0], sp[i][1] + 6, 26 + this.purr * 16, p.h, 0.35 * a * (0.4 + this.purr)); }
+    glow(ctx, 55, 410, 150, 38, 0.16); glow(ctx, 55, 404, 30, 44, 0.4); ctx.save(); ctx.translate(120, 640); ctx.scale(1, 0.25); glow(ctx, 0, 0, 220, 36, 0.2); ctx.restore();
     glow(ctx, CAT.x, CAT.y - 10, 180, 350, this.purr * 0.12 + (this.st.kneadT > 0 ? 0.1 : 0));
   }
 }

@@ -80,7 +80,7 @@
     },
     "work": [
       { "fr": "Écriture, game design et mise en scène.", "en": "Writing, game design and staging." },
-      { "fr": "Trait dessiné à la main généré en code, lumière et particules issues du moteur d’AURA.", "en": "Hand-drawn line art generated in code, with light and particles from the AURA engine." },
+      { "fr": "Rendu pictural au crayon et à la craie : personnage vivant (respiration, regards, sourires), mains articulées à cinq doigts, chat tout doux, lumière, poussières et filaments arc-en-ciel issus du moteur d’AURA.", "en": "Painterly pencil-and-chalk rendering: a living character (breathing, glances, smiles), articulated five-fingered hands, a soft cat, and light, dust and rainbow filaments from the AURA engine." },
       { "fr": "Bruitages et musique évolutive en Web Audio.", "en": "Foley and evolving music with Web Audio." },
       { "fr": "Version web jouable, installable sur iPhone.", "en": "Playable web version, installable on iPhone." }
     ],

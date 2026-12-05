@@ -1,6 +1,7 @@
 // Démarrage : écran, boucle, gestes, rendu en couches (encre, lumière, interface), mises à jour de l'app installée.
 import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save, SAVE } from './engine.js';
-import { ink, tickInk, NIGHT, INK } from './ink.js';
+import { drawFX } from './light.js';
+import { ink, tickInk, NIGHT, INK, paper } from './ink.js';
 import { audio } from './audio.js';
 import { setHaptics } from './haptics.js';
 import { initUI } from './ui.js';
@@ -48,7 +49,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // ---------- Rendu ----------
 function drawVignette() {
-  if (!vignette) { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); const gr = g.createRadialGradient(128, 128, 40, 128, 128, 182); gr.addColorStop(0, 'rgba(3,6,20,0)'); gr.addColorStop(1, 'rgba(3,6,20,0.62)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); vignette = c; }
+  if (!vignette) { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); const gr = g.createRadialGradient(128, 128, 40, 128, 128, 182); gr.addColorStop(0, 'rgba(6,6,24,0)'); gr.addColorStop(1, 'rgba(6,6,24,0.55)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); vignette = c; }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(vignette, 0, 0, canvas.width, canvas.height);
 }
 /** Indice de geste dessiné, discret, qui n'apparaît qu'après quelques secondes d'hésitation. */
@@ -79,10 +80,11 @@ function frame(now) {
   const S = G.scene;
   if (S) {
     S.draw?.(ctx);
-    ctx.globalCompositeOperation = 'lighter'; S.light?.(ctx); G.P.draw(ctx); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'lighter'; S.light?.(ctx); drawFX(ctx, G.t); G.P.draw(ctx); ctx.globalCompositeOperation = 'source-over';
     S.front?.(ctx);
     const h = S.hint; const want = h && G.idle > (h.delay ?? 2.6) && !G.touching ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 2 : 8))); if (h && hintA > 0.01) drawHint(h, hintA);
   }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); paper(ctx, canvas.width, canvas.height, 1);
   drawVignette();
   if (G.overlay) { const ks = G.dpr * G.scale; ctx.setTransform(ks, 0, 0, ks, (G.W / 2) * G.dpr - 200 * ks, (G.H / 2) * G.dpr - 430 * ks); ink.scale = G.scale; G.overlay.draw(ctx); }
   if (G.fade > 0.003) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = G.fade; ctx.fillStyle = '#050a1f'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; }

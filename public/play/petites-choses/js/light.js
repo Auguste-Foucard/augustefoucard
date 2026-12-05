@@ -131,3 +131,22 @@ export function chestLight(ctx, x, y, k, t, hues, breath = 0) {
   if (k <= 0.01) return; const p = 0.82 + 0.18 * Math.sin(t * 1.6) + breath * 0.12; const h = hues[0];
   glow(ctx, x, y, 70 * k * p, h, 0.22 * k); glow(ctx, x, y, 26 * k * p, hues[1 % hues.length], 0.5 * k); glow(ctx, x, y, 9 * Math.sqrt(k) * p, h, 0.95 * Math.min(1, k * 1.6));
 }
+
+// ---------- Éclats de bonheur en arc-en-ciel ----------
+// Quand un petit bonheur se condense, des filaments aux couleurs du spectre s'enroulent autour de lui, puis se
+// dissipent. Ils vivent ici (et non dans la scène) pour survivre aux changements de pas et au carnet qui s'ouvre.
+export const FX = { list: [] };
+export function rainbowBloom(P, x, y, t, { r = 70, n = 7, life = 6.5, rise = -10 } = {}) {
+  for (let i = 0; i < n; i++) FX.list.push(new Filament({ x0: x + rand(-8, 8), y0: y + 24, cx: x, cy: y + rise, r: r * (0.62 + i * 0.09), ry: rand(0.5, 0.72), turns: rand(0.45, 0.8), len: 46, h: (i * 360) / n, born: t + i * 0.1, life: life + rand(-0.8, 0.8), w: rand(1, 1.5) }));
+  const hues = [0, 30, 50, 120, 190, 230, 290]; burst(P, x, y, { n: 60, speed: 95, hues, life: 2.6, k: 3, s: 3.2, drag: 1.4, grav: -14, tur: 16 }); burst(P, x, y, { n: 18, speed: 50, hues, life: 3.4, k: 4, s: 5, drag: 1, grav: -10, tur: 8 });
+}
+export function drawFX(ctx, t) {
+  FX.list = FX.list.filter((f) => f.alive(t)); if (!FX.list.length) return;
+  for (const f of FX.list) { if (t < f.born) continue; ribbon(ctx, f.build(t, Math.sin(t * 1.5)), { width: f.w, alpha: 0.6, strands: 1, t, hueOf: (u) => (f.h + u * 140 + t * 35) % 360, sat: 86 }); }
+}
+/** Arc-en-ciel peint : bandes douces du rouge au violet (k : apparition, de 0 à 1). */
+export function rainbowArc(ctx, cx, cy, R, k, w = 26) {
+  if (k <= 0.01) return; const bands = [[0, 0.6], [28, 0.7], [52, 0.75], [120, 0.6], [195, 0.65], [235, 0.6], [280, 0.55]];
+  ctx.lineCap = 'round'; bands.forEach(([h, a], i) => { ctx.globalAlpha = 0.16 * a * k; ctx.strokeStyle = `hsl(${h},85%,72%)`; ctx.lineWidth = w / bands.length * 1.6; ctx.beginPath(); ctx.arc(cx, cy, R - (i * w) / bands.length, Math.PI * (1.05 + (1 - k) * 0.45), Math.PI * (1.95 - (1 - k) * 0.45)); ctx.stroke(); });
+  ctx.globalAlpha = 1;
+}
