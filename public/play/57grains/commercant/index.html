@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mode commerçant — Chaque grain compte (prototype)</title>
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/tools.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <span class="badge">Prototype · mode commerçant</span>
+        <h1>Réglages de démonstration</h1>
+        <p>Personnalisez l’expérience et voyez le résultat en direct. Tout reste dans ce navigateur : aucun compte, aucun coupon réel, aucune statistique, aucune donnée collectée.</p>
+      </div>
+      <nav><a href="../">Ouvrir le jeu</a><a href="../atelier/">Charte &amp; assets</a></nav>
+    </header>
+
+    <div class="merchant">
+      <form class="paper" id="form" autocomplete="off">
+        <h3>Commerce</h3>
+        <div class="row2">
+          <label class="f">Nom du commerce<input type="text" name="brand.name" maxlength="40"></label>
+          <label class="f">Instagram<input type="text" name="brand.instagram" maxlength="40"></label>
+        </div>
+        <div class="row2">
+          <label class="f">Logo — exposant<input type="text" name="brand.logo.sup" maxlength="6"></label>
+          <label class="f">Logo — mot<input type="text" name="brand.logo.word" maxlength="16"></label>
+        </div>
+        <label class="f">Logo image (facultatif, remplace le logo typographique)<input type="file" name="logoFile" accept="image/png,image/svg+xml,image/jpeg,image/webp"></label>
+        <small class="hint">Le fichier reste dans ce navigateur (300 Ko max). <button type="button" class="linklike" id="clearLogo" style="border:0;background:none;text-decoration:underline;color:inherit;cursor:pointer;padding:0">Retirer l’image</button></small>
+        <label class="f">Adresse (pied de page)<input type="text" name="brand.addressLine" maxlength="80"></label>
+
+        <h3>Récompense</h3>
+        <div class="row2">
+          <label class="f">Titre<input type="text" name="reward.title" maxlength="32"></label>
+          <label class="f">Illustration
+            <select name="reward.item"><option value="cookie">Cookie</option><option value="brownie">Brownie au tahini</option><option value="scone">Scone</option><option value="cappuccino">Cappuccino</option></select>
+          </label>
+        </div>
+        <label class="f">Texte<input type="text" name="reward.text" maxlength="60"></label>
+        <label class="f">Conditions de l’offre (une par ligne)<textarea name="reward.conditions" maxlength="240"></textarea></label>
+        <p class="note">La mention « Démonstration — récompense fictive, non utilisable » reste toujours affichée sur le ticket tant que les propriétaires n’ont pas validé l’offre.</p>
+
+        <h3>Partie</h3>
+        <label class="f">Durée de la partie (secondes)<span class="range"><input type="range" name="game.duration" min="15" max="60" step="5"><output></output></span></label>
+        <label class="f">Score nécessaire (grains)<span class="range"><input type="range" name="game.target" min="20" max="120" step="1"><output></output></span></label>
+        <small class="hint">Le rythme d’apparition s’adapte : l’objectif reste atteignable sans être un joueur aguerri.</small>
+
+        <h3>Couleurs</h3>
+        <div class="presets" id="presets"></div>
+        <div class="colors" id="colors"></div>
+
+        <h3>Sons</h3>
+        <label class="switch"><input type="checkbox" name="sound.enabled"> Effets sonores activés par défaut</label>
+        <label class="switch"><input type="checkbox" name="sound.ambience"> Ambiance discrète de coffee shop</label>
+
+        <div class="actions">
+          <button type="button" class="btn main" id="apply">Mettre à jour l’aperçu</button>
+          <button type="button" class="btn" id="export">Exporter config.js</button>
+          <button type="button" class="btn" id="reset">Réinitialiser</button>
+        </div>
+        <p class="note">Pour rendre ces réglages définitifs pour tous les joueurs, exportez le fichier <code>config.js</code> et remplacez celui du projet avant de le publier.</p>
+      </form>
+
+      <aside class="preview">
+        <div class="seg" id="views"><button type="button" class="on" data-v="">Accueil</button><button type="button" data-v="screen=game">Partie</button><button type="button" data-v="screen=win">Victoire</button><button type="button" data-v="screen=fail">Échec</button></div>
+        <div class="phone"><iframe id="frame" title="Aperçu du jeu" src="../?nointro"></iframe></div>
+        <div class="paper qrcard">
+          <div class="qr" id="qr" aria-label="QR code de démonstration"></div>
+          <div>
+            <h4>QR code du comptoir</h4>
+            <p>À imprimer sur un chevalet, une carte ou le menu.</p>
+            <label class="f" style="margin:0 0 8px">Adresse publique du jeu<input type="url" id="url"></label>
+            <div class="actions" style="margin:0"><button type="button" class="btn" id="dlSvg">SVG</button><button type="button" class="btn" id="dlPng">PNG</button></div>
+            <div class="tiny" style="margin-top:8px">Aperçu : le QR code ne sera utile qu’une fois le jeu hébergé.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="../js/merchant.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Utilisé seulement si ce dossier est déployé seul sur Cloudflare Pages
+# (dossier de sortie : public/play/57grains). Prototype privé : non indexé.
+/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/*
+  Cache-Control: no-cache
+
+/css/*
+  Cache-Control: no-cache
+
+/config.js
+  Cache-Control: no-cache

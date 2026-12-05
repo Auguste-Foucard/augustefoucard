@@ -1,0 +1,11 @@
+{
+  "name": "Chaque grain compte — 57 Grains (prototype)",
+  "short_name": "Chaque grain",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6EDE7",
+  "theme_color": "#F6EDE7",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

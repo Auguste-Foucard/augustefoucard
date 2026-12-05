@@ -30,3 +30,8 @@
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex
   Referrer-Policy: no-referrer
   Cache-Control: no-cache
+
+# 57 Grains — « Chaque grain compte » : prototype privé non officiel (non indexé, non listé).
+/play/57grains/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-cache

@@ -1,0 +1,66 @@
+/* Socle partagé : polices, palette, classes de tracé. */
+@font-face { font-family: 'Outfit'; font-weight: 500; font-display: swap; src: url('../fonts/outfit-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 700; font-display: swap; src: url('../fonts/outfit-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 800; font-display: swap; src: url('../fonts/outfit-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Tight'; font-weight: 400; font-display: swap; src: url('../fonts/inter-tight-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Tight'; font-weight: 500; font-display: swap; src: url('../fonts/inter-tight-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Courier Prime'; font-weight: 400; font-display: swap; src: url('../fonts/courier-prime-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Courier Prime'; font-weight: 700; font-display: swap; src: url('../fonts/courier-prime-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --paper: #F6EDE7;
+  --cream: #FBF6F1;
+  --tint: #ECDDD3;
+  --taupe: #8C6C5F;
+  --ink: #7A5E54;
+  --accent: #A44737;
+  --coffee: #49372F;
+  --lw: 1.6px;
+  --lw-s: 1.1px;
+  --f-title: 'Outfit', 'Avenir Next', 'Helvetica Neue', system-ui, sans-serif;
+  --f-text: 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  --f-mono: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-back: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* Tracés : une seule épaisseur, quelle que soit l'échelle (non-scaling-stroke). */
+svg .k, svg .kp, svg .kc, svg .kt, svg .ka, svg .kd, svg .kds, svg .kda, svg .kf, svg .ko, svg .s, svg .wl, svg .cl, svg .al {
+  stroke: var(--ink); stroke-width: var(--lw); stroke-linecap: round; stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+svg .k, svg .s { fill: none; }
+svg .s { stroke-width: var(--lw-s); }
+svg .kp { fill: var(--paper); }
+svg .kc { fill: var(--cream); }
+svg .kt { fill: var(--tint); }
+svg .ka { fill: var(--accent); }
+svg .kf { fill: var(--coffee); }
+svg .ko { fill: var(--taupe); }
+svg .kd { fill: url(#d57); }
+svg .kds { fill: url(#d57s); }
+svg .kda { fill: url(#d57a); }
+svg .fp { fill: var(--paper); } svg .fc { fill: var(--cream); } svg .ft { fill: var(--tint); }
+svg .fa { fill: var(--accent); } svg .ff { fill: var(--coffee); } svg .fo { fill: var(--taupe); } svg .fi { fill: var(--ink); }
+svg .wl { fill: none; stroke: var(--cream); stroke-width: calc(var(--lw) * .9); }
+svg .cl { fill: none; stroke: var(--coffee); }
+svg .al { fill: none; stroke: var(--accent); }
+svg .bf, svg .ba, svg .bo { stroke-width: var(--lw); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+svg .bf { fill: var(--coffee); stroke: var(--coffee); }
+svg .ba { fill: var(--accent); stroke: var(--accent); }
+svg .bo { fill: var(--taupe); stroke: var(--taupe); }
+svg text { font-family: var(--f-text); fill: var(--ink); }
+svg .sign { font: 700 5.6px var(--f-text); text-anchor: middle; letter-spacing: .02em; }
+svg .mach { font: 800 9px var(--f-title); fill: var(--ink); text-anchor: middle; }
+svg .bag-sup { font: 800 7.4px var(--f-title); fill: var(--taupe); }
+svg .bag-word { font: 800 13.6px var(--f-title); fill: var(--taupe); letter-spacing: -.02em; }
+svg .bag-seal { font: 800 7.6px var(--f-title); fill: var(--cream); text-anchor: middle; }
+svg .mini-menu { font-family: var(--f-text); font-weight: 400; fill: var(--taupe); }
+svg .mini-logo { font-family: var(--f-title); font-weight: 800; fill: var(--taupe); }
+svg .board { font-family: var(--f-text); font-weight: 500; fill: var(--ink); }
+
+/* Logo typographique (recomposé d'après le menu). */
+.logo { display: inline-flex; align-items: flex-start; font-family: var(--f-title); font-weight: 800; color: var(--taupe); line-height: .8; letter-spacing: -.035em; }
+.logo sup { font-size: .36em; line-height: 1; margin-right: .04em; margin-top: .02em; letter-spacing: -.02em; }
+.logo img { display: block; max-height: 1em; width: auto; }

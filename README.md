@@ -178,6 +178,14 @@ La journée passe par cinq moments (matin, journée, soirée, nuit, sommeil) ; l
 
 ---
 
+### 57 Grains — « Chaque grain compte » (prototype privé)
+
+Mini-jeu marketing non officiel pour le coffee shop 57 Grains, dans `public/play/57grains/` (aucune dépendance, aucun build).
+Il n'est **pas** listé dans `games.json` et `public/_headers` le marque `noindex` : on y accède seulement par son lien
+`/play/57grains/` (jeu), `/play/57grains/commercant/` (réglages + QR code) et `/play/57grains/atelier/` (charte et assets).
+Tous les réglages sont dans `public/play/57grains/config.js`. Détails, lancement et déploiement autonome :
+`public/play/57grains/README.md`.
+
 ## 3. Publier en ligne (GitHub + Cloudflare Pages)
 
 ### a) Mettre le code sur GitHub
