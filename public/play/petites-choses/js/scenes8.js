@@ -636,8 +636,8 @@ export class Fruits {
       // la main de Mme Rose vient prendre son quartier
       // la main de Mme Rose entre par la gauche, prend le quartier du haut et repart avec
       if (this.share > 0 && this.seg0) { const v2 = view(); const S0 = this.seg0; const u = this.share < 0.5 ? easeInOut(this.share * 2) : 1 - easeInOut((this.share - 0.5) * 2);
-        const ox = v2.x0 - 40, oy = S0.y + 70; const hx = lerp(ox, S0.x - 20, u), hy2 = lerp(oy, S0.y + 6, u);
-        if (this.share > 0.5) { ctx.save(); ctx.translate(hx + 20, hy2 - 8); ctx.rotate(S0.a + PI / 2 - (1 - u) * 0.8); const L = O.R * 0.95, W = O.R * 0.36; const d = `M0 ${N(-L * 0.08)} Q${N(-W)} ${N(-L * 0.5)} 0 ${N(-L)} Q${N(W * 0.55)} ${N(-L * 0.5)} 0 ${N(-L * 0.08)} Z`; ctx.translate(0, L * 0.5); stroke(ctx, d, { w: 2.2, double: false, halo: 1.1, seed: 40 }); fill(ctx, d, '#f6a64c', 1, 40, 0.3); ctx.restore(); }
+        const Lm = O.R * 0.95 * 0.5; const mxs = S0.x + Math.cos(S0.a) * Lm, mys = S0.y + Math.sin(S0.a) * Lm; const ox = v2.x0 - 40, oy = mys + 90; const hx = lerp(ox, mxs - 16, u), hy2 = lerp(oy, mys + 8, u);
+        if (this.share > 0.5) { ctx.save(); ctx.translate(hx + 16, hy2 - 8); ctx.rotate(S0.a + PI / 2 - (1 - u) * 0.8); const L = O.R * 0.95, W = O.R * 0.36; const d = `M0 ${N(-L * 0.08)} Q${N(-W)} ${N(-L * 0.5)} 0 ${N(-L)} Q${N(W * 0.55)} ${N(-L * 0.5)} 0 ${N(-L * 0.08)} Z`; ctx.translate(0, L * 0.5); stroke(ctx, d, { w: 2.2, double: false, halo: 1.1, seed: 40 }); fill(ctx, d, '#f6a64c', 1, 40, 0.3); ctx.restore(); }
         foreArm(ctx, hx, hy2, [-118, 86], { rose: true, w0: 58, w1: 34, pose: 'pinch', hand: 34, seed: 880, bend: -0.1, sag: 10 }); }
     }
   }
