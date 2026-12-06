@@ -278,7 +278,7 @@ export class Gateau {
     for (let i = 0; i < 4; i++) { this.hint = { kind: 'drag', x: 72, y: 584, x2: CAKE.x + (i - 1.5) * 30, y2: CAKE.top - 2, label: 'Pose les fraises', pace: i ? 0.5 : 1 }; await until(() => this.berries.length > i); this.hint = null; }
     await sleep(0.6); if (!this.opts.replay) await say('Il est beau.', { hold: 1.6 });
     // 7. couper une part (deux coups de couteau)
-    this.step = 'cut'; this.knife = { x: 340, y: 540, a: 0, on: false };
+    this.step = 'cut'; this.berry = null; this.knife = { x: 340, y: 540, a: 0, on: false };
     for (let i = 0; i < 2; i++) { this.hint = { kind: 'drag', x: CAKE.x, y: CAKE.top, x2: CAKE.x + (i ? 70 : 20), y2: CAKE.top + 22, label: 'Coupe une part', pace: i ? 0.5 : 1 }; await until(() => this.cuts.length > i); this.hint = null; await sleep(0.3); }
     this.knife = null; const t0 = G.t; await until(() => { this.slice = clamp((G.t - t0) / 1.3, 0, 1); return this.slice >= 1; }); audio.thock(260, 0.12); await sleep(0.8);
     // 8. chez le voisin

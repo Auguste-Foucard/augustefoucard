@@ -434,6 +434,26 @@ function drawOrange(ctx, x, y, r, o) {
   const sx = x + Math.sin(sp) * r * 0.7, sy = y - Math.cos(sp) * r * 0.7; if (Math.cos(sp) > -0.3) { stroke(ctx, `M${N(sx)} ${N(sy)} l${N(Math.sin(sp) * 3)} ${N(-Math.cos(sp) * 3)}`, { w: 1.2, color: '#5a3a2a', double: false, halo: 0 }); if (!apple) { ctx.fillStyle = '#6fae5a'; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.ellipse(sx + Math.sin(sp + 0.8) * 3, sy - Math.cos(sp + 0.8) * 3, 3.2, 1.6, sp + 0.8, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } }
 }
 
+/** Avant-bras en raccourci (gros plans) : il entre par un bord, coude hors champ, s'affine vers le poignet, léger
+ *  arrondi du muscle et quelques plis de manche côté coude. FA : du poignet vers le coude. */
+function foreArm(ctx, tx, ty, FA, o) {
+  const el = [tx + FA[0], ty + FA[1]]; const base = [el[0] + FA[0] * 0.6 + (o.out || 0), el[1] + FA[1] * 0.6 + 40];
+  const L = Math.hypot(FA[0], FA[1]); const sag = (o.sag ?? 14) * (o.flip ? -1 : 1); const mx = (el[0] + tx) / 2 - (FA[1] / L) * sag, my = (el[1] + ty) / 2 + (FA[0] / L) * sag;
+  let end;
+  if (o.rose) { const T = tube(ctx, [base, el, [mx, my], [tx, ty]], o.w0, o.w1, o.seed, { color: '#a5668a', bag: 0.1, folds: true, flat: true });
+    const a = T.ang; drawHand(ctx, tx + Math.cos(a) * o.hand * 0.1, ty + Math.sin(a) * o.hand * 0.1, a + (o.bend || 0), o.hand, o.pose, { seed: o.seed + 3, skin: '#f0cdb6', flip: o.flip });
+    const cx = -Math.sin(a), cy = Math.cos(a); const cw = o.w1 * 0.56; const c0 = [tx - Math.cos(a) * 9, ty - Math.sin(a) * 9];
+    const cf = `M${N(c0[0] + cx * cw)} ${N(c0[1] + cy * cw)} L${N(tx + cx * cw * 0.95)} ${N(ty + cy * cw * 0.95)} L${N(tx - cx * cw * 0.95)} ${N(ty - cy * cw * 0.95)} L${N(c0[0] - cx * cw)} ${N(c0[1] - cy * cw)} Z`; obj(ctx, cf, { w: 1.6, seed: o.seed + 5, fill: '#83506e' });
+    stroke(ctx, `M${N(c0[0] + cx * cw * 0.5 + Math.cos(a) * 3)} ${N(c0[1] + cy * cw * 0.5 + Math.sin(a) * 3)} l${N(Math.cos(a) * 4)} ${N(Math.sin(a) * 4)} M${N(c0[0] - cx * cw * 0.1 + Math.cos(a) * 3)} ${N(c0[1] - cy * cw * 0.1 + Math.sin(a) * 3)} l${N(Math.cos(a) * 4)} ${N(Math.sin(a) * 4)}`, { w: 0.8, a: 0.5, double: false, halo: 0 });
+    end = { x: tx, y: ty, ang: a }; }
+  else end = arm(ctx, [base, el, [mx, my], [tx, ty]], { w0: o.w0, w1: o.w1, pose: o.pose, hand: o.hand, seed: o.seed, bend: o.bend || 0, flip: o.flip });
+  const dx = tx - el[0], dy = ty - el[1], dl = Math.hypot(dx, dy), ux = dx / dl, uy = dy / dl; const F = [];
+  for (const [u, w, k] of [[0.1, o.w0 * 0.4, 0.5], [0.26, o.w0 * 0.34, -0.4], [0.42, o.w0 * 0.27, 0.45]]) { const cx = lerp(el[0], mx, u * 2), cy = lerp(el[1], my, u * 2); const sd = o.flip ? -1 : 1;
+    F.push([cx - sd * uy * w * 0.2 - ux * 3, cy + sd * ux * w * 0.2 - uy * 3, cx + sd * uy * w * 0.35 + ux * k * 8, cy - sd * ux * w * 0.35 + uy * k * 8, cx + sd * uy * w * 0.85, cy - sd * ux * w * 0.85]); }
+  stroke(ctx, F, { w: 1, a: 0.4, double: false, halo: 0 });
+  return end;
+}
+
 export class Fruits {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.ts = 1; this.tsT = 1;
@@ -487,11 +507,11 @@ export class Fruits {
     r.hb = [22, -40]; r.offer = true; await say('« Pour toi, mon grand. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     h.grab('b', this.offerPos().x, this.offerPos().y, 1); await sleep(0.7); r.offer = false; r.hb = null; this.mine = true; audio.thock(240, 0.08); h.smileX = 0.5; await say('« Merci. »', { hold: 1.2 });
     // éplucher : gros plan
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(200, 430, 1); G.camT = { x: 200, y: 430, z: 1 }; G.fadeT = 0; await sleep(0.6);
-    this.hint = { kind: 'drag', x: 200, y: 312, x2: 306, y2: 410, label: 'Tourne autour pour l’éplucher', ly: 780 };
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(this.CAM.x, this.CAM.y, this.CAM.z); G.camT = { ...this.CAM }; G.fadeT = 0; await sleep(0.6);
+    this.hint = { kind: 'drag', x: 200, y: 344, x2: 306, y2: 442, label: 'Tourne autour pour l’éplucher', ly: 780 };
     await until(() => this.peelK > 0.04); this.hint = null; await until(() => this.peelDone);
     await sleep(0.4); await say('En un seul morceau.', { hold: 1.6 });
-    this.hint = { kind: 'tap', x: 200, y: 420, label: 'Ouvre-la', ly: 780 }; await until(() => this.split > 0); this.hint = null;
+    this.hint = { kind: 'tap', x: 200, y: 452, label: 'Ouvre-la', ly: 780 }; await until(() => this.split > 0); this.hint = null;
     await until(() => this.split >= 1); await sleep(0.3); const t1 = G.t; await until(() => { this.share = clamp((G.t - t1) / 1.6, 0, 1); return this.share >= 1; }); await sleep(0.8);
     // retour : on mange chacun son quartier
     G.fadeT = 1; await until(() => G.fade > 0.97); this.close = false; this.step = 'eat'; camSet(110, 520, 1.3); G.fadeT = 0; this.eatT = G.t; r.smile = 0.9; await sleep(1.6);
@@ -569,7 +589,8 @@ export class Fruits {
     if (this.flock) { for (const f of this.flock) { f.x -= 40 * dt; f.ph += dt * 9; } if (this.flock.every((f) => f.x < v.x0 - 40)) this.flock = null; }
   }
   // ---------- gros plan : éplucher ----------
-  get O() { return { x: 200, y: 420, R: 84 }; }
+  get O() { return { x: 200, y: 452, R: 84 }; }
+  get CAM() { return { x: 200, y: 446, z: 1.38 }; }
   peelPoint() { const O = this.O; const p = this.peelK; const yl = O.y - O.R + 2 * O.R * Math.min(0.97, 0.06 + p * 0.91); const ph = p * TAU * 4 + 0.6; const w = Math.sqrt(Math.max(0, 1 - ((yl - O.y) / O.R) ** 2)) * O.R; return { x: O.x + Math.sin(ph) * w, y: yl + Math.cos(ph) * 4, front: Math.cos(ph) > -0.15, yl }; }
   updatePeel(dt) {
     const O = this.O; const A = this.peelPoint();
@@ -604,16 +625,20 @@ export class Fruits {
     }
     // ses mains à lui, en coupe sous le fruit : le bout des doigts contre l'écorce
     const hy = O.y + O.R * 1.02 + (this.split > 0 ? 18 : 0);
-    arm(ctx, [[30, 1120], [80, 930], [O.x - O.R * 0.4, hy]], { w0: 60, w1: 44, pose: 'cup', hand: 46, seed: 882, bend: 0.4 });
-    arm(ctx, [[370, 1120], [320, 930], [O.x + O.R * 0.4, hy]], { w0: 60, w1: 44, pose: 'cup', hand: 46, seed: 883, bend: -0.4, flip: true });
+    foreArm(ctx, O.x - O.R * 0.4, hy, [-92, 150], { w0: 66, w1: 42, pose: 'cup', hand: 46, seed: 882, bend: 0.4, out: -40 });
+    foreArm(ctx, O.x + O.R * 0.4, hy, [92, 150], { w0: 66, w1: 42, pose: 'cup', hand: 46, seed: 883, bend: -0.4, flip: true, out: 40 });
     if (this.split > 0) {
       // ouverte : les quartiers s'écartent comme une fleur
       const s = easeOut(this.split); const n = 9; for (let i = 0; i < n; i++) { if (i === 0 && this.share > 0.5) continue; const a = (i / n) * TAU - PI / 2; const off = s * 26; let cx = O.x + Math.cos(a) * off, cy = O.y + Math.sin(a) * off;
-        if (i === 0) { const u = easeInOut(this.share * 2); cx = lerp(cx, -40, u); cy = lerp(cy, O.y - 20, u); }
+        if (i === 0) this.seg0 = { x: cx, y: cy, a };
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + PI / 2); const L = O.R * 0.95, W = O.R * 0.36; const d = `M0 ${N(-L * 0.08)} Q${N(-W)} ${N(-L * 0.5)} 0 ${N(-L)} Q${N(W * 0.55)} ${N(-L * 0.5)} 0 ${N(-L * 0.08)} Z`;
         stroke(ctx, d, { w: 2.2, double: false, halo: 1.1, seed: 40 + i }); fill(ctx, d, '#f6a64c', 1, 40 + i, 0.3); ctx.globalAlpha = 0.6; ctx.strokeStyle = '#fff1d6'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -L * 0.15); ctx.quadraticCurveTo(-W * 0.4, -L * 0.5, 0, -L * 0.9); ctx.stroke(); ctx.globalAlpha = 1; ctx.restore(); }
       // la main de Mme Rose vient prendre son quartier
-      if (this.share > 0) { const u = Math.sin(clamp(this.share, 0, 1) * PI); const hx = lerp(-60, O.x - 60, u), hy = O.y - 26; tube(ctx, [[-120, hy + 80], [hx - 40, hy + 26], [hx - 6, hy + 4]], 34, 26, 880, { color: '#a5668a', flat: true }); drawHand(ctx, hx, hy, -0.2, 30, 'pinch', { seed: 881, skin: '#f0cdb6' }); }
+      // la main de Mme Rose entre par la gauche, prend le quartier du haut et repart avec
+      if (this.share > 0 && this.seg0) { const v2 = view(); const S0 = this.seg0; const u = this.share < 0.5 ? easeInOut(this.share * 2) : 1 - easeInOut((this.share - 0.5) * 2);
+        const ox = v2.x0 - 40, oy = S0.y + 70; const hx = lerp(ox, S0.x - 20, u), hy2 = lerp(oy, S0.y + 6, u);
+        if (this.share > 0.5) { ctx.save(); ctx.translate(hx + 20, hy2 - 8); ctx.rotate(S0.a + PI / 2 - (1 - u) * 0.8); const L = O.R * 0.95, W = O.R * 0.36; const d = `M0 ${N(-L * 0.08)} Q${N(-W)} ${N(-L * 0.5)} 0 ${N(-L)} Q${N(W * 0.55)} ${N(-L * 0.5)} 0 ${N(-L * 0.08)} Z`; ctx.translate(0, L * 0.5); stroke(ctx, d, { w: 2.2, double: false, halo: 1.1, seed: 40 }); fill(ctx, d, '#f6a64c', 1, 40, 0.3); ctx.restore(); }
+        foreArm(ctx, hx, hy2, [-118, 86], { rose: true, w0: 58, w1: 34, pose: 'pinch', hand: 34, seed: 880, bend: -0.1, sag: 10 }); }
     }
   }
   /** La rue, floue derrière : fenêtres et lampadaires en taches de lumière, la silhouette de Mme Rose. */
@@ -734,7 +759,7 @@ export class Fruits {
   }
   light(ctx) {
     const t = G.t;
-    if (this.close) { for (const [x, y, r, h] of [[60, 180, 70, 36], [340, 240, 90, 44], [120, 700, 60, 30], [330, 640, 80, 300], [260, 120, 50, 20]]) glow(ctx, x, y, r, h, 0.16); glow(ctx, 200, 420, 170, 34, 0.06 + this.peelK * 0.05); return; }
+    if (this.close) { for (const [x, y, r, h] of [[60, 180, 70, 36], [340, 240, 90, 44], [120, 700, 60, 30], [330, 640, 80, 300], [260, 120, 50, 20]]) glow(ctx, x, y, r, h, 0.16); glow(ctx, 200, 452, 170, 34, 0.06 + this.peelK * 0.05); return; }
     glow(ctx, 360, 520, 260, 30, 0.22); glow(ctx, 360, 540, 80, 40, 0.4);
     for (const x of [250, 500]) { const g0 = gy(x); glow(ctx, x + 12, g0 - 146, 60, 38, 0.3 + 0.2 * G.warm); glow(ctx, x + 12, g0 - 146, 14, 44, 0.7); }
     glow(ctx, -30, 500, 120, 34, 0.25); glow(ctx, PUD, gy(PUD), 30, 38, 0.18);
@@ -756,7 +781,7 @@ export class Fruits {
     if (this.close) { if (this.lastA == null || this.peelDone) return; const O = this.O; const a = Math.atan2(p.y - O.y, p.x - O.x); const da = wrapAngle(a - this.lastA); this.lastA = a; if (dist(p.x, p.y, O.x, O.y) < O.R * 0.35) return; G.idle = 0;
       const prev = this.peelK; this.peelK = Math.min(1, this.peelK + Math.abs(da) / (TAU * 3.2)); audio.peel(clamp(Math.abs(da) * 6, 0, 1.2)); audio.rustle(Math.abs(da) * 3);
       if (Math.floor(prev * 24) !== Math.floor(this.peelK * 24)) { haptic('tick'); const A = this.peelPoint(); for (let i = 0; i < 3; i++) G.P.add(A.x, A.y, rand(-50, 50), rand(-90, -20), { h: 36, life: 0.9, k: 1, s: 2.2, drag: 1, grav: 320, tur: 0 }); G.P.add(A.x, A.y, rand(-10, 10), -30, { h: 34, life: 2.4, k: 3, s: 12, drag: 1, grav: -12, tur: 14, a: 0.5 }); if (Math.random() < 0.5) audio.note(audio.snap(Math.round(2 + this.peelK * 14)), { kind: 'kalimba', vel: 0.12 }); }
-      if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, 200, 420, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
+      if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, 200, 452, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
     if (this.step === 'fish' && this.drag) { G.idle = 0; const sl = this.fr.find((o) => o.slip); sl.x = clamp(p.x + this.drag.ox, BENCH.x0 - 14, PUD + 10); if (Math.random() < 0.2) audio.splash?.(0.08, 0.4); if (Math.random() < 0.3) this.ripples.push({ x: sl.x, t: G.t }); return; }
     if (this.step === 'give' && this.drag?.o) { const D = this.drag; D.vx = (p.x - D.lx) * 30; D.vy = (p.y - D.ly) * 30; D.lx = p.x; D.ly = p.y; D.o.tx = p.x; D.o.ty = p.y; G.idle = 0; }
   }
