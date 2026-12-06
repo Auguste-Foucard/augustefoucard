@@ -10,6 +10,7 @@ import { mixPose } from './hand.js';
 import { GOM } from './sticker.js';
 import { obj, wash, label, floor, hatch, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
 import { drawCat, catState, catUpdate } from './cat.js';
+import { Room, Sleeper } from './room.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
 const N = (v) => +v.toFixed(1);
@@ -40,13 +41,15 @@ export async function gather(scene, id, at, o = {}) {
 export class Curtains {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.k = [0.02, 0.02]; this.v = [0, 0]; this.T = [0.02, 0.02]; this.drag = null; this.sway = 0;
-    this.hero = new Hero({ x: 211, y: 604, s: 1.2, pose: 'sitBed' }); this.hero.hunchK = 0.8;
+    // la chambre telle qu'elle est (rejouée : telle qu'elle était ce matin-là) ; il est assis dans son lit, la couverture sur les jambes
+    this.room = new Room({ time: 'morning', upto: opts.replay ? 'soleil' : null }); this.sl = new Sleeper(this.room); this.hero = this.sl.hero; this.hero.hunchK = 0.8;
     this.motes = new Motes([170, 236, 330, 236, 290, 660, 60, 660], 56, { hue: 44, a: 1.1 }); Object.defineProperty(this, 'motesK', { get: () => smooth(0.1, 0.6, this.open || 0) });
   }
   get open() { return (this.k[0] + this.k[1]) / 2; }
   async enter() {
-    camSet(200, 500, 1.05); audio.loop('room', true, 0.4); audio.loop('rain', false);
+    camSet(...ROOM.cam); audio.loop('room', true, 0.4); audio.loop('rain', false);
     if (!this.opts.replay) await card('Chapitre trois', 'Les premiers petits bonheurs');
+    this.room.reveal(); // ce qui a changé depuis le réveil éclot doucement (le dessin du soleil, au mur)
     stamp('le matin');
     this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Tire les rideaux', delay: 2.5 };
     await until(() => this.k[0] > 0.9 || this.k[1] > 0.9);
@@ -60,8 +63,9 @@ export class Curtains {
     this.hero.closeT = 1; await sleep(1.3); this.hero.perkT = 1; this.hero.smileX = 0.45; await sleep(1.7); peak(this.hero.chest(), 'soleil'); haptic('soft'); await sleep(0.5); this.hero.smileX = 0.35; await sleep(1.6); this.hero.closeT = 0; this.hero.perkT = 0.5; await sleep(1.2);
     await say('Bon.', { hold: 1.4 }); await say('Un café, d’abord.', { hold: 2 }); this.dir.next();
   }
+  leave() { if (!this.opts.replay) this.room.commit(); }
   update(dt) {
-    this.hero.update(dt); this.sway *= Math.exp(-dt * 3);
+    this.room.update(dt); this.sl.update(dt); this.sway *= Math.exp(-dt * 3);
     // indice diégétique : un souffle d'air entrouvre le rideau, un trait de soleil passe
     const nu = this.hint && !this.drag ? (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 2 : 0; this.sway += (nu * 0.5 - this.sway) * Math.min(1, dt * 2) * (nu > 0.01 ? 1 : 0);
     for (let i = 0; i < 2; i++) { if (this.drag?.i === i) continue; const T = this.T[i] < 0.5 ? this.T[i] + nu * 0.13 : this.T[i]; this.v[i] += ((T - this.k[i]) * 70 - this.v[i] * 9) * dt; this.k[i] = clamp(this.k[i] + this.v[i] * dt, 0, 1.04); }
@@ -71,15 +75,11 @@ export class Curtains {
   move(p) { const d = this.drag; if (!d) return; const out = d.i ? 1 : -1; const k = clamp(d.k0 + ((p.x - d.x0) * out) / 72, 0, 1); this.v[d.i] = (k - this.k[d.i]) / Math.max(G.dt, 0.008); this.k[d.i] = k; this.sway = clamp(p.vx / 300, -1, 1); audio.curtain(Math.abs(p.vx) / 300); }
   up() { const d = this.drag; if (!d) return; this.drag = null; this.T[d.i] = this.k[d.i] > 0.45 ? 1 : 0.02; if (this.T[d.i] === 1) { haptic('tick'); audio.note(d.i ? 9 : 7, { kind: 'harp', vel: 0.25 }); } }
   draw(ctx) {
-    floor(ctx, ROOM.floor);
-    windowView(ctx, { sky: (c) => { fill(c, 'M170 236 L330 236 L330 430 L170 430 Z', '#111d44'); wash(c, 'M170 236 L330 236 L330 430 L170 430 Z', 'or', 0.25 * this.open, 0, 0); stroke(c, 'M232 352 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0', { w: 1.3, a: 0.8 }); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.5, double: false }); } });
-    plant(ctx, 304, 422, 0.8, Math.sin(G.t * 0.9) * 0.04);
-    curtains(ctx, this.k, this.sway, { wash: 'peche' });
-    bed(ctx); pillow(ctx); nightstand(ctx);
-    this.hero.draw(ctx, () => blanket(ctx, 1));
+    this.room.drawBack(ctx, { curtains: this.k, sway: this.sway, breeze: 0.3 + 0.4 * this.open, sky: (c) => { fill(c, 'M170 236 L330 236 L330 430 L170 430 Z', '#111d44'); wash(c, 'M170 236 L330 236 L330 430 L170 430 Z', 'or', 0.25 * this.open, 0, 0); stroke(c, [blob(232, 352, 22, 22, 2, 0.02)], { w: 1.3, a: 0.8 }); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.5, double: false }); } });
+    this.sl.draw(ctx);
   }
   light(ctx) {
-    const o = this.open; const [x0, y0, x1, y1] = ROOM.win; const mx = (x0 + x1) / 2; const w = (x1 - x0) * o;
+    const o = this.open; const [x0, y0, x1, y1] = ROOM.win; const mx = (x0 + x1) / 2; const w = (x1 - x0) * o; this.room.light(ctx, { lamp: 0 });
     if (o < 0.12) { glow(ctx, mx, (y0 + y1) / 2, 40, 44, 0.25); ctx.globalAlpha = 0.5; ctx.fillStyle = 'hsla(44,90%,75%,0.5)'; ctx.fillRect(mx - 1, y0 - 20, 2, y1 - y0 + 40); ctx.globalAlpha = 1; return; }
     // rayons du matin jusqu'au lit
     const g = ctx.createLinearGradient(0, y0, 0, ROOM.floor); g.addColorStop(0, `hsla(44,90%,72%,${0.22 * o})`); g.addColorStop(1, 'hsla(40,90%,60%,0)');
@@ -90,6 +90,7 @@ export class Curtains {
 }
 
 // ---------- Le café ----------
+const TB = 562, SEAT_FOOT = 37, FLOOR2 = 646; // assis : le plateau de la table (à hauteur du ventre), les pieds, le sol
 const MUG = { x: 225, rim: 482, base: 520 }; const KH = { x: 346, y: 360 }; const KREST = { x: 368, y: 492 }; const GRIP = [-6, 6]; const KS = 1.15;
 /** La grande tasse du gros plan (on la voit d'un peu plus haut : la surface du café monte, tourne, se couvre de crème). */
 const PM = { x: 214, base: 521, rim: 467, rx: 30, ry: 10.5, depth: 27 };
@@ -188,12 +189,21 @@ function stream(ctx, tp, to, flow, lt) {
   ctx.strokeStyle = 'rgba(255,226,180,0.7)'; ctx.lineWidth = 0.8 + flow * 0.6; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 1; i < n; i++) { const x = L[i * 2] * 0.62 + pts[i][0] * 0.38, y = L[i * 2 + 1] * 0.62 + pts[i][1] * 0.38; i > 1 ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
   stroke(ctx, [L], { w: 0.8, a: 0.5, double: false, halo: 0 });
 }
+/** La tasse posée ou tenue : rl = bord gauche (pivot de la gorgée), rot = inclinaison ; l'anse est de son côté (à gauche). */
+function heldMug(ctx, T, fill1, o = {}) { ctx.save(); ctx.translate(T.rl.x, T.rl.y); ctx.rotate(T.rot); ctx.translate(18, 38);
+  // handleOnly : on repasse l'anse par-dessus les doigts, qui ont l'air de passer dedans
+  if (o.handleOnly) handleF(ctx);
+  else mug(ctx, 0, 0, fill1, { level: -T.rot, front: true }); ctx.restore(); }
+/* l'anse tournée vers nous (de trois quarts), quand il tient la tasse : repère local de mug(ctx, 0, 0) */
+const HANDLE_F = 'M-15 -31 Q-31 -33 -30 -20 Q-29 -8 -14 -10';
+function handleF(ctx) { stroke(ctx, HANDLE_F, { w: 5.6, double: false }); stroke(ctx, HANDLE_F, { w: 3.2, color: '#e4cfae', double: false, halo: 0 }); }
 function mug(ctx, x, y, fill1, o = {}) {
   const r = y - MUG.base; const R = (v) => N(v + r); const X = (v) => N(v - MUG.x + x);
   const body = `M${X(207)} ${R(482)} L${X(210)} ${R(516)} Q${X(225)} ${R(523)} ${X(240)} ${R(516)} L${X(243)} ${R(482)} Q${X(225)} ${R(488)} ${X(207)} ${R(482)} Z`;
   obj(ctx, body, { w: 1.5, seed: 131, fill: '#e4cfae', wash: 'peche', wa: 0.25 });
   stroke(ctx, `M${X(209)} ${R(499)} Q${X(225)} ${R(504)} ${X(241)} ${R(499)}`, { w: 2.2, color: '#d98a7a', a: 0.8, double: false, halo: 0 });
-  stroke(ctx, `M${X(207)} ${R(490)} Q${X(193)} ${R(492)} ${X(195)} ${R(502)} Q${X(197)} ${R(511)} ${X(209)} ${R(509)}`, { w: 1.4 });
+  if (o.front) { ctx.save(); ctx.translate(x, y); handleF(ctx); ctx.restore(); }
+  else stroke(ctx, `M${X(207)} ${R(490)} Q${X(193)} ${R(492)} ${X(195)} ${R(502)} Q${X(197)} ${R(511)} ${X(209)} ${R(509)}`, { w: 1.4 });
   if (fill1 > 0.02) { const ly = 482 + r + (1 - fill1) * 8; ctx.save(); ctx.beginPath(); ctx.ellipse(x, 482 + r, 18, 5.5, 0, 0, TAU); ctx.clip(); ctx.fillStyle = '#2a1a14'; ctx.beginPath(); ctx.ellipse(x, ly + 1, 18, 5.5, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(240,200,160,0.5)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(x + Math.sin(G.t * 3) * 3, ly + 1, 6 + fill1 * 4, 1.5, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
   stroke(ctx, `M${X(207)} ${R(482)} Q${X(225)} ${R(476)} ${X(243)} ${R(482)}`, { w: 1.3 });
 }
@@ -267,14 +277,36 @@ export class Cafe {
     const holding = this.step === 'savor' && this.held && !this.done; this.hk = lerp(this.hk, holding || (this.done && this.conv < 1) ? 1 : 0, 1 - Math.exp(-dt * (holding ? 2.2 : 3)));
     if (this.step === 'savor' || this.step === 'sit') {
       // en s'asseyant, il ramène doucement la tasse vers lui (on ne boit pas les bras tendus)
-      this.mugX = lerp(this.mugX ?? MUG.x, 196, 1 - Math.exp(-dt * 1.6));
-      h.blend('table', 'sip', easeInOut(this.hk)); const sipP = { x: 186, y: 468 };
-      this.mugP = { x: lerp(this.mugX, sipP.x, easeInOut(this.hk)), y: lerp(MUG.base, sipP.y + 38, easeInOut(this.hk)) };
-      h.grab('a', this.mugP.x - 20, this.mugP.y - 22, 1); h.grab('b', this.mugP.x + 18, this.mugP.y - 20, 1);
-      h.closeT = this.hk > 0.6 ? 1 : 0; h.rate = lerp(1, 0.72, this.hk); h.amp = lerp(1, 1.8, this.hk);
+      this.mugX = lerp(this.mugX ?? MUG.x, 206, 1 - Math.exp(-dt * 1.6));
+      /* Boire, simplement : une main tient la tasse par l'anse, l'autre reste posée sur la table. La tasse monte
+         doucement de la table à la bouche, s'incline un peu vers lui (une petite gorgée), puis redescend se poser.
+         La tête bouge à peine : c'est la tasse qui vient à lui. Tant qu'on garde le doigt posé, il recommence. */
+      const UP = 1.15, SIP = 1.5, DOWN = 1.05, REST = 1.5, T1 = UP + SIP, T2 = T1 + DOWN, T3 = T2 + REST;
+      let sc = this.sipT || 0; const mid = sc > 0 && sc < T2;
+      if (holding || mid) sc += dt; else sc = 0;
+      if (!holding && sc > 0 && sc < UP) sc = T1 + (1 - sc / UP) * DOWN; /* relâché en chemin : elle redescend d'où elle est */
+      else if (!holding && sc >= UP && sc < T1) sc = T1;
+      if (sc >= T3) sc = holding ? 0.001 : 0; this.sipT = sc;
+      const up = sc <= 0 ? 0 : sc < UP ? easeInOut(sc / UP) : sc < T1 ? 1 : sc < T2 ? 1 - easeInOut((sc - T1) / DOWN) : 0; const lift = up; this.up = up;
+      const sipK = sc > UP - 0.15 && sc < T1 ? smooth(UP - 0.15, UP + 0.35, sc) * (1 - smooth(T1 - 0.45, T1 - 0.02, sc)) : 0;
+      this.tip = lerp(this.tip || 0, sipK, 1 - Math.exp(-dt * 9));
+      if (sipK > 0.9 && !this.gulp) { this.gulp = true; audio.note(-8, { kind: 'drop', vel: 0.08, dur: 0.3 }); haptic('tick'); } if (sipK < 0.2) this.gulp = false;
+      if (this.wasUpK > 0.02 && up <= 0.02) { audio.thock(170, 0.1); } this.wasUpK = up; /* la tasse se repose */
+      h.blend('table', 'sip', up * 0.3); h.cur.na -= 0.05 * this.tip; h.cur.ht -= 0.04 * this.tip;
+      for (const f of ['fa', 'fb']) h.cur[f][1] = SEAT_FOOT; /* les deux pieds posés à plat sur le sol */
+      const hd = h.head(); const mouth = { x: hd.x + (h.look * 8.4 + 1) * h.s, y: hd.y + 12.5 * h.s };
+      /* le bord de la tasse côté lèvres : posé sur la table → devant la bouche → contre la lèvre (inclinée) */
+      const r0 = { x: this.mugX - 18, y: TB - 38 }, r1 = { x: mouth.x + 5, y: mouth.y + 7 }, r2 = { x: mouth.x + 3, y: mouth.y + 3 };
+      const bow = Math.sin(up * Math.PI) * 7; /* un léger arc : la tasse ne monte pas en ligne droite */
+      const rl = { x: lerp(lerp(r0.x, r1.x, up) + bow, r2.x, this.tip), y: lerp(lerp(r0.y, r1.y, up), r2.y, this.tip) }; const rot = -0.4 * this.tip - 0.05 * Math.sin(up * Math.PI);
+      this.mugT = { rl, rot }; const W = (lx, ly) => { const c = Math.cos(rot), sn = Math.sin(rot); return { x: rl.x + lx * c - ly * sn, y: rl.y + lx * sn + ly * c }; };
+      this.mugP = W(18, 38);
+      const hb = W(-16, 19); h.grab('b', hb.x, hb.y, 1); h.setHand('b', 'grip'); h.handAim = { a: 0.12, b: rot + 0.05 }; /* les doigts passés dans l'anse, tournée vers nous ; ils suivent l'inclinaison */
+      h.armSplit = 'b'; h.grab('a', this.mugX - 34, TB - 3, 1); h.setHand('a', 'flat'); /* l'autre main reste à plat sur la table */
+      h.closeT = up > 0.5 ? 1 : holding ? 0.3 : 0; h.rate = lerp(1, 0.72, this.hk); h.amp = lerp(1, 1.8, this.hk);
       if (holding && this.hk > 0.6) {
         this.prog = Math.min(1, this.prog + dt / 7.5); this.chest = lerp(this.chest, 0.4 + this.prog * 0.6, 1 - Math.exp(-dt * 2));
-        if (G.t - this.lastSpawn > 0.85 && this.fil.length < 9) { this.lastSpawn = G.t; const c = h.chest(); this.fil.push(new Filament({ x0: this.mugP.x, y0: this.mugP.y - 42, cx: c.x + 10, cy: c.y - 34, r: rand(48, 92), ry: rand(0.4, 0.62), turns: rand(0.38, 0.62), len: 40, h: rand(30, 50), born: G.t, life: rand(7, 10), w: rand(0.9, 1.4) })); audio.hiss({ f: 800, q: 0.7, a: 0.03, atk: 0.4, dec: 0.6, type: 'lowpass' }); }
+        if (false && G.t - this.lastSpawn > 0.85 && this.fil.length < 9) { /* plus de filaments lumineux qui tournent autour de lui : la chaleur passe par la vapeur et la lumière de la poitrine */ this.lastSpawn = G.t; const c = h.chest(); this.fil.push(new Filament({ x0: this.mugP.x, y0: this.mugP.y - 42, cx: c.x + 10, cy: c.y - 34, r: rand(48, 92), ry: rand(0.4, 0.62), turns: rand(0.38, 0.62), len: 40, h: rand(30, 50), born: G.t, life: rand(7, 10), w: rand(0.9, 1.4) })); audio.hiss({ f: 800, q: 0.7, a: 0.03, atk: 0.4, dec: 0.6, type: 'lowpass' }); }
         // une note à chaque haut de respiration
         const s = Math.sin(h.ph), up = Math.cos(h.ph) > 0; if (this.wasUp && !up) { const MEL = [7, 9, 12, 10, 9, 12, 14, 12]; audio.note(audio.snap(MEL[this.noteI++ % MEL.length]), { kind: 'keys', vel: 0.26, pan: -0.2 }); audio.swell(0.4, 2.5); } this.wasUp = up;
         if (Math.random() < dt * 8) G.P.add(this.mugP.x + rand(-10, 10), this.mugP.y - 44, rand(-6, 6), rand(-20, -10), { h: rand(30, 48), life: rand(2, 3.5), k: 3, s: rand(1.4, 3), drag: 0.8, grav: -6, tur: 8 });
@@ -291,10 +323,10 @@ export class Cafe {
   move(p) { const d = this.drag; if (!d) return; this.tilt = clamp(d.t0 + ((p.y - d.y0) - (p.x - d.x0) * 0.6) / 120, 0, 1.05); G.idle = 0; }
   up() { if (this.drag) { this.drag = null; this.tiltT = 0; } this.held = false; }
   draw(ctx) {
-    const v = view(); floor(ctx, 680);
-    // table et chaise
-    stroke(ctx, `M150 520 L${N(Math.max(420, v.x1 + 10))} 520 M150 520 L150 530 L${N(Math.max(420, v.x1 + 10))} 530 M170 530 L170 680`, { w: 1.5, seed: 140 });
-    obj(ctx, 'M60 600 L130 600 L130 610 L60 610 Z M66 610 L66 680 M124 610 L124 680 M64 600 L58 470', { w: 1.4, seed: 141 });
+    const v = view(); const sit = this.step === 'sit' || this.step === 'savor'; const F = sit ? FLOOR2 : 680, T = sit ? TB : 520; floor(ctx, F);
+    // table et chaise (assis, la table arrive à hauteur du ventre et ses pieds touchent le sol)
+    stroke(ctx, `M150 ${T} L${N(Math.max(420, v.x1 + 10))} ${T} M150 ${T} L150 ${T + 10} L${N(Math.max(420, v.x1 + 10))} ${T + 10} M170 ${T + 10} L170 ${F}`, { w: 1.5, seed: 140 });
+    obj(ctx, `M60 600 L130 600 L130 610 L60 610 Z M66 610 L66 ${F} M124 610 L124 ${F} M64 600 L58 470`, { w: 1.4, seed: 141 });
     // derrière : la fenêtre du matin et l'étagère
     const kw = 'M236 262 L364 262 L364 430 L236 430 Z'; const sky = ctx.createLinearGradient(0, 262, 0, 430); sky.addColorStop(0, '#2a2f6a'); sky.addColorStop(0.7, '#7a5a7a'); sky.addColorStop(1, '#e0a27c');
     fill(ctx, kw, sky, 0.55 + 0.35 * G.color.or, 142, 0.4);
@@ -307,7 +339,7 @@ export class Cafe {
       const x0 = 150, x1 = Math.max(420, v.x1 + 10);
       const clo = `M${x0} 522 L${N(x1)} 522 L${N(x1)} 596` + (() => { let d = ''; for (let x = x1; x > x0; x -= 14) d += ` Q${N(x - 7)} ${N(606 + Math.sin(x * 0.3) * 1.5)} ${N(x - 14)} 596`; return d; })() + ' Z';
       obj(ctx, clo, { w: 1.4, seed: 170, fill: '#2a2a5a', wash: 'peche', wa: 0.3 }); let ck = ''; for (let x = x0 + 12; x < x1; x += 16) ck += `M${x} 524 L${N(x + 2)} 594 `; for (let y = 536; y < 596; y += 16) ck += `M${x0} ${y} L${N(x1)} ${y + 1} `; stroke(ctx, ck, { w: 2.4, color: '#d98a7a', a: 0.22 + 0.2 * G.color.peche, double: false, halo: 0 }); }
-    if (this.step === 'sit' || this.step === 'savor') { this.hero.draw(ctx, (c) => mug(c, this.mugP.x, this.mugP.y, this.fill)); steam(ctx, this.mugP.x, this.mugP.y - 42, this.heat * (1 - this.hk * 0.8) * (this.done ? 0.4 : 1), G.t); return; }
+    if (this.step === 'sit' || this.step === 'savor') { this.hero.draw(ctx, (c) => (this.mugT ? heldMug(c, this.mugT, this.fill) : mug(c, this.mugP.x, this.mugP.y, this.fill, { front: true }))); if (this.mugT) heldMug(ctx, this.mugT, 0, { handleOnly: true }); steam(ctx, this.mugP.x, this.mugP.y - 42, this.heat * (1 - this.hk * 0.8) * (this.done ? 0.4 : 1), G.t); return; }
     // gros plan : la grande tasse, le filet, la bouilloire et la main
     bigMug(ctx, this.fill, { lt: this.lt, flow: this.flow, ripples: this.ripples });
     aroma(ctx, PM.x, PM.rim - 4, this.fill, this.lt);

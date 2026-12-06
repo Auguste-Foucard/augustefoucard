@@ -287,7 +287,7 @@ export class Gateau {
   }
   async oven() {
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'oven'; camSet(214, 560, 1.08); camTo(200, 560, 1.12, 0.2); G.fadeT = 0; this.ovenT = G.t;
-    const h = this.hero; h.x = 150; h.y = FL - 14; h.flip = 1; h.pose('hug', 0.01); h.lookX = 0.3; h.closeT = 0;
+    const h = this.hero; h.x = 150; h.y = FL - 14; h.flip = 1; h.pose('hug', 0.01); h.legsUnder = true; h.lookX = 0.3; h.closeT = 0;
     audio.loop('wind', true, 0.25); audio.tune('wind', { f: 260 }); // le souffle du four
     await sleep(2.2); if (!this.opts.replay) await say('Ça sent comme chez Mamie.', { hold: 2.4 }); await sleep(1.0);
     h.closeT = 1; h.perkT = 0.6; h.smileX = 0.3; await sleep(2.6); h.closeT = 0; h.perkT = 0.2; await sleep(1.4);
@@ -295,7 +295,7 @@ export class Gateau {
   }
   async door() {
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'door'; camSet(200, 556, 1.1); G.fadeT = 0; audio.loop('room', true, 0.2);
-    const h = this.hero; h.x = 140; h.y = FL - 52 * 1.2; h.flip = 1; h.pose('offer', 0.01); h.update(0); h.cur.legs = 1; h.closeT = 0; h.lookX = 0.2; h.setHand('a', 'hold'); h.setHand('b', 'hold');
+    const h = this.hero; h.x = 140; h.y = FL - 52 * 1.2; h.flip = 1; h.pose('offer', 0.01); h.legsUnder = false; h.update(0); h.cur.legs = 1; h.closeT = 0; h.lookX = 0.2; h.setHand('a', 'hold'); h.setHand('b', 'hold');
     await sleep(1.2); if (!this.opts.replay) await say('Le voisin du dessous. On ne s’est jamais vraiment parlé.', { hold: 2.6 });
     this.step = 'knock'; this.hint = { kind: 'tap', x: 262, y: 590, label: 'Frappe à la porte' };
     await until(() => this.knocks >= 2); this.hint = null; this.step = null;

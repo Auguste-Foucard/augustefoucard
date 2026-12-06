@@ -24,13 +24,15 @@ export const POSES = {
   throw: { ta: -PI / 2 - 0.1, na: -0.1, ht: -0.04, ha: [24, -8], hb: [-30, -56], fa: [-12, 52], fb: [14, 52], look: 0.5, legs: 1, arms: 1 },
   // lire assis par terre : dos presque droit, genoux un peu repliés, la lettre tenue à deux mains devant la poitrine,
   // la tête juste un peu baissée vers le papier (l'émotion passe par le regard, les épaules et la respiration)
-  read: { ta: -PI / 2 + 0.1, na: 0.1, ht: -0.04, ha: [26, -40], hb: [50, -38], fa: [42, 4], fb: [50, 6], look: 0.4, legs: 1, arms: 1 },
+  read: { ta: -PI / 2 + 0.1, na: 0.1, ht: -0.04, ha: [26, -40], hb: [50, -38], fa: [44, 0], fb: [58, 6], look: 0.4, legs: 1, arms: 1 },
   // dormir sur le côté : le corps à l'horizontale sous la couverture, le cou qui remonte doucement vers l'oreiller, la
   // tête posée (à peine penchée, la joue contre le tissu), le bras du dessus replié, la main en poing lâche près du menton
   lieSide: { ta: PI + 0.16, na: 0.41, ht: 0.59, eb: -1, ha: [-14, 12], hb: [-53, 0], fa: [44, 10], fb: [50, 6], look: 0, legs: 0, arms: 1, kb: 1 },
   // se redresser : appui sur le coude, puis à demi assis (la tête se redresse avant le buste)
   prop: { ta: PI + 0.72, na: 0.16, ht: 0.52, eb: -1, ha: [-38, 6], hb: [-30, 10], fa: [44, 10], fb: [50, 6], look: 0.1, legs: 0, arms: 1, kb: 1 },
   lean: { ta: PI + 1.15, na: 0.12, ht: 0.22, eb: 0, ha: [10, 8], hb: [-12, 12], fa: [48, 6], fb: [52, 6], look: 0.2, legs: 0, arms: 1, kb: 1 },
+  /* assis par terre, jambes allongées devant lui (l'une un peu plus repliée), les mains posées sur les cuisses : il lit ce qu'il tient */
+  floorRead: { ta: -PI / 2 + 0.14, na: 0.3, ht: 0.22, ha: [35, -30], hb: [43, -17], fa: [44, 0], fb: [58, 6], look: 0.4, legs: 1, arms: 1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
 const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb', 'eb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
@@ -70,8 +72,11 @@ export function tube(ctx, joints, w0, w1, seed = 0, o = {}) {
  * Bras complet : manche de pull (épaule → coude → poignet), poignet côtelé et main. Utilisé par le personnage et
  * par les gros plans (verser, recueillir la pluie, caresser). Renvoie la position et l'angle du poignet.
  */
-export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1, mood } = {}) {
-  const C = pal(moodK(mood)); const t = tube(ctx, joints, w0, w1, seed, { color: C.hood, bag: 0.12, folds: true, flat: true });
+export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1, mood, split = false } = {}) {
+  const C = pal(moodK(mood)); let t;
+  /* split : bras très replié (porter une tasse à la bouche) : le haut du bras d'abord, coude arrondi, puis l'avant-bras par-dessus (sinon le pli fait une pointe) */
+  if (split && joints.length === 3) { const wm = (w0 + w1) / 2; tube(ctx, [joints[0], joints[1]], w0, wm, seed + 1, { color: C.hood, folds: false }); t = tube(ctx, [joints[1], joints[2]], wm, w1, seed, { color: C.hood, folds: false, flat: true }); }
+  else t = tube(ctx, joints, w0, w1, seed, { color: C.hood, bag: 0.12, folds: true, flat: true });
   const ang = t.ang + bend; const wx = t.end[0] + Math.cos(t.ang) * w1 * 0.06, wy = t.end[1] + Math.sin(t.ang) * w1 * 0.06;
   drawHand(ctx, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, { flip, seed: seed + 3, light, hue, sq, mood });
   cuff(ctx, wx, wy, t.ang, w1 * 1.08, w1 * 0.55 * cuffK, C.hoodDk);
@@ -166,9 +171,20 @@ export class Hero {
     // petits changements de posture
     this.nextShift -= dt; if (this.nextShift <= 0) { this.shiftT = rand(-1, 1); this.nextShift = rand(5, 9); }
     this.shift = lerp(this.shift, this.shiftT, 1 - Math.exp(-dt * 1.2));
+    // Vie propre : quand la scène attend un geste du joueur et qu'il ne se passe rien depuis quelques secondes, il ne
+    // reste pas figé : il jette un regard ailleurs, baisse un peu la tête, soupire (jamais pendant qu'il dort ou marche).
+    const waiting = !!G.scene?.hint && (G.idle || 0) > 4 && this.close < 0.5 && (this.idleLife ?? 1) > 0 && !(this.gait > 0.1) && dt > 0;
+    if (waiting) { this.idleN = (this.idleN ?? rand(0.5, 2.5)) - dt;
+      if (this.idleN <= 0) { this.idleN = rand(3.5, 6.5); const r = Math.random();
+        if (r < 0.45) { this.glanceT = rand(0.35, 0.7) * (Math.random() < 0.5 ? -1 : 1); this.glanceEnd = G.t + rand(1.2, 2.2); }
+        else if (r < 0.78) { this.nodT = rand(0.1, 0.2); this.nodEnd = G.t + rand(1.8, 2.8); if (G.warm < 0.5) this.sigh(); }
+        else { this.sigh(); this.blink = 1; } } }
+    else this.idleN = undefined;
+    if (!waiting || G.t > (this.glanceEnd || 0)) this.glanceT = 0; if (!waiting || G.t > (this.nodEnd || 0)) this.nodT = 0;
+    this.glance = lerp(this.glance || 0, this.glanceT || 0, 1 - Math.exp(-dt * 3.5)); this.nod = lerp(this.nod || 0, this.nodT || 0, 1 - Math.exp(-dt * 2.5));
     const sg = clamp((G.t - this.sighT) / 2.2, 0, 1); const sighK = sg > 0 && sg < 1 ? Math.sin(sg * PI) : 0;
     const hunch = (1 - w) * this.hunchK;
-    const ta = p.ta + hunch * 0.1 + b * 0.012 + this.shift * 0.025 + sighK * 0.06; const na = p.na + hunch * 0.16 + this.shift * 0.04 + sighK * 0.12 + noise2(G.t * 0.21, 3) * 0.05;
+    const ta = p.ta + hunch * 0.1 + b * 0.012 + this.shift * 0.025 + sighK * 0.06; const na = p.na + hunch * 0.16 + this.shift * 0.04 + sighK * 0.12 + noise2(G.t * 0.21, 3) * 0.05 + this.nod;
     const ux = Math.cos(ta), uy = Math.sin(ta), nx = -uy, ny = ux;
     const pel = [0, 0]; const ch = [ux * (L.torso + b * 1.2 - sighK * 2), uy * (L.torso + b * 1.2 - sighK * 2)];
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
@@ -193,7 +209,7 @@ export class Hero {
     this.prevHd = hw;
     this.J = { fa, fb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
   }
-  get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX, -1, 1); }
+  get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX + (this.glance || 0), -1, 1); }
   face() {
     const w = G.warm; const J = this.J;
     return { look: this.look, open: clamp(lerp(0.6, 1, Math.min(1, w * 1.6)) * (1 - this.blink) * (1 - this.close), 0, 1), smile: clamp(lerp(-0.25, 0.5, w) + this.smileX, -1, 1),
@@ -209,7 +225,9 @@ export class Hero {
     const dt = Math.min(0.05, G.dt || 0.016); for (const k of ['a', 'b']) { const T = HAND_POSES[this.hpT[k]] || HAND_POSES.relax; this.hp[k] = mixPose(this.hp[k], T, 1 - Math.exp(-dt * 7)); }
     const m = this.moodK(); const C = pal(m); const shake = this.tremble || 0;
     const limb = (sh, el, h, k, seed) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];
-      arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend: relax * Math.sign(Math.cos(fa) || 1), seed, flip: false, mood: m }); };
+      // handAim : orientation voulue de la main dans le monde (pour que les doigts passent dans une anse, se posent à plat…) ; le poignet plie au plus de 1,3 rad
+      let bend = relax * Math.sign(Math.cos(fa) || 1); const aim = this.handAim?.[k]; if (aim != null) { let d = (aim - fa) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; bend = clamp(d, -1.3, 1.3); }
+      arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend, seed, flip: false, mood: m, split: this.armSplit === k || this.armSplit === true }); };
     const leg = (hip, kn, f, seed) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
       // petit pied rond, comme un chausson
       const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = Math.cos(a) > -0.2 ? 1 : -1;
@@ -218,6 +236,8 @@ export class Hero {
     enter();
     if (p.arms > 0.5) limb(J.shA, J.eA, J.hA, 'a', 11);
     if (p.legs > 0.5) leg(J.hipA, J.kA, J.fa, 21);
+    /* assis par terre : les deux jambes sortent de sous le sweat (la cuisse ne passe pas par-dessus le ventre) */
+    if (p.legs > 0.5 && this.legsUnder) leg(J.hipB, J.kB, J.fb, 23);
     // corps : un sweat à capuche tout simple, rond comme un haricot (épaules étroites, ventre doux)
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [+(bx + nx * n + ux * u).toFixed(1), +(by + ny * n + uy * u).toFixed(1)];
     const hunch = (1 - G.warm) * this.hunchK; const br = J.b * 0.6;
@@ -239,7 +259,7 @@ export class Hero {
     marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n, 0); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
       for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + i; ctx.fillStyle = `hsla(${hh},70%,72%,0.9)`; ctx.beginPath(); ctx.arc(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, 1.25, 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
-    if (p.legs > 0.5) leg(J.hipB, J.kB, J.fb, 23);
+    if (p.legs > 0.5 && !this.legsUnder) leg(J.hipB, J.kB, J.fb, 23);
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
     const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath });
     // endormi : le bras du dessus passe sous la couverture (seule la main en dépasse, près du visage)

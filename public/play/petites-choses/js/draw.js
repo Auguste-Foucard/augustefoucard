@@ -39,13 +39,13 @@ export function floor(ctx, y, a = 0.9) {
 
 /** Les toits d'en face, en bas de la fenêtre (même profil que la ligne d'horizon des scènes), et leurs fenêtres. */
 const CITY_LINE = [[170, 410], [182, 410], [182, 400], [190, 400], [196, 392], [214, 404], [226, 404], [226, 392], [232, 392], [240, 380], [262, 396], [272, 396], [272, 388], [280, 386], [300, 386], [300, 394], [330, 400]];
-function cityBand(ctx) {
+export function cityBand(ctx) {
   const w = G.warm || 0; let d = 'M170 432 '; for (const [x, y] of CITY_LINE) d += `L${x} ${y} `; d += 'L330 432 Z';
   fill(ctx, d, '#0a1131', 0.92, 35, 0.6); stroke(ctx, 'M186 400 l0 -8 l4 0 l0 8 M268 388 l0 -9 l5 0 l0 9 M296 386 l0 -7 l4 0 l0 7', { w: 0.8, a: 0.35, double: false, halo: 0 });
   ctx.fillStyle = `hsl(40,${N(30 + 55 * w)}%,${N(55 + 15 * w)}%)`; for (const [x, y, k] of [[200, 414, 0.2], [208, 422, 0.5], [246, 404, 0.1], [256, 416, 0.35], [284, 400, 0.6], [292, 412, 0.25], [312, 414, 0.45], [178, 418, 0.7]]) { if (k > 0.25 + 0.6 * w) continue; ctx.globalAlpha = 0.5 + 0.25 * Math.sin(G.t * 0.4 + x); ctx.fillRect(x, y, 3, 4); } ctx.globalAlpha = 1;
 }
 /** Un reflet sur la vitre : deux traits obliques très pâles. */
-function glassSheen(ctx, x0, y0, x1, y1) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.06; ctx.fillStyle = '#e8e4ff'; ctx.beginPath(); ctx.moveTo(x0 + 30, y0); ctx.lineTo(x0 + 56, y0); ctx.lineTo(x0, y0 + 70); ctx.lineTo(x0, y0 + 36); ctx.closePath(); ctx.moveTo(x0 + 120, y0 + 98); ctx.lineTo(x0 + 132, y0 + 98); ctx.lineTo(x0 + 98, y0 + 140); ctx.lineTo(x0 + 92, y0 + 134); ctx.closePath(); ctx.fill(); ctx.restore(); }
+export function glassSheen(ctx, x0, y0, x1, y1) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.06; ctx.fillStyle = '#e8e4ff'; ctx.beginPath(); ctx.moveTo(x0 + 30, y0); ctx.lineTo(x0 + 56, y0); ctx.lineTo(x0, y0 + 70); ctx.lineTo(x0, y0 + 36); ctx.closePath(); ctx.moveTo(x0 + 120, y0 + 98); ctx.lineTo(x0 + 132, y0 + 98); ctx.lineTo(x0 + 98, y0 + 140); ctx.lineTo(x0 + 92, y0 + 134); ctx.closePath(); ctx.fill(); ctx.restore(); }
 
 // ---------- Pluie ----------
 export class Rain {
@@ -61,7 +61,9 @@ export class Rain {
 }
 
 // ---------- Chambre ----------
-export const ROOM = { floor: 660, win: [170, 236, 330, 430], bed: [36, 330], mat: 612, pillow: [58, 142] };
+export const ROOM = { floor: 660, win: [170, 236, 330, 430], bed: [36, 330], mat: 612, pillow: [58, 142],
+  cam: [203, 492, 1.02], // le même cadrage à chaque visite de la chambre (pour que le contraste se voie)
+  lamp: [372, 552] }; // la lampe de chevet (centre de l'abat-jour)
 /** Fenêtre à petits carreaux. o : sky (fn de dessin du dehors), curtain (0 fermé → 1 ouvert), light (or du matin) */
 export function windowView(ctx, o = {}) {
   const [x0, y0, x1, y1] = ROOM.win; const fr = `M${x0} ${y0} L${x1} ${y0} L${x1} ${y1} L${x0} ${y1} Z`;
@@ -77,11 +79,13 @@ export function curtains(ctx, k, sway = 0, o = {}) {
   const [x0, y0, x1, y1] = ROOM.win; const top = y0 - 22, bot = y1 + 22; const mx = (x0 + x1) / 2; stroke(ctx, `M${x0 - 26} ${top} L${x1 + 26} ${top}`, { w: 1.8, seed: 40 });
   for (const side of [-1, 1]) {
     const k1 = Array.isArray(k) ? k[side < 0 ? 0 : 1] : k; const outer = side < 0 ? x0 - 22 : x1 + 22; const inner = lerp(mx + side * 2, outer - side * 26, k1); const n = 5;
+    // un souffle d'air : le bas du pan s'écarte et revient, très lentement (même quand les rideaux sont ouverts)
+    const bz = (o.breeze || 0) * (0.6 + 0.4 * Math.sin(G.t * 0.23 + side)); const bw = bz * (Math.sin(G.t * 0.55 + side * 1.3) * 3.2 + Math.sin(G.t * 1.17 + side) * 1.1);
     let d = `M${N(outer)} ${top} L${N(inner)} ${top} `; const sw = sway * (1 - k1) * side;
-    d += `Q${N(inner + sw * 6)} ${N((top + bot) / 2)} ${N(inner + sw * 3 + side * 4)} ${bot} `;
-    for (let i = 0; i <= n; i++) { const u = i / n; const x = lerp(inner + side * 4, outer, u); d += `Q${N(x - side * 5)} ${N(bot + 7 + Math.sin(i * 2 + G.t) * 1.2)} ${N(x)} ${bot} `; }
+    d += `Q${N(inner + sw * 6 + bw * 0.4)} ${N((top + bot) / 2)} ${N(inner + sw * 3 + side * 4 + bw)} ${bot} `;
+    for (let i = 0; i <= n; i++) { const u = i / n; const x = lerp(inner + side * 4 + bw, outer, u); d += `Q${N(x - side * 5)} ${N(bot + 7 + Math.sin(i * 2 + G.t) * 1.2 + bz * Math.sin(G.t * 0.8 + i) * 0.8)} ${N(x)} ${bot} `; }
     d += `L${N(outer)} ${top} Z`; obj(ctx, d, { w: 1.5, seed: 41 + side, wash: o.wash, wa: 0.22 });
-    let folds = ''; for (let i = 1; i < 4; i++) { const u = i / 4; const xt = lerp(inner, outer, u), xb = lerp(inner + side * 4, outer, u) + Math.sin(G.t * 0.7 + i) * 1.2; folds += `M${N(xt)} ${top + 6} Q${N(xt + side * 3)} ${N((top + bot) / 2)} ${N(xb)} ${bot - 4} `; }
+    let folds = ''; for (let i = 1; i < 4; i++) { const u = i / 4; const xt = lerp(inner, outer, u), xb = lerp(inner + side * 4 + bw, outer, u) + Math.sin(G.t * 0.7 + i) * 1.2; folds += `M${N(xt)} ${top + 6} Q${N(xt + side * 3)} ${N((top + bot) / 2)} ${N(xb)} ${bot - 4} `; }
     stroke(ctx, folds, { w: 0.9, a: 0.5, double: false, seed: 44 + side });
     // un ourlet, et un petit motif de fleurettes qui ne se voit que lorsque la couleur revient
     stroke(ctx, `M${N(inner + side * 3)} ${bot - 8} L${N(outer)} ${bot - 8}`, { w: 0.7, a: 0.35, double: false, halo: 0, seed: 46 + side });
@@ -117,11 +121,18 @@ export function nightstand(ctx, o = {}) { const F = ROOM.floor; obj(ctx, `M344 $
   { const d = `M377 ${F - 2} L377 ${F - 10} L391 ${F - 10} L391 ${F - 2} Z`; obj(ctx, d, { w: 0.9, seed: 83, wash: 'peche', wa: 0.25 }); stroke(ctx, `M377 ${F - 13} L391 ${F - 13}`, { w: 0.8, a: 0.5, double: false, seed: 84 }); } if (o.lamp) { stroke(ctx, `M370 602 L370 560 M354 560 L386 560 L378 534 L362 534 Z`, { w: 1.3, seed: 57 }); } }
 
 /** Petite plante (sur le rebord, dans l'appartement) : la sauge verdit quand le monde se colore. */
-export function plant(ctx, x, y, s = 1, sway = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s;
-  const lf = (a, l, seed, wa = 0.45) => { const c = Math.cos(a + sway), sn = Math.sin(a + sway); const tx = c * l, ty = sn * l; const d = `M0 0 Q${N(tx * 0.5 - sn * 8)} ${N(ty * 0.5 + c * 8)} ${N(tx)} ${N(ty)} Q${N(tx * 0.5 + sn * 8)} ${N(ty * 0.5 - c * 8)} 0 0`; obj(ctx, d, { w: 1.2, seed, wash: 'sauge', wa }); stroke(ctx, `M0 0 Q${N(tx * 0.45)} ${N(ty * 0.45)} ${N(tx * 0.85)} ${N(ty * 0.85)}`, { w: 0.6, a: 0.4, double: false, halo: 0, seed: seed + 5 }); };
+export function plant(ctx, x, y, s = 1, sway = 0, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s; const wilt = o.wilt || 0, lush = o.lush || 0;
+  // fanée : les feuilles retombent de part et d'autre du pot, raccourcissent et perdent leur vert
+  const droop = (a) => a + wilt * (a > -Math.PI / 2 ? 1 : -1) * (0.55 + 0.5 * Math.abs(a + Math.PI / 2));
+  const lf = (a0, l0, seed, wa = 0.45) => { const a = droop(a0), l = l0 * (1 - wilt * 0.28); wa *= 1 - wilt * 0.85; const c = Math.cos(a + sway), sn = Math.sin(a + sway); const tx = c * l, ty = sn * l; const d = `M0 0 Q${N(tx * 0.5 - sn * 8)} ${N(ty * 0.5 + c * 8)} ${N(tx)} ${N(ty)} Q${N(tx * 0.5 + sn * 8)} ${N(ty * 0.5 - c * 8)} 0 0`; obj(ctx, d, { w: 1.2, seed, wash: 'sauge', wa }); stroke(ctx, `M0 0 Q${N(tx * 0.45)} ${N(ty * 0.45)} ${N(tx * 0.85)} ${N(ty * 0.85)}`, { w: 0.6, a: 0.4, double: false, halo: 0, seed: seed + 5 }); };
   lf(-2.6, 20, 65, 0.3); lf(-0.6, 22, 66, 0.3); // les feuilles du fond, plus sombres
   obj(ctx, 'M-14 0 L14 0 L11 22 L-11 22 Z', { w: 1.4, seed: 60, wash: 'peche', wa: 0.25 }); stroke(ctx, 'M-15 0 L15 0 L15 5 L-15 5 Z', { w: 1, a: 0.7, double: false, seed: 67 }); stroke(ctx, 'M-6 12 q3 -3 6 0 q3 3 6 0', { w: 0.7, a: 0.4, double: false, halo: 0, seed: 68 });
   lf(-2.2, 30, 61); lf(-1.6, 38, 62); lf(-1.0, 30, 63); lf(-1.9, 22, 64); lf(-1.3, 26, 69);
+  if (lush > 0.01) { lf(-2.45, 34 * lush, 90); lf(-0.75, 32 * lush, 91); lf(-1.45, 46 * lush, 92); }
+  if (o.flower > 0.01) { const f = o.flower; const fx = Math.cos(-1.5 + sway) * 44 * (0.8 + 0.2 * f), fy = Math.sin(-1.5 + sway) * 44 * (0.8 + 0.2 * f);
+    stroke(ctx, `M0 -4 Q${N(fx * 0.4 + 3)} ${N(fy * 0.5)} ${N(fx)} ${N(fy)}`, { w: 0.9, a: 0.6, double: false, halo: 0, seed: 93 });
+    for (let i = 0; i < 5; i++) { const an = (i / 5) * TAU + 0.4; obj(ctx, [blob(fx + Math.cos(an) * 3.4 * f, fy + Math.sin(an) * 3.4 * f, 2.6 * f, 2.2 * f, i, 0.06, 12)], { w: 0.7, seed: 94 + i, wash: 'rose', wa: 0.7 }); }
+    fill(ctx, [blob(fx, fy, 1.8 * f, 1.8 * f, 3, 0.05, 10)], '#f6d27a', 0.9, 99, 0); }
   ctx.restore(); ink.local = 1;
 }

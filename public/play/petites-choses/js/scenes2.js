@@ -40,7 +40,7 @@ const TOP = { fl: [140, 560], fr: [300, 560], bl: [152, 500], br: [288, 500] }; 
 export class Carton {
   constructor(dir) {
     this.dir = dir; this.step = 'look'; this.bins = new Array(12).fill(0); this.flap = { L: { th: 0, v: 0, T: 0 }, R: { th: 0, v: 0, T: 0 } }; this.lid = 0; this.lidPop = 0; this.lidV = { x: 0, y: 0, r: 0 };
-    this.hero = new Hero({ x: 66, y: 650, s: 1.2, pose: 'hug' }); this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'relax');
+    this.hero = new Hero({ x: 66, y: 650, s: 1.2, pose: 'hug' }); this.hero.legsUnder = true; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'relax');
     this.motes = bulbMotes();
   }
   async enter() {
@@ -411,7 +411,7 @@ export class Letter {
 
 // ---------- Prise de conscience ----------
 export class Realize {
-  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 104, y: 650, s: 1.3, pose: 'read' }); this.hero.hunchK = 0.6; this.hero.rate = 0.8; this.hero.amp = 1.5; this.hero.perkT = -0.4; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; this.motes = bulbMotes(); }
+  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 104, y: 650, s: 1.3, pose: 'floorRead' }); this.hero.legsUnder = true; this.hero.hunchK = 0.6; this.hero.rate = 0.8; this.hero.amp = 1.5; this.hero.perkT = -0.4; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; this.motes = bulbMotes(); }
   /** Ce n'est pas du bonheur : c'est un bouleversement. Du silence, des mains qui tremblent, une larme, un regard
    *  qui s'en va vers la fenêtre puis revient à la lettre. La première couleur arrive à peine, comme un souvenir. */
   async enter() {
@@ -438,7 +438,10 @@ export class Realize {
     obj(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', { w: 1.5, seed: 72, fill: '#2d2647' }); stroke(ctx, 'M220 560 L196 520 M330 560 L354 524 M232 560 L240 530 L312 530 L318 560', { w: 1.3, seed: 73 });
     wash(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', 'or', 0.12);
     handText(ctx, 'souvenirs', 238, 626, { size: 22, font: 'Caveat', color: INK, a: 0.85, seed: 9 });
-    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 2, my = (a.y + b.y) / 2 + 4; c.save(); c.translate(mx, my); c.rotate(-0.1 + Math.sin(G.t * 9) * 0.012 * (this.hero.tremble || 0)); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.94; c.fillRect(-21, -30, 42, 54); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-15, -22 + i * 7, 22 + (i % 3) * 4, 1); c.globalAlpha = 0.35; c.fillRect(-21, -3, 42, 0.8); c.restore(); c.globalAlpha = 1; });
+    /* la lettre : tenue par le bas, au-dessus des genoux, légèrement penchée vers lui */
+    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 1, my = (a.y + b.y) / 2 + 3; c.save(); c.translate(mx, my); c.rotate(0.2 + Math.sin(G.t * 9) * 0.012 * (this.hero.tremble || 0)); c.transform(0.9, 0, -0.08, 1, 0, 0); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.95; c.fillRect(-18, -42, 36, 48); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 5; i++) c.fillRect(-13, -35 + i * 6.5, 19 + (i % 3) * 3.5, 1); c.globalAlpha = 0.3; c.fillRect(-18, -18, 36, 0.8); c.restore(); c.globalAlpha = 1;
+      /* l'autre main tient le bord d'en face : on n'en voit que le pouce, posé sur le papier */
+      c.save(); c.translate(a.x - 2, a.y + 2); c.rotate(0.55); c.scale(1.2, 1.2); const th = 'M-7 5 Q-8 -2 -2 -4 Q3 -5 3 -1.5 Q2 3 -3 6 Z'; fill(c, th, '#cfc6c2', 1, 77, 0.2); stroke(c, th, { w: 0.8, double: false, halo: 0 }); c.restore(); });
   }
   light(ctx) {
     roomLight(ctx); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, this.chest, G.t, [44, 30], Math.sin(this.hero.ph));

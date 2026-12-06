@@ -10,6 +10,7 @@ import { Hero, drawHead } from './hero.js';
 import { Peel, drawSticker, drawBacking } from './sticker.js';
 import { sheep } from './scenes2.js';
 import { obj, label, floor, Rain, ROOM, windowView, bed, pillow, blanket, nightstand, hatch } from './draw.js';
+import { Room } from './room.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2 } from './util.js';
 
 // ---------- Écran-titre ----------
@@ -19,7 +20,7 @@ const GROUND = 600;
 export class Title {
   constructor(dir) {
     this.dir = dir; this.noCarnet = true; this.peel = new Peel(286, 634, 15, 'soleil', { invite: true, hintA: -0.7 });
-    this.hero = new Hero({ x: 124, y: GROUND, s: 1.28, pose: 'read' }); Object.assign(this.hero, { vivid: true, hunchK: 0, smileX: 0.9, worryX: -1, blushX: 1.3, closeT: 1, close: 1 });
+    this.hero = new Hero({ x: 124, y: GROUND, s: 1.28, pose: 'read' }); Object.assign(this.hero, { vivid: true, legsUnder: true, hunchK: 0, smileX: 0.9, worryX: -1, blushX: 1.3, closeT: 1, close: 1 });
     this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.nextFil = 1.5;
   }
   enter() {
@@ -96,6 +97,7 @@ export class Wake {
     this.off = 0; this.m = 0; this.e = 0; this.u = 0; this.step = null; this.zz = []; this.zzOn = false; this.ring = 0; this.tickN = 0;
     this.hero = new Hero({ x: POS.lie[0], y: POS.lie[1], s: 1.2, pose: 'lieSide' }); Object.assign(this.hero, { closeT: 1, close: 1, hunchK: 0.5, rate: 0.7, amp: 1.4 });
     this.rain = new Rain(ROOM.win[0], ROOM.win[1], ROOM.win[2] + 60, ROOM.win[3], 70, { a: 0.35 });
+    this.room = new Room({ time: 'rain' }); // la chambre du début : froide, des cartons, des plantes fanées (elle changera)
     this.motes = new Motes([170, 430, 330, 430, 260, 660, 20, 660], 40, { hue: 215, a: 0.75 }); Object.defineProperty(this, 'motesK', { get: () => (this.phase === 'room' ? 0.5 + this.dayK * 0.5 : 0) });
   }
   async enter() {
@@ -104,7 +106,7 @@ export class Wake {
       this.ai = i; this.phase = 'phone'; this.off_ = false; this.knob = 0; this.kv = 0; this.buzzT = 0; this.clock = HM(ALARMS[i]); camSet(200, 430, 1);
       this.hint = { kind: 'drag', x: TRACK.x0 + 6, y: TRACK.y, x2: TRACK.x1 - 6, y2: TRACK.y, label: 'Fais glisser pour l’arrêter', delay: i ? 3.5 : 2, ly: 650 };
       await until(() => this.off_); this.hint = null;
-      await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(222, 520, 1.12); G.fadeT = 0; this.ring = 0;
+      await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(...ROOM.cam); G.fadeT = 0; this.ring = 0;
       if (i < ALARMS.length - 1) {
         // il entrouvre un œil… et se rendort
         this.hero.closeT = 0.55; await sleep(1.1); this.hero.sigh(); audio.hiss({ f: 600, q: 0.6, a: 0.05, atk: 0.3, dec: 0.9, type: 'lowpass' }); await sleep(0.6); this.hero.closeT = 1;
@@ -135,7 +137,14 @@ export class Wake {
     await until(() => this.u >= 1); this.hint = null; this.step = null; await sleep(1.4);
     await say('Encore.', { hold: 1.6 }); await sleep(0.4); this.dir.next();
   }
-  leave() { }
+  leave() { this.room.commit(); }
+  async idleAct() {
+    const h = this.hero; const st = this.step; this.acting = true;
+    if (st === 'blanket' || st === 'sit') { h.closeT = 1; h.sigh(); audio.hiss({ f: 500, q: 0.6, a: 0.04, atk: 0.3, dec: 0.9, type: 'lowpass' }); const t0 = G.t; await until(() => G.t - t0 > 3 || this.drag || this.step !== st); h.closeT = 0; h.blink = 1; }
+    else if (st === 'stand' && this.u < 0.05) await this.rub();
+    else { h.sigh(); await sleep(1.6); }
+    this.acting = false;
+  }
   async yawn() {
     const h = this.hero; const hd = h.head(); h.grab('a', hd.x - 26, hd.y - 44, 0); h.grab('b', hd.x + 22, hd.y - 46, 0);
     audio.hiss({ f: 1100, f2: 320, q: 3, a: 0.09, atk: 0.5, dec: 1.2, dur: 1.9, type: 'bandpass' }); audio.hiss({ f: 380, q: 1, a: 0.05, atk: 0.6, dec: 1.0, type: 'lowpass' });
@@ -158,7 +167,7 @@ export class Wake {
       return;
     }
     // chambre
-    const h = this.hero; const E = easeInOut;
+    this.room.update(dt); const h = this.hero; const E = easeInOut;
     if (this.ff) { const n = Math.floor(this.clock); if (n !== this.tickN) { this.tickN = n; audio.hiss({ f: 4200, q: 6, a: 0.025, dec: 0.012 }); } }
     if (this.zzOn && Math.random() < dt * 0.9) { const hd = h.head(); this.zz.push({ x: hd.x + 18, y: hd.y - 30, t: G.t, s: rand(0.8, 1.2) }); }
     this.zz = this.zz.filter((z) => G.t - z.t < 3);
@@ -182,6 +191,8 @@ export class Wake {
       h.rate = lerp(0.7, 1, Math.min(1, m * 3 + this.off * 0.5)); h.amp = lerp(1.4, 1, Math.min(1, m * 2 + this.off)); h.leafBreath = lerp(1, 0.3, Math.min(1, m * 2));
     }
     h.cur.legs = this.e > 0 || this.u > 0 ? 1 : 0;
+    // s'il attend trop longtemps qu'on l'aide : couché, il referme les yeux et se rendort presque ; assis au bord du lit, il se frotte les yeux
+    if (this.step && this.hint && !this.drag && !this.acting && (G.idle || 0) > 7 && G.t > (this.actNext || 0)) { this.actNext = G.t + rand(7, 11); this.idleAct(); }
     // tant qu'il dort, le visage est paisible (sourcils détendus, un soupçon de sourire, les joues roses) ; les soucis
     // reviennent avec les yeux qui s'ouvrent
     const sk = h.close * (1 - this.m); h.worryX = -0.75 * sk; h.smileX = 0.28 * sk; h.blushX = 0.4 * sk;
@@ -243,9 +254,9 @@ export class Wake {
       if (this.vib) { stroke(ctx, `M96 300 Q90 310 96 320 M88 296 Q80 310 88 324 M304 300 Q310 310 304 320 M312 296 Q320 310 312 324`, { w: 1.1, a: 0.5 * Math.abs(Math.sin(G.t * 12)), double: false }); }
       ctx.restore(); return;
     }
-    floor(ctx, ROOM.floor);
-    const dk = this.dayK; windowView(ctx, { sky: (c) => { const g = c.createLinearGradient(0, ROOM.win[1], 0, ROOM.win[3]); g.addColorStop(0, `rgba(${60 + dk * 50},${70 + dk * 60},${110 + dk * 50},${0.25 + dk * 0.25})`); g.addColorStop(1, `rgba(${90 + dk * 60},${90 + dk * 70},${120 + dk * 40},${0.2 + dk * 0.2})`); c.fillStyle = g; c.fillRect(ROOM.win[0], ROOM.win[1], 200, 220); this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
-    bed(ctx); this.drawPillow(ctx); nightstand(ctx); this.drawClock(ctx);
+    // la chambre (même cadre à chaque visite) : un matin gris de pluie, les rideaux tirés (une fente de jour froid), ternes
+    const dk = this.dayK; this.room.drawBack(ctx, { breeze: 0.35, sky: (c) => { const g = c.createLinearGradient(0, ROOM.win[1], 0, ROOM.win[3]); g.addColorStop(0, `rgba(${60 + dk * 50},${70 + dk * 60},${110 + dk * 50},${0.25 + dk * 0.25})`); g.addColorStop(1, `rgba(${90 + dk * 60},${90 + dk * 70},${120 + dk * 40},${0.2 + dk * 0.2})`); c.fillStyle = g; c.fillRect(ROOM.win[0], ROOM.win[1], 200, 220); this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
+    this.drawPillow(ctx); this.drawClock(ctx);
     const pv = this.ring ? Math.sin(G.t * 80) * 1.2 * (G.t % 0.8 < 0.5 ? 1 : 0) : 0; obj(ctx, `M${356 + pv} 580 L${376 + pv} 580 L${376 + pv} 576 L${356 + pv} 576 Z`, { w: 1.1, seed: 59 }); // téléphone posé
     const cover = () => this.drawBlanket(ctx);
     // endormi, le bras du dessus est sous la couverture ; il en ressort quand on la repousse (quand le bord a dépassé le coude)
@@ -301,11 +312,14 @@ export class Wake {
   }
   light(ctx) {
     if (this.phase === 'phone') { const a = this.off_ ? 0.06 : 0.16 + (this.vib ? 0.06 : 0); glow(ctx, 200, 420, 260, 215, a); if (this.knob > 0.02 && !this.off_) glow(ctx, lerp(TRACK.x0, TRACK.x1, this.knob), TRACK.y, 60, 40, 0.15 + this.knob * 0.2); return; }
-    const dk = this.dayK; glow(ctx, 250, 330, 170, 220, 0.05 + dk * 0.07); glow(ctx, 369, 592, 20, 32, 0.25); reflect(ctx, 190, ROOM.floor, 120, 90, 0.07 + dk * 0.06, 215); reflect(ctx, 369, ROOM.floor, 22, 40, 0.1, 32);
+    this.room.light(ctx, { lamp: 0 }); const dk = this.dayK; glow(ctx, 250, 330, 70, 220, 0.04 + dk * 0.05); glow(ctx, 369, 592, 20, 32, 0.25); reflect(ctx, 140, ROOM.floor, 40, 70, 0.06 + dk * 0.05, 215); reflect(ctx, 369, ROOM.floor, 22, 40, 0.1, 32);
     if (this.ring) glow(ctx, 366, 578, 30, 200, 0.25 * Math.abs(Math.sin(G.t * 10)));
-    const [wx0, , wx1, wy1] = ROOM.win; const g = ctx.createLinearGradient(wx1, wy1, wx0 - 60, ROOM.floor); g.addColorStop(0, `hsla(215,70%,72%,${0.06 + dk * 0.08})`); g.addColorStop(1, 'hsla(215,60%,60%,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx0, wy1); ctx.lineTo(wx1, wy1); ctx.lineTo(wx1 - 70, ROOM.floor); ctx.lineTo(wx0 - 150, ROOM.floor); ctx.closePath(); ctx.fill();
-    shafts(ctx, [wx0 + 4, wy1, wx1 - 4, wy1], [wx0 - 150, ROOM.floor, wx1 - 70, ROOM.floor], 215, 0.035 + dk * 0.045, G.t, 6, 2);
+    // les rideaux sont tirés : le jour froid ne passe que par la fente du milieu, une mince lame qui tombe sur le sol
+    const [, wy0, , wy1] = ROOM.win; const sx = 250, F = ROOM.floor; const sg = ctx.createLinearGradient(0, wy0, 0, wy1); sg.addColorStop(0, 'hsla(215,70%,78%,0)'); sg.addColorStop(0.5, `hsla(215,70%,78%,${0.08 + dk * 0.08})`); sg.addColorStop(1, 'hsla(215,70%,78%,0.02)');
+    ctx.globalAlpha = 1; ctx.fillStyle = sg; ctx.fillRect(sx - 5, wy0, 10, wy1 - wy0);
+    const g = ctx.createLinearGradient(sx, wy1, 132, F); g.addColorStop(0, `hsla(215,70%,72%,${0.07 + dk * 0.08})`); g.addColorStop(1, 'hsla(215,60%,60%,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx - 7, wy1); ctx.lineTo(sx + 9, wy1); ctx.lineTo(154, F); ctx.lineTo(118, F); ctx.closePath(); ctx.fill();
+    shafts(ctx, [sx - 6, wy1, sx + 8, wy1], [120, F, 152, F], 215, 0.03 + dk * 0.04, G.t, 2, 2);
   }
 }
 
@@ -318,23 +332,28 @@ const HOURS = ['09:00', '09:20', '09:30', '10:00 – 18:30', '13:00', '23:58', '
 const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const GAP = 262; const CW = 320, CH = 228; const FLOOR = 72;
 const SCN = {
-  reveil: { pose: 'lie', x: -48, y: 30, setup: (h) => { h.closeT = 1; } },
+  reveil: { pose: 'lieSide', x: -61, y: 28, setup: (h) => { h.closeT = 1; h.armBUnder = true; } },
   miroir: { pose: 'stand', x: -22, y: 40 },
   cafe: { pose: 'table', x: -54, y: 44 },
   travail: { pose: 'table', x: -54, y: 44 },
   repas: { pose: 'table', x: -46, y: 44 },
   tel: { pose: 'sitEdge', x: -18, y: 36 },
-  lit: { pose: 'lie', x: -48, y: 30 },
+  lit: { pose: 'lieSide', x: -61, y: 28, setup: (h) => { h.armBUnder = true; } },
 };
 function bedSmall(c, dark) {
   obj(c, 'M-146 72 L-146 -12 Q-146 -18 -140 -18 L-134 -18 L-134 72', { w: 1.3, seed: 80 });
   obj(c, 'M-134 42 L72 42 Q78 42 78 48 L78 60 L-134 60 Z', { w: 1.3, seed: 81, fill: dark ? '#14122c' : '#1c1a3a' }); stroke(c, 'M70 60 L70 72 M-120 60 L-120 72', { w: 1.2, seed: 82 });
   obj(c, 'M-128 42 Q-132 26 -116 23 Q-100 19 -86 25 Q-80 32 -84 42 Z', { w: 1.2, seed: 83 });
 }
-function blanketSmall(c) { obj(c, 'M-78 44 Q-82 26 -66 22 Q-10 16 40 20 Q70 22 76 44 L78 58 Q0 64 -76 58 Z', { w: 1.3, seed: 84, fill: '#2a2848' }); stroke(c, 'M-50 30 Q-10 40 20 52', { w: 0.8, a: 0.35, double: false }); }
+// la couverture suit le corps couché sur le côté : l'épaule, le creux de la taille, la hanche, les genoux repliés
+function blanketSmall(c) { obj(c, 'M-76 46 Q-86 22 -76 8 Q-66 -3 -52 1 Q-40 5 -28 3 Q-14 0 -2 6 Q12 12 26 12 Q40 12 50 20 Q70 26 76 44 L78 58 Q0 64 -76 58 Z', { w: 1.3, seed: 84, fill: '#2a2848' }); stroke(c, 'M-44 14 Q-30 30 -22 50 M14 20 Q24 36 28 54', { w: 0.8, a: 0.35, double: false }); }
 function nightstandSmall(c) { obj(c, 'M92 72 L92 32 L134 32 L134 72 M92 50 L134 50', { w: 1.2, seed: 85 }); }
 function windowSmall(c, x, y, w, h, sky) { const d = `M${x} ${y} L${x + w} ${y} L${x + w} ${y + h} L${x} ${y + h} Z`; fill(c, d, sky, 1, 86, 0.3); stroke(c, d, { w: 1.2, seed: 86 }); stroke(c, `M${x + w / 2} ${y} L${x + w / 2} ${y + h} M${x} ${y + h / 2} L${x + w} ${y + h / 2}`, { w: 0.9, a: 0.7, seed: 87 }); }
 function phoneSmall(c, x, y, rot, lit) { c.save(); c.translate(x, y); c.rotate(rot); const d = 'M-5 -9 L5 -9 Q6 -9 6 -8 L6 8 Q6 9 5 9 L-5 9 Q-6 9 -6 8 L-6 -8 Q-6 -9 -5 -9 Z'; fill(c, d, lit ? '#9ec4ff' : '#14122c', 1, 88, 0); stroke(c, d, { w: 1, double: false }); c.restore(); }
+/** Le téléphone tenu : toujours de la même façon d'une vignette à l'autre. Debout dans la main (les doigts derrière, on
+ *  ne voit que le pouce posé sur le bas de l'écran), l'écran allumé tourné vers son visage. th : le pouce qui fait défiler. */
+function heldPhone(c, x, y, rot, lit, th = 0) { phoneSmall(c, x, y, rot, lit); c.save(); c.translate(x, y); c.rotate(rot);
+  const ty = 5 - th * 4; const d = `M-7 10 Q-8 ${N(ty + 3)} -2 ${N(ty)} Q2 ${N(ty - 1)} 2 ${N(ty + 2)} Q1 ${N(ty + 6)} -3 11 Z`; fill(c, d, '#cfc6c2', 1, 77, 0.2); stroke(c, d, { w: 0.8, double: false, halo: 0 }); c.restore(); }
 function mugSmall(c, x, y) { const d = `M${x - 5} ${y - 9} L${x + 5} ${y - 9} L${x + 4.5} ${y} L${x - 4.5} ${y} Z`; fill(c, d, '#a49a9c', 1, 89, 0.3); stroke(c, d, { w: 1, double: false }); stroke(c, `M${x + 5} ${y - 7} q4 1 3 4 q-1 2 -3.5 1.5`, { w: 0.9, double: false }); }
 /** Une vignette, dans son repère (centre de la carte). Le décor (B) est mis en cache ; les gestes (F) suivent l'horloge t,
  *  la même chaque jour : mêmes heures, mêmes gestes, même cadrage. */
@@ -342,9 +361,13 @@ const BG = 'M-150 -104 L150 -104 L150 104 L-150 104 Z';
 const SCENE = {
   reveil: {
     bg(c) { windowSmall(c, -30, -84, 70, 56, '#1a2350'); bedSmall(c); nightstandSmall(c); },
-    fg(c, h, t) { const u = (t % 3.2) / 3.2; const slap = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0; const ring = u > 0.5; const ph = [-58 + (ring ? Math.sin(t * 70) * 1.2 : 0), 37]; /* le téléphone dort dans le lit, à côté de l'oreiller */
-      h.cur.arms = 1; h.grab('b', ph[0] - 2, ph[1] + 2, slap); h.closeT = 1; h.draw(c, () => blanketSmall(c)); phoneSmall(c, ph[0], ph[1], Math.PI / 2, ring);
-      if (ring) stroke(c, `M${ph[0] - 13} ${ph[1] - 10} q-3 4 0 8 M${ph[0] + 13} ${ph[1] - 10} q3 4 0 8`, { w: 0.9, a: 0.6, double: false }); },
+    // 9 h : le téléphone sonne dans le lit, là où il l'a laissé cette nuit. Il le redresse d'une main, sans lever la tête
+    // de l'oreiller, coupe la sonnerie du pouce et reste là, les yeux mi-clos, l'écran dans la figure.
+    fg(c, h, t) { const u = (t % 4.2) / 4.2; const ring = u < 0.34; const up = easeInOut(clamp((u - 0.06) / 0.2, 0, 1)) * (1 - easeInOut(clamp((u - 0.9) / 0.1, 0, 1))); const tap = u > 0.3 && u < 0.4 ? Math.sin(((u - 0.3) / 0.1) * Math.PI) : 0;
+      const hd = h.head(); const ph = [hd.x + lerp(27, 22, up) + (ring ? Math.sin(t * 70) * 0.9 : 0), hd.y + lerp(19, 9, up)]; const rot = lerp(Math.PI / 2, 0.16, up);
+      h.cur.arms = 1; h.grab('b', ph[0] + 2, ph[1] + lerp(3, 10, up), 1); h.setHand('b', 'hold'); h.closeT = lerp(1, 0.5, up); h.lookX = 0.5 * up;
+      h.draw(c, () => blanketSmall(c)); heldPhone(c, ph[0], ph[1], rot, true, tap);
+      if (ring) stroke(c, `M${N(ph[0] - 12)} ${N(ph[1] - 12)} q-3 4 0 8 M${N(ph[0] + 12)} ${N(ph[1] - 12)} q3 4 0 8`, { w: 0.9, a: 0.6, double: false }); },
   },
   miroir: {
     bg(c) { let tl = ''; for (let i = 0; i < 6; i++) tl += `M${-150 + i * 50} -104 L${-150 + i * 50} ${FLOOR} `; stroke(c, tl + 'M-150 -30 L150 -30', { w: 0.7, a: 0.15, double: false });
@@ -385,12 +408,17 @@ const SCENE = {
   tel: {
     bg(c) { windowSmall(c, 40, -88, 64, 52, '#0b1030'); stroke(c, 'M86 -78 q6 6 0 12 q3 -6 0 -12', { w: 1, a: 0.7, double: false });
       obj(c, 'M-150 36 L60 36 Q66 36 66 42 L66 56 L-150 56 Z', { w: 1.2, seed: 110, fill: '#14122c' }); stroke(c, 'M58 56 L58 72', { w: 1.2, seed: 111 }); },
-    fg(c, h, t) { const hp = h.head(); const ph = [hp.x + 20 * h.s, hp.y + 20 * h.s]; h.grab('a', ph[0] - 3, ph[1] + 4, 1); h.grab('b', ph[0] + 2, ph[1] + 3 + Math.sin(t * 5) * 1.2, 1); h.closeT = 0.35; h.lookX = 0.3;
-      h.draw(c); phoneSmall(c, ph[0], ph[1], -0.5, true); },
+    // 23 h 58 : assis au bord du lit, le téléphone tenu de la même main, à hauteur de poitrine, la tête penchée dessus ;
+    // l'autre main le soutient par-dessous, le pouce fait défiler
+    fg(c, h, t) { const ch = h.chest(); const ph = [ch.x + 15, ch.y + 1]; const th = 0.5 + 0.5 * Math.sin(t * 2.6);
+      h.cur.na = 0.36; h.cur.ht = 0.16; h.grab('b', ph[0] + 3, ph[1] + 10, 1); h.setHand('b', 'hold'); h.grab('a', ph[0] - 3, ph[1] + 12, 1); h.setHand('a', 'cup'); h.closeT = 0.35; h.lookX = 0.35;
+      h.draw(c); heldPhone(c, ph[0], ph[1], 0.22, true, th); },
   },
   lit: {
-    bg(c) { windowSmall(c, -30, -84, 70, 56, '#0a0e28'); stroke(c, 'M22 -74 q7 7 0 14 q4 -7 0 -14', { w: 1, a: 0.8, double: false }); bedSmall(c, true); nightstandSmall(c); phoneSmall(c, 112, 28, Math.PI / 2, false); },
-    fg(c, h, t) { h.closeT = 0; h.lookX = -0.1; h.draw(c, () => blanketSmall(c)); },
+    bg(c) { windowSmall(c, -30, -84, 70, 56, '#0a0e28'); stroke(c, 'M22 -74 q7 7 0 14 q4 -7 0 -14', { w: 1, a: 0.8, double: false }); bedSmall(c, true); nightstandSmall(c); },
+    // 1 h 17 : l'écran vient de s'éteindre. Le téléphone est resté couché sur le drap, sous sa main ; lui, les yeux ouverts dans le noir.
+    fg(c, h, t) { const hd = h.head(); const ph = [hd.x + 27, hd.y + 19]; h.cur.arms = 1; h.grab('b', ph[0] + 2, ph[1] + 3, 1); h.setHand('b', 'relax'); h.closeT = 0; h.lookX = 0.15 + Math.sin(t * 0.4) * 0.2;
+      h.draw(c, () => blanketSmall(c)); phoneSmall(c, ph[0], ph[1], Math.PI / 2, false); },
   },
 };
 function sceneBG(c, type) {
@@ -462,6 +490,6 @@ export class Autopilot {
     const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP); const a = 1 - clamp((this.autoV - 600) / 2400, 0, 1) * 0.5;
     for (let i = Math.max(0, first); i <= last; i++) { const y = 430 + i * GAP - this.scroll; const type = CARDS[i % CARDS.length];
       if (type === 'travail') glow(ctx, 248, y - 14, 80, 215, 0.14 * a); if (type === 'tel') { const h = this.H.tel.head(); glow(ctx, 200 + h.x + 12, y + h.y + 12, 50, 210, 0.22 * a); }
-      if (type === 'reveil') glow(ctx, 312, y + 26, 30, 210, 0.12 * a * (Math.sin(G.t * 9) > 0 ? 1 : 0.3)); if (type === 'repas') glow(ctx, 230, y - 40, 70, 40, 0.1 * a); }
+      if (type === 'reveil') { const h = this.H.reveil.head(); glow(ctx, 200 + h.x + 22, y + h.y + 10, 40, 210, 0.16 * a); } if (type === 'repas') glow(ctx, 230, y - 40, 70, 40, 0.1 * a); }
   }
 }

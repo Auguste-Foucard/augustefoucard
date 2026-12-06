@@ -229,8 +229,8 @@ export class Message {
     ctx.fillStyle = '#141734'; ctx.beginPath(); ctx.roundRect(x0 + 8, y0 + 8, W - 16, y1 - y0 - 16, r - 8); ctx.fill();
     ctx.save(); ctx.beginPath(); ctx.roundRect(x0 + 8, y0 + 8, W - 16, y1 - y0 - 16, r - 8); ctx.clip();
     // en-tête du contact
-    ctx.fillStyle = hsl(278, 60, 0.9); ctx.beginPath(); ctx.arc(200, 196, 17, 0, TAU); ctx.fill(); ctx.fillStyle = '#20183a'; ctx.font = '600 17px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('C', 200, 202);
-    ctx.fillStyle = INK; ctx.font = '500 15px Jost, sans-serif'; ctx.fillText('Camille', 200, 234); ctx.font = 'italic 12px "Cormorant Garamond", serif'; ctx.globalAlpha = 0.6; ctx.fillText('copine de l’école', 200, 249); ctx.globalAlpha = 1;
+    ctx.fillStyle = hsl(278, 60, 0.9); ctx.beginPath(); ctx.arc(200, 196, 17, 0, TAU); ctx.fill(); ctx.fillStyle = '#20183a'; ctx.font = '600 17px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('N', 200, 202);
+    ctx.fillStyle = INK; ctx.font = '500 15px Jost, sans-serif'; ctx.fillText('Nélya', 200, 234); ctx.font = 'italic 12px "Cormorant Garamond", serif'; ctx.globalAlpha = 0.6; ctx.fillText('copine de l’école', 200, 249); ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(243,213,169,0.15)'; ctx.fillRect(x0 + 8, 260, W - 16, 1);
     const bubble = (text, me, y, a = 1, sc = 1) => { ctx.font = '13px Jost, sans-serif'; const lines = wrap(ctx, text, 150); const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22; const h = lines.length * 17 + 12; const bx = me ? x1 - 18 - w : x0 + 18;
       ctx.save(); ctx.globalAlpha = a; ctx.translate(bx + (me ? w : 0), y); ctx.scale(sc, sc); ctx.translate(-(me ? w : 0), 0); ctx.fillStyle = me ? '#6c4fb0' : '#2c2c52'; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 12); ctx.fill(); ctx.fillStyle = me ? '#f6eefe' : INK; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, 11, 19 + i * 17)); ctx.restore(); return h; };
@@ -306,7 +306,7 @@ export class Toit {
     if (!first) return;
     camTo(200, 400, 0.8, 0.4); await sleep(1.2);
     // la réponse à la lettre, puis ce qu'il comprend (ce n'est pas une fin : une prise de conscience)
-    for (const [line, hold] of [['Coucou moi du passé.', 2.2], ['Je suis pas astronaute.', 2.2], ['J’ai pas de piscine, pas de voiture qui vole.', 2.8], ['Mais aujourd’hui, j’ai croisé un chien.', 2.4], ['Il s’appelait Cookie.', 2.4], ['Et demain, je prends un café avec Camille.', 2.8], ['Je crois que je suis un peu heureux.', 3.4]]) await say(line, { kind: 'child', hold });
+    for (const [line, hold] of [['Coucou moi du passé.', 2.2], ['Je suis pas astronaute.', 2.2], ['J’ai pas de piscine, pas de voiture qui vole.', 2.8], ['Mais aujourd’hui, j’ai croisé un chien.', 2.4], ['Il s’appelait Cookie.', 2.4], ['Et demain, je prends un café avec Nélya.', 2.8], ['Je crois que je suis un peu heureux.', 3.4]]) await say(line, { kind: 'child', hold });
     this.hero.closeT = 0; this.hero.lookX = 0.1; await sleep(1.2);
     for (const [line, hold] of [['Je croyais que le bonheur, c’était les grands rêves.', 3], ['Mais c’est aussi tout ça.', 2.2], ['Les petites choses que je ne regardais plus.', 3]]) await say(line, { hold });
     this.hero.smileX = 0.6; await sleep(0.8); await say('Il faudra que je continue à les remarquer.', { hold: 2.8 });
