@@ -3,21 +3,26 @@
 // petits changements de posture, mèche qui suit les mouvements de la tête. Sa « chaleur » intérieure (jamais affichée)
 // ouvre peu à peu sa posture, son regard et son sourire.
 import { stroke, fill, blob, grain, NIGHT, INK, BODY, ink } from './ink.js';
-import { drawHand, cuff, mixPose, HAND_POSES, SKIN, fingerTrail } from './hand.js';
+import { drawHand, cuff, mixPose, HAND_POSES, fingerTrail } from './hand.js';
+import { moodK, pal } from './mood.js';
 import { TAU, clamp, lerp, rand, noise2, easeInOut } from './util.js';
 import { G } from './engine.js';
 
-const L = { torso: 62, neck: 37, ua: 31, fa: 30, th: 42, sh: 40, r: 25 };
+const L = { torso: 46, neck: 33, ua: 22, fa: 21, th: 27, sh: 25, r: 30 };
 const PI = Math.PI;
 export const POSES = {
-  lie: { ta: PI + 0.04, na: 0, ht: 0, ha: [-30, 4], hb: [-20, 8], fa: [70, 2], fb: [74, 6], look: 0, legs: 0, arms: 0 },
-  sitBed: { ta: -PI / 2 + 0.1, na: 0.06, ht: 0.04, ha: [28, -4], hb: [40, 0], fa: [70, 2], fb: [74, 6], look: 0.3, legs: 0, arms: 1 },
+  lie: { ta: PI + 0.16, na: -0.1, ht: 0, ha: [-30, 4], hb: [-20, 8], fa: [50, 4], fb: [52, 8], look: 0, legs: 0, arms: 0 },
+  sitBed: { ta: -PI / 2 + 0.1, na: 0.06, ht: 0.04, ha: [28, -4], hb: [40, 0], fa: [50, 2], fb: [52, 6], look: 0.3, legs: 0, arms: 1 },
+  sitEdge: { ta: -PI / 2 + 0.22, na: 0.2, ht: 0.06, ha: [-12, 0], hb: [22, 2], fa: [22, 38], fb: [32, 39], look: 0.25, legs: 1, arms: 1 },
+  stand: { ta: -PI / 2 + 0.02, na: 0.08, ht: 0.02, ha: [-12, -2], hb: [16, 0], fa: [-4, 52], fb: [8, 52], look: 0.3, legs: 1, arms: 1 },
   hug: { ta: -PI / 2 + 0.3, na: 0.28, ht: 0.12, ha: [40, -28], hb: [46, -24], fa: [46, 8], fb: [55, 10], look: 0.45, legs: 1, arms: 1 },
   hold: { ta: -PI / 2 + 0.2, na: 0.42, ht: 0.18, ha: [42, -30], hb: [52, -27], fa: [46, 8], fb: [55, 10], look: 0.55, legs: 1, arms: 1 },
-  table: { ta: -PI / 2 + 0.08, na: 0.1, ht: 0.04, ha: [50, -54], hb: [60, -52], fa: [40, 64], fb: [50, 66], look: 0.5, legs: 1, arms: 1 },
-  sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [30, -82], hb: [40, -80], fa: [40, 64], fb: [50, 66], look: 0.55, legs: 1, arms: 1 },
+  table: { ta: -PI / 2 + 0.08, na: 0.1, ht: 0.04, ha: [40, -46], hb: [48, -44], fa: [30, 44], fb: [38, 46], look: 0.5, legs: 1, arms: 1 },
+  sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
 const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms']; const PTS = ['ha', 'hb', 'fa', 'fb'];
+const angLerp = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
+const lerpK = (k, a, b, t) => (k === 'ta' ? angLerp(a, b, t) : lerp(a, b, t));
 const clone = (p) => ({ ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
 
 /** Articulation à deux segments : renvoie le coude (ou le genou). */
@@ -52,72 +57,62 @@ export function tube(ctx, joints, w0, w1, seed = 0, o = {}) {
  * Bras complet : manche de pull (épaule → coude → poignet), poignet côtelé et main. Utilisé par le personnage et
  * par les gros plans (verser, recueillir la pluie, caresser). Renvoie la position et l'angle du poignet.
  */
-export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1 } = {}) {
-  const t = tube(ctx, joints, w0, w1, seed, { color: LOOK.sweater, bag: 0.12, folds: true, flat: true });
+export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1, mood } = {}) {
+  const C = pal(moodK(mood)); const t = tube(ctx, joints, w0, w1, seed, { color: C.hood, bag: 0.12, folds: true, flat: true });
   const ang = t.ang + bend; const wx = t.end[0] + Math.cos(t.ang) * w1 * 0.06, wy = t.end[1] + Math.sin(t.ang) * w1 * 0.06;
-  drawHand(ctx, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, { flip, seed: seed + 3, light, hue, sq });
-  cuff(ctx, wx, wy, t.ang, w1 * 1.08, w1 * 0.55 * cuffK, LOOK.sweater);
+  drawHand(ctx, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, { flip, seed: seed + 3, light, hue, sq, mood });
+  cuff(ctx, wx, wy, t.ang, w1 * 1.08, w1 * 0.55 * cuffK, C.hoodDk);
   if (trail) fingerTrail(trail.key, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, flip, trail);
   return { x: wx, y: wy, ang };
 }
 
-const HAIR_CURLS = [[-2.75, 1.0], [-2.45, 1.15], [-2.15, 1.2], [-1.85, 1.25], [-1.55, 1.2], [-1.25, 1.15], [-0.95, 1.1], [-0.65, 1.0]];
-/** Tête seule (aussi utilisée dans les vignettes du pilote automatique). o : look, open, smile, worry, blush, tuft, mouth */
+/**
+ * Tête de la petite créature : un mochi rond, deux petits yeux ovales, une bouche minuscule, des joues roses, et deux
+ * feuilles sur le dessus qui disent tout de son humeur (tombantes et ternes au début, dressées et corail quand elle
+ * revit). o : look, open, smile, worry, blush, mouth, tear, mood, perk (redressement de joie), tuft (inertie), seed.
+ */
 export function drawHead(ctx, x, y, rot, o = {}) {
-  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, seed = 3, skin = SKIN.base, wind = 0 } = o; const r = L.r; const t = G.t;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  const lk = clamp(look, -1, 1); const fx = lk * 9; // décalage du visage vers le regard (trois quarts)
-  // visage : crâne rond, joue pleine du côté du regard, petit menton
-  const face = []; for (let k = 0; k < 36; k++) { const a = (k / 36) * TAU; const cx = Math.cos(a), cy = Math.sin(a);
-    let rr = r * (1 + 0.04 * Math.sin(a * 2 + 1)); if (cy > 0) rr *= 1 - 0.12 * cy * cy; // mâchoire plus étroite
-    const cheek = Math.max(0, cx * Math.sign(lk || 1)) * Math.max(0, cy + 0.2) * 0.12 * Math.abs(lk); rr *= 1 + cheek;
-    face.push(cx * rr + lk * 2, cy * rr * 1.02 + 1); }
+  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
+  const R = 30, RY = 27.5; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  const lk = clamp(look, -1, 1); const fx = lk * 8;
+  // visage : rond, un peu plus large que haut, le bas légèrement aplati (comme un mochi posé)
+  const face = []; for (let k = 0; k < 40; k++) { const a = (k / 40) * TAU; const cx = Math.cos(a), cy = Math.sin(a); const rr = 1 + 0.025 * Math.sin(a * 3 + seed) - (cy > 0 ? 0.06 * cy * cy : 0); face.push(cx * R * rr * (1 + breath * 0.01), cy * RY * rr * (1 - breath * 0.01)); }
   face.push(face[0], face[1]);
-  // oreille (côté nuque)
-  const ex = -17 + lk * 6; const ear = blob(ex - 4, 4, 5.5, 7.5, seed + 2, 0.06, 16);
-  stroke(ctx, [ear], { w: 3.6, seed: seed + 2, double: false, halo: 1.4 }); fill(ctx, [ear], skin, 1, seed + 2, 0.4); stroke(ctx, [ear], { w: 1, color: LOOK.line, a: 0.6, double: false, halo: 0 });
-  // contour lumineux, puis la peau
   stroke(ctx, [face], { w: 3.6, seed, double: false, halo: 1.4 });
-  const fp = fill(ctx, [face], skin, 1, seed, 0.45);
-  ctx.save(); ctx.clip(fp); const g = ctx.createRadialGradient(6 + fx, -10, 2, 0, 0, r * 1.3); g.addColorStop(0, 'rgba(255,240,222,0.25)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(120,50,70,0.3)'); ctx.fillStyle = g; ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, r * 3); ctx.restore();
-  stroke(ctx, `M${ex - 4} 0 Q${ex - 7} 4 ${ex - 4} 8`, { w: 0.9, color: LOOK.line, a: 0.6, double: false, halo: 0 });
-  // joues roses
-  const bl = 0.35 + blush * 0.65; for (const [bx, by, br] of [[-8 + fx * 1.25, 10, 6.5], [11 + fx * 1.05, 10, 6]]) { const gr = ctx.createRadialGradient(bx, by, 0, bx, by, br); gr.addColorStop(0, `rgba(238,128,128,${0.42 * bl})`); gr.addColorStop(1, 'rgba(238,128,128,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - br, by - br, br * 2, br * 2); }
-  // yeux
-  const e0 = -7.5 + fx * 1.3, e1 = 9 + fx * 1.05, ey = 2.5;
-  for (const [i, ex2] of [[0, e0], [1, e1]]) {
-    const sc = i === 0 && lk > 0.3 ? 0.85 : 1;
-    if (open < 0.3) { const happy = smile > 0.3; stroke(ctx, happy ? `M${ex2 - 3.6 * sc} ${ey + 1.2} Q${ex2} ${ey - 2.6} ${ex2 + 3.6 * sc} ${ey + 1.2}` : `M${ex2 - 3.8 * sc} ${ey} Q${ex2} ${ey + 3} ${ex2 + 3.8 * sc} ${ey}`, { w: 1.5, color: LOOK.eye, double: false, halo: 0 });
-      if (!happy) stroke(ctx, `M${ex2 + 2.8 * sc} ${ey + 1.4} l1.6 1.2 M${ex2 + 0.6} ${ey + 2.2} l0.6 1.5`, { w: 0.9, color: LOOK.eye, a: 0.7, double: false, halo: 0 }); }
-    else { const h = 3.3 * open; ctx.fillStyle = LOOK.eye; ctx.beginPath(); ctx.ellipse(ex2 + lk * 0.6, ey + 0.3, 2.5 * sc, h, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,244,230,0.95)'; ctx.beginPath(); ctx.arc(ex2 + lk * 0.6 + 0.9, ey - h * 0.35, 0.85, 0, TAU); ctx.fill();
-      if (open < 0.85) stroke(ctx, `M${ex2 - 3 * sc} ${ey - h + 0.2} Q${ex2} ${ey - h - 0.8} ${ex2 + 3 * sc} ${ey - h + 0.2}`, { w: 1, color: LOOK.eye, a: 0.7, double: false, halo: 0 }); }
-    const inner = ex2 < fx ? 1 : -1; const wy = worry * 2.4; // sourcils : l'intérieur se relève quand il est soucieux
-    stroke(ctx, `M${ex2 - 2.8 * inner} ${-5 + wy * 0.2} Q${ex2 + 0.3 * inner} ${-6.4 - wy * 0.2} ${ex2 + 2.8 * inner} ${-5.6 - wy}`, { w: 1.1, color: '#5a3a3e', a: 0.6, double: false, halo: 0 });
+  const fp = fill(ctx, [face], C.skin, 1, seed, 0.45);
+  ctx.save(); ctx.clip(fp); const g = ctx.createRadialGradient(-8 + fx * 0.5, -12, 2, 0, 2, R * 1.25); g.addColorStop(0, 'rgba(255,246,232,0.3)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(90,50,90,0.32)'); ctx.fillStyle = g; ctx.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8); ctx.restore();
+  // joues
+  const bl = 0.3 + clamp(blush, 0, 1) * 0.7; for (const [bx2, by2] of [[-14 + fx * 1.1, 9.5], [14 + fx * 0.9, 9.5]]) { const gr = ctx.createRadialGradient(bx2, by2, 0, bx2, by2, 6.5); gr.addColorStop(0, C.blush.replace('rgb', 'rgba').replace(')', `,${0.55 * bl})`)); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.save(); ctx.translate(bx2, by2); ctx.scale(1, 0.62); ctx.translate(-bx2, -by2); ctx.fillRect(bx2 - 7, by2 - 7, 14, 14); ctx.restore(); }
+  // yeux : deux petits ovales ; fermés en arc (doux, ou heureux)
+  const ey = 2.5;
+  for (const [i, ex] of [[0, -9 + fx * 1.15], [1, 9 + fx * 0.9]]) {
+    const sc = (i === 0 ? 1 - Math.max(0, lk) * 0.18 : 1 - Math.max(0, -lk) * 0.18);
+    if (open < 0.25) { const happy = smile > 0.25; stroke(ctx, happy ? `M${N(ex - 3.4 * sc)} ${ey + 1.4} Q${N(ex)} ${ey - 2.4} ${N(ex + 3.4 * sc)} ${ey + 1.4}` : `M${N(ex - 3.4 * sc)} ${ey} Q${N(ex)} ${ey + 2.6} ${N(ex + 3.4 * sc)} ${ey}`, { w: 1.6, color: '#2b1b2e', double: false, halo: 0 }); }
+    else { const h = 4 * open; ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex + lk * 0.6, ey, 2.7 * sc, h, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,248,236,0.95)'; ctx.beginPath(); ctx.arc(ex + lk * 0.6 + 0.9, ey - h * 0.4, 0.95, 0, TAU); ctx.fill(); }
+    if (worry > 0.2) { const inner = ex < fx ? 1 : -1; stroke(ctx, `M${N(ex - 3 * inner)} ${N(ey - 7.5)} Q${N(ex)} ${N(ey - 8.5 - worry)} ${N(ex + 2.6 * inner)} ${N(ey - 9.5 - worry * 2.2)}`, { w: 1.1, color: '#3b2a3e', a: 0.55 * worry, double: false, halo: 0 }); }
   }
-  // nez (petit trait sur le côté) et bouche
-  if (lk > 0.15) stroke(ctx, `M${15 + fx * 1.2} 5 Q${17.5 + fx * 1.2} 8 ${15 + fx * 1.2} 9.5`, { w: 1.1, color: LOOK.line, a: 0.75, double: false, halo: 0 });
-  const mx = 2 + fx * 1.2, my = 14.5;
-  if (mouth > 0.15) { ctx.fillStyle = '#7a3a44'; ctx.beginPath(); ctx.ellipse(mx, my, 1.6 + mouth, 1.1 + mouth * 1.5, 0, 0, TAU); ctx.fill(); }
-  else { const w = 5 + Math.max(0, smile) * 2.4, c = smile * 2.6; stroke(ctx, `M${mx - w / 2} ${my - c * 0.4} Q${mx} ${my + c * 1.6} ${mx + w / 2} ${my - c * 0.4}`, { w: 1.3, color: LOOK.lip, double: false, halo: 0 }); }
-  // cheveux : une touffe de boucles rondes (chaque boucle est un petit nuage), une frange qui retombe sur le front
-  // du côté du regard, des reflets en « c » et quelques boucles libres qui bougent avec la tête.
-  const sw = (k, a = 0.5) => Math.sin(t * 1.2 + k * 1.9) * a + wind * Math.sin(t * 7 + k * 2.3) * 1.4;
-  const F = lk * 0.9; // la frange suit le regard
-  const puffs = [[-23, 10, 6.5, 8], [-27, -1, 8, 9], [-25, -14, 8.5, 8.5], [-17, -23, 9.5, 9], [-6, -28, 10, 9.5], [5, -27, 9.5, 9], [14, -22, 8.5, 8.5], [21, -14, 7, 7.5],
-    [-30, -12, 4.5, 4.5], [-7, -36, 4.5, 4], [25, -21, 4.5, 4.5], [-20, -5, 6, 7], [-12, -16, 8, 8], [-1, -17, 8.5, 8], [9, -16, 8, 8],
-    [18 + F * 4, -6, 5, 7.5], [11 + F * 5, -7, 5.5, 8], [4 + F * 5, -7.5, 5.5, 7.5], [-3 + F * 4, -8.5, 5.2, 7], [-10 + F * 3, -7, 5, 6.5]];
-  const P2 = puffs.map(([px, py, rx, ry], i) => blob(px + lk * 2 + sw(i, 0.35), py + sw(i + 5, 0.3), rx * (1 + 0.04 * Math.sin(t * 0.9 + i)), ry * (1 + 0.04 * Math.cos(t * 0.8 + i)), seed + i, 0.1, 16, 0.1));
-  for (const q of P2) stroke(ctx, [q], { w: 3.4, seed: seed + 5, double: false, halo: 1.2 });
-  for (const q of P2) fill(ctx, [q], LOOK.hair, 1, seed + 5, 0.55);
-  let d = ''; puffs.forEach(([px, py, pr], i) => { if (i % 3 === 2 || pr < 5) return; const cx = px + lk * 2 + sw(i, 0.35), cy = py + sw(i + 5, 0.3); const rr = pr * 0.55; const a0 = 3.4 + (i % 2) * 0.4;
-    d += `M${N(cx + Math.cos(a0) * rr)} ${N(cy + Math.sin(a0) * rr)} Q${N(cx + Math.cos(a0 + 0.9) * rr * 1.25)} ${N(cy + Math.sin(a0 + 0.9) * rr * 1.25)} ${N(cx + Math.cos(a0 + 1.8) * rr)} ${N(cy + Math.sin(a0 + 1.8) * rr)} `; });
-  stroke(ctx, d, { w: 1.1, color: LOOK.hairHi, a: 0.85, double: false, halo: 0 });
-  // boucles libres sur le dessus (elles traînent derrière les mouvements de tête)
-  const lx = tuft[0], ly = tuft[1];
-  stroke(ctx, `M${N(-1 + lk * 3)} -35 q${N(3 + lx * 0.5)} ${N(-5 + ly * 0.5)} ${N(7 + lx)} ${N(-3 + ly)} q3 2 0 5 M${N(-12 + lk * 3)} -33 q${N(-3 + lx * 0.4)} ${N(-5 + ly * 0.4)} ${N(-7 + lx * 0.8)} ${N(-1 + ly * 0.8)} q-1 3 2 3 M${N(22 + lk * 3)} -4 q${N(4 + lx * 0.3)} 2 ${N(3 + lx * 0.5)} 7`, { w: 1.6, seed: seed + 7, double: false, halo: 1, color: '#e9c59a' });
+  if (tear > 0.02) { const tx2 = 9 + fx * 0.9 + 2, ty2 = ey + 5 + tear * 7; ctx.fillStyle = `rgba(190,225,255,${0.85 * Math.min(1, tear * 3)})`; ctx.beginPath(); ctx.moveTo(tx2, ty2 - 3.2); ctx.quadraticCurveTo(tx2 + 2, ty2, tx2, ty2 + 1.6); ctx.quadraticCurveTo(tx2 - 2, ty2, tx2, ty2 - 3.2); ctx.fill(); }
+  // bouche minuscule : un trait qui sourit ou s'affaisse, un petit « o » (soupir, bâillement)
+  const mx = fx * 1.05, my = 12.5;
+  if (mouth > 0.12) { ctx.fillStyle = '#5a2a3a'; ctx.beginPath(); ctx.ellipse(mx, my + mouth * 1.5, 1.4 + mouth * 2.6, 1 + mouth * 4.2, 0, 0, TAU); ctx.fill(); }
+  else { const w = 3.2 + Math.max(0, smile) * 2.2, c = smile * 2.2; stroke(ctx, `M${N(mx - w / 2)} ${N(my - c * 0.35)} Q${N(mx)} ${N(my + c * 1.5)} ${N(mx + w / 2)} ${N(my - c * 0.35)}`, { w: 1.3, color: '#5a2a3a', double: false, halo: 0 }); }
+  // feuilles (posées sur le dessus, elles retombent sur le front quand ça ne va pas) : écart et courbure selon l'humeur, petit ressort qui suit les mouvements de tête
+  const up = clamp(0.18 + m * 0.75 + perk * 0.6, 0, 1.2); const by = -RY + 3, bx = lk * 4;
+  stroke(ctx, `M${N(bx)} ${N(by + 4)} Q${N(bx + 1 + tuft[0] * 0.2)} ${N(by - 2)} ${N(bx + tuft[0] * 0.3)} ${N(by - 5)}`, { w: 2.6, color: INK, double: false, halo: 0.8 });
+  stroke(ctx, `M${N(bx)} ${N(by + 4)} Q${N(bx + 1 + tuft[0] * 0.2)} ${N(by - 2)} ${N(bx + tuft[0] * 0.3)} ${N(by - 5)}`, { w: 1.4, color: C.leaf, double: false, halo: 0 });
+  for (const sd of [-1, 1]) {
+    const spread = lerp(1.5, 0.48, Math.min(1, up)) + Math.sin(t * 1.3 + sd) * 0.05 * (0.4 + up) - tuft[0] * 0.03 * sd + perk * 0.15 * Math.sin(t * 6 + sd);
+    const len = lerp(22, 26, Math.min(1, up)) * (1 + perk * 0.08); const a = -PI / 2 + sd * spread; const ox = bx + tuft[0] * 0.3, oy = by - 5;
+    const dn = 1 - Math.min(1, up); const tx = ox + Math.cos(a) * len * (1 - dn * 0.15), ty = oy + Math.sin(a) * len + dn * 11; const nx = -Math.sin(a), ny = Math.cos(a); const w = 9 * (0.85 + 0.15 * up);
+    const mx = (ox + tx) / 2, my = (oy + ty) / 2 - dn * 2; const sag = 0;
+    const leaf = [[ox, oy], ...qpts(ox, oy, mx + nx * w + sag, my + ny * w, tx, ty, 7).slice(1), ...qpts(tx, ty, mx - nx * w + sag, my - ny * w, ox, oy, 7).slice(1)].flat();
+    stroke(ctx, [leaf], { w: 3.2, seed: seed + 30 + sd, double: false, halo: 1.2 }); fill(ctx, [leaf], C.leaf, 1, seed + 30 + sd, 0.45);
+    stroke(ctx, `M${N(ox)} ${N(oy)} Q${N(mx + sag * 0.6)} ${N(my)} ${N(lerp(ox, tx, 0.85))} ${N(lerp(oy, ty, 0.85))}`, { w: 1, color: C.leafHi, a: 0.85, double: false, halo: 0 });
+  }
   ctx.restore();
 }
+function qpts(x0, y0, cx, cy, x1, y1, n) { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push([v * v * x0 + 2 * v * u * cx + u * u * x1, v * v * y0 + 2 * v * u * cy + u * u * y1]); } return o; }
 function closedSpline(flat, n = 4) { const P = []; for (let i = 0; i < flat.length; i += 2) P.push([flat[i], flat[i + 1]]); const out = []; const m = P.length;
   for (let s = 0; s < m; s++) { const p0 = P[(s - 1 + m) % m], p1 = P[s], p2 = P[(s + 1) % m], p3 = P[(s + 2) % m]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push(0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3), 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)); } }
   out.push(out[0], out[1]); return out; }
@@ -135,19 +130,19 @@ export class Hero {
   pose(name, dur = 1.2) { this.from = clone(this.cur); this.to = clone(POSES[name]); this.t0 = G.t; this.dur = dur; this.poseName = name; }
   sigh() { this.sighT = G.t; }
   /** Pose intermédiaire pilotée directement (le joueur tire le personnage d'une pose à l'autre). */
-  blend(a, b, m) { const A = POSES[a], B = POSES[b]; this.to = null; for (const k of KEYS) this.cur[k] = lerp(A[k], B[k], m); for (const k of PTS) for (let i = 0; i < 2; i++) this.cur[k][i] = lerp(A[k][i], B[k][i], m); }
+  blend(a, b, m) { const A = POSES[a], B = POSES[b]; this.to = null; for (const k of KEYS) this.cur[k] = lerpK(k, A[k], B[k], m); for (const k of PTS) for (let i = 0; i < 2; i++) this.cur[k][i] = lerp(A[k][i], B[k][i], m); }
   /** Une main va saisir un point du monde (w : 0 = pose normale, 1 = la main y est). */
   grab(hand, x, y, w = 1) { this.reach[hand] = x === null ? null : { x, y, w }; }
   toLocal(wx, wy) { return [(wx - this.x) / (this.s * this.flip), (wy - this.y) / this.s]; }
   toWorld(p) { return { x: this.x + p[0] * this.s * this.flip, y: this.y + p[1] * this.s }; }
   update(dt) {
-    if (this.to) { const m = easeInOut((G.t - this.t0) / this.dur); for (const k of KEYS) this.cur[k] = lerp(this.from[k], this.to[k], m); for (const k of PTS) for (let i = 0; i < 2; i++) this.cur[k][i] = lerp(this.from[k][i], this.to[k][i], m); if (m >= 1) this.to = null; }
+    if (this.to) { const m = easeInOut((G.t - this.t0) / this.dur); for (const k of KEYS) this.cur[k] = lerpK(k, this.from[k], this.to[k], m); for (const k of PTS) for (let i = 0; i < 2; i++) this.cur[k][i] = lerp(this.from[k][i], this.to[k][i], m); if (m >= 1) this.to = null; }
     const p = this.cur; const w = G.warm;
     this.ph += (dt * TAU) / (4.2 / this.rate); const b = Math.sin(this.ph) * this.amp;
     // clignements
     this.nextBlink -= dt; if (this.nextBlink <= 0) { this.blink = 1; this.nextBlink = rand(2.2, 5.5) * (Math.random() < 0.15 ? 0.15 : 1); }
     this.blink = Math.max(0, this.blink - dt * 7);
-    this.close = lerp(this.close, this.closeT, 1 - Math.exp(-dt * 3));
+    this.close = lerp(this.close, this.closeT, 1 - Math.exp(-dt * 3)); this.perk = lerp(this.perk || 0, this.perkT || 0, 1 - Math.exp(-dt * 2.5));
     // petits changements de posture
     this.nextShift -= dt; if (this.nextShift <= 0) { this.shiftT = rand(-1, 1); this.nextShift = rand(5, 9); }
     this.shift = lerp(this.shift, this.shiftT, 1 - Math.exp(-dt * 1.2));
@@ -158,12 +153,12 @@ export class Hero {
     const pel = [0, 0]; const ch = [ux * (L.torso + b * 1.2 - sighK * 2), uy * (L.torso + b * 1.2 - sighK * 2)];
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
     const rot = ta + na + PI / 2 + p.ht + hunch * 0.06 + noise2(G.t * 0.17, 7) * 0.04;
-    const shA = [ch[0] - ux * 7 - nx * 9, ch[1] - uy * 7 - ny * 9], shB = [ch[0] - ux * 7 + nx * 8, ch[1] - uy * 7 + ny * 8];
+    const shA = [ch[0] - ux * 9 - nx * 11, ch[1] - uy * 9 - ny * 11], shB = [ch[0] - ux * 9 + nx * 10, ch[1] - uy * 9 + ny * 10];
     const hand = (k, sh) => { let t = [p[k][0] + b * 0.6, p[k][1] - b * 0.8]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
       this.rw[key] = lerp(this.rw[key], R ? R.w : 0, 1 - Math.exp(-dt * 6)); if (R || this.rw[key] > 0.01) { const tl = R ? this.toLocal(R.x, R.y) : t; this._last = tl; t = [lerp(t[0], tl[0], this.rw[key]), lerp(t[1], tl[1], this.rw[key])]; }
       return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, 1)]; };
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
-    const hipA = [-nx * 5, -ny * 5], hipB = [nx * 5, ny * 5];
+    const hipA = [-nx * 8 + ux * 4, -ny * 8 + uy * 4], hipB = [nx * 8 + ux * 4, ny * 8 + uy * 4];
     const kA = ik(hipA[0], hipA[1], p.fa[0], p.fa[1], L.th, L.sh, -1), kB = ik(hipB[0], hipB[1], p.fb[0], p.fb[1], L.th, L.sh, -1);
     // mèche : un petit ressort qui traîne derrière les mouvements de la tête
     const hw = this.toWorld(hd); if (this.prevHd && dt > 0) { const vx = (hw.x - this.prevHd.x) / dt, vy = (hw.y - this.prevHd.y) / dt;
@@ -175,7 +170,7 @@ export class Hero {
   face() {
     const w = G.warm; const J = this.J;
     return { look: this.look, open: clamp(lerp(0.6, 1, Math.min(1, w * 1.6)) * (1 - this.blink) * (1 - this.close), 0, 1), smile: clamp(lerp(-0.25, 0.5, w) + this.smileX, -1, 1),
-      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * 0.7) };
+      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * 0.7), tear: this.tear || 0 };
   }
   chest() { const J = this.J; return this.toWorld([J.ch[0] * 0.66 + J.nx * 4, J.ch[1] * 0.66 + J.ny * 4]); }
   head() { return this.toWorld(this.J.hd); }
@@ -185,41 +180,39 @@ export class Hero {
   draw(ctx, between) {
     const J = this.J; const p = this.cur; const enter = () => { ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; }; const leave = () => { ctx.restore(); ink.local = 1; };
     const dt = Math.min(0.05, G.dt || 0.016); for (const k of ['a', 'b']) { const T = HAND_POSES[this.hpT[k]] || HAND_POSES.relax; this.hp[k] = mixPose(this.hp[k], T, 1 - Math.exp(-dt * 7)); }
-    const W = this.vivid ? 1 : clamp(0.62 + G.warm * 0.6, 0, 1); const skin = mixHex('#cdb3aa', SKIN.base, W);
-    const limb = (sh, el, h, k, seed) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0;
-      arm(ctx, [sh, el, h], { w0: 15, w1: 12.5, pose: this.hp[k], hand: 10.5, bend: relax * Math.sign(Math.cos(fa) || 1), seed, flip: false }); };
-    const leg = (hip, kn, f, seed) => { tube(ctx, [hip, kn, f], 17, 13, seed, { color: LOOK.pants, folds: true, flat: true });
-      const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = Math.cos(a) > -0.2 ? 1 : -1; // pied vers l'avant
-      const sock = [fx - 6, fy - 6, fx + 4 * dir, fy - 7, fx + 12 * dir, fy - 3, fx + 15 * dir, fy + 2, fx + 12 * dir, fy + 6, fx - 2, fy + 7, fx - 7, fy + 3, fx - 6, fy - 6];
-      const sp = closedSpline(sock, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], LOOK.sock, 1, seed, 0.7); stroke(ctx, `M${N(fx - 4)} ${N(fy - 5)} L${N(fx - 4)} ${N(fy + 5)}`, { w: 0.8, a: 0.35, double: false, halo: 0 }); };
+    const m = this.moodK(); const C = pal(m); const shake = this.tremble || 0;
+    const limb = (sh, el, h, k, seed) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];
+      arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend: relax * Math.sign(Math.cos(fa) || 1), seed, flip: false, mood: m }); };
+    const leg = (hip, kn, f, seed) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
+      // petit pied rond, comme un chausson
+      const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = Math.cos(a) > -0.2 ? 1 : -1;
+      const ft = [fx - 7, fy - 6, fx + 5 * dir, fy - 7.5, fx + 13 * dir, fy - 2.5, fx + 14.5 * dir, fy + 3, fx + 9 * dir, fy + 7.5, fx - 3, fy + 7.5, fx - 8, fy + 2.5, fx - 7, fy - 6];
+      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], C.foot, 1, seed, 0.6); };
     enter();
     if (p.arms > 0.5) limb(J.shA, J.eA, J.hA, 'a', 11);
     if (p.legs > 0.5) leg(J.hipA, J.kA, p.fa, 21);
-    // buste : un pull ample, côtes au col et en bas
+    // corps : un sweat à capuche tout simple, rond comme un haricot (épaules étroites, ventre doux)
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [+(bx + nx * n + ux * u).toFixed(1), +(by + ny * n + uy * u).toFixed(1)];
-    const TB = P(ch[0], ch[1], -21, 2), TF = P(ch[0], ch[1], 18, 2), BB = P(0, 0, -20, -6), BF = P(0, 0, 18, -6); const hunch = (1 - G.warm) * this.hunchK;
-    // épaules tombantes et arrondies : le haut du pull part du col et descend en pente douce vers l'épaule
-    const NB = P(ch[0], ch[1], -10, 5), NF = P(ch[0], ch[1], 9, 5), SB = P(ch[0], ch[1], -22 - hunch * 2, -9), SF = P(ch[0], ch[1], 19, -9);
-    const s1 = P(ch[0], ch[1], -17, 5), s2 = P(ch[0], ch[1], -23 - hunch * 3, -1), s3 = P(ch[0], ch[1], 20, -1), s4 = P(ch[0], ch[1], 15, 5);
-    const c3 = P(SF[0], SF[1], 5, -18), c4 = P(BF[0], BF[1], 5, 22), c5 = P(BB[0], BB[1], -6, 22), c6 = P(SB[0], SB[1], -4 - hunch * 4, -14);
-    const d = `M${NB} C${s1} ${s2} ${SB} C${c6} ${c5} ${BB} Q${P(0, 0, 0, -9)} ${BF} C${c4} ${c3} ${SF} C${s3} ${s4} ${NF} Q${P(ch[0], ch[1], 0, 8)} ${NB}`.replace(/(-?\d+\.?\d*),(-?\d+\.?\d*)/g, '$1 $2');
-    stroke(ctx, d, { w: 3.4, seed: 5, double: false, halo: 1.3 }); const tp = fill(ctx, d, LOOK.sweater, 1, 5, 0.9);
-    ctx.save(); ctx.clip(tp); const gx = ch[0] * 0.5, gy = ch[1] * 0.5; const g = ctx.createLinearGradient(gx + nx * 22, gy + ny * 22, gx - nx * 22, gy - ny * 22); g.addColorStop(0, 'rgba(120,110,190,0.14)'); g.addColorStop(1, 'rgba(5,3,20,0.25)'); ctx.fillStyle = g; ctx.fillRect(-60, -110, 120, 140);
-    // côtes du bas et plis
-    let rib = ''; for (let i = -3; i <= 3; i++) { const a0 = P(0, 0, i * 5.4, -6), a1 = P(0, 0, i * 5.4, 0); rib += `M${a0[0]} ${a0[1]} L${a1[0]} ${a1[1]} `; } stroke(ctx, rib, { w: 0.8, a: 0.3, double: false, halo: 0 });
-    const f1 = P(ch[0] * 0.55, ch[1] * 0.55, 6, 0), f2 = P(ch[0] * 0.3, ch[1] * 0.3, 10, 0), f3 = P(ch[0] * 0.7, ch[1] * 0.7, -10, 0), f4 = P(ch[0] * 0.45, ch[1] * 0.45, -12, 0);
-    stroke(ctx, `M${f1[0]} ${f1[1]} Q${f2[0] + 2} ${f2[1]} ${f2[0]} ${f2[1] + 4} M${f3[0]} ${f3[1]} Q${f4[0]} ${f4[1] - 2} ${f4[0] + 1} ${f4[1] + 3}`, { w: 0.9, a: 0.35, double: false, halo: 0 }); ctx.restore();
-    // cou et col côtelé
-    const nk0 = P(ch[0], ch[1], -4, -2), nk1 = P(ch[0], ch[1], 5, -2), hd = J.hd; const neck = [nk0[0], nk0[1], lerp(nk0[0], hd[0], 0.6) - nx * 4, lerp(nk0[1], hd[1], 0.6) - ny * 4, lerp(nk1[0], hd[0], 0.6) + nx * 4, lerp(nk1[1], hd[1], 0.6) + ny * 4, nk1[0], nk1[1]];
-    fill(ctx, [neck], skin, 1, 6, 0.4);
-    const col = P(ch[0], ch[1], -9, 1), cor = P(ch[0], ch[1], 10, 1), coc = P(ch[0], ch[1], 1, -3), cob = P(ch[0], ch[1], 1, 4);
-    const collar = `M${col[0]} ${col[1]} Q${coc[0]} ${coc[1]} ${cor[0]} ${cor[1]} Q${cob[0] + nx * 2} ${cob[1] + ny * 2} ${col[0]} ${col[1]} Z`;
-    fill(ctx, collar, LOOK.sweaterDark, 1, 7); stroke(ctx, collar, { w: 1.4, seed: 7, double: false, halo: 0.6 });
+    const hunch = (1 - G.warm) * this.hunchK; const br = J.b * 0.6;
+    const NB = P(ch[0], ch[1], -10, 3), NF = P(ch[0], ch[1], 10, 3), SB = P(ch[0], ch[1], -20 - hunch * 2 - br, -12), SF = P(ch[0], ch[1], 20 + br, -12);
+    const BB = P(0, 0, -23 - br, -5), BF = P(0, 0, 23 + br, -5);
+    const s1 = P(ch[0], ch[1], -17, 3), s2 = P(ch[0], ch[1], -21 - hunch * 3, -4), s3 = P(ch[0], ch[1], 21, -4), s4 = P(ch[0], ch[1], 16, 3);
+    const c3 = P(SF[0], SF[1], 5, -20), c4 = P(BF[0], BF[1], 3, 18), c5 = P(BB[0], BB[1], -3, 18), c6 = P(SB[0], SB[1], -5 - hunch * 4, -20);
+    const d = `M${NB} C${s1} ${s2} ${SB} C${c6} ${c5} ${BB} Q${P(0, 0, 0, -10)} ${BF} C${c4} ${c3} ${SF} C${s3} ${s4} ${NF} Q${P(ch[0], ch[1], 0, 6)} ${NB}`.replace(/(-?\d+\.?\d*),(-?\d+\.?\d*)/g, '$1 $2');
+    stroke(ctx, d, { w: 3.4, seed: 5, double: false, halo: 1.3 }); const tp = fill(ctx, d, C.hood, 1, 5, 0.8);
+    ctx.save(); ctx.clip(tp); const gx = ch[0] * 0.5, gy = ch[1] * 0.5; const g = ctx.createLinearGradient(gx + nx * 22, gy + ny * 22, gx - nx * 22, gy - ny * 22); g.addColorStop(0, 'rgba(255,240,255,0.12)'); g.addColorStop(1, 'rgba(10,5,30,0.28)'); ctx.fillStyle = g; ctx.fillRect(-70, -120, 140, 160);
+    // poche kangourou et bas côtelé, à peine indiqués
+    const k0 = P(ch[0] * 0.28, ch[1] * 0.28, -9, 0), k1 = P(ch[0] * 0.28, ch[1] * 0.28, 11, 0), k2 = P(ch[0] * 0.08, ch[1] * 0.08, 13, 0), k3 = P(ch[0] * 0.08, ch[1] * 0.08, -11, 0);
+    stroke(ctx, `M${k3[0]} ${k3[1]} L${k0[0]} ${k0[1]} Q${(k0[0] + k1[0]) / 2 + ux * 2} ${(k0[1] + k1[1]) / 2 + uy * 2} ${k1[0]} ${k1[1]} L${k2[0]} ${k2[1]}`, { w: 0.9, a: 0.35, double: false, halo: 0 });
+    let rib = ''; for (let i = -3; i <= 3; i++) { const a0 = P(0, 0, i * 5.4, -9), a1 = P(0, 0, i * 5.4, -4); rib += `M${a0[0]} ${a0[1]} L${a1[0]} ${a1[1]} `; } stroke(ctx, rib, { w: 0.8, a: 0.25, double: false, halo: 0 }); ctx.restore();
+    // capuche roulée autour du cou (la tête s'y pose)
+    const hc = P(ch[0], ch[1], -2, 2); const hood = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 17 * (1 + 0.03 * Math.sin(a * 3)), sn = Math.sin(a) * 7.5; hood.push(+(hc[0] + nx * c + ux * sn).toFixed(1), +(hc[1] + ny * c + uy * sn).toFixed(1)); } stroke(ctx, [hood], { w: 2.6, seed: 7, double: false, halo: 1 }); fill(ctx, [hood], C.hoodDk, 1, 7, 0.6);
     if (p.legs > 0.5) leg(J.hipB, J.kB, p.fb, 23);
-    drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...this.face(), skin });
+    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3 });
     leave();
     if (between) between(ctx);
     if (p.arms > 0.5) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }
   }
+  /** Humeur propre (forçable : vivid = pleinement vivant, moodX = décalage). */
+  moodK() { return this.vivid ? 1 : clamp(moodK() + (this.moodX || 0), 0, 1); }
 }
-function mixHex(a, b, t) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const c = (s) => Math.round(lerp((pa >> s) & 255, (pb >> s) & 255, t)); return `rgb(${c(16)},${c(8)},${c(0)})`; }

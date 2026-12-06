@@ -37,7 +37,7 @@ export class Rain {
 }
 
 // ---------- Chambre ----------
-export const ROOM = { floor: 660, win: [170, 236, 330, 430], bed: [36, 330], mat: 598, pillow: [58, 142] };
+export const ROOM = { floor: 660, win: [170, 236, 330, 430], bed: [36, 330], mat: 612, pillow: [58, 142] };
 /** Fenêtre à petits carreaux. o : sky (fn de dessin du dehors), curtain (0 fermé → 1 ouvert), light (or du matin) */
 export function windowView(ctx, o = {}) {
   const [x0, y0, x1, y1] = ROOM.win; const fr = `M${x0} ${y0} L${x1} ${y0} L${x1} ${y1} L${x0} ${y1} Z`;

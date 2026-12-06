@@ -5,16 +5,17 @@
 // pointe vers +x, le pouce du côté −y ; l'unité est la longueur de la paume.
 import { stroke, fill, grain, INK, ink } from './ink.js';
 import { G } from './engine.js';
+import { moodK, pal, mix } from './mood.js';
 import { clamp, lerp, noise2 } from './util.js';
 
 export const SKIN = { base: '#f1c3a0', shade: '#d99a80', blush: '#ee9c96' };
-const FINGERS = [ // base (articulation), largeur, longueurs des phalanges, angle naturel
-  { b: [0.95, -0.27], w: 0.235, L: [0.4, 0.245, 0.19], a: -0.06 },
-  { b: [1.0, -0.045], w: 0.245, L: [0.45, 0.275, 0.2], a: 0 },
-  { b: [0.97, 0.17], w: 0.23, L: [0.42, 0.255, 0.19], a: 0.05 },
-  { b: [0.88, 0.36], w: 0.2, L: [0.32, 0.2, 0.165], a: 0.11 },
+const FINGERS = [ // base (articulation), largeur, longueurs des phalanges, angle naturel — doigts courts et dodus de créature
+  { b: [0.93, -0.27], w: 0.3, L: [0.3, 0.19, 0.15], a: -0.08 },
+  { b: [0.98, -0.03], w: 0.31, L: [0.34, 0.21, 0.16], a: 0 },
+  { b: [0.95, 0.2], w: 0.3, L: [0.32, 0.2, 0.15], a: 0.07 },
+  { b: [0.86, 0.4], w: 0.27, L: [0.25, 0.16, 0.13], a: 0.14 },
 ];
-const THUMB = { b: [0.24, -0.36], w: 0.27, L: [0.33, 0.26, 0.2] };
+const THUMB = { b: [0.26, -0.38], w: 0.33, L: [0.26, 0.21, 0.16] };
 const PALM = [[0, -0.34], [0.22, -0.46], [0.55, -0.44], [0.9, -0.4], [1.02, -0.2], [1.04, 0.04], [1.0, 0.26], [0.9, 0.46], [0.55, 0.5], [0.18, 0.43], [0, 0.34]];
 
 // Une pose : pour chaque doigt [écart, pli 1, pli 2, pli 3, raccourci], pour le pouce [angle, pli 1, pli 2, raccourci].
@@ -75,13 +76,13 @@ function build(pose) {
 export function drawHand(ctx, x, y, ang, size, pose = 'relax', o = {}) {
   const P = typeof pose === 'string' ? HAND_POSES[pose] : pose; const H = build(P); const flip = o.flip ? -1 : 1;
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(size * (o.sq || 1), size * flip); const prevLocal = ink.local; ink.local = prevLocal * size;
-  const skin = o.skin || SKIN.base; const lw = o.w ?? 1.7; const seed = o.seed || 0; const line = o.line || '#a8604f';
+  const m = moodK(o.mood); const skin = o.skin || pal(m).skin; const lw = o.w ?? 1.7; const seed = o.seed || 0; const line = o.line || mix('#6a6577', '#b06a58', m);
   const fore = H.fingers.filter((f) => P.front && f.fs < 0.7); const back = H.fingers.filter((f) => !fore.includes(f));
   const order = (arr) => (P.palm ? arr : [...arr].reverse());
-  const pal = closed(PALM, 5); const parts = [];
+  const palm = closed(PALM, 5); const parts = [];
   if (P.palm) parts.push({ poly: H.thumb.outline, f: H.thumb, sd: 9, thumb: 1 });
   for (const f of order(back)) parts.push({ poly: f.outline, f, sd: f.i });
-  parts.push({ poly: pal, palm: 1, sd: 20 });
+  parts.push({ poly: palm, palm: 1, sd: 20 });
   for (const f of order(fore)) parts.push({ poly: f.outline, f, sd: f.i, fore: 1 });
   if (!P.palm) parts.push({ poly: H.thumb.outline, f: H.thumb, sd: 9, thumb: 1 });
   // 1) liseré doré autour de toute la silhouette (l'intérieur sera recouvert par les aplats)
@@ -92,9 +93,7 @@ export function drawHand(ctx, x, y, ang, size, pose = 'relax', o = {}) {
     if (q.palm) { ctx.save(); ctx.clip(pp); const g = ctx.createLinearGradient(0, -0.46, 0, 0.5); g.addColorStop(0, 'rgba(255,238,215,0.2)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(150,60,70,0.22)'); ctx.fillStyle = g; ctx.fillRect(-0.2, -0.6, 1.4, 1.3); ctx.restore(); }
     else { ctx.save(); ctx.clip(pp); const e = q.f.tip; const g = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], 0.16); g.addColorStop(0, 'rgba(238,140,130,0.35)'); g.addColorStop(1, 'rgba(238,140,130,0)'); ctx.fillStyle = g; ctx.fillRect(e[0] - 0.2, e[1] - 0.2, 0.4, 0.4); ctx.restore(); }
     stroke(ctx, [q.poly], { w: lw * 0.62, color: line, a: q.palm ? 0.35 : 0.7, seed: seed + q.sd, double: false, halo: 0 });
-    if (!q.palm) { if (!P.palm && q.f.fs > 0.5) nail(ctx, q.f, lw, line); if (q.f.fs > 0.55) { crease(ctx, q.f, 6, lw, line); crease(ctx, q.f, 11, lw, line); } }
-    else if (P.palm) stroke(ctx, 'M0.25 -0.2 Q0.45 0.02 0.42 0.3 M0.5 -0.3 Q0.7 -0.12 0.92 -0.12 M0.55 0.1 Q0.75 0.12 0.95 0.18', { w: lw * 0.5, color: line, a: 0.45, seed: seed + 21, double: false, halo: 0 });
-    else stroke(ctx, 'M0.62 -0.22 Q0.72 -0.25 0.8 -0.24 M0.66 0.0 Q0.76 -0.02 0.84 0 M0.64 0.2 Q0.72 0.2 0.8 0.22', { w: lw * 0.45, color: line, a: 0.3, seed: seed + 22, double: false, halo: 0 });
+    if (q.palm && P.palm) stroke(ctx, 'M0.3 -0.12 Q0.48 0.06 0.44 0.28', { w: lw * 0.5, color: line, a: 0.35, seed: seed + 21, double: false, halo: 0 });
   }
   ctx.restore(); ink.local = prevLocal;
   if (o.light) { const tips = fingertips(x, y, ang, size, P, o.flip); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const t of tips) { const r = size * 0.5; const gr = ctx.createRadialGradient(t[0], t[1], 0, t[0], t[1], r); gr.addColorStop(0, `hsla(${o.hue ?? 40},90%,75%,${0.35 * o.light})`); gr.addColorStop(1, 'hsla(40,90%,60%,0)'); ctx.fillStyle = gr; ctx.fillRect(t[0] - r, t[1] - r, r * 2, r * 2); } ctx.restore(); }

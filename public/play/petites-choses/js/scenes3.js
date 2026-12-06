@@ -29,7 +29,7 @@ export async function gather(scene, id, at) {
 export class Curtains {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.k = [0.02, 0.02]; this.v = [0, 0]; this.T = [0.02, 0.02]; this.drag = null; this.sway = 0;
-    this.hero = new Hero({ x: 211, y: 588, s: 1.15, pose: 'sitBed' }); this.hero.hunchK = 0.8;
+    this.hero = new Hero({ x: 211, y: 604, s: 1.2, pose: 'sitBed' }); this.hero.hunchK = 0.8;
   }
   get open() { return (this.k[0] + this.k[1]) / 2; }
   async enter() {

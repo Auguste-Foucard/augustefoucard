@@ -97,7 +97,7 @@ export class Chat {
 export class Night {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.hub = !!opts.hub; this.reveal = this.hub ? 1 : 0; this.lamp = 1; this.m = 0; this.cat = catState(); this.cat.purr = 0.3; this.cat.happy = 1; this.cat.wet = 0; this.cat.eyes = 0;
-    this.hero = new Hero({ x: 211, y: 588, s: 1.15, pose: 'sitBed' }); this.hero.hunchK = 0.3; this.stars = Array.from({ length: 26 }, () => ({ x: rand(172, 328), y: rand(238, 400), r: rand(0.4, 1.2), p: rand(TAU) }));
+    this.hero = new Hero({ x: 211, y: 604, s: 1.2, pose: 'sitBed' }); this.hero.hunchK = 0.3; this.stars = Array.from({ length: 26 }, () => ({ x: rand(172, 328), y: rand(238, 400), r: rand(0.4, 1.2), p: rand(TAU) }));
   }
   async enter() {
     camSet(200, 500, 1.05); audio.loop('rain', false); audio.loop('room', true, 0.25); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.7, G.warm));
@@ -128,7 +128,7 @@ export class Night {
       stroke(c, 'M302 252 Q326 270 302 288 Q314 270 302 252 Z', { w: 1.2, a: 0.85 }); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.45, double: false }); } });
     plant(ctx, 304, 422, 0.8, Math.sin(G.t * 0.7) * 0.03); curtains(ctx, 1, 0, { wash: 'peche' });
     bed(ctx, { wash: 'peche' }); pillow(ctx); nightstand(ctx, { lamp: true });
-    this.hero.draw(ctx, () => { blanket(ctx, lerp(1, 0, this.m), { wash: 'rose' }); drawCat(ctx, 300, 584, 0.3, this.cat, { wash: 'rose', local: 1 }); });
+    this.hero.draw(ctx, () => { blanket(ctx, lerp(1, 0, this.m), { wash: 'rose' }); drawCat(ctx, 300, 598, 0.3, this.cat, { wash: 'rose', local: 1 }); });
   }
   light(ctx) {
     ctx.save(); ctx.beginPath(); ctx.rect(ROOM.win[0], ROOM.win[1], ROOM.win[2] - ROOM.win[0], ROOM.win[3] - ROOM.win[1]); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; drawSky(ctx, 250, 330, 70, 1, { reveal: this.reveal }); ctx.restore();

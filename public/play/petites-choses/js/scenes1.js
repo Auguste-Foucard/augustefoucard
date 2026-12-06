@@ -75,79 +75,165 @@ export class Title {
 }
 
 // ---------- Réveil ----------
+// Trois réveils (9 h, 10 h, 11 h). On l'arrête, il se rendort, le temps file jusqu'au suivant. Puis on l'aide à se
+// lever, étape par étape : repousser la couverture, se redresser, bâiller, se frotter les yeux, poser les pieds par
+// terre, se mettre debout (difficilement).
+const N = (v) => +v.toFixed(1);
+const ALARMS = ['09:00', '10:00', '11:00'];
+const HM = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const fmt = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
+const TRACK = { x0: 132, x1: 268, y: 540 }; // glissière « arrêter » (grande, pour le pouce)
+const POS = { lie: [214, 590], sit: [214, 604], edge: [300, 606], stand: [322, 590] };
 export class Wake {
   constructor(dir) {
-    this.dir = dir; this.phase = 'phone'; this.knob = 0; this.knobT = 0; this.buzzT = 0; this.m = 0; this.mT = 0; this.drag = null;
-    this.hero = new Hero({ x: 211, y: 588, s: 1.15, pose: 'lie' }); this.hero.closeT = 1; this.hero.close = 1; this.hero.hunchK = 0.4;
+    this.dir = dir; this.phase = 'phone'; this.ai = 0; this.knob = 0; this.kv = 0; this.buzzT = 0; this.drag = null; this.clock = HM(ALARMS[0]); this.dayK = 0;
+    this.off = 0; this.m = 0; this.e = 0; this.u = 0; this.step = null; this.zz = []; this.zzOn = false; this.ring = 0; this.tickN = 0;
+    this.hero = new Hero({ x: POS.lie[0], y: POS.lie[1], s: 1.2, pose: 'lie' }); Object.assign(this.hero, { closeT: 1, close: 1, hunchK: 0.5 });
     this.rain = new Rain(ROOM.win[0], ROOM.win[1], ROOM.win[2] + 60, ROOM.win[3], 70, { a: 0.35 });
   }
   async enter() {
     camSet(200, 430, 1); audio.loop('room', true, 0.6); audio.loop('rain', true, 0.25);
-    this.hint = { kind: 'drag', x: 154, y: 538, x2: 246, y2: 538, label: 'glisser', delay: 2.2, ly: 650 };
-    await until(() => this.phase === 'room');
-    // la chambre
-    camSet(200, 500, 1.05); this.hint = null; await sleep(0.6);
-    await sleep(1.2); this.hero.closeT = 0; await sleep(0.9); this.hero.blink = 1; await sleep(1.2);
-    await say('Lundi.', { hold: 1.8 });
-    this.canRise = true; this.hint = { kind: 'drag', x: 196, y: 590, x2: 210, y2: 490, label: 'se redresser', delay: 1.5 };
-    await until(() => this.m >= 0.999);
-    this.hint = null; this.hero.sigh(); audio.hiss({ f: 700, q: 0.6, a: 0.05, atk: 0.3, dec: 0.9, type: 'lowpass' }); await sleep(2.4);
+    for (let i = 0; i < ALARMS.length; i++) {
+      this.ai = i; this.phase = 'phone'; this.off_ = false; this.knob = 0; this.kv = 0; this.buzzT = 0; this.clock = HM(ALARMS[i]); camSet(200, 430, 1);
+      this.hint = { kind: 'drag', x: TRACK.x0 + 6, y: TRACK.y, x2: TRACK.x1 - 6, y2: TRACK.y, label: 'glisser', delay: i ? 3.5 : 2, ly: 650 };
+      await until(() => this.off_); this.hint = null;
+      await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(222, 520, 1.12); G.fadeT = 0; this.ring = 0;
+      if (i < ALARMS.length - 1) {
+        // il entrouvre un œil… et se rendort
+        this.hero.closeT = 0.55; await sleep(1.1); this.hero.sigh(); audio.hiss({ f: 600, q: 0.6, a: 0.05, atk: 0.3, dec: 0.9, type: 'lowpass' }); await sleep(0.6); this.hero.closeT = 1;
+        say(['Encore cinq minutes…', 'Juste encore un peu.'][i], { hold: 1.6 }); await sleep(0.8); this.zzOn = true;
+        // le temps file
+        const from = HM(ALARMS[i]), to = HM(ALARMS[i + 1]); const t0 = G.t, dur = 3.4; this.ff = true;
+        await until(() => { const u = clamp((G.t - t0) / dur, 0, 1); const e = u * u * (3 - 2 * u); this.clock = lerp(from, to, e); this.dayK = (i + e) / 2; return u >= 1; });
+        this.ff = false; this.clock = to; await sleep(0.5); this.zzOn = false; this.ring = 1; audio.buzz(0.9); haptic('soft'); await sleep(1.6);
+        G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'phone'; G.fadeT = 0;
+      }
+    }
+    // 11 h. Il ouvre les yeux pour de bon.
+    this.dayK = 1; this.zzOn = false; await sleep(1.2); this.hero.closeT = 0.35; await sleep(0.9); this.hero.closeT = 0; this.hero.blink = 1; await sleep(0.8);
+    await say('Lundi. Onze heures.', { hold: 1.8 });
+    // 1. la couverture
+    this.step = 'blanket'; this.hint = { kind: 'drag', x: 214, y: 600, x2: 320, y2: 618, label: 'repousser la couverture', delay: 1.4 };
+    await until(() => this.off >= 1); this.hint = null; await sleep(0.5);
+    // 2. se redresser
+    this.step = 'sit'; this.hint = { kind: 'drag', x: 190, y: 590, x2: 196, y2: 470, label: 'l’aider à s’asseoir', delay: 1.4 };
+    await until(() => this.m >= 1); this.hint = null; this.step = null; await sleep(0.5);
+    // 3. bâiller, s'étirer, se frotter les yeux
+    await this.yawn(); await sleep(0.3); await this.rub(); await sleep(0.4);
+    // 4. les pieds par terre
+    this.step = 'edge'; this.hint = { kind: 'drag', x: 236, y: 600, x2: 318, y2: 648, label: 'poser les pieds par terre', delay: 1.4 };
+    await until(() => this.e >= 1); this.hint = null; this.step = null; await sleep(0.4); this.hero.sigh(); await sleep(1.4);
+    // 5. se lever (lourd)
+    this.step = 'stand'; this.hint = { kind: 'drag', x: 300, y: 610, x2: 306, y2: 470, label: 'se lever', delay: 1.4 };
+    await until(() => this.u >= 1); this.hint = null; this.step = null; await sleep(1.4);
     await say('Encore.', { hold: 1.6 }); await sleep(0.4); this.dir.next();
   }
   leave() { }
+  async yawn() {
+    const h = this.hero; const hd = h.head(); h.grab('a', hd.x - 26, hd.y - 44, 0); h.grab('b', hd.x + 22, hd.y - 46, 0);
+    audio.hiss({ f: 1100, f2: 320, q: 3, a: 0.09, atk: 0.5, dec: 1.2, dur: 1.9, type: 'bandpass' }); audio.hiss({ f: 380, q: 1, a: 0.05, atk: 0.6, dec: 1.0, type: 'lowpass' });
+    const t0 = G.t; await until(() => { const u = clamp((G.t - t0) / 2.4, 0, 1); const k = Math.sin(u * Math.PI); h.mouth = k * 1.1; h.closeT = k > 0.3 ? 1 : 0; h.reach.a && (h.reach.a.w = k); h.reach.b && (h.reach.b.w = k); h.perkT = k * 0.3; return u >= 1; });
+    h.grab('a', null); h.grab('b', null); h.mouth = 0; h.closeT = 0; h.perkT = 0;
+  }
+  async rub() {
+    const h = this.hero; const t0 = G.t; audio.hiss({ f: 1400, q: 0.8, a: 0.03, atk: 0.1, dec: 0.5 });
+    await until(() => { const u = clamp((G.t - t0) / 1.8, 0, 1); const hd = h.head(); const w = Math.sin(Math.min(1, u * 1.2) * Math.PI); h.grab('b', hd.x + 10 * h.s + Math.sin(G.t * 16) * 3, hd.y + 4 * h.s + Math.cos(G.t * 16) * 2, w); h.closeT = w > 0.4 ? 1 : 0; return u >= 1; });
+    h.grab('b', null); h.closeT = 0; h.blink = 1;
+  }
   update(dt) {
+    this.rain.update(dt);
     if (this.phase === 'phone') {
-      this.buzzT += dt; const on = this.buzzT % 1.7 < 0.9 && !this.off; if (on && !this.wasOn) audio.buzz(0.9); this.wasOn = on; this.vib = on ? 1 : 0;
-      if (!this.drag) this.knob = lerp(this.knob, this.off ? 1 : 0, 1 - Math.exp(-dt * 14));
-    } else {
-      this.rain.update(dt);
-      if (!this.drag && this.canRise) this.m = lerp(this.m, this.mT, 1 - Math.exp(-dt * (this.mT ? 2.4 : 6))); if (this.mT === 1 && this.m > 0.995) this.m = 1;
-      this.hero.blend('lie', 'sitBed', easeInOut(this.m)); this.hero.update(dt);
+      this.buzzT += dt; const on = this.buzzT % 1.7 < 0.9 && !this.off_; if (on && !this.wasOn) audio.buzz(0.9); this.wasOn = on; this.vib = on ? 1 : 0;
+      if (!this.drag && !this.off_) { // ressort : la glissière revient (avec un léger rebond) si on la lâche trop tôt
+        this.kv += (-this.knob * 160 - this.kv * 13) * dt; this.knob = Math.max(0, this.knob + this.kv * dt); }
+      return;
     }
+    // chambre
+    const h = this.hero; const E = easeInOut;
+    if (this.ff) { const n = Math.floor(this.clock); if (n !== this.tickN) { this.tickN = n; audio.hiss({ f: 4200, q: 6, a: 0.025, dec: 0.012 }); } }
+    if (this.zzOn && Math.random() < dt * 0.9) { const hd = h.head(); this.zz.push({ x: hd.x + 18, y: hd.y - 30, t: G.t, s: rand(0.8, 1.2) }); }
+    this.zz = this.zz.filter((z) => G.t - z.t < 3);
+    // étapes du lever : chaque valeur revient doucement si on lâche avant la fin (sauf une fois acquise)
+    const relax = (k, key) => { if (this.drag?.key !== key && this[key] < 1) this[key] = Math.max(0, this[key] - dt * (key === 'u' ? 1.6 : 0.9) * (this[key] < 0.85 ? 1 : 0)); if (this[key] >= 0.85 && this.drag?.key !== key) this[key] = Math.min(1, this[key] + dt * 1.5); };
+    for (const k of ['off', 'm', 'e', 'u']) relax(this[k], k);
+    if (this.u > 0) { h.blend('sitEdge', 'stand', E(this.u)); [h.x, h.y] = [lerp(POS.edge[0], POS.stand[0], E(this.u)), lerp(POS.edge[1], POS.stand[1], E(this.u))]; if (this.u < 1) h.x += Math.sin(G.t * 9) * 2.2 * Math.sin(this.u * Math.PI); }
+    else if (this.e > 0) { h.blend('sitBed', 'sitEdge', E(this.e)); [h.x, h.y] = [lerp(POS.sit[0], POS.edge[0], E(this.e)), lerp(POS.sit[1], POS.edge[1], E(this.e))]; }
+    else if (!this.yawning) { h.blend('lie', 'sitBed', E(this.m)); [h.x, h.y] = [lerp(POS.lie[0], POS.sit[0], E(this.m)), lerp(POS.lie[1], POS.sit[1], E(this.m))]; }
+    h.cur.legs = this.off > 0.35 ? 1 : 0; if (this.m > 0.5 || this.e > 0) h.cur.arms = 1;
+    if (this.e >= 1 && !this.landed) { this.landed = true; audio.thock(110, 0.22); audio.thock(120, 0.18, 0.12); haptic('soft'); for (let i = 0; i < 8; i++) G.P.add(rand(300, 350), 658, rand(-20, 20), rand(-20, -5), { h: 40, life: 0.8, k: 0, s: 2, drag: 2, grav: 20, tur: 2, a: 0.4 }); }
+    if (this.u >= 1 && !this.stood) { this.stood = true; audio.thock(90, 0.2); haptic('soft'); h.sigh(); }
+    h.update(dt);
   }
   down(p) {
-    if (this.phase === 'phone' && !this.off) { const kx = lerp(154, 246, this.knob); if (dist(p.x, p.y, kx, 538) < 40) { this.drag = { x0: p.x, k0: this.knob }; audio.hiss({ f: 3000, a: 0.03, dec: 0.02 }); } }
-    else if (this.phase === 'room' && this.canRise && this.m < 1) this.drag = { y0: p.y, m0: this.m };
+    if (this.phase === 'phone' && !this.off_) { const kx = lerp(TRACK.x0, TRACK.x1, this.knob); if (Math.abs(p.y - TRACK.y) < 56 && p.x > kx - 60 && p.x < kx + 60) { this.drag = { x0: p.x, k0: this.knob }; this.kv = 0; audio.hiss({ f: 3000, a: 0.03, dec: 0.02 }); haptic('tick'); } return; }
+    if (this.phase === 'room' && this.step) { const key = { blanket: 'off', sit: 'm', edge: 'e', stand: 'u' }[this.step]; if (this[key] < 1) this.drag = { key, x0: p.x, y0: p.y, v0: this[key] }; }
   }
   move(p) {
     if (!this.drag) return;
-    if (this.phase === 'phone') { this.knob = clamp(this.drag.k0 + (p.x - this.drag.x0) / 92, 0, 1); if (this.knob >= 0.97) this.stopAlarm(); }
-    else { const m = clamp(this.drag.m0 + (this.drag.y0 - p.y) / 150, 0, 1); if (Math.floor(m * 5) !== Math.floor(this.m * 5)) audio.rustle(0.4); this.m = m; }
+    if (this.phase === 'phone') {
+      // résistance : la glissière est un peu lourde au départ, puis se laisse aller
+      const raw = clamp(this.drag.k0 + (p.x - this.drag.x0) / (TRACK.x1 - TRACK.x0), 0, 1); const k = raw < 0.5 ? raw * 0.82 : 0.41 + (raw - 0.5) * 1.18;
+      if (Math.floor(k * 8) !== Math.floor(this.knob * 8)) { audio.hiss({ f: 2600 + k * 2400, q: 5, a: 0.03, dec: 0.015 }); if (k > this.knob) haptic('tick'); }
+      this.knob = k; if (this.knob >= 0.96) this.stopAlarm(); return;
+    }
+    const d = this.drag; let v;
+    if (d.key === 'off') v = d.v0 + ((p.x - d.x0) * 0.9 + (p.y - d.y0) * 0.3) / 120;
+    else if (d.key === 'm') v = d.v0 + (d.y0 - p.y) / 130;
+    else if (d.key === 'e') v = d.v0 + ((p.x - d.x0) + (p.y - d.y0) * 0.6) / 110;
+    else v = d.v0 + ((d.y0 - p.y) / 150) * (1 - 0.25 * this.u); // se lever : lourd
+    v = clamp(v, 0, 1); if (Math.abs(v - this[d.key]) > 0.002) { if (d.key === 'off') audio.rustle(Math.abs(v - this[d.key]) * 30); else audio.creak(Math.abs(v - this[d.key]) * 12); }
+    this[d.key] = v;
   }
   up() {
-    if (this.phase === 'room' && this.drag) { this.mT = this.m > 0.5 ? 1 : 0; if (!this.mT && this.m > 0.1) { audio.thock(70, 0.25, 0.3); } }
+    if (this.phase === 'phone' && this.drag && !this.off_) { this.kv = 0; if (this.knob > 0.1) audio.thock(260, 0.12); }
+    if (this.drag && this.phase === 'room' && this[this.drag.key] < 0.85 && this[this.drag.key] > 0.1) { audio.thock(70, 0.2); if (this.drag.key === 'u') { this.hero.sigh(); haptic('soft'); } }
     this.drag = null;
   }
-  async stopAlarm() {
-    if (this.off) return; this.off = true; this.drag = null; this.knob = 1; audio.thock(380, 0.2); haptic('soft'); this.vib = 0;
-    await sleep(1.1); G.fade = 1; G.fadeT = 1; await sleep(0.4); this.phase = 'room'; G.fadeT = 0;
+  stopAlarm() {
+    if (this.off_) return; this.off_ = true; this.drag = null; this.knob = 1; this.vib = 0; audio.thock(380, 0.2); audio.note(audio.snap(5), { kind: 'glass', vel: 0.12 }); haptic('soft');
+  }
+  drawClock(ctx) {
+    obj(ctx, 'M350 602 L350 584 Q350 580 354 580 L384 580 Q388 580 388 584 L388 602 Z', { w: 1.2, seed: 58, fill: '#1c1a36' });
+    ctx.save(); ctx.fillStyle = '#f2b26a'; ctx.globalAlpha = 0.9; ctx.font = '500 10px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(fmt(this.clock), 369, 595); ctx.restore(); ctx.textAlign = 'left';
   }
   draw(ctx) {
     if (this.phase === 'phone') {
       const vx = this.vib ? Math.sin(G.t * 90) * 1.6 : 0; ctx.save(); ctx.translate(vx, 0);
       const d = 'M136 230 L264 230 Q290 230 290 256 L290 584 Q290 610 264 610 L136 610 Q110 610 110 584 L110 256 Q110 230 136 230 Z';
       obj(ctx, d, { w: 1.8, seed: 1 }); stroke(ctx, 'M180 246 L220 246', { w: 2, a: 0.7 });
-      const a = this.off ? 0.25 : 0.95; ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.font = '300 54px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('07:00', 200, 372); ctx.textAlign = 'left';
+      const a = this.off_ ? 0.25 : 0.95; ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.font = '300 54px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ALARMS[this.ai], 200, 372); ctx.textAlign = 'left';
       label(ctx, 'LUNDI', 200, 400, { size: 11, spacing: 3, a: a * 0.6 });
-      stroke(ctx, 'M138 520 L262 520 Q280 520 280 538 Q280 556 262 556 L138 556 Q120 556 120 538 Q120 520 138 520 Z', { w: 1.3, a: this.off ? 0.2 : 0.8 });
-      label(ctx, 'ARRÊTER', 212, 542, { size: 9.5, spacing: 2.4, a: (1 - this.knob) * 0.45 * (this.off ? 0 : 1) });
-      const kx = lerp(154, 246, this.knob); const kb = blob(kx, 538, 14, 14, 2, 0.04); fill(ctx, [kb], NIGHT); stroke(ctx, [kb], { w: 1.5, a: this.off ? 0.25 : 1 });
+      if (this.ai) label(ctx, this.ai === 1 ? 'RAPPEL' : 'RAPPEL · 2', 200, 424, { size: 9, spacing: 3, a: a * 0.4 });
+      // glissière : grande, avec un sillon lumineux qui suit le pouce
+      const { x0, x1, y } = TRACK; const kx = lerp(x0, x1, this.knob);
+      const tr = `M${x0} ${y - 28} L${x1} ${y - 28} Q${x1 + 28} ${y - 28} ${x1 + 28} ${y} Q${x1 + 28} ${y + 28} ${x1} ${y + 28} L${x0} ${y + 28} Q${x0 - 28} ${y + 28} ${x0 - 28} ${y} Q${x0 - 28} ${y - 28} ${x0} ${y - 28} Z`;
+      fill(ctx, tr, '#191a40', 1, 3, 0.4); stroke(ctx, tr, { w: 1.4, a: this.off_ ? 0.2 : 0.85 });
+      if (this.knob > 0.02) { ctx.save(); ctx.globalAlpha = 0.18 + this.knob * 0.3; ctx.fillStyle = '#f3d5a9'; ctx.beginPath(); ctx.roundRect(x0 - 24, y - 24, kx - x0 + 48, 48, 24); ctx.fill(); ctx.restore(); }
+      label(ctx, 'ARRÊTER', 214, y + 4, { size: 11, spacing: 3, a: (1 - this.knob) * 0.55 * (this.off_ ? 0 : 1) });
+      const kb = blob(kx, y, 24, 24, 2, 0.03); fill(ctx, [kb], '#f3d5a9', 1, 2, 0.3); stroke(ctx, [kb], { w: 1.6, a: this.off_ ? 0.3 : 1 });
+      stroke(ctx, `M${kx - 5} ${y - 7} L${kx + 3} ${y} L${kx - 5} ${y + 7}`, { w: 1.8, color: '#191a40', a: 0.8, double: false, halo: 0 });
       if (this.vib) { stroke(ctx, `M96 300 Q90 310 96 320 M88 296 Q80 310 88 324 M304 300 Q310 310 304 320 M312 296 Q320 310 312 324`, { w: 1.1, a: 0.5 * Math.abs(Math.sin(G.t * 12)), double: false }); }
       ctx.restore(); return;
     }
     floor(ctx, ROOM.floor);
-    windowView(ctx, { sky: (c) => { this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
-    bed(ctx); pillow(ctx); nightstand(ctx);
-    stroke(ctx, 'M358 600 L382 600 L382 596 L358 596 Z', { w: 1.1, a: 0.7 }); // téléphone posé
-    this.hero.draw(ctx, () => blanket(ctx, easeInOut(this.m)));
+    const dk = this.dayK; windowView(ctx, { sky: (c) => { const g = c.createLinearGradient(0, ROOM.win[1], 0, ROOM.win[3]); g.addColorStop(0, `rgba(${60 + dk * 50},${70 + dk * 60},${110 + dk * 50},${0.25 + dk * 0.25})`); g.addColorStop(1, `rgba(${90 + dk * 60},${90 + dk * 70},${120 + dk * 40},${0.2 + dk * 0.2})`); c.fillStyle = g; c.fillRect(ROOM.win[0], ROOM.win[1], 200, 220); this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
+    bed(ctx); pillow(ctx); nightstand(ctx); this.drawClock(ctx);
+    const pv = this.ring ? Math.sin(G.t * 80) * 1.2 * (G.t % 0.8 < 0.5 ? 1 : 0) : 0; obj(ctx, `M${356 + pv} 580 L${376 + pv} 580 L${376 + pv} 576 L${356 + pv} 576 Z`, { w: 1.1, seed: 59 }); // téléphone posé
+    const cover = () => this.drawBlanket(ctx);
+    if (this.off >= 1) { cover(); this.hero.draw(ctx); } else this.hero.draw(ctx, cover);
+    for (const z of this.zz) { const u = (G.t - z.t) / 3; handText(ctx, 'z', z.x + Math.sin(u * 6) * 6 + u * 18, z.y - u * 46, { size: 14 * z.s * (0.7 + u * 0.6), font: 'Caveat', color: INK, a: Math.sin(u * Math.PI) * 0.7 }); }
+  }
+  drawBlanket(ctx) {
+    const k = easeInOut(this.m) * (1 - this.off); const off = easeInOut(this.off); const px = ROOM.bed[1] + 6, py = ROOM.mat + 38;
+    ctx.save(); ctx.translate(px, py); ctx.scale(1 - off * 0.6, 1 - off * 0.38); ctx.translate(-px, -py); blanket(ctx, k); ctx.restore();
+    if (off > 0.3) stroke(ctx, `M${N(px - 70)} ${ROOM.mat - 4} Q${N(px - 50)} ${ROOM.mat + 6} ${N(px - 30)} ${ROOM.mat - 2} M${N(px - 60)} ${ROOM.mat + 14} Q${N(px - 40)} ${ROOM.mat + 20} ${N(px - 16)} ${ROOM.mat + 12}`, { w: 1, a: 0.4 * off, double: false });
   }
   light(ctx) {
-    if (this.phase === 'phone') { const a = this.off ? 0.06 : 0.16 + (this.vib ? 0.06 : 0); glow(ctx, 200, 420, 260, 215, a); return; }
-    glow(ctx, 250, 330, 170, 220, 0.07); glow(ctx, 370, 598, 18, 215, 0.05);
-    // le jour gris de lundi : un rayon froid qui tombe de la fenêtre sur le lit
-    const [wx0, wy0, wx1, wy1] = ROOM.win; const g = ctx.createLinearGradient(wx1, wy0, wx0 - 60, ROOM.floor); g.addColorStop(0, 'hsla(215,70%,72%,0.12)'); g.addColorStop(1, 'hsla(215,60%,60%,0)');
+    if (this.phase === 'phone') { const a = this.off_ ? 0.06 : 0.16 + (this.vib ? 0.06 : 0); glow(ctx, 200, 420, 260, 215, a); if (this.knob > 0.02 && !this.off_) glow(ctx, lerp(TRACK.x0, TRACK.x1, this.knob), TRACK.y, 60, 40, 0.15 + this.knob * 0.2); return; }
+    const dk = this.dayK; glow(ctx, 250, 330, 170, 220, 0.05 + dk * 0.07); glow(ctx, 369, 592, 20, 32, 0.25);
+    if (this.ring) glow(ctx, 366, 578, 30, 200, 0.25 * Math.abs(Math.sin(G.t * 10)));
+    const [wx0, , wx1, wy1] = ROOM.win; const g = ctx.createLinearGradient(wx1, wy1, wx0 - 60, ROOM.floor); g.addColorStop(0, `hsla(215,70%,72%,${0.06 + dk * 0.08})`); g.addColorStop(1, 'hsla(215,60%,60%,0)');
     ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx0, wy1); ctx.lineTo(wx1, wy1); ctx.lineTo(wx1 - 70, ROOM.floor); ctx.lineTo(wx0 - 150, ROOM.floor); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.translate((wx0 + wx1) / 2 - 80, ROOM.floor); ctx.scale(1, 0.2); glow(ctx, 0, 0, 200, 215, 0.14); ctx.restore();
   }
 }
 
