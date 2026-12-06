@@ -1,7 +1,7 @@
 // Le chat qu'on caresse, puis le soir : la même chambre qu'au réveil, mais en couleurs, et le ciel des petites choses.
 import { G, SAVE, save, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, ink } from './ink.js';
-import { glow, burst, chestLight, hsl } from './light.js';
+import { glow, burst, chestLight, hsl, Motes, reflect } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp, carnetButton, pulseCarnet } from './ui.js';
@@ -18,10 +18,10 @@ function nearest(pts, x, y) { let best = { d: 1e9, u: 0, x: 0, y: 0 }; for (let 
 
 // La main qui caresse : un vrai bras de pull venu du bas de l'écran, main posée à plat, doigts serrés qui épousent le dos.
 function strokingArm(ctx, x, y, soft, press) {
-  y += 16; const ex = x + 175, ey = y + 62; const dx = x - ex, dy = y - ey; const l = Math.hypot(dx, dy); const ux = dx / l, uy = dy / l; const size = 44;
+  y += 16; const ex = x + 118, ey = y + 118; /* le coude, posé plus bas, reste dans le cadre */ const dx = x - ex, dy = y - ey; const l = Math.hypot(dx, dy); const ux = dx / l, uy = dy / l; const size = 44;
   const wx = x - ux * size * 0.62, wy = y - uy * size * 0.62 + press * 2;
   const pose = mixPose('flat', 'relax', 0.25 + soft * 0.2);
-  return arm(ctx, [[x + 330, y + 260], [ex, ey], [wx, wy]], { w0: 46, w1: 34, pose, hand: size, flip: true, seed: 195, bend: 0.12, trail: { key: 'chat', rainbow: soft * 0.8, k: 0.7 + soft } });
+  return arm(ctx, [[x + 240, y + 330], [ex, ey], [wx, wy]], { w0: 48, w1: 34, pose, hand: size, flip: true, seed: 195, bend: 0.12, trail: { key: 'chat', rainbow: soft * 0.8, k: 0.7 + soft } });
 }
 
 // ---------- Le chat ----------
@@ -31,6 +31,7 @@ export class Chat {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.st = catState(); this.purr = 0; this.prog = 0; this.hand = { x: 470, y: 900, on: 0 }; this.lastU = null; this.contactT = -9; this.startU = null; this.pulses = []; this.grumbleT = -9; this.shake = 0; this.scratch = 0; this.noteI = 0;
     this.rain = new Rain(CW.x0, CW.y0, CW.x1, CW.y1, 26, { a: 0.32, speed: 480, len: 14 });
+    this.motes = new Motes([44, 412, 66, 412, 190, 640, -70, 640], 34, { hue: 38, a: 0.85 });
   }
   async enter() {
     camSet(206, 540, 0.95); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.2); audio.open(0.2); if (!audio.musicOn) audio.startMusic();
@@ -88,7 +89,7 @@ export class Chat {
   light(ctx) {
     const sp = spineWorld(CAT.x, CAT.y, CAT.s, this.st.breath);
     for (const p of this.pulses) { const i = clamp(Math.floor(p.u * 24), 0, 24); const a = Math.sin(clamp(p.u, 0, 1) * Math.PI); glow(ctx, sp[i][0], sp[i][1] + 6, 26 + this.purr * 16, p.h, 0.35 * a * (0.4 + this.purr)); }
-    glow(ctx, 55, 410, 150, 38, 0.16); glow(ctx, 55, 404, 30, 44, 0.4); ctx.save(); ctx.translate(120, 640); ctx.scale(1, 0.25); glow(ctx, 0, 0, 220, 36, 0.2); ctx.restore();
+    glow(ctx, 55, 410, 150, 38, 0.16); glow(ctx, 55, 404, 30, 44, 0.4); reflect(ctx, 300, 640, 50, 70, 0.06, 215); ctx.save(); ctx.translate(120, 640); ctx.scale(1, 0.25); glow(ctx, 0, 0, 220, 36, 0.2); ctx.restore();
     glow(ctx, CAT.x, CAT.y - 10, 180, 350, this.purr * 0.12 + (this.st.kneadT > 0 ? 0.1 : 0));
   }
 }
@@ -98,6 +99,7 @@ export class Night {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.hub = !!opts.hub; this.reveal = this.hub ? 1 : 0; this.lamp = 1; this.m = 0; this.cat = catState(); this.cat.purr = 0.3; this.cat.happy = 1; this.cat.wet = 0; this.cat.eyes = 0;
     this.hero = new Hero({ x: 211, y: 604, s: 1.2, pose: 'sitBed' }); this.hero.hunchK = 0.3; this.stars = Array.from({ length: 26 }, () => ({ x: rand(172, 328), y: rand(238, 400), r: rand(0.4, 1.2), p: rand(TAU) }));
+    this.motes = new Motes([356, 560, 384, 560, 430, 660, 300, 660], 22, { hue: 40, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => this.lamp });
   }
   async enter() {
     camSet(200, 500, 1.05); audio.loop('rain', false); audio.loop('room', true, 0.25); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.7, G.warm));
@@ -132,7 +134,7 @@ export class Night {
   }
   light(ctx) {
     ctx.save(); ctx.beginPath(); ctx.rect(ROOM.win[0], ROOM.win[1], ROOM.win[2] - ROOM.win[0], ROOM.win[3] - ROOM.win[1]); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; drawSky(ctx, 250, 330, 70, 1, { reveal: this.reveal }); ctx.restore();
-    glow(ctx, 370, 540, 140 * this.lamp, 40, 0.22 * this.lamp); glow(ctx, 370, 546, 26, 44, 0.5 * this.lamp);
+    glow(ctx, 370, 540, 140 * this.lamp, 40, 0.22 * this.lamp); glow(ctx, 370, 546, 26, 44, 0.5 * this.lamp); reflect(ctx, 370, ROOM.floor, 30, 60, 0.14 * this.lamp, 40);
     const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.55, G.t, [44, 346], Math.sin(this.hero.ph));
   }
 }

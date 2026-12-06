@@ -248,3 +248,40 @@ export class Bloom {
   }
 }
 const easeO = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+
+// ---------- Atmosphère : poussière dans la lumière, reflets au sol ----------
+/** Poussière qui flotte dans un rayon : des grains minuscules qui dérivent, scintillent quand ils traversent la lumière.
+ *  zone : polygone [x0,y0,x1,y1,…] (le rayon) ; hue : teinte de la lumière. */
+export class Motes {
+  constructor(poly, n = 46, o = {}) {
+    this.poly = poly; this.hue = o.hue ?? 42; this.a = o.a ?? 1; this.size = o.size ?? 1.35; this.p = [];
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < poly.length; i += 2) { x0 = Math.min(x0, poly[i]); x1 = Math.max(x1, poly[i]); y0 = Math.min(y0, poly[i + 1]); y1 = Math.max(y1, poly[i + 1]); }
+    this.box = [x0, y0, x1, y1]; for (let i = 0; i < n; i++) this.p.push({ x: rand(x0, x1), y: rand(y0, y1), z: rand(0.35, 1), ph: rand(TAU), sp: rand(0.4, 1.2) });
+  }
+  inside(x, y) { const P = this.poly; let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { if ((P[i + 1] > y) !== (P[j + 1] > y) && x < ((P[j] - P[i]) * (y - P[i + 1])) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; } return c; }
+  draw(ctx, t, dt, k = 1) {
+    const [x0, y0, x1, y1] = this.box; const A = this.a * k; if (A < 0.01) return;
+    for (const m of this.p) {
+      const a = noise2(m.x * 0.02 + t * 0.05, m.y * 0.02) * TAU * 2; m.x += (Math.cos(a) * 4 + 1.2) * m.sp * dt * m.z; m.y += (Math.sin(a) * 3 + 0.8) * m.sp * dt * m.z;
+      if (m.x > x1) m.x = x0; if (m.x < x0) m.x = x1; if (m.y > y1) m.y = y0; if (m.y < y0) m.y = y1;
+      if (!this.inside(m.x, m.y)) continue; const tw = 0.55 + 0.45 * Math.sin(t * (1.3 + m.sp) + m.ph);
+      glow(ctx, m.x, m.y, (2.2 + m.z * 2.6) * this.size, this.hue, A * 0.55 * tw * m.z);
+    }
+  }
+}
+/** Reflet d'une source de lumière sur le sol ciré : une traînée verticale douce sous la ligne du sol. */
+export function reflect(ctx, x, fy, w, len, a, h = 42) {
+  if (a <= 0.004) return; ctx.save(); ctx.translate(x, fy); ctx.scale(w / len, 1); glow(ctx, 0, len * 0.42, len * 0.5, h, a); glow(ctx, 0, len * 0.12, len * 0.22, h, a * 0.8); ctx.restore();
+}
+/** Faisceaux de lumière (rayons volumétriques) : des bandes fines qui ondulent doucement dans le rayon d'une fenêtre.
+ *  top = [xa, ya, xb, yb] (bord haut), bot = [xc, yc, xd, yd] (bord bas). */
+export function shafts(ctx, top, bot, h, a, t, n = 7, seed = 1) {
+  if (a <= 0.004) return; ctx.globalAlpha = 1;
+  for (let i = 0; i < n; i++) {
+    const c = (i + 0.5) / n + noise2(i * 3.1 + seed, t * 0.07) * 0.06; const w = (0.35 + 0.65 * Math.abs(noise2(i * 1.7 + seed, 4.2))) * 0.6 / n; const k = Math.max(0, 0.35 + 0.65 * noise2(i * 2.3 + seed, t * 0.18));
+    const u0 = clamp(c - w, 0, 1), u1 = clamp(c + w, 0, 1); const P = (u, e) => [lerp(e[0], e[2], u), lerp(e[1], e[3], u)];
+    const A = P(u0, top), B = P(u1, top), C = P(u1, bot), D = P(u0, bot); const g = ctx.createLinearGradient(0, (A[1] + B[1]) / 2, 0, (C[1] + D[1]) / 2);
+    g.addColorStop(0, `hsla(${h},85%,78%,${a * k})`); g.addColorStop(0.55, `hsla(${h},80%,70%,${a * k * 0.45})`); g.addColorStop(1, `hsla(${h},80%,62%,0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(C[0], C[1]); ctx.lineTo(D[0], D[1]); ctx.closePath(); ctx.fill();
+  }
+}

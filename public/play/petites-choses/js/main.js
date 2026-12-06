@@ -1,6 +1,6 @@
 // Démarrage : écran, boucle, gestes, rendu en couches (encre, lumière, interface), mises à jour de l'app installée.
 import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save, SAVE } from './engine.js';
-import { drawFX } from './light.js';
+import { drawFX, glow } from './light.js';
 import { ink, tickInk, NIGHT, INK, paper } from './ink.js';
 import { audio } from './audio.js';
 import { setHaptics } from './haptics.js';
@@ -54,19 +54,29 @@ function drawVignette() {
 }
 /** Indice de geste dessiné, discret, qui n'apparaît qu'après quelques secondes d'hésitation. */
 function drawHint(h, a) {
-  const z = G.cam.z; const r = 8 / z; const T = (G.t % 2.4) / 2.4; ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = 1.2 / z;
+  // un bout de doigt lumineux : un halo doux, un anneau qui respire, une traînée de petites étincelles derrière lui
+  const z = G.cam.z; const r = 9 / z; const T = (G.t % 2.6) / 2.6; ctx.lineCap = 'round';
+  const dot = (x, y, al, rr = r) => { ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, rr * 3.4, 42, al * 0.55); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = al * 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 1.3 / z; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke(); ctx.globalAlpha = al * 0.22; ctx.fillStyle = INK; ctx.fill(); };
+  let lx = h.x, ly = h.y;
   if (h.kind === 'drag' || h.kind === 'stroke') {
-    const k = easeInOut(clamp(T * 1.4, 0, 1)); const x = h.x + (h.x2 - h.x) * k, y = h.y + (h.y2 - h.y) * k; const al = a * Math.sin(Math.min(1, T * 1.25) * Math.PI);
-    ctx.globalAlpha = al * 0.35; ctx.setLineDash([3 / z, 5 / z]); ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = al * 0.9; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.globalAlpha = al * 0.25; ctx.fill();
+    const press = clamp(T / 0.14, 0, 1); const k = easeInOut(clamp((T - 0.14) / 0.56, 0, 1)); const x = h.x + (h.x2 - h.x) * k, y = h.y + (h.y2 - h.y) * k; const al = a * (T < 0.8 ? 1 : 1 - (T - 0.8) / 0.2) * press;
+    // traînée : des points qui s'éteignent derrière le doigt
+    ctx.globalCompositeOperation = 'lighter'; for (let i = 1; i <= 10; i++) { const u = Math.max(0, k - i * 0.045); if (u <= 0) break; glow(ctx, h.x + (h.x2 - h.x) * u, h.y + (h.y2 - h.y) * u, (5 - i * 0.3) / z, 42, al * 0.32 * (1 - i / 11)); } ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = a * 0.16; ctx.strokeStyle = INK; ctx.lineWidth = 1 / z; ctx.setLineDash([2 / z, 6 / z]); ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x2, h.y2); ctx.stroke(); ctx.setLineDash([]);
+    dot(x, y, al, r * (1.25 - press * 0.25)); lx = (h.x + h.x2) / 2; ly = Math.max(h.y, h.y2);
   } else {
-    const k = h.kind === 'hold' ? T : (G.t % 1.6) / 1.6; ctx.globalAlpha = a * 0.8; ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = a * (1 - k) * 0.6; ctx.beginPath(); ctx.arc(h.x, h.y, r + k * 22 / z, 0, TAU); ctx.stroke();
+    const k = h.kind === 'hold' ? T : (G.t % 1.6) / 1.6; dot(h.x, h.y, a * (h.kind === 'hold' ? 1 : 0.6 + 0.4 * Math.cos(k * TAU)));
+    ctx.globalAlpha = a * (1 - k) * 0.55; ctx.lineWidth = 1 / z; ctx.beginPath(); ctx.arc(h.x, h.y, r + k * 24 / z, 0, TAU); ctx.stroke();
+    if (h.kind === 'hold') { ctx.globalAlpha = a * 0.8; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(h.x, h.y, r + 5 / z, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
   }
-  if (h.label) { ctx.globalAlpha = a * 0.75; ctx.font = `500 ${10.5 / z}px Jost, sans-serif`; ctx.textAlign = 'center'; if ('letterSpacing' in ctx) ctx.letterSpacing = `${2.2 / z}px`; ctx.fillText(h.label.toUpperCase(), h.lx ?? h.x, h.ly ?? h.y + 26 / z); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; }
+  if (h.label) {
+    const tx = h.lx ?? h.x, ty = h.ly ?? ly + 30 / z; ctx.font = `500 ${10.5 / z}px Jost, sans-serif`; ctx.textAlign = 'center'; if ('letterSpacing' in ctx) ctx.letterSpacing = `${2.2 / z}px`;
+    const w = ctx.measureText(h.label.toUpperCase()).width; ctx.globalAlpha = a * 0.55; ctx.fillStyle = 'rgba(8,8,28,0.75)'; ctx.beginPath(); ctx.roundRect(tx - w / 2 - 12 / z, ty - 13 / z, w + 24 / z, 20 / z, 10 / z); ctx.fill();
+    ctx.globalAlpha = a * 0.85; ctx.fillStyle = INK; ctx.fillText(h.label.toUpperCase(), tx, ty + 0.5 / z); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left';
+  }
   ctx.globalAlpha = 1;
 }
-
 let last = performance.now(); let hintA = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -80,7 +90,12 @@ function frame(now) {
   const S = G.scene;
   if (S) {
     S.draw?.(ctx);
-    ctx.globalCompositeOperation = 'lighter'; S.light?.(ctx); drawFX(ctx, G.t); G.P.draw(ctx); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'lighter'; S.light?.(ctx); if (S.motes) for (const m of [].concat(S.motes)) m.draw(ctx, G.t, dt, S.motesK ?? 1); drawFX(ctx, G.t); G.P.draw(ctx);
+    if (G.flash > 0.01) { // l'apogée d'un bonheur : une vague de lumière qui traverse l'écran
+      const f = G.flash; const at = G.flashAt || { x: G.cam.x, y: G.cam.y }; const R = 520 * (1.4 - f * 0.4); const gr = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, R);
+      const fh = G.flashH ?? 42; gr.addColorStop(0, `hsla(${fh},95%,72%,${0.42 * f})`); gr.addColorStop(0.22, `hsla(${fh},90%,62%,${0.16 * f})`); gr.addColorStop(0.55, `hsla(${fh},85%,55%,${0.045 * f})`); gr.addColorStop(1, `hsla(${fh},80%,50%,0)`); ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(at.x - R, at.y - R, R * 2, R * 2);
+      G.flash = Math.max(0, f - dt * 0.7); }
+    ctx.globalCompositeOperation = 'source-over';
     S.front?.(ctx);
     const h = S.hint; const want = h && G.idle > (h.delay ?? 2.6) && !G.touching ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 2 : 8))); if (h && hintA > 0.01) drawHint(h, hintA);
   }

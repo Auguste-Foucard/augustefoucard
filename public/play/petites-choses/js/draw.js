@@ -21,7 +21,21 @@ export function label(ctx, text, x, y, { size = 12, font = 'Jost', a = 0.8, colo
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${spacing}px`; ctx.fillText(text, x, y); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
 }
 /** Ligne de sol qui continue au-delà du cadre sur les écrans larges. */
-export function floor(ctx, y, a = 0.9) { const v = view(); stroke(ctx, `M${N(v.x0 - 20)} ${y} L${N(v.x1 + 20)} ${y}`, { w: 1.4, a, seed: 2 }); }
+/** Le sol : une plinthe, un parquet en perspective qui s'efface dans l'ombre, la ligne du sol à la craie. */
+export function floor(ctx, y, a = 0.9) {
+  const v = view(); const X0 = v.x0 - 20, X1 = v.x1 + 20, Y1 = Math.max(v.y1 + 20, y + 40);
+  // ombre du sol (plus sombre vers le bas, comme si la lumière restait près du mur)
+  const g = ctx.createLinearGradient(0, y, 0, Y1); g.addColorStop(0, 'rgba(40,36,80,0.32)'); g.addColorStop(0.35, 'rgba(14,14,40,0.2)'); g.addColorStop(1, 'rgba(4,4,18,0.55)');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(X0, y, X1 - X0, Y1 - y);
+  // lames de parquet : fuyantes vers un point au-dessus de la scène
+  const vx = (v.x0 + v.x1) / 2, vy = y - 520; ctx.strokeStyle = 'rgba(243,213,169,1)'; ctx.lineWidth = 1 / (ink.scale || 1); ctx.beginPath();
+  for (let i = -14; i <= 14; i++) { const bx = vx + i * 34; const k = (Y1 - vy) / (y - vy); ctx.moveTo(bx, y); ctx.lineTo(vx + (bx - vx) * k, Y1); }
+  ctx.globalAlpha = 0.05 * a; ctx.stroke();
+  ctx.beginPath(); for (let j = 1; j < 6; j++) { const yy = y + Math.pow(j / 6, 1.7) * (Y1 - y); ctx.moveTo(X0, yy); ctx.lineTo(X1, yy); } ctx.globalAlpha = 0.035 * a; ctx.stroke();
+  // plinthe (un simple trait, sans grain : elle reste discrète)
+  ctx.beginPath(); ctx.moveTo(X0, y - 9); ctx.lineTo(X1, y - 9); ctx.globalAlpha = 0.22 * a; ctx.stroke(); ctx.globalAlpha = 1;
+  stroke(ctx, `M${N(X0)} ${y} L${N(X1)} ${y}`, { w: 1.4, a, seed: 2 });
+}
 
 // ---------- Pluie ----------
 export class Rain {
@@ -68,8 +82,10 @@ export function bed(ctx, o = {}) {
 export function pillow(ctx) { const [p0, p1] = ROOM.pillow; const M = ROOM.mat; obj(ctx, `M${p0} ${M} Q${p0 - 4} ${M - 22} ${p0 + 10} ${M - 26} Q${(p0 + p1) / 2} ${M - 32} ${p1 - 8} ${M - 26} Q${p1 + 4} ${M - 20} ${p1} ${M} Z`, { w: 1.4, seed: 53 }); }
 /** Couverture : k = 0 couché (jusqu'au cou), 1 assis (sur les jambes). */
 export function blanket(ctx, k, o = {}) {
-  const M = ROOM.mat; const [, bx1] = ROOM.bed; const x0 = lerp(128, 176, k); const topY = lerp(M - 36, M - 14, k);
-  const d = `M${N(x0)} ${N(M + 2)} Q${N(x0 - 4)} ${N(topY + 6)} ${N(x0 + 18)} ${N(topY)} Q${N(lerp(220, 250, k))} ${N(topY - lerp(6, 10, k))} ${N(lerp(270, 290, k))} ${N(lerp(M - 26, M - 22, k))} Q${bx1 - 4} ${M - 18} ${bx1 + 6} ${M + 4} L${bx1 + 8} ${M + 40} Q${(x0 + bx1) / 2} ${M + 46} ${N(x0 + 6)} ${M + 34} Z`;
+  const M = ROOM.mat; const [, bx1] = ROOM.bed; const x0 = o.x0 ?? lerp(128, 176, k); const topY = o.top ?? lerp(M - 36, M - 14, k);
+  // bord replié (un ourlet épais) quand la couverture a été repoussée
+  const lump = o.lump || 0; const mx = Math.max(x0 + 40, lerp(220, 250, k)), kx = Math.max(x0 + 70, lerp(270, 290, k));
+  const d = `M${N(x0)} ${N(M + 2)} Q${N(x0 - 6 - lump * 6)} ${N(topY + 4)} ${N(x0 + 18)} ${N(topY - lump * 3)} Q${N(mx)} ${N(topY - lerp(6, 10, k))} ${N(kx)} ${N(lerp(M - 26, M - 22, k))} Q${bx1 - 4} ${M - 18} ${bx1 + 6} ${M + 4} L${bx1 + 8} ${M + 40} Q${N((x0 + bx1) / 2)} ${M + 46} ${N(x0 + 6)} ${M + 34} Z`;
   obj(ctx, d, { w: 1.5, seed: 54, wash: o.wash, wa: 0.24 }); stroke(ctx, `M${N(x0 + 30)} ${N(topY + 10)} Q${N(x0 + 70)} ${N(topY + 24)} ${N(x0 + 96)} ${M + 20}`, { w: 0.9, a: 0.45, double: false, seed: 55 });
 }
 export function nightstand(ctx, o = {}) { const F = ROOM.floor; obj(ctx, `M344 ${F} L344 602 L396 602 L396 ${F} M344 626 L396 626`, { w: 1.4, seed: 56 }); if (o.lamp) { stroke(ctx, `M370 602 L370 560 M354 560 L386 560 L378 534 L362 534 Z`, { w: 1.3, seed: 57 }); } }

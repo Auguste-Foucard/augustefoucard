@@ -11,7 +11,7 @@ import { G } from './engine.js';
 const L = { torso: 46, neck: 33, ua: 22, fa: 21, th: 27, sh: 25, r: 30 };
 const PI = Math.PI;
 export const POSES = {
-  lie: { ta: PI + 0.16, na: -0.1, ht: 0, ha: [-30, 4], hb: [-20, 8], fa: [50, 4], fb: [52, 8], look: 0, legs: 0, arms: 0 },
+  lie: { ta: PI + 0.16, na: -0.1, ht: 0, ha: [-34, 2], hb: [-12, 12], fa: [44, 12], fb: [50, 8], look: 0, legs: 0, arms: 0, kb: 1 },
   sitBed: { ta: -PI / 2 + 0.1, na: 0.06, ht: 0.04, ha: [28, -4], hb: [40, 0], fa: [50, 2], fb: [52, 6], look: 0.3, legs: 0, arms: 1 },
   sitEdge: { ta: -PI / 2 + 0.22, na: 0.2, ht: 0.06, ha: [-12, 0], hb: [22, 2], fa: [22, 38], fb: [32, 39], look: 0.25, legs: 1, arms: 1 },
   stand: { ta: -PI / 2 + 0.02, na: 0.08, ht: 0.02, ha: [-12, -2], hb: [16, 0], fa: [-4, 52], fb: [8, 52], look: 0.3, legs: 1, arms: 1 },
@@ -20,10 +20,10 @@ export const POSES = {
   table: { ta: -PI / 2 + 0.08, na: 0.1, ht: 0.04, ha: [40, -46], hb: [48, -44], fa: [30, 44], fb: [38, 46], look: 0.5, legs: 1, arms: 1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
-const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms']; const PTS = ['ha', 'hb', 'fa', 'fb'];
+const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
 const angLerp = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const lerpK = (k, a, b, t) => (k === 'ta' ? angLerp(a, b, t) : lerp(a, b, t));
-const clone = (p) => ({ ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
+const clone = (p) => ({ kb: -1, ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
 
 /** Articulation à deux segments : renvoie le coude (ou le genou). */
 function ik(rx, ry, tx, ty, a, b, bend) {
@@ -130,7 +130,7 @@ export class Hero {
   pose(name, dur = 1.2) { this.from = clone(this.cur); this.to = clone(POSES[name]); this.t0 = G.t; this.dur = dur; this.poseName = name; }
   sigh() { this.sighT = G.t; }
   /** Pose intermédiaire pilotée directement (le joueur tire le personnage d'une pose à l'autre). */
-  blend(a, b, m) { const A = POSES[a], B = POSES[b]; this.to = null; for (const k of KEYS) this.cur[k] = lerpK(k, A[k], B[k], m); for (const k of PTS) for (let i = 0; i < 2; i++) this.cur[k][i] = lerp(A[k][i], B[k][i], m); }
+  blend(a, b, m) { const A = clone(POSES[a]), B = clone(POSES[b]); this.to = null; for (const k of KEYS) this.cur[k] = lerpK(k, A[k], B[k], m); for (const k of PTS) for (let i = 0; i < 2; i++) this.cur[k][i] = lerp(A[k][i], B[k][i], m); }
   /** Une main va saisir un point du monde (w : 0 = pose normale, 1 = la main y est). */
   grab(hand, x, y, w = 1) { this.reach[hand] = x === null ? null : { x, y, w }; }
   toLocal(wx, wy) { return [(wx - this.x) / (this.s * this.flip), (wy - this.y) / this.s]; }
@@ -159,7 +159,7 @@ export class Hero {
       return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, 1)]; };
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
     const hipA = [-nx * 8 + ux * 4, -ny * 8 + uy * 4], hipB = [nx * 8 + ux * 4, ny * 8 + uy * 4];
-    const kA = ik(hipA[0], hipA[1], p.fa[0], p.fa[1], L.th, L.sh, -1), kB = ik(hipB[0], hipB[1], p.fb[0], p.fb[1], L.th, L.sh, -1);
+    const kb = p.kb ?? -1; const kA = ik(hipA[0], hipA[1], p.fa[0], p.fa[1], L.th, L.sh, kb), kB = ik(hipB[0], hipB[1], p.fb[0], p.fb[1], L.th, L.sh, kb);
     // mèche : un petit ressort qui traîne derrière les mouvements de la tête
     const hw = this.toWorld(hd); if (this.prevHd && dt > 0) { const vx = (hw.x - this.prevHd.x) / dt, vy = (hw.y - this.prevHd.y) / dt;
       for (let i = 0; i < 2; i++) { const target = -(i ? vy : vx) * 0.05; this.tv[i] += ((target - this.tuft[i]) * 90 - this.tv[i] * 7) * dt; this.tuft[i] = clamp(this.tuft[i] + this.tv[i] * dt, -7, 7); } }
