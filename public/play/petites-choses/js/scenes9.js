@@ -533,13 +533,13 @@ export class Gateau {
     // bol de fraises, poche à douille, couteau
     obj(ctx, `M40 588 Q42 612 72 614 Q102 612 104 588 Z`, { w: 1.3, seed: 505, fill: '#d8ccb6', wash: 'ciel', wa: 0.3 }); ellFill(ctx, 72, 588, 32, 8, '#a09079'); for (let i = 0; i < 5 - this.berries.length; i++) this.strawberry(ctx, 56 + i * 8, 586 - (i % 2) * 4, 0.9, i * 0.4 + (this.step === 'berries' && G.nudge > 0 && i === 0 ? Math.sin(G.t * 9) * 0.3 * G.nudge : 0));
     stroke(ctx, ellP(72, 588, 32, 8), { w: 1.2, seed: 506 });
-    if (this.berry) { this.strawberry(ctx, this.berry.x, this.berry.y - 4, 1, 0); reach(ctx, this.berry.x - 8, this.berry.y - 2, { side: -1, pose: 'pinch', hand: 17, seed: 507 }); }
+    if (this.berry) { this.strawberry(ctx, this.berry.x, this.berry.y - 4, 1, 0); { const sd = this.berry.x > 190 ? 1 : -1; reach(ctx, this.berry.x + sd * 8, this.berry.y - 2, { side: sd, pose: 'pinch', hand: 17, seed: 507 }); } }
     if (this.step === 'cream') { const b = this.bag || { x: 330, y: 470 }; const bx = this.drag ? b.x : 330, by = this.drag ? b.y : 470; const ooze = G.nudge * (0.5 + 0.5 * Math.sin(G.t * 3));
       ctx.save(); ctx.translate(bx, by); ctx.rotate(0.5); obj(ctx, 'M-3 -2 L3 -2 L16 -56 Q0 -66 -16 -56 Z', { w: 1.3, seed: 508, fill: '#e9e2d6', wash: 'ciel', wa: 0.2 }); stroke(ctx, 'M-12 -50 Q0 -46 12 -50', { w: 0.8, a: 0.5, double: false, halo: 0 }); if (ooze > 0.05) { ctx.fillStyle = '#fbf3e6'; ctx.beginPath(); ctx.arc(0, 2 + ooze * 3, 2 + ooze * 2, 0, TAU); ctx.fill(); } ctx.restore();
       reach(ctx, bx + Math.sin(0.5) * 40 + 2, by - Math.cos(0.5) * 40 + 2, { side: 1, pose: 'grip', hand: 18, seed: 509 }); }
-    if (this.knife) { const k = this.knife; const kx = k.on ? k.x : 340, ky = k.on ? k.y : 540; const gl = G.nudge * Math.max(0, Math.sin(G.t * 2.2));
-      ctx.save(); ctx.translate(kx, ky); ctx.rotate(-0.4); obj(ctx, 'M0 0 L4 -50 Q8 -56 10 -50 L8 0 Z', { w: 1.2, seed: 510, fill: '#cfd3dc' }); obj(ctx, 'M1 0 L9 0 L9 36 Q5 40 1 36 Z', { w: 1.2, seed: 511, fill: '#4a2e3a' }); ctx.restore();
-      if (gl > 0.05) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, kx + 8, ky - 40, 16, 200, gl * 0.6); ctx.globalCompositeOperation = 'source-over'; }
+    if (this.knife) { const k = this.knife; const kx = k.on ? k.x : 160, ky = k.on ? k.y : 613; const gl = G.nudge * Math.max(0, Math.sin(G.t * 2.2));
+      ctx.save(); ctx.translate(kx, ky); ctx.rotate(k.on ? -0.4 : -PI / 2 - 0.05); obj(ctx, 'M0 0 L4 -50 Q8 -56 10 -50 L8 0 Z', { w: 1.2, seed: 510, fill: '#cfd3dc' }); obj(ctx, 'M1 0 L9 0 L9 36 Q5 40 1 36 Z', { w: 1.2, seed: 511, fill: '#4a2e3a' }); ctx.restore();
+      if (gl > 0.05) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, k.on ? kx + 8 : kx - 36, k.on ? ky - 40 : ky - 4, 16, 200, gl * 0.6); ctx.globalCompositeOperation = 'source-over'; }
       if (k.on) { reach(ctx, kx + 12, ky + 24, { side: 1, pose: 'grip', hand: 18, seed: 512 }); if (this.drag) stroke(ctx, `M${N(this.drag.x0)} ${N(this.drag.y0)} L${N(k.x)} ${N(k.y)}`, { w: 1, a: 0.35, double: false, halo: 0 }); } }
   }
   inSlice(px, py) { const [a0, a1] = this.cuts; let da = a1 - a0; while (da > PI) da -= TAU; while (da < -PI) da += TAU; const s0 = da > 0 ? a0 : a1; let a = Math.atan2((py - CAKE.top) / CAKE.ry, (px - CAKE.x) / CAKE.rx) - s0; while (a < 0) a += TAU; return a < Math.abs(da); }
