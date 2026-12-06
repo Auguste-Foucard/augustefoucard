@@ -587,10 +587,6 @@ export class Fruits {
     this.bokeh(ctx, t);
     const A = this.peelPoint();
     if (!A.front && !this.peelDone && this.split <= 0) this.drawStrip(ctx);
-    // ses mains à lui, en coupe sous le fruit : l'orange repose dans ses paumes
-    const hy = O.y + O.R * 0.62 + (this.split > 0 ? 10 : 0);
-    arm(ctx, [[30, 1120], [90, 900], [O.x - O.R * 0.42, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 56, seed: 882, bend: 0.25 });
-    arm(ctx, [[370, 1120], [310, 900], [O.x + O.R * 0.42, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 56, seed: 883, bend: -0.25, flip: true });
     if (this.split <= 0) {
       // l'orange : la peau en bas, le fruit pelé (blanc nacré, quartiers) en haut
       const b = blob(O.x, O.y, O.R, O.R * 0.97, 9, 0.02, 40); stroke(ctx, [b], { w: 3, double: false, halo: 1.4, seed: 9 }); const P = fill(ctx, [b], '#f08a32', 1, 9, 0.35);
@@ -605,7 +601,12 @@ export class Fruits {
       else { stroke(ctx, `M${O.x - 3} ${O.y - O.R + 6} l6 0 M${O.x} ${O.y - O.R + 3} l0 6`, { w: 1.4, color: '#6a3a1a', double: false, halo: 0 }); }
       ctx.restore();
       if (A.front || this.peelDone) this.drawStrip(ctx);
-    } else {
+    }
+    // ses mains à lui, en coupe sous le fruit : le bout des doigts contre l'écorce
+    const hy = O.y + O.R * 1.02 + (this.split > 0 ? 18 : 0);
+    arm(ctx, [[30, 1120], [80, 930], [O.x - O.R * 0.4, hy]], { w0: 60, w1: 44, pose: 'cup', hand: 46, seed: 882, bend: 0.4 });
+    arm(ctx, [[370, 1120], [320, 930], [O.x + O.R * 0.4, hy]], { w0: 60, w1: 44, pose: 'cup', hand: 46, seed: 883, bend: -0.4, flip: true });
+    if (this.split > 0) {
       // ouverte : les quartiers s'écartent comme une fleur
       const s = easeOut(this.split); const n = 9; for (let i = 0; i < n; i++) { if (i === 0 && this.share > 0.5) continue; const a = (i / n) * TAU - PI / 2; const off = s * 26; let cx = O.x + Math.cos(a) * off, cy = O.y + Math.sin(a) * off;
         if (i === 0) { const u = easeInOut(this.share * 2); cx = lerp(cx, -40, u); cy = lerp(cy, O.y - 20, u); }
@@ -624,9 +625,12 @@ export class Fruits {
     const g3 = ctx.createRadialGradient(18, 360, 4, 18, 360, 70); g3.addColorStop(0, 'rgba(240,205,182,0.5)'); g3.addColorStop(1, 'rgba(240,205,182,0)'); ctx.fillStyle = g3; ctx.fillRect(-60, 280, 160, 160);
   }
   drawStrip(ctx) {
-    const C = this.chain; if (C.length < 2) return; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const C0 = this.chain; if (C0.length < 2) return; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // le ruban d'écorce tourne sur lui-même : on le décale de part et d'autre de la chaîne pour dessiner la spirale
+    const n = C0.length; const C = C0.map((p, i) => { const q = C0[Math.min(n - 1, i + 1)], o = C0[Math.max(0, i - 1)]; const dx = q.x - o.x, dy = q.y - o.y, l = Math.hypot(dx, dy) || 1; const k = Math.sin(i * 0.7 + G.t * 0.6) * 7 * Math.min(1, (n - 1 - i) / 4); return { x: p.x - (dy / l) * k, y: p.y + (dx / l) * k, tw: Math.cos(i * 0.7 + G.t * 0.6) }; });
     ctx.globalAlpha = 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(C[0].x, C[0].y); for (const p of C) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1;
-    for (let i = 0; i < C.length - 1; i++) { const tw = Math.sin(i * 0.55 + 0.4); ctx.strokeStyle = tw > 0 ? '#ef8a34' : '#f8d9a6'; ctx.lineWidth = 11 * (0.55 + 0.45 * Math.abs(tw)); ctx.beginPath(); ctx.moveTo(C[i].x, C[i].y); ctx.lineTo(C[i + 1].x, C[i + 1].y); ctx.stroke(); }
+    for (let i = 0; i < n - 1; i++) { const tw = C[i].tw; ctx.strokeStyle = tw > 0 ? '#ef8a34' : '#f8d9a6'; ctx.lineWidth = 11 * (0.45 + 0.55 * Math.abs(tw)); ctx.beginPath(); ctx.moveTo(C[i].x, C[i].y); ctx.lineTo(C[i + 1].x, C[i + 1].y); ctx.stroke();
+      if (tw > 0.3 && i % 2 === 0) { ctx.fillStyle = 'rgba(150,60,20,0.35)'; ctx.beginPath(); ctx.arc(C[i].x, C[i].y, 1, 0, TAU); ctx.fill(); } }
   }
   draw(ctx) {
     if (this.close) { this.drawClose(ctx); return; }

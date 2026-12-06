@@ -38,18 +38,18 @@ function approach(h, T, rate, dt) { h.to = null; const k = 1 - Math.exp(-dt * ra
 function reach(ctx, gx, gy, { side = 1, pose = 'grip', hand = 19, k = 1, seed = 300 } = {}) {
   if (k < 0.01) return; const v = view(); const off = (1 - easeOut(k)) * 260;
   // la base de la manche, sous le bord de l'écran, côté de la main : jamais trop loin de la main (pas d'étirement)
-  const bx = side > 0 ? Math.max(gx + 70, Math.min(gx + 150, v.x1 - 30)) : Math.min(gx - 70, Math.max(gx - 150, v.x0 + 30)); const by = Math.max(v.y1 + 70, gy + 230) + off;
+  const bx = side > 0 ? Math.max(gx + 110, v.x1 + 80) : Math.min(gx - 110, v.x0 - 80); const by = gy + 280 + off;
   const wy0 = gy + off; // la main suit (elle descend avec la manche quand elle se retire)
   const dx = gx - bx, dy = wy0 - by; const L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L; const nx = -uy * side, ny = ux * side;
   // le coude, hors champ, pousse la manche vers l'extérieur : une courbe douce plutôt qu'une barre
   const mx = bx + dx * 0.5 + nx * 20, my = by + dy * 0.5 + ny * 20;
   const wx = gx - ux * 10, wy = wy0 - uy * 10;
   const joints = [[bx, by], [mx, my], [wx, wy]];
-  const r = arm(ctx, joints, { w0: 74, w1: 23, pose, hand, flip: side > 0, seed, bend: -0.18 * side });
+  const r = arm(ctx, joints, { w0: 96, w1: 23, pose, hand, flip: side > 0, seed, bend: -0.18 * side });
   // plis de manche : des arcs plus serrés près du poignet (la manche se tasse), plus amples vers nous
   const at = (u) => { const q = u < 0.5 ? u * 2 : (u - 0.5) * 2; const A = u < 0.5 ? joints[0] : joints[1], B = u < 0.5 ? joints[1] : joints[2]; return [lerp(A[0], B[0], q), lerp(A[1], B[1], q)]; };
   let d = ''; [[0.5, 0.55, 1], [0.66, 0.5, -1], [0.78, 0.45, 1], [0.86, 0.38, -1], [0.3, 0.6, -1]].forEach(([u, len, sd], i) => {
-    const c = at(u), c2 = at(Math.min(1, u + 0.02)); const ta = Math.atan2(c2[1] - c[1], c2[0] - c[0]); const w = lerp(74, 23, u) * 0.5 * len; const px = -Math.sin(ta), py = Math.cos(ta); const o0 = sd * w * 0.15;
+    const c = at(u), c2 = at(Math.min(1, u + 0.02)); const ta = Math.atan2(c2[1] - c[1], c2[0] - c[0]); const w = lerp(96, 23, u) * 0.5 * len; const px = -Math.sin(ta), py = Math.cos(ta); const o0 = sd * w * 0.15;
     d += `M${N(c[0] + px * (o0 - w))} ${N(c[1] + py * (o0 - w))} Q${N(c[0] + Math.cos(ta) * w * 0.28 + px * o0)} ${N(c[1] + Math.sin(ta) * w * 0.28 + py * o0)} ${N(c[0] + px * (o0 + w * 0.7))} ${N(c[1] + py * (o0 + w * 0.7))} `; void i; });
   stroke(ctx, d, { w: 1, a: 0.42, double: false, halo: 0, seed: seed + 7 });
   // un peu de volume : la lumière de la fenêtre effleure le dessus de la manche
@@ -476,7 +476,7 @@ export class Gateau {
     if (E.st === 'gone' && E.a > 0.02 && this.step === 'open') { egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: 1, a: E.a }); reach(ctx, E.x - 34, E.y + 6, { side: -1, pose: 'hold', hand: 17, seed: 463, k: E.a }); reach(ctx, E.x + 34, E.y + 6, { side: 1, pose: 'hold', hand: 17, seed: 464, k: E.a }); }
     for (const f of this.fallers) yolk(ctx, f.x, f.y, f.st * 0.6);
     if (this.whK > 0.05) { const ang = clamp((this.wh.x - BOWL.x) / 300, -0.25, 0.25) + 0.3; const hx = this.wh.x + Math.sin(ang) * 86, hy = this.wh.y + (1 - this.whK) * 60 - Math.cos(ang) * 86; reach(ctx, hx + 2, hy + 6, { side: 1, pose: 'grip', k: this.whK, seed: 466 }); }
-    if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { reach(ctx, bx - BOWL.rx + 10, brim + 20, { side: -1, pose: 'hold', seed: 467, k: 0.4 + this.tiltB }); }
+    if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { const px = bx + BOWL.rx, py = brim + 60, an = tb * 0.55, lx = bx - BOWL.rx + 6 - px, ly = brim + 24 - py; reach(ctx, px + lx * Math.cos(an) - ly * Math.sin(an), py + lx * Math.sin(an) + ly * Math.cos(an), { side: -1, pose: 'hold', seed: 467, k: Math.min(1, 0.4 + this.tiltB * 2) }); }
   }
   drawMould(ctx) {
     const x = 296, y = 606; obj(ctx, `M${x - 50} ${y - 18} L${x - 46} ${y} Q${x} ${y + 6} ${x + 46} ${y} L${x + 50} ${y - 18} Z`, { w: 1.4, seed: 480, fill: '#5a5a7a', wash: 'or', wa: 0.2 });

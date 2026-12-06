@@ -447,7 +447,7 @@ export class Retrouvailles {
 const PF = 790, SILL = 668; const WIN = { x0: 64, x1: 330, y0: 250, y1: 656 }; const POT = { x: 278, base: 668 }; const SOIL = POT.base - 49;
 const RAIN = [1, 0.75, 0.4, 0.12, 0, 0]; const CLOUD = [1, 0.85, 0.55, 0.3, 0.12, 0.05];
 const SUN = (u) => { const a = PI * (1 - u); return { x: 197 + Math.cos(a) * 112, y: 578 - Math.sin(a) * 250 }; };
-const SHOULDER = [140, 900]; const PK0 = 236, CAN0 = 164;
+const PK0 = 236, CAN0 = 164;
 
 /** La pousse : g de 0 à 5 (crosse qui sort, cotylédons, vraies feuilles, bouton, fleur). k : couleur (0 gris, 1 vive). */
 function sprout(ctx, x, y, g, t, k, open = 0) {
@@ -491,7 +491,7 @@ export class Plante {
     stamp('quelques jours plus tard');
     if (!R) { await sleep(1); h.sigh(); await sleep(0.8); await say('Aujourd’hui, c’est plus difficile.', { hold: 2.2 }); await sleep(0.8); h.lookX = 0.7; this.glint = 1; await sleep(1.2); await say('Le sachet de Camille.', { hold: 1.6 }); await say('Pas grave.', { hold: 1.2 }); await say('Je peux au moins faire ça.', { hold: 1.8 }); }
     // plan serré sur le rebord de la fenêtre : sa main entre dans le champ
-    this.close = 1; camTo(242, 600, 2.0, 1.1); await sleep(1.2);
+    this.close = 1; camTo(244, 604, 2.35, 1.1); await sleep(1.2);
     this.step = 'tear'; this.hint = { kind: 'drag', x: PK0 - 14, y: SILL - 41, x2: PK0 + 14, y2: SILL - 41, label: 'Déchire le haut du sachet' };
     await until(() => this.tear >= 1); this.hint = null; await sleep(0.4);
     this.step = 'pour'; this.hint = { kind: 'drag', x: PK0, y: SILL - 20, x2: POT.x - 22, y2: SILL - 70, label: 'Verse une graine dans le pot' };
@@ -500,7 +500,7 @@ export class Plante {
     await until(() => this.depth >= 1); this.hint = null; await sleep(0.5);
     this.step = 'cover'; this.hint = { kind: 'stroke', x: POT.x - 22, y: SOIL - 4, x2: POT.x + 22, y2: SOIL - 4, label: 'Recouvre-la de terre' };
     await until(() => this.cover >= 1); this.hint = null; await sleep(0.5);
-    this.step = 'water'; camTo(236, 600, 2.0, 1); this.hint = { kind: 'drag', x: CAN0 + 2, y: SILL - 24, x2: POT.x - 74, y2: SILL - 60, label: 'Arrose doucement' };
+    this.step = 'water'; camTo(236, 604, 2.3, 1); this.hint = { kind: 'drag', x: CAN0 + 2, y: SILL - 24, x2: POT.x - 74, y2: SILL - 60, label: 'Arrose doucement' };
     await until(() => this.wet >= 1); this.hint = null; this.step = 'rest'; audio.loop('pour', false); await sleep(1.2);
     if (!R) await say('Voilà.', { hold: 1.2 });
     // les jours : on pousse le soleil d'un bout à l'autre du ciel
@@ -535,11 +535,11 @@ export class Plante {
   // ---------- la main, en gros plan ----------
   handTarget() {
     const s = this.step; const d = this.drag;
-    if (s === 'tear') return { x: this.pk.x - 13 + this.tear * 30, y: SILL - 43, pose: 'pinch', b: -0.9 };
-    if (s === 'pour' || (this.pk.carry && s !== 'press')) { const P = this.pk, c = Math.cos(P.rot), sn = Math.sin(P.rot); return { x: P.x - 4 * c + 16 * sn, y: P.y - 4 * sn - 16 * c, pose: 'grip', b: 0.2 }; }
-    if (s === 'press' && d) return { x: this.seed.x - 9, y: this.seed.y - 12 + this.depth * 5, pose: 'point', b: 1.75 };
-    if (s === 'cover' && d) return { x: d.x - 6, y: Math.min(d.y, SOIL - 4) - 8, pose: 'flat', b: 1.35 };
-    if (s === 'water' && this.can.carry) { const C = this.can, c = Math.cos(C.tilt), sn = Math.sin(C.tilt); return { x: C.x + 25 - 27 * c + 4 * sn, y: C.y - 20 - 27 * sn - 4 * c, pose: 'grip', b: 0.3 }; }
+    if (s === 'tear') return { x: this.pk.x - 13 + this.tear * 30, y: SILL - 43, pose: 'pinch', b: -0.75, fa: [-86, 136] };
+    if (s === 'pour' || (this.pk.carry && s !== 'press')) { const P = this.pk, c = Math.cos(P.rot), sn = Math.sin(P.rot); return { x: P.x - 4 * c + 16 * sn, y: P.y - 4 * sn - 16 * c, pose: 'grip', b: 0.2, fa: [-62, 146] }; }
+    if (s === 'press' && d) return { x: this.seed.x - 9, y: this.seed.y - 12 + this.depth * 5, pose: 'point', b: 1.55, fa: [-92, 128] };
+    if (s === 'cover' && d) return { x: d.x - 6, y: Math.min(d.y, SOIL - 4) - 8, pose: 'flat', b: 1.25, fa: [-90, 132] };
+    if (s === 'water' && this.can.carry) { const C = this.can, c = Math.cos(C.tilt), sn = Math.sin(C.tilt); return { x: C.x + 25 - 27 * c + 4 * sn, y: C.y - 20 - 27 * sn - 4 * c, pose: 'grip', b: 0.25, fa: [-40, 150] }; }
     return null;
   }
   update(dt) {
@@ -662,9 +662,15 @@ export class Plante {
   }
   drawHand(ctx) {
     const T = this.handTarget(); this.hk = lerp(this.hk || 0, T ? 1 : 0, 1 - Math.exp(-(G.dt || 0.016) * 6)); if (T) this.lastT = T; const L = this.lastT; if (!L || this.hk < 0.02) return;
-    const off = (1 - this.hk) * 160; let tx = L.x - off * 0.6, ty = L.y + off; let e = ik(SHOULDER[0], SHOULDER[1], tx, ty, 170, 150, 1);
-    const a = Math.atan2(ty - e[1], tx - e[0]) + L.b; tx -= Math.cos(a) * 19; ty -= Math.sin(a) * 19; e = ik(SHOULDER[0], SHOULDER[1], tx, ty, 170, 150, 1);
-    arm(ctx, [SHOULDER, e, [tx, ty]], { w0: 40, w1: 24, pose: L.pose, hand: 21, seed: 980, bend: L.b, flip: false });
+    // avant-bras en raccourci : il entre par le coin bas, coude hors champ, et suit la main (il se penche, le bras ne s'allonge pas)
+    const off = (1 - this.hk) * 150; const FA = L.fa || [-74, 150]; let tx = L.x - off * 0.35, ty = L.y + off;
+    const a = Math.atan2(-FA[1], -FA[0]) + L.b; tx -= Math.cos(a) * 19; ty -= Math.sin(a) * 19;
+    const el = [tx + FA[0], ty + FA[1]], base = [el[0] - 112, el[1] + 96];
+    const sag = 14; const mx = (el[0] + tx) / 2 - FA[1] / 150 * sag, my = (el[1] + ty) / 2 + FA[0] / 150 * sag; // le léger arrondi du muscle
+    arm(ctx, [base, el, [mx, my], [tx, ty]], { w0: 58, w1: 25, pose: L.pose, hand: 21, seed: 980, bend: L.b, flip: false });
+    const dx = tx - el[0], dy = ty - el[1], dl = Math.hypot(dx, dy), ux = dx / dl, uy = dy / dl; const F = []; // quelques plis de manche, côté coude
+    for (const [u, w, k] of [[0.08, 22, 0.5], [0.22, 18, -0.4], [0.38, 14, 0.45]]) { const cx = lerp(el[0], mx, u * 2), cy = lerp(el[1], my, u * 2); F.push([cx - uy * w * 0.2 - ux * 3, cy + ux * w * 0.2 - uy * 3, cx + uy * w * 0.35 + ux * k * 8, cy - ux * w * 0.35 + uy * k * 8, cx + uy * w * 0.85, cy - ux * w * 0.85]); }
+    stroke(ctx, F, { w: 1, a: 0.4, double: false, halo: 0 });
   }
   draw(ctx) {
     this.drawRoom(ctx);
