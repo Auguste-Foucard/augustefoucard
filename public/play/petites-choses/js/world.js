@@ -147,6 +147,11 @@ export class Birds {
 export function birdV(ctx, x, y, s, ph) { const f = Math.sin(ph) * 5 * s; ctx.globalAlpha = 0.75; ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 7 * s, y - f); ctx.quadraticCurveTo(x - 3 * s, y - 3 * s, x, y); ctx.quadraticCurveTo(x + 3 * s, y - 3 * s, x + 7 * s, y - f); ctx.stroke(); ctx.globalAlpha = 1; }
 
 // ---------- Végétation ----------
+/** Contour extérieur d'un amas de masses (les morceaux de chaque masse qui ne sont recouverts par aucune autre). */
+function silhouette(blobs, onlyTop = false) {
+  const segs = []; for (const b of blobs) { let cur = []; for (let i = 0; i < b.poly.length; i += 2) { const x = b.poly[i], y = b.poly[i + 1]; let inside = onlyTop && y > b.y + b.r * 0.15; if (!inside) for (const o of blobs) { if (o === b) continue; const dx = (x - o.x) / (o.r * 0.97), dy = (y - o.y) / (o.r * 0.8); if (dx * dx + dy * dy < 1) { inside = true; break; } }
+    if (inside) { if (cur.length > 4) segs.push(cur); cur = []; } else cur.push(x, y); } if (cur.length > 4) segs.push(cur); } return segs;
+}
 const treeCache = new Map();
 function treeModel(seed, blossomy) {
   const k = seed + (blossomy ? 0.5 : 0); if (treeCache.has(k)) return treeCache.get(k); const R = seeded(seed);
@@ -171,7 +176,7 @@ function paintTree(ctx, x, y, s, seed, t, o = {}) {
   m.blobs.forEach((b, i) => { const gr = ctx.createLinearGradient(0, b.y - b.r, 0, b.y + b.r * 0.8); gr.addColorStop(0, b.y < -m.h * 0.8 ? hi : mid); gr.addColorStop(0.55, i % 2 ? mid : dark); gr.addColorStop(1, dark); fill(ctx, [b.poly], gr, 1, b.s, 0.55); });
   // des touches de feuilles (claires dessus, sombres dessous) plutôt que des contours partout
   for (const [lx, ly, la, q] of m.leaves) { ctx.globalAlpha = 0.85; ctx.fillStyle = ly < -m.h * 0.82 ? hi : q < 0.5 ? dark : mid; ctx.beginPath(); ctx.ellipse(lx, ly, 5.5, 2.6, la, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
-  m.blobs.forEach((b) => { if (b.y < -m.h * 0.7) { const top = []; for (let i = 0; i < b.poly.length; i += 2) if (b.poly[i + 1] < b.y + b.r * 0.1) top.push(b.poly[i], b.poly[i + 1]); if (top.length > 6) stroke(ctx, [top], { w: 1.1, a: 0.45, seed: b.s, double: false, halo: 0.7 }); } });
+  if (!m.sil) m.sil = silhouette(m.blobs); stroke(ctx, m.sil, { w: 1.2, a: 0.55, seed, double: false, halo: 0.7 });
   // reflets de lumière sur le haut du feuillage
   const bl = (o.blossom ?? 0) * (0.3 + 0.7 * k); if (bl > 0.02) { for (const [fx, fy, r] of m.fl) { ctx.globalAlpha = bl * (0.7 + 0.3 * r); ctx.fillStyle = r < 0.5 ? '#f6b6c4' : '#fde2e6'; ctx.beginPath(); ctx.arc(fx, fy, 2.2 + r * 1.6, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   ctx.restore(); ink.local = (ink.local || 1) / s;
@@ -205,8 +210,9 @@ function paintBush(ctx, x, y, s = 1, seed = 1, t = G.t, o = {}) {
   let m = bushCache.get(seed); if (!m) { const R = seeded(seed); m = []; for (let i = 0; i < 7; i++) { const bx = (R() - 0.5) * 120, by = -R() * 50 - 10, r = 24 + R() * 22; m.push({ x: bx, y: by, r, poly: blob(bx, by, r, r * 0.8, i + seed, 0.26, 30), leaves: Array.from({ length: 5 }, () => [bx + (R() - 0.5) * r * 1.6, by - R() * r * 0.8, R() * TAU]) }); } m.sort((a, b) => a.y - b.y); bushCache.set(seed, m); }
   const k = lifeK(); const sg = ck('sauge'); const sway = Math.sin(t * 0.9 + seed) * 2;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s * (ink.local || 1);
-  for (const b of m) { ctx.save(); ctx.translate(sway * (-b.y / 60), 0); fill(ctx, [b.poly], mixc('#0c1030', '#1a3440', k * (0.4 + 0.6 * sg)), 1, seed, 0.6); const top = []; for (let i = 0; i < b.poly.length; i += 2) if (b.poly[i + 1] < b.y - b.r * 0.2) top.push(b.poly[i], b.poly[i + 1]); if (top.length > 6) stroke(ctx, [top], { w: 1.2, a: 0.4 + 0.2 * k, double: false, halo: 0.8, seed });
+  for (const b of m) { ctx.save(); ctx.translate(sway * (-b.y / 60), 0); fill(ctx, [b.poly], mixc('#0c1030', '#1a3440', k * (0.4 + 0.6 * sg)), 1, seed, 0.6);
     ctx.fillStyle = mixc('#20284e', '#4c7a5e', k * (0.4 + 0.6 * sg)); for (const [lx, ly, la] of b.leaves) { ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(lx, ly, 6, 2.6, la, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore(); }
+  if (!m.sil) m.sil = silhouette(m, true); stroke(ctx, m.sil, { w: 1.2, a: 0.45 + 0.2 * k, double: false, halo: 0.8, seed });
   if (o.flowers !== false) { const R = seeded(seed + 9); for (let i = 0; i < 9; i++) { const b = m[(R() * m.length) | 0]; const fx = b.x + (R() - 0.5) * b.r + sway * 0.5, fy = b.y - R() * b.r * 0.6; ctx.globalAlpha = 0.4 + 0.6 * k; ctx.fillStyle = ['#f3a8b8', '#f7d27a', '#fff0e0', '#c9a6f0'][i % 4]; ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   ctx.restore(); ink.local = (ink.local || 1) / s;
 }

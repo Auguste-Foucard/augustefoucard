@@ -594,7 +594,7 @@ export class Vinyle {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.view = 'room'; this.step = null; this.drag = null;
     this.out = 0.08; this.dsc = { x: 240, y: 330, held: true, placed: false, a: 1 }; this.armA = REST_A; this.armLift = 1; this.rpm = 0; this.rot = 0; this.playing = false;
-    this.vibe = 0; this.moves = 0; this.combo = 0; this.move = null; this.notes = []; this.hop = 0; this.flash = 0; this.step8 = 0; this.peakOn = false;
+    this.vibe = 0; this.moves = 0; this.combo = 0; this.mv = null; this.notes = []; this.hop = 0; this.flash = 0; this.step8 = 0; this.peakOn = false;
     this.hero = new Hero({ x: 96, y: RF - 36, s: 1.22, pose: 'kneel' }); delete this.hero.pose; this.hero.poseName = 'kneel'; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
     this.lights = Array.from({ length: 14 }, (_, i) => ({ x: 128 + i * 16, y: 176 + Math.sin(i * 0.9) * 6 + (i % 2) * 3, h: [44, 340, 200, 120, 280][i % 5] }));
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
@@ -660,7 +660,7 @@ export class Vinyle {
   danceMove(kind, tt) {
     const b = this.beats; const off = (b - Math.round(b)) * BEAT; const on = Math.abs(off) < 0.16; const h = this.hero; G.idle = 0;
     const pose = kind === 'up' ? 'armsUp' : kind === 'down' ? 'dip' : kind === 'left' ? 'swayL' : kind === 'right' ? 'swayR' : this.moves % 2 ? 'swayL' : 'swayR';
-    this.move = { pose, t0: G.t, dur: BEAT * (kind === 'up' ? 1.6 : 1.1) }; this.moves++; if (kind === 'up' && on) this.hop = G.t;
+    this.mv = { pose, t0: G.t, dur: BEAT * (kind === 'up' ? 1.6 : 1.1) }; this.moves++; if (kind === 'up' && on) this.hop = G.t;
     this.vibe = Math.min(1, this.vibe + (on ? 0.065 : 0.025)); this.combo = on ? this.combo + 1 : Math.max(0, this.combo - 1);
     const hd = h.head(); const C = this.combo;
     if (on) { audio.note(audio.snap(12 + (C % 5) * 2), { kind: 'glass', vel: 0.22 }); haptic('tick'); burst(G.P, hd.x, hd.y - 20, { n: 10 + Math.min(20, C * 2), speed: 70 + C * 6, hues: [44, 340, 200, 280], life: 1.4, k: 4, s: 2.6, grav: 10 }); for (let i = 0; i < 2; i++) this.spawnNote(hd.x + rand(-20, 20), hd.y - 10, rand(-80, 80), rand(-90, -40)); this.flash = 1; }
@@ -691,8 +691,8 @@ export class Vinyle {
       if (h.poseName === 'kneel' && !this.playing) { h.update(dt); return; }
       const ph = b * PI; const amp = this.playing ? 0.25 + this.vibe * 0.45 + (this.peakOn ? 0.3 : 0) : 0; const sw = Math.sin(ph); // une oscillation par battement : gauche, droite
       let T = mixP(POSES.groove, sw > 0 ? POSES.swayR : POSES.swayL, Math.abs(sw) * amp * (this.step === 'dance' || this.peakOn || this.step === 'after' ? 1 : 0.4));
-      if (this.peakOn && this.move === null || (this.peakOn && t - (this.move?.t0 ?? 0) > BEAT * 2)) { const seq = ['armsUp', 'swayL', 'swayR', 'dip']; this.move = { pose: seq[Math.floor(b / 2) % 4], t0: t, dur: BEAT * 1.8 }; }
-      if (this.move) { const u = (t - this.move.t0) / this.move.dur; if (u >= 1) this.move = null; else { const env = u < 0.18 ? easeOut(u / 0.18) : 1 - easeInOut((u - 0.18) / 0.82); T = mixP(T, POSES[this.move.pose], env); } }
+      if (this.peakOn && this.mv === null || (this.peakOn && t - (this.mv?.t0 ?? 0) > BEAT * 2)) { const seq = ['armsUp', 'swayL', 'swayR', 'dip']; this.mv = { pose: seq[Math.floor(b / 2) % 4], t0: t, dur: BEAT * 1.8 }; }
+      if (this.mv) { const u = (t - this.mv.t0) / this.mv.dur; if (u >= 1) this.mv = null; else { const env = u < 0.18 ? easeOut(u / 0.18) : 1 - easeInOut((u - 0.18) / 0.82); T = mixP(T, POSES[this.mv.pose], env); } }
       approach(h, T, 11, dt);
       // tête qui hoche, petit rebond à chaque temps, saut sur les bras levés
       h.cur.na += Math.sin(b * TAU) * 0.05 * amp; const bob = -pulse * 3 * amp; const hp = clamp((t - (this.hop || -9)) / (BEAT * 0.9), 0, 1); const jump = hp < 1 ? -Math.sin(hp * PI) * 16 : 0;
