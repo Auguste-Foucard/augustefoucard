@@ -12,6 +12,10 @@ export const GOM = {
   cafe: { h: 26, label: 'le premier café', sky: [-0.15, -0.5], hues: [40, 30, 22] },
   pluie: { h: 200, label: 'la pluie dans la main', sky: [0.3, -0.32], hues: [198, 186, 150] },
   chat: { h: 346, label: 'le chat trempé', sky: [0.55, 0.12], hues: [346, 12, 24] },
+  flaque: { h: 188, label: 'la piscine des flaques', sky: [0.4, 0.5], hues: [188, 172, 204] },
+  chien: { h: 92, label: 'il s’appelle Cookie', sky: [0.0, 0.64], hues: [92, 48, 70] },
+  ami: { h: 278, label: 'écrire à Camille', sky: [-0.48, 0.44], hues: [278, 300, 250] },
+  ciel: { h: 228, label: 'astronaute, finalement', sky: [-0.06, 0.08], hues: [228, 44, 200] },
 };
 const LINE = '#2c2542';
 
@@ -33,6 +37,23 @@ function icon(ctx, type, R) {
     ctx.beginPath(); ctx.moveTo(0, -0.55); ctx.bezierCurveTo(0.12, -0.3, 0.38, -0.05, 0.38, 0.14); ctx.arc(0, 0.14, 0.38, 0, Math.PI); ctx.bezierCurveTo(-0.38, -0.05, -0.12, -0.3, 0, -0.55); ctx.stroke();
     eye(-0.12, 0.1, 0.045); eye(0.12, 0.1, 0.045); ctx.beginPath(); ctx.arc(0, 0.17, 0.09, 0.3, Math.PI - 0.3); ctx.stroke();
     ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.ellipse(0, 0.66, 0.3, 0.06, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  } else if (type === 'flaque') {
+    ctx.beginPath(); ctx.ellipse(0, 0.32, 0.56, 0.17, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.ellipse(0, 0.32, 0.3, 0.08, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+    P((c) => { c.moveTo(-0.1, 0.12); c.quadraticCurveTo(-0.3, -0.2, -0.42, -0.08); c.moveTo(0.1, 0.12); c.quadraticCurveTo(0.3, -0.2, 0.42, -0.08); c.moveTo(0, 0.1); c.lineTo(0, -0.3); });
+    for (const [x, y] of [[-0.44, -0.2], [0.44, -0.2], [0, -0.44], [-0.24, -0.46], [0.26, -0.44]]) { ctx.beginPath(); ctx.arc(x, y, 0.055, 0, TAU); ctx.fill(); }
+    eye(-0.12, 0.3, 0.04); eye(0.12, 0.3, 0.04);
+  } else if (type === 'chien') {
+    ctx.beginPath(); ctx.arc(0, 0.04, 0.38, 0, TAU); ctx.stroke();
+    P((c) => { c.moveTo(-0.3, -0.24); c.quadraticCurveTo(-0.66, -0.2, -0.56, 0.3); c.quadraticCurveTo(-0.4, 0.2, -0.34, 0.02); c.moveTo(0.3, -0.24); c.quadraticCurveTo(0.66, -0.2, 0.56, 0.3); c.quadraticCurveTo(0.4, 0.2, 0.34, 0.02); });
+    eye(-0.14, -0.02); eye(0.14, -0.02); ctx.beginPath(); ctx.ellipse(0, 0.12, 0.08, 0.055, 0, 0, TAU); ctx.fill();
+    P((c) => { c.moveTo(-0.12, 0.2); c.quadraticCurveTo(0, 0.3, 0.12, 0.2); }); ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.ellipse(0.02, 0.32, 0.05, 0.08, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  } else if (type === 'ami') {
+    P((c) => { c.moveTo(-0.55, 0.05); c.lineTo(0.55, -0.35); c.lineTo(0.05, 0.45); c.lineTo(-0.05, 0.12); c.closePath(); c.moveTo(-0.05, 0.12); c.lineTo(0.55, -0.35); c.moveTo(-0.05, 0.12); c.lineTo(-0.08, 0.36); c.lineTo(0.05, 0.45); });
+    ctx.globalAlpha = 0.6; P((c) => { c.moveTo(-0.6, 0.38); c.quadraticCurveTo(-0.4, 0.2, -0.3, 0.42); c.quadraticCurveTo(-0.2, 0.6, -0.08, 0.5); }); ctx.globalAlpha = 1;
+  } else if (type === 'ciel') {
+    P((c) => { c.moveTo(0, -0.6); c.quadraticCurveTo(0.3, -0.3, 0.22, 0.22); c.lineTo(-0.22, 0.22); c.quadraticCurveTo(-0.3, -0.3, 0, -0.6); c.moveTo(-0.22, 0.04); c.lineTo(-0.4, 0.3); c.lineTo(-0.2, 0.22); c.moveTo(0.22, 0.04); c.lineTo(0.4, 0.3); c.lineTo(0.2, 0.22); c.moveTo(-0.1, 0.3); c.quadraticCurveTo(0, 0.6, 0.1, 0.3); });
+    ctx.beginPath(); ctx.arc(0, -0.16, 0.1, 0, TAU); ctx.stroke(); eye(-0.05, -0.17, 0.03); eye(0.05, -0.17, 0.03);
+    for (const [x, y] of [[-0.5, -0.4], [0.5, -0.5], [0.46, 0.5]]) { ctx.beginPath(); ctx.moveTo(x - 0.07, y); ctx.lineTo(x + 0.07, y); ctx.moveTo(x, y - 0.07); ctx.lineTo(x, y + 0.07); ctx.stroke(); }
   } else if (type === 'chat') {
     ctx.beginPath(); ctx.moveTo(-0.42, 0.1); ctx.lineTo(-0.4, -0.5); ctx.lineTo(-0.16, -0.3); ctx.quadraticCurveTo(0, -0.36, 0.16, -0.3); ctx.lineTo(0.4, -0.5); ctx.lineTo(0.42, 0.1); ctx.quadraticCurveTo(0.4, 0.46, 0, 0.46); ctx.quadraticCurveTo(-0.4, 0.46, -0.42, 0.1); ctx.stroke();
     ctx.beginPath(); ctx.arc(-0.17, -0.02, 0.08, Math.PI + 0.3, -0.3); ctx.stroke(); ctx.beginPath(); ctx.arc(0.17, -0.02, 0.08, Math.PI + 0.3, -0.3); ctx.stroke();
@@ -110,7 +131,8 @@ export class Peel {
     if (this.state === 'stuck') { drawSticker(ctx, this.x, this.y, R, type); return; }
     if (this.state === 'peeling' || this.state === 'return') { this.drawPeel(ctx, this.A, this.P); return; }
     const s = 1 + (this.pop || 0) * 0.12 * Math.sin((1 - this.pop) * 9);
-    drawSticker(ctx, this.fx, this.fy, R, type, { rot: this.rot, lift: this.lift, sx: s, sy: 2 - s });
+    const fr = this.state === 'fly' ? lerp(R, 30, easeOut(this.ft)) : R; // elle rétrécit pour se poser dans son rond
+    drawSticker(ctx, this.fx, this.fy, fr, type, { rot: this.rot, lift: this.lift, sx: s, sy: 2 - s });
   }
   drawPeel(ctx, A, P) {
     const { x, y, R, type } = this; const h = GOM[type].h; const d = Math.hypot(P.x - A.x, P.y - A.y);
@@ -131,8 +153,8 @@ export class Peel {
 }
 
 // ---------- Carnet ----------
-export const SLOTS = [[140, 100], [260, 100], [140, 245], [260, 245], [140, 390], [260, 390]]; // relatifs au haut de la page
-export const ORDER = ['soleil', 'cafe', 'pluie', 'chat'];
+export const SLOTS = [[140, 94], [260, 94], [140, 192], [260, 192], [140, 290], [260, 290], [140, 388], [260, 388]]; // relatifs au haut de la page
+export const ORDER = ['soleil', 'cafe', 'pluie', 'chat', 'flaque', 'chien', 'ami', 'ciel'];
 export function slotOf(id) { const i = ORDER.indexOf(id); return SLOTS[i < 0 ? SAVE.gom.length : i]; }
 /** Page du carnet : fond nuit un peu plus clair, trait crème, emplacements en pointillés, légendes manuscrites. */
 export function drawPage(ctx, top, { a = 1, writeK = {}, except } = {}) {
@@ -144,10 +166,10 @@ export function drawPage(ctx, top, { a = 1, writeK = {}, except } = {}) {
   stroke(ctx, `M300 ${top + 26} l4 10 l10 1 l-8 6 l3 10 l-9 -6 l-9 6 l3 -10 l-8 -6 l10 -1 z`, { w: 1, a: a * 0.6 });
   SLOTS.forEach(([sx, sy], i) => {
     const id = ORDER[i]; const has = id && SAVE.gom.some((g) => g.id === id) && id !== except;
-    if (!has) { ctx.globalAlpha = a * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, top + sy, 38, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; return; }
+    if (!has) { ctx.globalAlpha = a * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, top + sy, 32, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; return; }
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, sx, top + sy, 70, GOM[id].h, a * 0.22); ctx.globalCompositeOperation = 'source-over';
-    drawSticker(ctx, sx, top + sy, 34, id, { a, rot: noise2(i, 2) * 0.2 });
-    const wk = writeK[id] ?? 1; if (wk > 0) { const lbl = GOM[id].label; ctx.save(); ctx.font = '17px Caveat, cursive'; const w = ctx.measureText(lbl).width; ctx.beginPath(); ctx.rect(sx - w / 2 - 4, top + sy + 40, (w + 8) * wk, 30); ctx.clip(); handText(ctx, lbl, sx - w / 2, top + sy + 60, { size: 17, font: 'Caveat', color: INK, a: a * 0.85, seed: i * 5, jitter: 0.6 }); ctx.restore(); }
+    drawSticker(ctx, sx, top + sy, 30, id, { a, rot: noise2(i, 2) * 0.2 });
+    const wk = writeK[id] ?? 1; if (wk > 0) { const lbl = GOM[id].label; ctx.save(); ctx.font = '17px Caveat, cursive'; const w0 = ctx.measureText(lbl).width, fs = Math.min(17, 17 * 108 / w0), w = w0 * fs / 17; ctx.beginPath(); ctx.rect(sx - w / 2 - 4, top + sy + 34, (w + 8) * wk, 28); ctx.clip(); handText(ctx, lbl, sx - w / 2, top + sy + 52, { size: fs, font: 'Caveat', color: INK, a: a * 0.85, seed: i * 5, jitter: 0.6 }); ctx.restore(); }
   });
   ctx.globalAlpha = 1;
 }

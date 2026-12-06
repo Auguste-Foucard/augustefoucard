@@ -18,6 +18,9 @@ export const POSES = {
   hug: { ta: -PI / 2 + 0.3, na: 0.28, ht: 0.12, ha: [40, -28], hb: [46, -24], fa: [46, 8], fb: [55, 10], look: 0.45, legs: 1, arms: 1 },
   hold: { ta: -PI / 2 + 0.2, na: 0.42, ht: 0.18, ha: [42, -30], hb: [52, -27], fa: [46, 8], fb: [55, 10], look: 0.55, legs: 1, arms: 1 },
   table: { ta: -PI / 2 + 0.08, na: 0.1, ht: 0.04, ha: [40, -46], hb: [48, -44], fa: [30, 44], fb: [38, 46], look: 0.5, legs: 1, arms: 1 },
+  jump: { ta: -PI / 2 + 0.04, na: -0.06, ht: -0.04, ha: [-30, -50], hb: [34, -52], fa: [-10, 36], fb: [14, 34], look: 0.45, legs: 1, arms: 1 },
+  crouch: { ta: -PI / 2 + 0.32, na: 0.2, ht: 0.06, ha: [22, 4], hb: [30, 6], fa: [-8, 42], fb: [14, 42], look: 0.3, legs: 1, arms: 1 },
+  throw: { ta: -PI / 2 - 0.1, na: -0.1, ht: -0.04, ha: [24, -8], hb: [-30, -56], fa: [-12, 52], fb: [14, 52], look: 0.5, legs: 1, arms: 1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
 const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
@@ -154,17 +157,21 @@ export class Hero {
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
     const rot = ta + na + PI / 2 + p.ht + hunch * 0.06 + noise2(G.t * 0.17, 7) * 0.04;
     const shA = [ch[0] - ux * 9 - nx * 11, ch[1] - uy * 9 - ny * 11], shB = [ch[0] - ux * 9 + nx * 10, ch[1] - uy * 9 + ny * 10];
-    const hand = (k, sh) => { let t = [p[k][0] + b * 0.6, p[k][1] - b * 0.8]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
+    const gait = this.gait || 0; const gp = this.gph || 0; const sw = Math.sin(gp) * 11 * gait;
+    const hand = (k, sh) => { let t = [p[k][0] + b * 0.6 + (k === 'ha' ? -sw : sw), p[k][1] - b * 0.8 - Math.abs(sw) * 0.25]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
       this.rw[key] = lerp(this.rw[key], R ? R.w : 0, 1 - Math.exp(-dt * 6)); if (R || this.rw[key] > 0.01) { const tl = R ? this.toLocal(R.x, R.y) : t; this._last = tl; t = [lerp(t[0], tl[0], this.rw[key]), lerp(t[1], tl[1], this.rw[key])]; }
       return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, 1)]; };
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
     const hipA = [-nx * 8 + ux * 4, -ny * 8 + uy * 4], hipB = [nx * 8 + ux * 4, ny * 8 + uy * 4];
-    const kb = p.kb ?? -1; const kA = ik(hipA[0], hipA[1], p.fa[0], p.fa[1], L.th, L.sh, kb), kB = ik(hipB[0], hipB[1], p.fb[0], p.fb[1], L.th, L.sh, kb);
+    // la marche : un pied se lève et passe devant pendant que l'autre pousse ; le corps monte un peu à chaque pas
+    const bob = -Math.abs(Math.cos(gp)) * 2.4 * gait; this.bob = bob; const stride = 13 * gait;
+    const fa = [p.fa[0] + Math.sin(gp) * stride, p.fa[1] - Math.max(0, Math.cos(gp)) * 7 * gait - bob], fb = [p.fb[0] - Math.sin(gp) * stride, p.fb[1] - Math.max(0, -Math.cos(gp)) * 7 * gait - bob];
+    const kb = p.kb ?? -1; const kA = ik(hipA[0], hipA[1], fa[0], fa[1], L.th, L.sh, kb), kB = ik(hipB[0], hipB[1], fb[0], fb[1], L.th, L.sh, kb);
     // mèche : un petit ressort qui traîne derrière les mouvements de la tête
     const hw = this.toWorld(hd); if (this.prevHd && dt > 0) { const vx = (hw.x - this.prevHd.x) / dt, vy = (hw.y - this.prevHd.y) / dt;
       for (let i = 0; i < 2; i++) { const target = -(i ? vy : vx) * 0.05; this.tv[i] += ((target - this.tuft[i]) * 90 - this.tv[i] * 7) * dt; this.tuft[i] = clamp(this.tuft[i] + this.tv[i] * dt, -7, 7); } }
     this.prevHd = hw;
-    this.J = { pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
+    this.J = { fa, fb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
   }
   get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX, -1, 1); }
   face() {
@@ -178,7 +185,7 @@ export class Hero {
   /** Pose des mains (relax, hold, grip, pinch, flat, cup, open, reach, point). */
   setHand(k, name) { this.hpT[k] = name; }
   draw(ctx, between) {
-    const J = this.J; const p = this.cur; const enter = () => { ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; }; const leave = () => { ctx.restore(); ink.local = 1; };
+    const J = this.J; const p = this.cur; const enter = () => { ctx.save(); ctx.translate(this.x, this.y + (this.bob || 0) * this.s); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; }; const leave = () => { ctx.restore(); ink.local = 1; };
     const dt = Math.min(0.05, G.dt || 0.016); for (const k of ['a', 'b']) { const T = HAND_POSES[this.hpT[k]] || HAND_POSES.relax; this.hp[k] = mixPose(this.hp[k], T, 1 - Math.exp(-dt * 7)); }
     const m = this.moodK(); const C = pal(m); const shake = this.tremble || 0;
     const limb = (sh, el, h, k, seed) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];
@@ -187,10 +194,10 @@ export class Hero {
       // petit pied rond, comme un chausson
       const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = Math.cos(a) > -0.2 ? 1 : -1;
       const ft = [fx - 7, fy - 6, fx + 5 * dir, fy - 7.5, fx + 13 * dir, fy - 2.5, fx + 14.5 * dir, fy + 3, fx + 9 * dir, fy + 7.5, fx - 3, fy + 7.5, fx - 8, fy + 2.5, fx - 7, fy - 6];
-      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], C.foot, 1, seed, 0.6); };
+      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M${N(fx - 6)} ${N(fy - 3)} Q${N(fx + 3 * dir)} ${N(fy - 5)} ${N(fx + 11 * dir)} ${N(fy - 1)}`, { w: 0.9, a: 0.5, double: false, halo: 0 }); };
     enter();
     if (p.arms > 0.5) limb(J.shA, J.eA, J.hA, 'a', 11);
-    if (p.legs > 0.5) leg(J.hipA, J.kA, p.fa, 21);
+    if (p.legs > 0.5) leg(J.hipA, J.kA, J.fa, 21);
     // corps : un sweat à capuche tout simple, rond comme un haricot (épaules étroites, ventre doux)
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [+(bx + nx * n + ux * u).toFixed(1), +(by + ny * n + uy * u).toFixed(1)];
     const hunch = (1 - G.warm) * this.hunchK; const br = J.b * 0.6;
@@ -207,7 +214,7 @@ export class Hero {
     let rib = ''; for (let i = -3; i <= 3; i++) { const a0 = P(0, 0, i * 5.4, -9), a1 = P(0, 0, i * 5.4, -4); rib += `M${a0[0]} ${a0[1]} L${a1[0]} ${a1[1]} `; } stroke(ctx, rib, { w: 0.8, a: 0.25, double: false, halo: 0 }); ctx.restore();
     // capuche roulée autour du cou (la tête s'y pose)
     const hc = P(ch[0], ch[1], -2, 2); const hood = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 17 * (1 + 0.03 * Math.sin(a * 3)), sn = Math.sin(a) * 7.5; hood.push(+(hc[0] + nx * c + ux * sn).toFixed(1), +(hc[1] + ny * c + uy * sn).toFixed(1)); } stroke(ctx, [hood], { w: 2.6, seed: 7, double: false, halo: 1 }); fill(ctx, [hood], C.hoodDk, 1, 7, 0.6);
-    if (p.legs > 0.5) leg(J.hipB, J.kB, p.fb, 23);
+    if (p.legs > 0.5) leg(J.hipB, J.kB, J.fb, 23);
     const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3 });
     leave();
     if (between) between(ctx);

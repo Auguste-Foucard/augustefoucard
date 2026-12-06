@@ -141,26 +141,51 @@ class Audio {
       const s = c.createBufferSource(); s.loop = true; const g = c.createGain(); g.gain.value = 0; const f = c.createBiquadFilter(); let extra = null;
       if (name === 'rain') { s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.35; }
       else if (name === 'room') { s.buffer = this.brown; f.type = 'lowpass'; f.frequency.value = 260; }
+      else if (name === 'wind') { s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.4; }
       else if (name === 'pour') { s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 3; }
       else if (name === 'purr') { s.buffer = this.brown; f.type = 'lowpass'; f.frequency.value = 220; f.Q.value = 2;
         const am = c.createGain(); am.gain.value = 0.5; const lfo = c.createOscillator(); lfo.frequency.value = 25; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); lfo.start(); extra = { am, lfo }; }
-      s.connect(f); if (extra) { f.connect(extra.am); extra.am.connect(g); } else f.connect(g); g.connect(name === 'rain' || name === 'room' ? this.amb : this.dry);
+      s.connect(f); if (extra) { f.connect(extra.am); extra.am.connect(g); } else f.connect(g); g.connect(name === 'rain' || name === 'room' || name === 'wind' ? this.amb : this.dry);
       s.start(t, Math.random()); L = this.loops[name] = { s, g, f, extra };
     }
-    if (!L) return; const base = { rain: 0.22, room: 0.25, pour: 0.18, purr: 0.55 }[name];
+    if (!L) return; const base = { rain: 0.22, room: 0.25, pour: 0.18, purr: 0.55, wind: 0.16 }[name];
     L.g.gain.setTargetAtTime(on ? base * level : 0, t, fade / 3);
     if (!on) { clearTimeout(L.kill); L.kill = setTimeout(() => { if (this.loops[name] !== L) return; try { L.s.stop(); L.extra?.lfo.stop(); } catch { /* déjà arrêté */ } delete this.loops[name]; }, fade * 1000 + 600); }
     else clearTimeout(L.kill);
   }
   /** Réglage fin d'une boucle (hauteur de l'eau qui monte, ronronnement qui s'amplifie). */
   tune(name, { f, level, rate } = {}) {
-    const L = this.loops[name]; if (!L) return; const t = this.t; const base = { rain: 0.22, room: 0.25, pour: 0.18, purr: 0.55 }[name];
+    const L = this.loops[name]; if (!L) return; const t = this.t; const base = { rain: 0.22, room: 0.25, pour: 0.18, purr: 0.55, wind: 0.16 }[name];
     if (f) L.f.frequency.setTargetAtTime(f, t, 0.08); if (level !== undefined) L.g.gain.setTargetAtTime(base * level, t, 0.1); if (rate && L.extra) L.extra.lfo.frequency.setTargetAtTime(rate, t, 0.3);
   }
   /** Fenêtre : la pluie passe de feutrée à claire. */
   open(k) { if (this.ambLp) this.ambLp.frequency.setTargetAtTime(900 + k * 7000, this.t, 0.15); }
   drop(pan = 0) { this.hiss({ f: rand(2500, 5000), q: 6, a: 0.05, dec: 0.015, pan }); }
 
+  // ---------- Dehors ----------
+  /** Oiseau : deux à quatre petites glissades aiguës. */
+  bird(pan = 0, pitch = 1) {
+    if (!this.live()) return; const c = this.ctx; const n = 2 + ((Math.random() * 3) | 0); let t = c.currentTime + 0.01;
+    for (let i = 0; i < n; i++) { const o = c.createOscillator(); o.type = 'sine'; const f = rand(2600, 3500) * pitch; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * rand(1.15, 1.55), t + 0.05); o.frequency.exponentialRampToValueAtTime(f * 0.92, t + 0.09);
+      const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.022, t + 0.012); g.gain.linearRampToValueAtTime(0, t + 0.095); let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.9, 0.9); g.connect(p); out = p; }
+      o.connect(g); out.connect(this.dry); out.connect(this.verbIn); o.start(t); o.stop(t + 0.11); t += rand(0.09, 0.16); }
+  }
+  /** Plouf dans une flaque : un choc sourd, une gerbe, des gouttes qui retombent. */
+  splash(a = 1, pan = 0) {
+    this.thock(64, 0.3 * a); this.hiss({ f: 1400, f2: 260, type: 'lowpass', q: 0.7, a: 0.2 * a, atk: 0.004, dec: 0.22, pan }); this.hiss({ f: 2600, q: 1, a: 0.1 * a, dec: 0.1, pan });
+    for (let i = 0; i < 6; i++) this.hiss({ f: rand(2800, 6500), q: 7, a: 0.035 * a, dec: 0.018, delay: 0.12 + i * rand(0.04, 0.08), pan: pan + rand(-0.3, 0.3) });
+  }
+  /** Ouaf : une voix brève, ronde. */
+  bark(pitch = 1, short = false) {
+    if (!this.live()) return; const c = this.ctx; const t = c.currentTime; const d = short ? 0.1 : 0.16; const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(330 * pitch, t); o.frequency.linearRampToValueAtTime(470 * pitch, t + d * 0.3); o.frequency.linearRampToValueAtTime(260 * pitch, t + d);
+    const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 1100 * pitch; b.Q.value = 2.2; const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.015); g.gain.linearRampToValueAtTime(0, t + d);
+    o.connect(b); b.connect(g); g.connect(this.dry); g.connect(this.verbIn); o.start(t); o.stop(t + d + 0.05); this.hiss({ f: 1600, q: 1, a: 0.05, dec: 0.05 });
+  }
+  /** Souffle d'un objet qui passe (balle lancée, avion de papier). */
+  whoosh(a = 0.08, up = true) { this.hiss({ f: up ? 500 : 2600, f2: up ? 2600 : 500, q: 1.4, a, atk: 0.1, dec: 0.22, dur: 0.45 }); }
+  /** Touche de clavier de téléphone. */
+  key() { this.hiss({ f: rand(3200, 4600), q: 3, a: 0.045, dec: 0.012 }); this.thock(520, 0.035); }
   suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
   resume() { if (this.ctx && this.ctx.state !== 'running' && this.ok) this.ctx.resume().catch(() => {}); }
 }

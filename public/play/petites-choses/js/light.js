@@ -160,6 +160,10 @@ export const BLOOM = {
   cafe: { hues: [34, 24, 44, 16], petals: 6, shape: 'star', vines: 6, spread: 0.8, curl: 1.8, notes: [2, 4, 7, 9, 11, 14], kind: 'piano', extra: 'steam' },
   pluie: { hues: [198, 184, 152, 214, 170], petals: 4, shape: 'drop', vines: 8, spread: 1.35, curl: 0.7, notes: [14, 11, 9, 7, 4, 2], kind: 'glass', extra: 'ripples' },
   chat: { hues: [346, 10, 26, 330], petals: 5, shape: 'heart', vines: 6, spread: 1.05, curl: 1.3, notes: [4, 7, 9, 11, 14, 16], kind: 'piano', extra: 'puffs' },
+  flaque: { hues: [188, 172, 204, 150, 48], petals: 4, shape: 'drop', vines: 9, spread: 1.5, curl: 0.6, notes: [7, 9, 12, 14, 16, 19], kind: 'kalimba', extra: 'ripples' },
+  chien: { hues: [92, 48, 70, 34], petals: 5, shape: 'round', vines: 7, spread: 1.2, curl: 1.1, notes: [4, 7, 9, 12, 14, 16], kind: 'keys', extra: 'puffs' },
+  ami: { hues: [276, 300, 250, 330], petals: 6, shape: 'heart', vines: 7, spread: 1.1, curl: 1.4, notes: [2, 4, 7, 9, 12, 14], kind: 'piano', extra: 'puffs' },
+  ciel: { hues: [228, 260, 200, 44, 300], petals: 5, shape: 'star', vines: 10, spread: 1.6, curl: 0.8, notes: [7, 11, 14, 16, 18, 21], kind: 'glass', extra: 'rays' },
 };
 const backOut = (u) => { u = clamp(u, 0, 1); const c = 1.9; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
