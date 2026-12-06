@@ -20,7 +20,7 @@ const GROUND = 600;
 export class Title {
   constructor(dir) {
     this.dir = dir; this.noCarnet = true; this.peel = new Peel(286, 634, 15, 'soleil', { invite: true, hintA: -0.7 });
-    this.hero = new Hero({ x: 124, y: GROUND, s: 1.28, pose: 'read' }); Object.assign(this.hero, { vivid: true, hunchK: 0, smileX: 0.9, worryX: -1, blushX: 1.3, closeT: 1, close: 1 });
+    this.hero = new Hero({ x: 124, y: GROUND, s: 1.28, pose: 'read' }); Object.assign(this.hero, { vivid: true, legsUnder: true, hunchK: 0, smileX: 0.9, worryX: -1, blushX: 1.3, closeT: 1, close: 1 });
     this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.nextFil = 1.5;
   }
   enter() {

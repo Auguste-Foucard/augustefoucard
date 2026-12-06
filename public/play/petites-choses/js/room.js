@@ -1,7 +1,7 @@
 // La chambre. Le même cadre à chaque visite, pour que le chemin se voie sans un mot : au début une pièce froide et
 // impersonnelle (des cartons, des plantes fanées, des murs nus, une lumière bleue) ; puis chaque petit bonheur y laisse
 // une trace (la tasse du premier café, la pluie dans un bocal, le coussin du chat, une photo de Cookie, la carte de
-// Camille, la carte du ciel…). Les plantes reprennent, les cartons disparaissent, une guirlande s'allume, la couverture
+// Nélya, la carte du ciel…). Les plantes reprennent, les cartons disparaissent, une guirlande s'allume, la couverture
 // se couvre de pièces de couleur, la lumière se réchauffe, la fenêtre s'anime. Rien de luxueux : juste plus vivant.
 //
 // Rendu : les éléments immobiles sont peints une fois dans une toile hors écran (trois variantes du frémissement du trait,
@@ -76,10 +76,10 @@ const TR = [
     line(ctx, `M${PH[0][0]} ${PH[0][1]} Q${PH[1][0]} ${PH[1][1]} ${PH[2][0]} ${PH[2][1]}`, 0.55, 0.8, 330); stroke(ctx, 'M22 466 l0 4 M150 468 l0 4', { w: 1.5, a: 0.7, double: false, halo: 0 }); } },
   { key: 'g:chien', gom: 'chien', z: 19, when: (h) => h.has('chien'), box: [24, 466, 52, 506], draw(ctx) { photo(ctx, 0.14, -0.1, 20, 24, 'or', 340, (c) => { // Cookie, ses grandes oreilles
     obj(c, circ(0, 14, 5.4, 5, 341), { w: 0.8, fill: '#3a3058', wash: 'peche', wa: 0.6 }); line(c, 'M-4.5 10.5 Q-9 12 -7.5 18.5 M4.5 10.5 Q9 12 7.5 18.5', 0.85, 1.1, 342); line(c, 'M-2 13 l0 0.4 M2 13 l0 0.4 M-0.8 16 L0.8 16', 0.9, 1, 343); }); } },
-  { key: 'g:ami', gom: 'ami', z: 19, when: (h) => h.has('ami'), box: [56, 474, 96, 504], draw(ctx) { photo(ctx, 0.38, 0.06, 26, 18, 'rose', 350, (c) => { // la carte de Camille
+  { key: 'g:ami', gom: 'ami', z: 19, when: (h) => h.has('ami'), box: [56, 474, 96, 504], draw(ctx) { photo(ctx, 0.38, 0.06, 26, 18, 'rose', 350, (c) => { // la carte de Nélya
     obj(c, 'M4 5 L10 5 L10 11 L4 11 Z', { w: 0.6, seed: 351, fill: '#2a2450', wash: 'ciel', wa: 0.5 }); line(c, 'M-10 8 L1 8 M-10 11.5 L0 11.5 M-10 15 L-3 15', 0.45, 0.6, 352);
     fill(c, 'M7 14.5 Q5 12.6 6.2 12 Q7 11.7 7 12.6 Q7 11.7 7.8 12 Q9 12.6 7 14.5 Z', tint('rose', 348, 70, 72), 0.9, 353, 0); }); } },
-  { key: 'g:rire', gom: 'rire', z: 19, when: (h) => h.has('rire'), box: [80, 476, 104, 512], draw(ctx) { photo(ctx, 0.62, -0.05, 22, 24, 'peche', 360, (c) => { // lui et Camille, qui rient
+  { key: 'g:rire', gom: 'rire', z: 19, when: (h) => h.has('rire'), box: [80, 476, 104, 512], draw(ctx) { photo(ctx, 0.62, -0.05, 22, 24, 'peche', 360, (c) => { // lui et Nélya, qui rient
     for (const [x, k] of [[-4.5, 0], [5, 1]]) { obj(c, circ(x, 15, 4.4, 4.1, 361 + k), { w: 0.7, fill: '#3a3058', wash: 'peche', wa: 0.7 }); line(c, `M${x - 2} 15.5 Q${x} 18 ${x + 2} 15.5`, 0.85, 0.7, 363 + k); }
     line(c, 'M-4.5 11 L-6.5 8 M-4.5 11 L-2.5 8', 0.8, 0.9, 365, tint('sauge', 120, 40, 62)); stroke(c, circ(6.5, 10.4, 1.6, 1.6, 366), { w: 0.8, color: tint('rose', 348, 70, 76), double: false, halo: 0 }); }); } },
   { key: 'g:gateau', gom: 'gateau', z: 19, when: (h) => h.has('gateau'), box: [108, 470, 136, 504], draw(ctx) { photo(ctx, 0.86, 0.09, 18, 21, 'rose', 370, (c) => { // le mot du voisin : merci, un cœur, une part de gâteau
