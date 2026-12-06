@@ -166,9 +166,20 @@ export class Hero {
     // petits changements de posture
     this.nextShift -= dt; if (this.nextShift <= 0) { this.shiftT = rand(-1, 1); this.nextShift = rand(5, 9); }
     this.shift = lerp(this.shift, this.shiftT, 1 - Math.exp(-dt * 1.2));
+    // Vie propre : quand la scène attend un geste du joueur et qu'il ne se passe rien depuis quelques secondes, il ne
+    // reste pas figé : il jette un regard ailleurs, baisse un peu la tête, soupire (jamais pendant qu'il dort ou marche).
+    const waiting = !!G.scene?.hint && (G.idle || 0) > 4 && this.close < 0.5 && (this.idleLife ?? 1) > 0 && !(this.gait > 0.1) && dt > 0;
+    if (waiting) { this.idleN = (this.idleN ?? rand(0.5, 2.5)) - dt;
+      if (this.idleN <= 0) { this.idleN = rand(3.5, 6.5); const r = Math.random();
+        if (r < 0.45) { this.glanceT = rand(0.35, 0.7) * (Math.random() < 0.5 ? -1 : 1); this.glanceEnd = G.t + rand(1.2, 2.2); }
+        else if (r < 0.78) { this.nodT = rand(0.1, 0.2); this.nodEnd = G.t + rand(1.8, 2.8); if (G.warm < 0.5) this.sigh(); }
+        else { this.sigh(); this.blink = 1; } } }
+    else this.idleN = undefined;
+    if (!waiting || G.t > (this.glanceEnd || 0)) this.glanceT = 0; if (!waiting || G.t > (this.nodEnd || 0)) this.nodT = 0;
+    this.glance = lerp(this.glance || 0, this.glanceT || 0, 1 - Math.exp(-dt * 3.5)); this.nod = lerp(this.nod || 0, this.nodT || 0, 1 - Math.exp(-dt * 2.5));
     const sg = clamp((G.t - this.sighT) / 2.2, 0, 1); const sighK = sg > 0 && sg < 1 ? Math.sin(sg * PI) : 0;
     const hunch = (1 - w) * this.hunchK;
-    const ta = p.ta + hunch * 0.1 + b * 0.012 + this.shift * 0.025 + sighK * 0.06; const na = p.na + hunch * 0.16 + this.shift * 0.04 + sighK * 0.12 + noise2(G.t * 0.21, 3) * 0.05;
+    const ta = p.ta + hunch * 0.1 + b * 0.012 + this.shift * 0.025 + sighK * 0.06; const na = p.na + hunch * 0.16 + this.shift * 0.04 + sighK * 0.12 + noise2(G.t * 0.21, 3) * 0.05 + this.nod;
     const ux = Math.cos(ta), uy = Math.sin(ta), nx = -uy, ny = ux;
     const pel = [0, 0]; const ch = [ux * (L.torso + b * 1.2 - sighK * 2), uy * (L.torso + b * 1.2 - sighK * 2)];
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
@@ -193,7 +204,7 @@ export class Hero {
     this.prevHd = hw;
     this.J = { fa, fb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
   }
-  get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX, -1, 1); }
+  get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX + (this.glance || 0), -1, 1); }
   face() {
     const w = G.warm; const J = this.J;
     return { look: this.look, open: clamp(lerp(0.6, 1, Math.min(1, w * 1.6)) * (1 - this.blink) * (1 - this.close), 0, 1), smile: clamp(lerp(-0.25, 0.5, w) + this.smileX, -1, 1),
