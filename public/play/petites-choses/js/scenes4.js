@@ -48,6 +48,9 @@ export class Chat {
     H.x = lerp(H.x, tx, 1 - Math.exp(-dt * (touching ? 22 : 5))); H.y = lerp(H.y, ty, 1 - Math.exp(-dt * (touching ? 22 : 5)));
     const recent = G.t - this.contactT < 1.4; const target = recent ? clamp(0.3 + this.prog * 0.75, 0, 1) : this.prog * 0.35; this.purr = lerp(this.purr, Math.max(target, st.kneadT > 0 ? 1 : 0), 1 - Math.exp(-dt * (recent ? 1.5 : 0.5)));
     st.purr = this.purr; st.eyes = clamp(1 - this.purr * 1.1, 0, 1); st.happy = this.purr > 0.55 || st.kneadT > 0 ? 1 : 0; st.wet = clamp(1 - this.prog * 1.4, 0, 1);
+    // invitation : s'il attend la caresse, il tend la tête, ferme les yeux et miaule tout doucement
+    const ask = this.hint && !G.touching ? (G.nudge || 0) : 0; this.askK = lerp(this.askK || 0, ask, 1 - Math.exp(-dt * 2)); st.eyes = Math.min(st.eyes, 1 - this.askK * 0.9); st.hx = lerp(st.hx, -this.askK * 8, 1 - Math.exp(-dt * 3)); st.hy = lerp(st.hy, this.askK * 4, 1 - Math.exp(-dt * 3));
+    if (ask > 0.6 && !this.mewed) { this.mewed = true; audio.meow(true, 1.25); } if (ask < 0.1) this.mewed = false;
     audio.loop('purr', this.purr > 0.04, this.purr, 0.6); audio.tune('purr', { level: this.purr, rate: 23 + this.purr * 4 });
     this.pulses = this.pulses.filter((p) => (p.u += dt * 0.55) < 1.05);
     if (Math.random() < dt * this.purr * 3) this.pulses.push({ u: this.lastU ?? 0.2, h: rand(340, 360) });

@@ -62,7 +62,9 @@ export class Curtains {
   }
   update(dt) {
     this.hero.update(dt); this.sway *= Math.exp(-dt * 3);
-    for (let i = 0; i < 2; i++) { if (this.drag?.i === i) continue; this.v[i] += ((this.T[i] - this.k[i]) * 70 - this.v[i] * 9) * dt; this.k[i] = clamp(this.k[i] + this.v[i] * dt, 0, 1.04); }
+    // indice diégétique : un souffle d'air entrouvre le rideau, un trait de soleil passe
+    const nu = this.hint && !this.drag ? (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 2 : 0; this.sway += (nu * 0.5 - this.sway) * Math.min(1, dt * 2) * (nu > 0.01 ? 1 : 0);
+    for (let i = 0; i < 2; i++) { if (this.drag?.i === i) continue; const T = this.T[i] < 0.5 ? this.T[i] + nu * 0.13 : this.T[i]; this.v[i] += ((T - this.k[i]) * 70 - this.v[i] * 9) * dt; this.k[i] = clamp(this.k[i] + this.v[i] * dt, 0, 1.04); }
     const o = this.open; if (o > 0.15 && Math.random() < dt * 22 * o) { const x = rand(180, 320), y = rand(300, 640); G.P.add(x, y, rand(-3, 3), rand(-4, 2), { h: rand(36, 50), life: rand(4, 7), k: 3, s: rand(1.2, 2.6), drag: 0.6, grav: -1, tur: 5, a: 0.8 }); }
   }
   down(p) { const [x0, y0, x1, y1] = ROOM.win; if (p.y < y0 - 40 || p.y > y1 + 40 || p.x < x0 - 40 || p.x > x1 + 40) return; const i = p.x < (x0 + x1) / 2 ? 0 : 1; this.drag = { i, x0: p.x, k0: this.k[i] }; audio.curtain(0.5); }
@@ -144,6 +146,8 @@ export class Cafe {
       if (this.flow > 0.02) { this.fill = Math.min(0.88, this.fill + this.flow * dt * 0.16); this.heat = Math.min(1, this.heat + dt * this.flow * 0.5); const tp = kettleTip(this.kpos.x, this.kpos.y, this.tilt); if (Math.random() < this.flow * dt * 30) burst(G.P, MUG.x + rand(-6, 6), 482 + (1 - this.fill) * 8, { n: 2, speed: 40, hues: [40, 30], life: 0.5, k: 1, s: 1.2, grav: 120, tur: 0 }); }
       audio.loop('pour', this.flow > 0.04, 1, 0.15); audio.tune('pour', { f: 520 + this.fill * 1500, level: this.flow });
       if (this.fill >= 0.86 && this.tilt > 0.1 && !this.drag) this.tilt = lerp(this.tilt, 0, 1 - Math.exp(-dt * 6));
+      // indice diégétique : la bouilloire frémit, le couvercle tressaute et un peu de vapeur s'échappe
+      if (this.hint && !this.drag && this.fill < 0.02 && (G.nudge || 0) > 0.05) { this.bubT = (this.bubT || 0) - dt; if (this.bubT <= 0) { this.bubT = 2.4 - G.nudge; this.tv = (this.tv || 0) + 1.4 * G.nudge; audio.thock(420, 0.06 * G.nudge); const tp = kettleTip(this.kpos?.x ?? KREST.x, this.kpos?.y ?? KREST.y, this.tilt); for (let j = 0; j < 4; j++) G.P.add(tp.x + rand(-3, 3), tp.y - 4, rand(-8, 4), rand(-26, -12), { h: 210, life: rand(1.2, 2), s: rand(3, 6), drag: 1, grav: -6, tur: 10, a: 0.5 }); } }
     }
     if (this.step === 'rest') { this.lift = lerp(this.lift, 0, 1 - Math.exp(-dt * 6)); this.tilt = lerp(this.tilt, 0, 1 - Math.exp(-dt * 8)); this.kpos = { x: KREST.x, y: lerp(KREST.y, KH.y, this.lift) }; audio.loop('pour', false); }
     this.armK = lerp(this.armK, this.step === 'pour' && (this.drag || this.lift > 0.05) ? 1 : 0, 1 - Math.exp(-dt * 5));

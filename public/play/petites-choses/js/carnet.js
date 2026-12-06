@@ -41,7 +41,7 @@ export class Carnet {
   }
   input(type, p) {
     if (this.kT === 0) return;
-    if (this.mode === 'stick') { if (!this.peel) return; if (type === 'down') this.peel.down(p); else if (type === 'move') this.peel.move(p); else this.peel.up(p); return; }
+    if (this.mode === 'stick') { if (!this.peel) return; if (type === 'down') this.lastTouch = G.t; if (type === 'down') this.peel.down(p); else if (type === 'move') this.peel.move(p); else this.peel.up(p); return; }
     if (type === 'down') { this.dn = { x: p.x, y: p.y }; return; }
     if (type !== 'up') return;
     if (this.memo) { // le souvenir ouvert : « revivre ce moment », ou on referme
@@ -73,8 +73,10 @@ export class Carnet {
       if (this.peel) {
         if (this.peel.state === 'free' || this.peel.state === 'fly') { const [sx, sy] = slotOf(this.type); const pulse = 0.5 + 0.5 * Math.sin(G.t * 4); ctx.globalAlpha = 0.5 + pulse * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, this.top + sy, 32 + pulse * 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
         this.peel.draw(ctx);
-        if (this.peel.state === 'stuck' && G.t - this.t0 > 2.2) { ctx.globalAlpha = 0.6 * Math.min(1, (G.t - this.t0 - 2.2)); ctx.font = '500 10.5px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK; if ('letterSpacing' in ctx) ctx.letterSpacing = '2.2px'; ctx.fillText('DÉCOLLER', this.px, 276); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
-        if (this.peel.state === 'free' && !this.peel.held) { ctx.globalAlpha = 0.6; ctx.font = '500 10.5px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK; if ('letterSpacing' in ctx) ctx.letterSpacing = '2.2px'; ctx.fillText('COLLER DANS LE CARNET', 200, this.top - 14); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
+        // quelques mots seulement si on hésite vraiment (le décollage est déjà suggéré par le coin qui se soulève)
+        const words = (txt, x, y, since) => { const a = clamp((G.t - since - 9) / 1.5, 0, 1) * (G.touching ? 0 : 1); if (a <= 0) return; ctx.globalAlpha = 0.8 * a; ctx.font = '20px Caveat, cursive'; ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; ctx.globalAlpha = 1; };
+        if (this.peel.state === 'stuck') words('Décolle-la', this.px, 280, Math.max(this.t0, this.lastTouch || 0));
+        if (this.peel.state === 'free' && !this.peel.held) { if (!this.freeT) this.freeT = G.t; words('Colle-la dans le carnet', 200, this.top - 14, Math.max(this.freeT - 4, this.lastTouch || 0)); }
       }
     } else {
       if (this.tab === 'carnet') {

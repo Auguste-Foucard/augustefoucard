@@ -49,12 +49,18 @@ export class Chien {
     const first = await gather(this, 'chien', { x: this.dog.x - 10, y: PG - 70 });
     if (!first) return;
     warmTo(0.88); this.pet = 0; this.hero.closeT = 0; await sleep(0.8);
-    // quelqu'un l'appelle, de loin
-    audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.3 }); await say('« Cookie ! Viens ! »', { kind: 'quiet', hold: 1.8, pos: 'high' });
-    this.dog.st.ear = 1.2; this.dog.dir = 1; audio.bark(1.15, true); await sleep(0.3); this.dog.mode = 'leave'; await sleep(1.2);
-    this.hero.lookX = 0.4; this.hero.smileX = 0.3; await say('Cookie ?', { hold: 1.4 }); await sleep(0.3);
+    // quelqu'un l'appelle, de loin : ce n'est pas son chien. Sa maîtresse arrive au bout de l'allée, la laisse à la main.
+    this.owner = { x: 470, tx: 368, wave: 0, walk: 1, a: 0 }; await sleep(0.6);
+    audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.3 }); this.owner.wave = 1; say('« Cookie ! Viens ! »', { kind: 'quiet', hold: 2, pos: 'high' }); await sleep(0.5);
+    this.dog.st.ear = 1.2; this.dog.dir = 1; audio.bark(1.15, true); this.hero.lookX = 0.5; await sleep(0.4); this.dog.mode = 'toOwner';
+    await until(() => this.dog.mode === 'withOwner'); this.owner.wave = 0; await sleep(1.4);
+    // ils repartent ensemble ; lui reste là, un instant, sans bouger
+    this.owner.tx = 900; this.dog.mode = 'leave'; this.hero.smileX = 0; await sleep(2.2);
+    this.hero.lookX = 0.2; await say('Cookie.', { hold: 1.6 }); await sleep(0.4);
     await say('Il doit s’appeler Cookie !', { kind: 'child', hold: 2.6 });
-    this.hero.mouth = 0.6; this.hero.smileX = 0.8; this.hero.blushX = 0.5; this.laugh = G.t; audio.arp([9, 12, 14], { kind: 'keys', vel: 0.2, gap: 0.09 }); await sleep(1.2); this.hero.mouth = 0;
+    // il comprend la coïncidence, et le sourire vient tout seul
+    this.hero.smileX = 0.5; this.hero.blushX = 0.3; await sleep(0.8); await say('Il n’est pas à moi.', { hold: 1.6 }); await say('C’est pas grave.', { hold: 1.8 });
+    this.hero.mouth = 0.6; this.hero.smileX = 0.85; this.hero.blushX = 0.5; this.hero.perkT = 1; this.laugh = G.t; audio.arp([9, 12, 14], { kind: 'keys', vel: 0.2, gap: 0.09 }); await sleep(1.2); this.hero.mouth = 0; this.hero.perkT = 0.5;
     await sleep(1.2); this.dir.next();
   }
   update(dt0) {
@@ -90,12 +96,15 @@ export class Chien {
       if (B.state === 'ground' && !D.jump) { const m = mouth(); if (Math.abs(B.x - m.x) < 16) this.caught(false); }
     }
     else if (D.mode === 'return') { st.happy = 1; if (D.jump) { D.y += D.vy * dt; D.vy -= 900 * dt; st.air = clamp(D.y / 50, 0, 1); if (D.y <= 0) { D.y = 0; D.jump = false; st.air = 0; audio.thock(90, 0.12); } } if (runTo(HOME.ball + 62, 300) && !D.jump) { D.mode = 'drop'; D.t = 0; this.ts = 1; } }
-    else if (D.mode === 'leave') { st.ball = false; runTo(1400, 320); }
+    else if (D.mode === 'toOwner') { st.ball = false; st.sit = lerp(st.sit, 0, 1 - Math.exp(-dt * 8)); if (runTo(this.owner.x - 60, 320)) { D.mode = 'withOwner'; audio.bark(1.2, true); } }
+    else if (D.mode === 'withOwner') { st.run = 0; D.dir = 1; st.sit = lerp(st.sit, 1, 1 - Math.exp(-dt * 4)); st.happy = 1; D.x = lerp(D.x, this.owner.x - 60, 1 - Math.exp(-dt * 3)); }
+    else if (D.mode === 'leave') { st.ball = false; st.sit = 0; runTo((this.owner?.x ?? 1400) - 60, 120); D.dir = 1; }
+    if (this.owner) { const O = this.owner; const dx = O.tx - O.x; O.x += clamp(dx * 2, -60, 60) * dt; O.walk = Math.abs(dx) > 2 ? 1 : 0; O.ph = (O.ph || 0) + dt * 7 * O.walk; O.a = Math.min(1, O.a + dt * 1.5); }
     if (this.pet && D.mode === 'wait') { D.x = lerp(D.x, HOME.x + 84, 1 - Math.exp(-dt * 3)); st.sit = 0.6; }
     if (st.ball) Object.assign(B, mouth(), { state: 'mouth' });
     dogUpdate(st, dt, D.vx);
     // la caméra suit la balle et le chien quand ils partent loin
-    const away = D.mode === 'chase' || (D.mode === 'return' && D.x > 330) || B.state === 'air';
+    const away = D.mode === 'chase' || (D.mode === 'return' && D.x > 330) || B.state === 'air'; if (this.owner) { G.camT = { x: 236, y: 470, z: 1 }; G.camK = 0.8; if (Math.random() < dt0 * 0.35) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2)); return; }
     const fx = away ? clamp((Math.max(B.x, D.x) + HOME.x) / 2 + 60, 200, 760) : 200; G.camT = { x: fx, y: 470, z: away ? 0.92 : 1 }; G.camK = 1.6;
     if (Math.random() < dt0 * 0.35) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2));
   }
@@ -142,12 +151,32 @@ export class Chien {
     // ombres portées
     ctx.fillStyle = 'rgba(5,8,30,0.35)'; for (const [x, w] of [[this.hero.x, 34], [this.dog.x, 30 - this.dog.y * 0.2]]) { ctx.beginPath(); ctx.ellipse(x, PG + 2, w, 5, 0, 0, TAU); ctx.fill(); }
     const B = this.ball; if (B.state !== 'mouth') { ctx.beginPath(); ctx.ellipse(B.x, PG + 1, 7 * clamp(1 - (PG - B.y) / 400, 0.3, 1), 2, 0, 0, TAU); ctx.fill(); }
+    if (this.owner) this.drawOwner(ctx);
     this.hero.draw(ctx);
     drawDog(ctx, this.dog.x, PG - this.dog.y, 0.72, this.dog.st, this.dog.dir);
+    if (this.dog.mode === 'withOwner' || (this.dog.mode === 'leave' && this.owner)) { const O = this.owner; const hx = O.x + 10, hy = PG - 52; stroke(ctx, `M${N(hx)} ${N(hy)} Q${N((hx + this.dog.x) / 2)} ${N(PG - 20)} ${N(this.dog.x + 8)} ${N(PG - 46)}`, { w: 1, a: 0.7, double: false, halo: 0.4 }); }
     // la balle
     if (B.state !== 'mouth') { ctx.save(); ctx.translate(B.x, B.y); ctx.rotate(B.spin); ctx.fillStyle = '#e8d24a'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill(); stroke(ctx, 'M-6 -3 Q0 3 6 -3 M-6 3 Q0 -3 6 3', { w: 0.9, color: '#fff7c8', a: 0.85, double: false, halo: 0 }); ctx.restore(); stroke(ctx, [blob(B.x, B.y, 7, 7, 4, 0.02, 16)], { w: 1.5, double: false, halo: 0.8 }); }
     // l'élastique de visée
     if (this.drag && this.aim) { const A = this.anchor; ctx.setLineDash([3, 6]); ctx.globalAlpha = 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); let x = B.x, y = B.y, vx = Math.max(160, -this.aim.dx * 8.5), vy = Math.min(-200, -this.aim.dy * 8.5); ctx.moveTo(x, y); for (let i = 0; i < 14; i++) { const dt = 0.06; vy += 620 * dt; x += vx * dt; y += vy * dt; ctx.lineTo(x, y); } ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  }
+  /** La maîtresse de Cookie : un manteau long, une écharpe, un chignon ; elle fait signe de loin. */
+  drawOwner(ctx) {
+    const O = this.owner; const x = O.x, y = PG; const s = 1.18; const st = Math.sin(O.ph || 0) * 5 * O.walk; ctx.save(); ctx.globalAlpha = O.a; ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(5,8,30,0.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 26, 4, 0, 0, TAU); ctx.fill();
+    stroke(ctx, `M-6 -40 L${N(-7 + st)} -2 M6 -40 L${N(7 - st)} -2`, { w: 5, color: '#2a2446', double: false, halo: 0.6 });
+    stroke(ctx, `M${N(-11 + st)} -2 l9 0 M${N(3 - st)} -2 l9 0`, { w: 4, color: '#3a2a3a', double: false, halo: 0 });
+    const coat = 'M-14 -86 Q-22 -60 -20 -36 L20 -36 Q22 -60 14 -86 Q0 -94 -14 -86 Z'; obj(ctx, coat, { w: 1.4, seed: 830, fill: '#4a5a7c', wash: 'sauge', wa: 0.3 });
+    stroke(ctx, 'M0 -86 L0 -40', { w: 0.8, a: 0.4, double: false });
+    obj(ctx, 'M-13 -90 Q0 -82 13 -90 Q14 -84 4 -80 L8 -66 L1 -68 L-2 -80 Q-12 -83 -13 -90 Z', { w: 1.1, seed: 831, fill: '#b85a5a', wash: 'rose', wa: 0.4 });
+    const hd = blob(0, -104, 13, 13, 832, 0.04, 22); fill(ctx, [hd], '#f0c7a2', 1, 832, 0.4); stroke(ctx, [hd], { w: 1.6, double: false });
+    fill(ctx, [blob(0, -112, 13, 8, 833, 0.05, 18)], '#3b2a2e', 1, 833, 0.4); fill(ctx, [blob(2, -122, 6, 6, 834, 0.05, 14)], '#3b2a2e', 1, 834, 0.4); stroke(ctx, [blob(2, -122, 6, 6, 834, 0.05, 14)], { w: 1, double: false, halo: 0 });
+    ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.arc(-4, -103, 1.3, 0, TAU); ctx.arc(4, -103, 1.3, 0, TAU); ctx.fill(); stroke(ctx, 'M-3 -97 Q0 -95 3 -97', { w: 1, color: '#5a2a3a', double: false, halo: 0 });
+    // le bras qui fait signe (ou qui tient la laisse)
+    const wv = O.wave ? Math.sin(G.t * 9) * 0.5 : 0; const ax = O.wave ? -20 + wv * 8 : 12, ay = O.wave ? -122 : -52;
+    stroke(ctx, `M-12 -82 Q${N(-22 + wv * 4)} -100 ${N(ax)} ${N(ay)}`, { w: 5, color: '#4a5a7c', double: false, halo: 0.6 }); fill(ctx, [blob(ax, ay, 3.6, 3.6, 835, 0.05, 12)], '#f0c7a2', 1, 835, 0); 
+    stroke(ctx, 'M12 -82 Q16 -66 12 -52', { w: 5, color: '#4a5a7c', double: false, halo: 0.6 }); fill(ctx, [blob(12, -52, 3.6, 3.6, 836, 0.05, 12)], '#f0c7a2', 1, 836, 0);
+    ctx.restore(); ctx.globalAlpha = 1;
   }
   light(ctx) {
     glow(ctx, 300, 150, 260, 44, 0.18); glow(ctx, 300, 150, 60, 48, 0.5);
@@ -161,20 +190,21 @@ export class Chien {
 // ---------- Le message ----------
 const PH = { x0: 78, x1: 322, y0: 150, y1: 690, r: 30 };
 const MSG = 'Coucou ! Ça fait longtemps… Ça te dit, un café ?';
+const COMP = 598; // la zone d'écriture, une fois le clavier rangé
 const REPLY = ['!!!', 'Trop contente de te lire', 'Oui !! Demain, 10 h ?'];
 function wrap(ctx, text, w) { const words = text.split(' '); const lines = []; let cur = ''; for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (ctx.measureText(t).width > w && cur) { lines.push(cur); cur = wd; } else cur = t; } if (cur) lines.push(cur); return lines; }
 export class Message {
   constructor(dir, opts = {}) {
-    this.dir = dir; this.opts = opts; this.typed = 0; this.sent = 0; this.lower = 0; this.plane = null; this.replies = 0; this.dots = 0; this.keyHit = null; this.swipe = null; this.letters = [];
+    this.dir = dir; this.opts = opts; this.typed = 0; this.sent = 0; this.lower = 0; this.plane = null; this.replies = 0; this.dots = 0; this.keyHit = null; this.swipe = null; this.letters = []; this.kbK = 1; this.scroll = 0; this.lastEnd = 0;
     this.cloudL = [{ x: 100, y: 200, w: 220, h: 18, v: 3, s: 9 }, { x: 520, y: 300, w: 160, h: 14, v: 5, s: 10 }];
   }
   async enter() {
     camSet(200, 430, 1); audio.loop('wind', true, 0.3); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('la fin de l’après-midi');
-    await sleep(1.2); if (!this.opts.replay) { await say('Ça fait des années.', { hold: 1.8 }); await say('Elle va trouver ça bizarre.', { hold: 1.8 }); }
+    await sleep(this.opts.replay ? 1.2 : 3.4); if (!this.opts.replay) { await say('Ça fait des années.', { hold: 1.8, pos: 'high' }); await say('Elle va trouver ça bizarre.', { hold: 1.8, pos: 'high' }); }
     this.hint = { kind: 'tap', x: 200, y: 640, label: 'Touche le clavier', delay: 1.4, ly: 780 };
     await until(() => this.typed >= MSG.length); this.hint = null; await sleep(0.4);
-    this.hint = { kind: 'drag', x: 296, y: 576, x2: 296, y2: 440, label: 'Glisse vers le haut', delay: 1.2, ly: 780 };
+    await sleep(0.6); this.hint = { kind: 'drag', x: 296, y: COMP + 17, x2: 296, y2: COMP - 120, label: 'Glisse vers le haut', ly: 780 };
     await until(() => this.sent > 0); this.hint = null;
     // le message se plie en avion de papier et s'envole
     await sleep(0.5); this.plane = { t0: G.t, x: 250, y: 520 }; audio.paper(0.2); audio.whoosh(0.12); haptic('soft');
@@ -186,10 +216,13 @@ export class Message {
     for (let i = 0; i < REPLY.length; i++) { this.replies = i + 1; audio.note(audio.snap(12 + i * 2), { kind: 'bell', vel: 0.2 }); await sleep(i === 0 ? 0.7 : 1.1); }
     await sleep(0.6); const first = await gather(this, 'ami', { x: 200, y: 400 });
     if (!first) return;
-    warmTo(0.92); await sleep(0.4); await say('Demain.', { hold: 1.8 }); await sleep(0.6); this.dir.next();
+    warmTo(0.92); await sleep(0.4); await say('Demain.', { hold: 1.8, pos: 'high' }); await sleep(0.6); this.dir.next();
   }
   update(dt) {
     this.letters = this.letters.filter((l) => (l.t += dt) < 1.2);
+    this.kbK = lerp(this.kbK, this.typed < MSG.length ? 1 : 0, 1 - Math.exp(-dt * 6));
+    // la conversation défile toute seule jusqu'au dernier message
+    const bottom = this.sent ? 636 : this.compY() - 8; this.scroll = lerp(this.scroll, Math.max(0, this.lastEnd - bottom), 1 - Math.exp(-dt * 5));
     if (this.plane && !this.plane.gone) { const u = (G.t - this.plane.t0); this.plane.u = u; }
     if (Math.random() < dt * 0.4) audio.bird(rand(-0.6, 0.6), 1);
   }
@@ -198,12 +231,13 @@ export class Message {
       const n = Math.min(MSG.length, this.typed + 3); const added = MSG.slice(this.typed, n); this.typed = n; audio.key(); haptic('tick'); this.keyHit = { x: p.x, y: p.y, t: G.t };
       for (const ch of added) if (ch.trim()) this.letters.push({ ch, x: p.x + rand(-10, 10), y: p.y - 10, vx: rand(-30, 30), vy: rand(-120, -70), t: 0 });
       if (this.typed >= MSG.length) audio.note(audio.snap(9), { kind: 'keys', vel: 0.2 }); return; }
-    if (this.typed >= MSG.length && !this.sent && dist(p.x, p.y, 296, 576) < 50) this.swipe = { y0: p.y };
+    if (this.typed >= MSG.length && !this.sent && dist(p.x, p.y, 296, this.compY() + 17) < 54) this.swipe = { y0: p.y };
   }
   move(p) { if (this.swipe && this.swipe.y0 - p.y > 60 && !this.sent) { this.sent = G.t; this.swipe = null; audio.whoosh(0.06); } }
   up() { if (this.swipe && !this.sent) { this.sent = G.t; } this.swipe = null; }
+  compY() { return lerp(COMP, 560, this.kbK); }
   phone(ctx) {
-    const { x0, x1, y0, y1, r } = PH; const W = x1 - x0;
+    const { x0, x1, y0, y1, r } = PH; const W = x1 - x0; const cy = this.compY(); const sentK = this.sent ? clamp((G.t - this.sent) / 0.5, 0, 1) : 0;
     ctx.save(); ctx.translate(0, this.lower * 560);
     // les mains qui tiennent le téléphone, venues du bas
     ctx.fillStyle = '#0b0d22'; ctx.beginPath(); ctx.roundRect(x0, y0, W, y1 - y0, r); ctx.fill(); ctx.strokeStyle = INK; ctx.globalAlpha = 0.85; ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1;
@@ -215,18 +249,29 @@ export class Message {
     ctx.fillStyle = 'rgba(243,213,169,0.15)'; ctx.fillRect(x0 + 8, 260, W - 16, 1);
     const bubble = (text, me, y, a = 1, sc = 1) => { ctx.font = '13px Jost, sans-serif'; const lines = wrap(ctx, text, 150); const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22; const h = lines.length * 17 + 12; const bx = me ? x1 - 18 - w : x0 + 18;
       ctx.save(); ctx.globalAlpha = a; ctx.translate(bx + (me ? w : 0), y); ctx.scale(sc, sc); ctx.translate(-(me ? w : 0), 0); ctx.fillStyle = me ? '#6c4fb0' : '#2c2c52'; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 12); ctx.fill(); ctx.fillStyle = me ? '#f6eefe' : INK; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, 11, 19 + i * 17)); ctx.restore(); return h; };
+    ctx.save(); ctx.beginPath(); ctx.rect(x0 + 8, 262, W - 16, this.sent ? 640 - 262 : cy - 6 - 262); ctx.clip(); ctx.translate(0, -this.scroll);
     ctx.font = '10px Jost, sans-serif'; ctx.fillStyle = INK; ctx.globalAlpha = 0.45; ctx.textAlign = 'center'; ctx.fillText('IL Y A 4 ANS', 200, 282); ctx.globalAlpha = 1;
     let y = 292; y += bubble('Joyeux anniversaire !! On se voit bientôt ?', false, y, 0.8) + 8; y += bubble('Merci !! Oui, promis', true, y, 0.55) + 18;
     if (this.sent) { ctx.font = '10px Jost, sans-serif'; ctx.fillStyle = INK; ctx.globalAlpha = 0.45; ctx.textAlign = 'center'; ctx.fillText('AUJOURD’HUI', 200, y); ctx.globalAlpha = 1; y += 10; const fold = this.plane ? clamp((G.t - this.plane.t0) / 0.35, 0, 1) : 0; const k = this.plane?.gone ? 1 : 1 - fold; if (k > 0.01) y += bubble(MSG, true, y, k, 0.6 + 0.4 * k) + 8; else y += 50; }
     for (let i = 0; i < this.replies; i++) y += bubble(REPLY[i], false, y, 1) + 6;
     if (this.replies >= 3) { const hx = x0 + 40, hy = y + 12; ctx.fillStyle = hsl(348, 80, 0.9); ctx.beginPath(); ctx.moveTo(hx, hy + 6); ctx.bezierCurveTo(hx - 10, hy - 2, hx - 6, hy - 10, hx, hy - 4); ctx.bezierCurveTo(hx + 6, hy - 10, hx + 10, hy - 2, hx, hy + 6); ctx.fill(); }
     if (this.dots) { ctx.fillStyle = '#2c2c52'; ctx.beginPath(); ctx.roundRect(x0 + 18, y, 54, 26, 12); ctx.fill(); for (let i = 0; i < 3; i++) { ctx.fillStyle = INK; ctx.globalAlpha = 0.4 + 0.5 * Math.max(0, Math.sin(G.t * 6 - i)); ctx.beginPath(); ctx.arc(x0 + 33 + i * 12, y + 13, 3, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
-    // la zone d'écriture et le clavier
-    ctx.fillStyle = '#1c1f44'; ctx.beginPath(); ctx.roundRect(x0 + 16, 560, W - 70, 34, 17); ctx.fill(); ctx.font = '13px Jost, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = INK;
-    if (!this.sent) { const t = MSG.slice(0, this.typed); const lines = wrap(ctx, t, W - 96); const last = lines[lines.length - 1] || ''; ctx.globalAlpha = t ? 0.95 : 0.4; ctx.fillText(t ? (lines.length > 1 ? '…' : '') + last : 'Message', x0 + 30, 582); ctx.globalAlpha = 1; if (Math.sin(G.t * 6) > 0) ctx.fillRect(x0 + 31 + (t ? ctx.measureText((lines.length > 1 ? '…' : '') + last).width : 0), 569, 1.2, 16); }
-    const ready = this.typed >= MSG.length && !this.sent; ctx.fillStyle = ready ? '#8a6ad0' : '#2c2c52'; ctx.beginPath(); ctx.arc(296, 577, 17, 0, TAU); ctx.fill(); stroke(ctx, 'M296 586 L296 568 M289 575 L296 568 L303 575', { w: 1.8, double: false, halo: ready ? 1 : 0, a: ready ? 1 : 0.5 });
-    ctx.fillStyle = '#10122c'; ctx.fillRect(x0 + 8, 604, W - 16, 90);
-    const rows = ['azertyuiop', 'qsdfghjklm', 'wxcvbn']; rows.forEach((row, ri) => { const kw = (W - 30) / 10; const ox = x0 + 15 + (10 - row.length) * kw / 2; [...row].forEach((ch, i) => { const kx = ox + i * kw, ky = 612 + ri * 25; const hit = this.keyHit && G.t - this.keyHit.t < 0.15 && Math.abs(this.keyHit.x - kx - kw / 2) < kw && Math.abs(this.keyHit.y - this.lower * 560 - ky - 10) < 14; ctx.fillStyle = hit ? '#5b4a9a' : '#25284e'; ctx.beginPath(); ctx.roundRect(kx + 1.5, ky, kw - 3, 21, 4); ctx.fill(); ctx.fillStyle = INK; ctx.globalAlpha = 0.7; ctx.font = '10px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ch, kx + kw / 2, ky + 14); ctx.globalAlpha = 1; }); });
+    this.lastEnd = y + (this.dots ? 30 : 0) + (this.replies >= 3 ? 26 : 0); ctx.restore();
+    // un léger fondu en haut, là où les vieux messages disparaissent
+    if (this.scroll > 2) { const g = ctx.createLinearGradient(0, 262, 0, 290); g.addColorStop(0, 'rgba(20,23,52,1)'); g.addColorStop(1, 'rgba(20,23,52,0)'); ctx.fillStyle = g; ctx.fillRect(x0 + 8, 262, W - 16, 28); }
+    // la zone d'écriture (elle descend quand le clavier se range, et s'efface une fois le message parti)
+    ctx.globalAlpha = 1 - sentK;
+    ctx.fillStyle = '#1c1f44'; ctx.beginPath(); ctx.roundRect(x0 + 16, cy, W - 70, 34, 17); ctx.fill(); ctx.font = '13px Jost, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = INK;
+    if (!this.sent) { const t = MSG.slice(0, this.typed); const lines = wrap(ctx, t, W - 96); const last = lines[lines.length - 1] || ''; ctx.globalAlpha = t ? 0.95 : 0.4; ctx.fillText(t ? (lines.length > 1 ? '…' : '') + last : 'Message', x0 + 30, cy + 22); ctx.globalAlpha = 1; if (Math.sin(G.t * 6) > 0 && this.typed < MSG.length) ctx.fillRect(x0 + 31 + (t ? ctx.measureText((lines.length > 1 ? '…' : '') + last).width : 0), cy + 9, 1.2, 16); }
+    const ready = this.typed >= MSG.length && !this.sent; const nud = ready ? (G.nudge || 0) : 0; const by = cy + 17 - nud * 4 * Math.max(0, Math.sin(G.t * 3));
+    if (ready) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, 296, by, 30 + nud * 14, 270, 0.25 + 0.25 * nud * (0.5 + 0.5 * Math.sin(G.t * 3))); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.globalAlpha = 1 - sentK; ctx.fillStyle = ready ? '#8a6ad0' : '#2c2c52'; ctx.beginPath(); ctx.arc(296, by, 17, 0, TAU); ctx.fill(); stroke(ctx, `M296 ${N(by + 9)} L296 ${N(by - 9)} M289 ${N(by - 2)} L296 ${N(by - 9)} L303 ${N(by - 2)}`, { w: 1.8, double: false, halo: ready ? 1 : 0, a: (ready ? 1 : 0.5) * (1 - sentK) });
+    ctx.globalAlpha = 1;
+    // le clavier : seulement le temps d'écrire, puis il se range
+    if (this.kbK > 0.01) { const ky0 = 604 + (1 - this.kbK) * 96; ctx.globalAlpha = this.kbK; ctx.fillStyle = '#10122c'; ctx.fillRect(x0 + 8, ky0, W - 16, 90);
+      const nk = this.typed < MSG.length ? (G.nudge || 0) : 0; const lit = Math.floor(G.t * 7) % 26;
+      const rows = ['azertyuiop', 'qsdfghjklm', 'wxcvbn']; let ix = 0; rows.forEach((row, ri) => { const kw = (W - 30) / 10; const ox = x0 + 15 + (10 - row.length) * kw / 2; [...row].forEach((ch, i) => { const kx = ox + i * kw, ky = ky0 + 8 + ri * 25; const hit = this.keyHit && G.t - this.keyHit.t < 0.15 && Math.abs(this.keyHit.x - kx - kw / 2) < kw && Math.abs(this.keyHit.y - this.lower * 560 - ky - 10) < 14; const ghost = nk > 0.05 && (ix++ * 7) % 26 === lit;
+        ctx.fillStyle = hit ? '#5b4a9a' : ghost ? `rgba(120,100,190,${0.5 + nk * 0.4})` : '#25284e'; ctx.beginPath(); ctx.roundRect(kx + 1.5, ky, kw - 3, 21, 4); ctx.fill(); ctx.fillStyle = INK; ctx.globalAlpha = 0.7 * this.kbK; ctx.font = '10px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ch, kx + kw / 2, ky + 14); ctx.globalAlpha = this.kbK; }); }); ctx.globalAlpha = 1; }
     ctx.restore(); ctx.textAlign = 'left';
     // les mains tiennent le bas du téléphone, les pouces sur le bord
     arm(ctx, [[-40, 1160], [20, 880], [x0 + 18, 712]], { w0: 56, w1: 42, pose: 'hold', hand: 42, seed: 601, bend: 0.1, flip: false });
@@ -266,7 +311,7 @@ export class Toit {
   }
   async enter() {
     camSet(200, 600, 1.1); audio.loop('wind', true, 0.2); audio.open(0.6); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.95);
-    if (this.hub) { camSet(200, 420, 0.86); this.hero.smileX = 0.3; carnetButton(true); await sleep(1.2); pulseCarnet(); return; }
+    if (this.hub) { camSet(200, 420, 0.86); this.hero.smileX = 0.3; carnetButton(true); if (this.opts.suite) { await this.suiteCard(); return; } await sleep(1.2); pulseCarnet(); return; }
     await card('Chapitre six', 'Astronaute', 2.4); stamp('la nuit, sur le toit');
     await sleep(0.6); camTo(200, 420, 1, 0.5); const t0 = G.t; await until(() => { this.reveal = clamp((G.t - t0) / 4, 0, 1); return this.reveal >= 1; });
     await say('Toutes mes petites choses.', { hold: 2 });
@@ -277,12 +322,17 @@ export class Toit {
     this.hero.closeT = 0.4; const first = await gather(this, 'ciel', { x: SKY.cx + GOM.ciel.sky[0] * SKY.sc, y: SKY.cy + GOM.ciel.sky[1] * SKY.sc + 40 }, { scale: 1.6 });
     if (!first) return;
     camTo(200, 400, 0.8, 0.4); await sleep(1.2);
-    // la réponse à la lettre
-    for (const [line, hold] of [['Coucou moi du passé.', 2.2], ['Je suis pas astronaute.', 2.2], ['J’ai pas de piscine, pas de voiture qui vole.', 2.8], ['Mais il y a un chien qui s’appelle Cookie.', 2.8], ['Et demain, je prends un café avec Camille.', 2.8], ['Je crois que je suis un peu heureux.', 3.4]]) await say(line, { kind: 'child', hold });
-    this.hero.smileX = 0.6; this.hero.closeT = 1; await sleep(1.4);
-    this.dir.finish2(); await card('fin', 'Merci d’avoir pris le temps', 3.4);
-    this.hub = true; this.hero.closeT = 0; this.hero.smileX = 0.3; camTo(200, 420, 0.86, 0.6); carnetButton(true); await sleep(1); pulseCarnet(); await sleep(2.5); pulseCarnet();
+    // la réponse à la lettre, puis ce qu'il comprend (ce n'est pas une fin : une prise de conscience)
+    for (const [line, hold] of [['Coucou moi du passé.', 2.2], ['Je suis pas astronaute.', 2.2], ['J’ai pas de piscine, pas de voiture qui vole.', 2.8], ['J’ai joué avec un chien. Il s’appelait Cookie.', 2.8], ['Et demain, je prends un café avec Camille.', 2.8]]) await say(line, { kind: 'child', hold });
+    this.hero.closeT = 0; this.hero.lookX = 0.1; await sleep(1.2);
+    for (const [line, hold] of [['Je croyais que le bonheur, c’était les grands rêves.', 3], ['Mais c’est aussi tout ça.', 2.2], ['Les petites choses que je ne regardais plus.', 3]]) await say(line, { hold });
+    this.hero.smileX = 0.6; await sleep(0.8); await say('Il faudra que je continue à les remarquer.', { hold: 2.8 });
+    // il s'endort là-haut, sous les étoiles ; le lendemain l'attend
+    this.dir.finish2(); camTo(210, 600, 1.15, 0.25); this.hero.closeT = 1; this.hero.rate = 0.7; audio.swell(0.5, 4); await sleep(3.4);
+    G.fadeColor = '#050a1f'; this.dir.next();
   }
+  /** Fin provisoire (après le dernier moment écrit) : on se repose sur le toit, le carnet à portée de main. */
+  async suiteCard() { await sleep(1.4); await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
   hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'Relie les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
   update(dt) {
     const h = this.hero; h.update(dt);

@@ -6,7 +6,8 @@ import { stroke, fill, blob, grain, NIGHT, INK, BODY, ink } from './ink.js';
 import { drawHand, cuff, mixPose, HAND_POSES, fingerTrail } from './hand.js';
 import { moodK, pal } from './mood.js';
 import { TAU, clamp, lerp, rand, noise2, easeInOut } from './util.js';
-import { G } from './engine.js';
+import { G, SAVE } from './engine.js';
+import { GOM } from './sticker.js';
 
 const L = { torso: 46, neck: 33, ua: 22, fa: 21, th: 27, sh: 25, r: 30 };
 const PI = Math.PI;
@@ -21,6 +22,14 @@ export const POSES = {
   jump: { ta: -PI / 2 + 0.04, na: -0.06, ht: -0.04, ha: [-30, -50], hb: [34, -52], fa: [-10, 36], fb: [14, 34], look: 0.45, legs: 1, arms: 1 },
   crouch: { ta: -PI / 2 + 0.32, na: 0.2, ht: 0.06, ha: [22, 4], hb: [30, 6], fa: [-8, 42], fb: [14, 42], look: 0.3, legs: 1, arms: 1 },
   throw: { ta: -PI / 2 - 0.1, na: -0.1, ht: -0.04, ha: [24, -8], hb: [-30, -56], fa: [-12, 52], fb: [14, 52], look: 0.5, legs: 1, arms: 1 },
+  // lire assis par terre : dos presque droit, genoux un peu repliés, la lettre tenue à deux mains devant la poitrine,
+  // la tête juste un peu baissée vers le papier (l'émotion passe par le regard, les épaules et la respiration)
+  read: { ta: -PI / 2 + 0.1, na: 0.1, ht: -0.04, ha: [26, -40], hb: [50, -38], fa: [42, 4], fb: [50, 6], look: 0.4, legs: 1, arms: 1 },
+  // dormir sur le côté : la tête posée sur l'oreiller (presque droite, la joue contre le tissu), une main près du visage
+  lieSide: { ta: PI + 0.3, na: 0.25, ht: 0.72, ha: [-30, 4], hb: [-56, -10], fa: [44, 10], fb: [50, 6], look: 0, legs: 0, arms: 1, kb: 1 },
+  // se redresser : appui sur le coude, puis à demi assis (la tête se redresse avant le buste)
+  prop: { ta: PI + 0.72, na: 0.16, ht: 0.52, ha: [-34, -24], hb: [-30, 10], fa: [44, 10], fb: [50, 6], look: 0.1, legs: 0, arms: 1, kb: 1 },
+  lean: { ta: PI + 1.15, na: 0.12, ht: 0.22, ha: [6, -16], hb: [-12, 12], fa: [48, 6], fb: [52, 6], look: 0.2, legs: 0, arms: 1, kb: 1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
 const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
@@ -75,7 +84,7 @@ export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, 
  * revit). o : look, open, smile, worry, blush, mouth, tear, mood, perk (redressement de joie), tuft (inertie), seed.
  */
 export function drawHead(ctx, x, y, rot, o = {}) {
-  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
+  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
   const R = 30, RY = 27.5; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   const lk = clamp(look, -1, 1); const fx = lk * 8;
   // visage : rond, un peu plus large que haut, le bas légèrement aplati (comme un mochi posé)
@@ -113,6 +122,12 @@ export function drawHead(ctx, x, y, rot, o = {}) {
     stroke(ctx, [leaf], { w: 3.2, seed: seed + 30 + sd, double: false, halo: 1.2 }); fill(ctx, [leaf], C.leaf, 1, seed + 30 + sd, 0.45);
     stroke(ctx, `M${N(ox)} ${N(oy)} Q${N(mx + sag * 0.6)} ${N(my)} ${N(lerp(ox, tx, 0.85))} ${N(lerp(oy, ty, 0.85))}`, { w: 1, color: C.leafHi, a: 0.85, double: false, halo: 0 });
   }
+  // une petite fleur qui a poussé entre ses feuilles, au fil des bons moments (bourgeon, puis fleur ouverte)
+  if (bud > 0.02) { const ox = bx + tuft[0] * 0.3, oy = by - 5; const sw = Math.sin(t * 1.1) * 0.08 + tuft[0] * 0.02; const L2 = 8 + bud * 9; const fx = ox + Math.sin(sw) * L2, fy = oy - Math.cos(sw) * L2;
+    stroke(ctx, `M${N(ox)} ${N(oy)} Q${N(ox + 2)} ${N(oy - L2 * 0.5)} ${N(fx)} ${N(fy)}`, { w: 1.4, color: '#8fcf8a', double: false, halo: 0.5 });
+    const open = clamp((bud - 0.45) / 0.55, 0, 1); const pr = 2.4 + open * 2.8;
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + t * 0.15; const d = open * 3.2; ctx.fillStyle = `hsla(${340 + i * 6},80%,${78 - open * 6}%,0.95)`; ctx.beginPath(); ctx.ellipse(fx + Math.cos(a) * d, fy + Math.sin(a) * d, pr * (0.55 + open * 0.45), pr * 0.6, a, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#ffe3a0'; ctx.beginPath(); ctx.arc(fx, fy, 1.2 + open * 0.9, 0, TAU); ctx.fill(); }
   ctx.restore();
 }
 function qpts(x0, y0, cx, cy, x1, y1, n) { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push([v * v * x0 + 2 * v * u * cx + u * u * x1, v * v * y0 + 2 * v * u * cy + u * u * y1]); } return o; }
@@ -164,7 +179,9 @@ export class Hero {
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
     const hipA = [-nx * 8 + ux * 4, -ny * 8 + uy * 4], hipB = [nx * 8 + ux * 4, ny * 8 + uy * 4];
     // la marche : un pied se lève et passe devant pendant que l'autre pousse ; le corps monte un peu à chaque pas
-    const bob = -Math.abs(Math.cos(gp)) * 2.4 * gait; this.bob = bob; const stride = 13 * gait;
+    const light = clamp((SAVE.gom.length - 3) / 8, 0, 1) * (this.noTraces ? 0 : 1); const bob = -Math.abs(Math.cos(gp)) * (2.4 + light * 1.6) * gait; this.bob = bob;
+    // autour de lui, quelques pétales et touches de couleur qui flottent (de plus en plus, à mesure que les bons moments s'accumulent)
+    if (light > 0 && dt > 0 && !this.noAura && Math.random() < dt * 0.5 * light) { const hp = this.toWorld(this.J?.hd || [0, -80]); const g = SAVE.gom[(Math.random() * SAVE.gom.length) | 0]; G.P.add(hp.x + rand(-40, 40) * this.s, hp.y + rand(-10, 50) * this.s, rand(-6, 6), rand(-10, -3), { h: GOM[g.id]?.h ?? 44, life: rand(2.5, 4), k: 3, s: rand(1.2, 2.2), drag: 0.6, grav: -2, tur: 6, a: 0.5 }); } const stride = 13 * gait;
     const fa = [p.fa[0] + Math.sin(gp) * stride, p.fa[1] - Math.max(0, Math.cos(gp)) * 7 * gait - bob], fb = [p.fb[0] - Math.sin(gp) * stride, p.fb[1] - Math.max(0, -Math.cos(gp)) * 7 * gait - bob];
     const kb = p.kb ?? -1; const kA = ik(hipA[0], hipA[1], fa[0], fa[1], L.th, L.sh, kb), kB = ik(hipB[0], hipB[1], fb[0], fb[1], L.th, L.sh, kb);
     // mèche : un petit ressort qui traîne derrière les mouvements de la tête
@@ -214,8 +231,14 @@ export class Hero {
     let rib = ''; for (let i = -3; i <= 3; i++) { const a0 = P(0, 0, i * 5.4, -9), a1 = P(0, 0, i * 5.4, -4); rib += `M${a0[0]} ${a0[1]} L${a1[0]} ${a1[1]} `; } stroke(ctx, rib, { w: 0.8, a: 0.25, double: false, halo: 0 }); ctx.restore();
     // capuche roulée autour du cou (la tête s'y pose)
     const hc = P(ch[0], ch[1], -2, 2); const hood = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 17 * (1 + 0.03 * Math.sin(a * 3)), sn = Math.sin(a) * 7.5; hood.push(+(hc[0] + nx * c + ux * sn).toFixed(1), +(hc[1] + ny * c + uy * sn).toFixed(1)); } stroke(ctx, [hood], { w: 2.6, seed: 7, double: false, halo: 1 }); fill(ctx, [hood], C.hoodDk, 1, 7, 0.6);
+    // les traces des bons moments : de minuscules fleurs brodées sur le pull, une par gommette (les sept premières)
+    const marks = this.noTraces ? [] : SAVE.gom.slice(0, 7);
+    marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n, 0); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
+      for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + i; ctx.fillStyle = `hsla(${hh},70%,72%,0.9)`; ctx.beginPath(); ctx.arc(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, 1.25, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
     if (p.legs > 0.5) leg(J.hipB, J.kB, J.fb, 23);
-    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3 });
+    const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
+    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud });
     leave();
     if (between) between(ctx);
     if (p.arms > 0.5) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }

@@ -336,6 +336,13 @@ export class Letter {
     if (!this.drag) {
       if (this.step === 'foldA' && this.thA > 0 && this.thA < Math.PI) { this.thA = this.thA < 1.45 ? Math.max(0, this.thA - dt * 3.2) : Math.min(Math.PI, this.thA + dt * 3.2); }
       if (this.step === 'foldC' && this.thC > 0 && this.thC < Math.PI) { this.thC = this.thC < 1.2 ? Math.max(0, this.thC - dt * 2.6) : Math.min(Math.PI, this.thC + dt * 3.2); } }
+    // invitations : si on hésite, le papier bouge un peu tout seul (le rabat se soulève, la lettre pointe, un coin se relève)
+    const nu = (G.nudge || 0) * Math.max(0, Math.sin(G.t * 2.2)) ** 2;
+    if (!this.drag && nu > 0.001) {
+      if (this.step === 'flap' && this.flapT === 0) this.flapT = nu * 0.4;
+      if (this.step === 'pull' && this.pullT === 0) this.pullT = nu * 26;
+      if (this.step === 'foldA' && this.thA >= Math.PI - 0.35) this.thA = Math.PI - nu * 0.32;
+      if (this.step === 'foldC' && this.thC >= Math.PI - 0.35) this.thC = Math.PI - nu * 0.32; }
   }
   aOpen() { return clamp(Math.cos(this.thA) * 0.5 + 0.5, 0, 1); } cOpen() { return Math.max(0, Math.cos(this.thC)); }
   down(p) {
@@ -396,7 +403,7 @@ export class Letter {
 
 // ---------- Prise de conscience ----------
 export class Realize {
-  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 110, y: 650, s: 1.3, pose: 'hold' }); this.hero.hunchK = 1.2; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; this.motes = bulbMotes(); }
+  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 104, y: 650, s: 1.3, pose: 'read' }); this.hero.hunchK = 0.6; this.hero.rate = 0.8; this.hero.amp = 1.5; this.hero.perkT = -0.4; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; this.motes = bulbMotes(); }
   /** Ce n'est pas du bonheur : c'est un bouleversement. Du silence, des mains qui tremblent, une larme, un regard
    *  qui s'en va vers la fenêtre puis revient à la lettre. La première couleur arrive à peine, comme un souvenir. */
   async enter() {
@@ -405,15 +412,15 @@ export class Realize {
     await sleep(3.4); // le silence
     await say('Heureux.', { hold: 2.6 }); h.tremble = 0.55; await sleep(1.6);
     const t0 = G.t; await until(() => { h.tear = clamp((G.t - t0) / 2.4, 0, 1); return h.tear >= 1; }); // une larme monte, puis coule
-    h.closeT = 0.6; await say('Je sais plus trop ce que ça fait.', { hold: 3.2 }); h.sigh(); await sleep(1.2);
-    h.closeT = 0.1; h.lookX = 0.45; h.hunchK = 1; await sleep(2.2); // le regard s'en va, vers la fenêtre, loin
+    h.closeT = 0.6; h.hunchK = 0.9; await say('Je sais plus trop ce que ça fait.', { hold: 3.2 }); h.sigh(); await sleep(1.2);
+    h.closeT = 0.1; h.lookX = 0.45; h.hunchK = 0.7; await sleep(2.2); // le regard s'en va, vers la fenêtre, loin
     audio.note(2, { kind: 'piano', vel: 0.14, dur: 2.4 }); await sleep(1.4); h.lookX = -0.15; h.tremble = 0.3; await sleep(1);
     camTo(146, 588, 2.05, 0.18); // la caméra s'approche doucement, comme on se penche
     await say('Je t’ai laissé plein de gommettes. Elles, c’est mes préférées !', { kind: 'child', hold: 4.4 });
     h.closeT = 0.5; h.worryX = 0.15; await sleep(1.4); h.closeT = 0; audio.hush(false, 4); await sleep(0.4);
     await this.dir.stick('soleil', { sheet: true });
     // la première couleur : à peine, comme un souvenir qui revient. Pas encore d'éclat.
-    camTo(190, 540, 1.2, 0.3); colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
+    camTo(190, 540, 1.2, 0.3); colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.perkT = 0.15; h.hunchK = 0.45; h.amp = 1.1; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
     const c = h.chest(); burst(G.P, c.x, c.y, { n: 10, speed: 14, hues: [44, 30], life: 4, k: 3, s: 2.4, drag: 0.8, grav: -8, tur: 6 });
     await sleep(2.8); h.tear = 0.6; h.lookX = 0.2; await sleep(2.4); this.dir.next();
   }
@@ -423,7 +430,7 @@ export class Realize {
     obj(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', { w: 1.5, seed: 72, fill: '#2d2647' }); stroke(ctx, 'M220 560 L196 520 M330 560 L354 524 M232 560 L240 530 L312 530 L318 560', { w: 1.3, seed: 73 });
     wash(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', 'or', 0.12);
     handText(ctx, 'souvenirs', 238, 626, { size: 22, font: 'Caveat', color: INK, a: 0.85, seed: 9 });
-    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 2, my = (a.y + b.y) / 2 + 4; c.save(); c.translate(mx, my); c.rotate(-0.1 + Math.sin(G.t * 9) * 0.012 * (this.hero.tremble || 0)); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.92; c.fillRect(-19, -8, 38, 50); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-13, -1 + i * 7, 20 + (i % 3) * 4, 1); c.restore(); c.globalAlpha = 1; });
+    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 2, my = (a.y + b.y) / 2 + 4; c.save(); c.translate(mx, my); c.rotate(-0.1 + Math.sin(G.t * 9) * 0.012 * (this.hero.tremble || 0)); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.94; c.fillRect(-21, -30, 42, 54); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-15, -22 + i * 7, 22 + (i % 3) * 4, 1); c.globalAlpha = 0.35; c.fillRect(-21, -3, 42, 0.8); c.restore(); c.globalAlpha = 1; });
   }
   light(ctx) {
     roomLight(ctx); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, this.chest, G.t, [44, 30], Math.sin(this.hero.ph));

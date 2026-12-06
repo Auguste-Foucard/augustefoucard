@@ -13,7 +13,7 @@ export const GOM = {
   pluie: { h: 200, label: 'la pluie dans la main', sky: [0.3, -0.32], hues: [198, 186, 150] },
   chat: { h: 346, label: 'le chat trempé', sky: [0.55, 0.12], hues: [346, 12, 24] },
   flaque: { h: 188, label: 'la piscine des flaques', sky: [0.4, 0.5], hues: [188, 172, 204] },
-  chien: { h: 92, label: 'il s’appelle Cookie', sky: [0.0, 0.64], hues: [92, 48, 70] },
+  chien: { h: 92, label: 'un chien nommé Cookie', sky: [0.0, 0.64], hues: [92, 48, 70] },
   ami: { h: 278, label: 'écrire à Camille', sky: [-0.48, 0.44], hues: [278, 300, 250] },
   ciel: { h: 228, label: 'astronaute, finalement', sky: [-0.06, 0.08], hues: [228, 44, 200] },
   // troisième partie : chaque scène peut fournir l'icône (GOM.id.icon = (ctx) => …, coordonnées normalisées, rayon 1)
