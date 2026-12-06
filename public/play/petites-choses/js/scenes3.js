@@ -10,6 +10,7 @@ import { mixPose } from './hand.js';
 import { GOM } from './sticker.js';
 import { obj, wash, label, floor, hatch, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
 import { drawCat, catState, catUpdate } from './cat.js';
+import { Room, Sleeper } from './room.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
 const N = (v) => +v.toFixed(1);
@@ -40,13 +41,15 @@ export async function gather(scene, id, at, o = {}) {
 export class Curtains {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.k = [0.02, 0.02]; this.v = [0, 0]; this.T = [0.02, 0.02]; this.drag = null; this.sway = 0;
-    this.hero = new Hero({ x: 211, y: 604, s: 1.2, pose: 'sitBed' }); this.hero.hunchK = 0.8;
+    // la chambre telle qu'elle est (rejouée : telle qu'elle était ce matin-là) ; il est assis dans son lit, la couverture sur les jambes
+    this.room = new Room({ time: 'morning', upto: opts.replay ? 'soleil' : null }); this.sl = new Sleeper(this.room); this.hero = this.sl.hero; this.hero.hunchK = 0.8;
     this.motes = new Motes([170, 236, 330, 236, 290, 660, 60, 660], 56, { hue: 44, a: 1.1 }); Object.defineProperty(this, 'motesK', { get: () => smooth(0.1, 0.6, this.open || 0) });
   }
   get open() { return (this.k[0] + this.k[1]) / 2; }
   async enter() {
-    camSet(200, 500, 1.05); audio.loop('room', true, 0.4); audio.loop('rain', false);
+    camSet(...ROOM.cam); audio.loop('room', true, 0.4); audio.loop('rain', false);
     if (!this.opts.replay) await card('Chapitre trois', 'Les premiers petits bonheurs');
+    this.room.reveal(); // ce qui a changé depuis le réveil éclot doucement (le dessin du soleil, au mur)
     stamp('le matin');
     this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Tire les rideaux', delay: 2.5 };
     await until(() => this.k[0] > 0.9 || this.k[1] > 0.9);
@@ -60,8 +63,9 @@ export class Curtains {
     this.hero.closeT = 1; await sleep(1.3); this.hero.perkT = 1; this.hero.smileX = 0.45; await sleep(1.7); peak(this.hero.chest(), 'soleil'); haptic('soft'); await sleep(0.5); this.hero.smileX = 0.35; await sleep(1.6); this.hero.closeT = 0; this.hero.perkT = 0.5; await sleep(1.2);
     await say('Bon.', { hold: 1.4 }); await say('Un café, d’abord.', { hold: 2 }); this.dir.next();
   }
+  leave() { if (!this.opts.replay) this.room.commit(); }
   update(dt) {
-    this.hero.update(dt); this.sway *= Math.exp(-dt * 3);
+    this.room.update(dt); this.sl.update(dt); this.sway *= Math.exp(-dt * 3);
     // indice diégétique : un souffle d'air entrouvre le rideau, un trait de soleil passe
     const nu = this.hint && !this.drag ? (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 2 : 0; this.sway += (nu * 0.5 - this.sway) * Math.min(1, dt * 2) * (nu > 0.01 ? 1 : 0);
     for (let i = 0; i < 2; i++) { if (this.drag?.i === i) continue; const T = this.T[i] < 0.5 ? this.T[i] + nu * 0.13 : this.T[i]; this.v[i] += ((T - this.k[i]) * 70 - this.v[i] * 9) * dt; this.k[i] = clamp(this.k[i] + this.v[i] * dt, 0, 1.04); }
@@ -71,15 +75,11 @@ export class Curtains {
   move(p) { const d = this.drag; if (!d) return; const out = d.i ? 1 : -1; const k = clamp(d.k0 + ((p.x - d.x0) * out) / 72, 0, 1); this.v[d.i] = (k - this.k[d.i]) / Math.max(G.dt, 0.008); this.k[d.i] = k; this.sway = clamp(p.vx / 300, -1, 1); audio.curtain(Math.abs(p.vx) / 300); }
   up() { const d = this.drag; if (!d) return; this.drag = null; this.T[d.i] = this.k[d.i] > 0.45 ? 1 : 0.02; if (this.T[d.i] === 1) { haptic('tick'); audio.note(d.i ? 9 : 7, { kind: 'harp', vel: 0.25 }); } }
   draw(ctx) {
-    floor(ctx, ROOM.floor);
-    windowView(ctx, { sky: (c) => { fill(c, 'M170 236 L330 236 L330 430 L170 430 Z', '#111d44'); wash(c, 'M170 236 L330 236 L330 430 L170 430 Z', 'or', 0.25 * this.open, 0, 0); stroke(c, 'M232 352 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0', { w: 1.3, a: 0.8 }); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.5, double: false }); } });
-    plant(ctx, 304, 422, 0.8, Math.sin(G.t * 0.9) * 0.04);
-    curtains(ctx, this.k, this.sway, { wash: 'peche' });
-    bed(ctx); pillow(ctx); nightstand(ctx);
-    this.hero.draw(ctx, () => blanket(ctx, 1));
+    this.room.drawBack(ctx, { curtains: this.k, sway: this.sway, breeze: 0.3 + 0.4 * this.open, sky: (c) => { fill(c, 'M170 236 L330 236 L330 430 L170 430 Z', '#111d44'); wash(c, 'M170 236 L330 236 L330 430 L170 430 Z', 'or', 0.25 * this.open, 0, 0); stroke(c, [blob(232, 352, 22, 22, 2, 0.02)], { w: 1.3, a: 0.8 }); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.5, double: false }); } });
+    this.sl.draw(ctx);
   }
   light(ctx) {
-    const o = this.open; const [x0, y0, x1, y1] = ROOM.win; const mx = (x0 + x1) / 2; const w = (x1 - x0) * o;
+    const o = this.open; const [x0, y0, x1, y1] = ROOM.win; const mx = (x0 + x1) / 2; const w = (x1 - x0) * o; this.room.light(ctx, { lamp: 0 });
     if (o < 0.12) { glow(ctx, mx, (y0 + y1) / 2, 40, 44, 0.25); ctx.globalAlpha = 0.5; ctx.fillStyle = 'hsla(44,90%,75%,0.5)'; ctx.fillRect(mx - 1, y0 - 20, 2, y1 - y0 + 40); ctx.globalAlpha = 1; return; }
     // rayons du matin jusqu'au lit
     const g = ctx.createLinearGradient(0, y0, 0, ROOM.floor); g.addColorStop(0, `hsla(44,90%,72%,${0.22 * o})`); g.addColorStop(1, 'hsla(40,90%,60%,0)');
