@@ -406,9 +406,9 @@ export class Retrouvailles {
     stamp('le lendemain, 10 h');
     // ---- 1. le café encore éteint : ils parlent à mi-voix ----
     await sleep(1.4); T.to(this.cups.nel, 'p', 2, 1.3); T.to(n, 'nod', 0.08, 1.3); await sleep(2.1); T.to(this.cups.nel, 'p', 1, 1.2); T.to(n, 'nod', 0, 1.2); await sleep(1.3);
-    T.to(n, 'smile', 0.5, 0.8); await say('« Tu n’as pas changé. »', { pos: 'high', hold: 1.6 });
-    T.to(h, 'smileX', 0.15, 0.8); await say('« Toi non plus. »', { hold: 1.3 });
-    if (!R) { n.laugh = 0.22; this.giggle = 1; await say('« Menteur. »', { pos: 'high', hold: 1.2 }); n.laugh = 0; this.giggle = 0; T.to(n, 'smile', 0.35, 1); }
+    T.to(n, 'smile', 0.5, 0.8); await say('« Tu n’as pas changé. »', { pos: 'high', hold: 1.6 });
+    T.to(h, 'smileX', 0.15, 0.8); await say('« Toi non plus. »', { hold: 1.3 });
+    if (!R) { n.laugh = 0.22; this.giggle = 1; await say('« Menteur. »', { pos: 'high', hold: 1.2 }); n.laugh = 0; this.giggle = 0; T.to(n, 'smile', 0.35, 1); }
     // une gorgée, pour se donner une contenance : il soulève sa tasse par l'anse, la tête vient à sa rencontre
     await sleep(0.5); T.to(this.cups.hero, 'p', 2, 1.5); T.to(hv, 'lean', 0.07, 1.5); T.to(hv, 'bow', 0.1, 1.5); T.to(hv, 'look', 0.85, 1.2); await sleep(1.6);
     T.to(h, 'closeT', 0.6, 0.4); await sleep(1.1); T.to(h, 'closeT', 0, 0.4);
@@ -417,7 +417,7 @@ export class Retrouvailles {
     await sleep(1.3); // un silence ; la vapeur des tasses
     // ---- 2. la question (gros plan sur elle, elle le regarde, un temps) ----
     this.cutTo('nel', 4.1, 0.18); T.to(n, 'lookX', 0.35, 0.6); T.to(n, 'smile', 0.22, 1.2); audio.hush(true, 3); await sleep(1.2);
-    T.to(n, 'tilt', 0.06, 1); await say('« Et toi… comment tu vas, vraiment ? »', { pos: 'high', hold: 2.7 });
+    T.to(n, 'tilt', 0.06, 1); await say('« Et toi… comment tu vas, vraiment ? »', { pos: 'high', hold: 2.7 });
     // ---- 3. lui : il cligne des yeux, les baisse un peu ; un silence ----
     this.cutTo('hero', 4.3, 0); h.blink = 1; await sleep(0.6); T.to(hv, 'bow', 0.16, 1.4); T.to(h, 'closeT', 0.42, 1.4); T.to(hv, 'look', 0.05, 1.4); T.to(h, 'smileX', -0.05, 1.4); await sleep(2.2);
     // ---- 4. sa réponse : c'est le joueur qui la fait venir (garder le doigt posé près de lui) ----
@@ -433,7 +433,7 @@ export class Retrouvailles {
     await this.steer.nel.go(this.spot('nel', 248, TOP + 4, 0.1, 'relax'), 0.5, 1); T.to(n, 'lean', 0.16, 1.8); T.to(n, 'worry', 0.4, 1.8);
     await this.steer.nel.go(this.spot('nel', 214, TOP + 4, 0.04, 'flat'), 1.8, 2); await this.steer.nel.go(this.spot('nel', 214, TOP + 3, 0.04, 'cup'), 0.7);
     this.cutTo('nel', 4.0, 0); T.to(n, 'worry', 0.25, 1.5); T.to(n, 'smile', 0.3, 1.5);
-    await say('« Tu sais… je suis là, si tu veux. »', { pos: 'high', hold: 2.9 });
+    await say('« Tu sais… je suis là, si tu veux. »', { pos: 'high', hold: 2.9 });
     // lui : il regarde la main tendue
     this.cutTo('hero', 4.2, 0); T.to(hv, 'look', 0.75, 0.5); T.to(h, 'closeT', 0.3, 0.6); await sleep(0.5); h.blink = 1; await sleep(1.1);
     // ---- 6. le gros plan : les deux mains sur la table ; c'est le joueur qui rapproche la sienne ----
@@ -450,15 +450,15 @@ export class Retrouvailles {
     // ---- 8. contemplation : ni texte, ni interface ----
     await sleep(4.2); h.rate = 1; camTo(200, 592, 2.0, 0.3);
     // ---- 9. après : en couleur ----
-    await say('« Merci. »', { hold: 1.4 }); T.to(n, 'smile', 0.85, 0.8); await sleep(0.4);
-    await say('« Ça m’a manqué, nous deux. »', { pos: 'high', hold: 1.8 }); await say('« Moi aussi. »', { hold: 1.3 });
+    await say('« Merci. »', { hold: 1.4 }); T.to(n, 'smile', 0.85, 0.8); await sleep(0.4);
+    await say('« Ça m’a manqué, nous deux. »', { pos: 'high', hold: 1.8 }); await say('« Moi aussi. »', { hold: 1.3 });
     // ils se lâchent doucement les mains
     this.steer.hero.go(this.restSpot('hero'), 1.3, 2); T.to(hv, 'lean', 0, 1.3); this.steer.nel.go(this.restSpot('nel'), 1.4, 2); T.to(n, 'lean', 0, 1.4); await sleep(1.6);
     // la photo du spectacle de fin d'année : le fou rire
-    await say('« Oh ! J’ai retrouvé ça. »', { pos: 'high', hold: 1.3 });
+    await say('« Oh ! J’ai retrouvé ça. »', { pos: 'high', hold: 1.3 });
     this.newPhoto(); await until(() => this.photo.k > 0.97); await sleep(1.2);
-    T.to(h, 'worryX', 0.4, 0.3); h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
-    n.laugh = 0.35; await say('« La carotte ! »', { pos: 'high', hold: 1.2 });
+    T.to(h, 'worryX', 0.4, 0.3); h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
+    n.laugh = 0.35; await say('« La carotte ! »', { pos: 'high', hold: 1.2 });
     this.phase = 'laugh'; T.to(h, 'worryX', 0, 0.5); this.photo.out = true;
     this.hint = { kind: 'hold', x: 200, y: 540, label: 'Garde le doigt posé', pace: 0.7 };
     await until(() => this.L >= 1); this.hint = null; this.phase = 'after';
@@ -472,10 +472,10 @@ export class Retrouvailles {
     await this.steer.nel.go(this.restSpot('nel'), 0.8, 2);
     // le sachet de graines, de sa main à la sienne
     this.packet = { x: 0, y: 0, rot: 0, held: 'nel' }; await this.steer.nel.go(this.packetSpot('nel', 236, TOP - 18), 0.8, 2);
-    await say('« Tiens. Pour ton balcon. »', { pos: 'high', hold: 1.2 }); T.to(n, 'lean', 0.12, 1.1); await this.steer.nel.go(this.packetSpot('nel', 204, TOP - 26), 1.1, 3);
+    await say('« Tiens. Pour ton balcon. »', { pos: 'high', hold: 1.2 }); T.to(n, 'lean', 0.12, 1.1); await this.steer.nel.go(this.packetSpot('nel', 204, TOP - 26), 1.1, 3);
     await this.steer.hero.go(this.packetSpot('hero', 192, TOP - 26), 1.1, 3); this.packet.held = 'hero'; audio.paper(0.12); haptic('tick');
     this.steer.nel.go(this.restSpot('nel'), 1.1, 2); T.to(n, 'lean', 0, 1.1); await this.steer.hero.go(this.packetSpot('hero', 170, TOP - 40), 1.1, 2); T.to(hv, 'look', 0.25, 0.6);
-    await say('« Des graines de quoi ? »', { hold: 1.3 }); T.to(n, 'smile', 0.95, 0.5); await say('« Surprise. »', { pos: 'high', hold: 1.4 });
+    await say('« Des graines de quoi ? »', { hold: 1.3 }); T.to(n, 'smile', 0.95, 0.5); await say('« Surprise. »', { pos: 'high', hold: 1.4 });
     await sleep(0.8); this.dir.next();
   }
   /** Coupe franche (veil : un fondu au noir très bref, comme un raccord). */
