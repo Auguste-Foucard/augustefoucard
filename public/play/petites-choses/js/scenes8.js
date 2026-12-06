@@ -586,15 +586,19 @@ export class Fruits {
     const g = ctx.createLinearGradient(0, v.y0, 0, v.y1); g.addColorStop(0, '#262862'); g.addColorStop(0.5, '#5a4a88'); g.addColorStop(0.75, '#8a5a7e'); g.addColorStop(1, '#2a2048'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20);
     this.bokeh(ctx, t);
     const A = this.peelPoint();
+    if (!A.front && !this.peelDone && this.split <= 0) this.drawStrip(ctx);
+    // ses mains à lui, en coupe sous le fruit : l'orange repose dans ses paumes
+    const hy = O.y + O.R * 0.62 + (this.split > 0 ? 10 : 0);
+    arm(ctx, [[30, 1120], [90, 900], [O.x - O.R * 0.42, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 56, seed: 882, bend: 0.25 });
+    arm(ctx, [[370, 1120], [310, 900], [O.x + O.R * 0.42, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 56, seed: 883, bend: -0.25, flip: true });
     if (this.split <= 0) {
-      if (!A.front && !this.peelDone) this.drawStrip(ctx);
       // l'orange : la peau en bas, le fruit pelé (blanc nacré, quartiers) en haut
       const b = blob(O.x, O.y, O.R, O.R * 0.97, 9, 0.02, 40); stroke(ctx, [b], { w: 3, double: false, halo: 1.4, seed: 9 }); const P = fill(ctx, [b], '#f08a32', 1, 9, 0.35);
       ctx.save(); ctx.clip(P);
       const gg = ctx.createRadialGradient(O.x - O.R * 0.35, O.y - O.R * 0.4, O.R * 0.1, O.x, O.y, O.R * 1.1); gg.addColorStop(0, 'rgba(255,214,150,0.6)'); gg.addColorStop(0.55, 'rgba(255,255,255,0)'); gg.addColorStop(1, 'rgba(110,30,30,0.35)'); ctx.fillStyle = gg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
       ctx.fillStyle = 'rgba(130,50,20,0.28)'; for (const [dx, dy] of this.dimples) { ctx.beginPath(); ctx.arc(O.x + dx * O.R * 0.95, O.y + dy * O.R * 0.95, 1.1, 0, TAU); ctx.fill(); }
       if (this.peelK > 0.001) { const yl = A.yl; ctx.beginPath(); ctx.moveTo(O.x - O.R - 2, O.y - O.R - 2); ctx.lineTo(O.x + O.R + 2, O.y - O.R - 2); ctx.lineTo(O.x + O.R + 2, yl); for (let i = 0; i <= 20; i++) { const x = O.x + O.R - (i / 20) * O.R * 2; ctx.lineTo(x, yl + Math.sin(i * 1.7 + 0.4) * 2.2 + Math.cos(i * 0.9) * 1.5); } ctx.closePath(); ctx.save(); ctx.clip();
-        ctx.fillStyle = '#f6c486'; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2); const pg = ctx.createRadialGradient(O.x - O.R * 0.3, O.y - O.R * 0.4, 4, O.x, O.y, O.R); pg.addColorStop(0, 'rgba(255,248,230,0.75)'); pg.addColorStop(1, 'rgba(230,140,80,0.2)'); ctx.fillStyle = pg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
+        ctx.fillStyle = '#efb070'; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2); const pg = ctx.createRadialGradient(O.x - O.R * 0.3, O.y - O.R * 0.4, 4, O.x, O.y, O.R); pg.addColorStop(0, 'rgba(255,244,222,0.55)'); pg.addColorStop(1, 'rgba(230,140,80,0.2)'); ctx.fillStyle = pg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
         ctx.strokeStyle = 'rgba(255,250,240,0.85)'; ctx.lineWidth = 1.1; for (let k = 0; k < 9; k++) { const ph = (k / 9) * TAU + 0.3; const s = Math.sin(ph); if (Math.cos(ph) < 0) continue; ctx.beginPath(); ctx.moveTo(O.x, O.y - O.R * 0.98); ctx.quadraticCurveTo(O.x + s * O.R * 1.25, O.y, O.x, O.y + O.R * 0.98); ctx.stroke(); }
         ctx.globalAlpha = 0.5; ctx.lineWidth = 0.7; for (let k = 0; k < 6; k++) { const y0 = O.y - O.R * 0.7 + k * 14; ctx.beginPath(); ctx.moveTo(O.x - 30 + k * 4, y0); ctx.bezierCurveTo(O.x - 10, y0 + 6, O.x + 10, y0 - 6, O.x + 30 - k * 3, y0 + 3); ctx.stroke(); } ctx.globalAlpha = 1;
         ctx.restore(); ctx.strokeStyle = '#fff4e0'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const x = O.x + O.R - (i / 20) * O.R * 2; const y = yl + Math.sin(i * 1.7 + 0.4) * 2.2 + Math.cos(i * 0.9) * 1.5; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
@@ -610,10 +614,6 @@ export class Fruits {
       // la main de Mme Rose vient prendre son quartier
       if (this.share > 0) { const u = Math.sin(clamp(this.share, 0, 1) * PI); const hx = lerp(-60, O.x - 60, u), hy = O.y - 26; tube(ctx, [[-120, hy + 80], [hx - 40, hy + 26], [hx - 6, hy + 4]], 34, 26, 880, { color: '#a5668a', flat: true }); drawHand(ctx, hx, hy, -0.2, 30, 'pinch', { seed: 881, skin: '#f0cdb6' }); }
     }
-    // ses mains à lui, qui tiennent le fruit par en dessous
-    const hy = O.y + O.R * 0.78 + (this.split > 0 ? 12 : 0);
-    arm(ctx, [[40, 1120], [70, 900], [O.x - O.R * 0.62, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 50, seed: 882, bend: 0.06 });
-    arm(ctx, [[360, 1120], [330, 900], [O.x + O.R * 0.62, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 50, seed: 883, bend: -0.06, flip: true });
   }
   /** La rue, floue derrière : fenêtres et lampadaires en taches de lumière, la silhouette de Mme Rose. */
   bokeh(ctx, t) {

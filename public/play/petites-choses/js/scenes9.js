@@ -32,10 +32,30 @@ function mixP(A, B, m) { const o = { legs: 1, arms: 1, kb: B.kb ?? A.kb ?? -1 };
 /** Le personnage glisse vers une pose cible (ressort amorti, jamais de saut). */
 function approach(h, T, rate, dt) { h.to = null; const k = 1 - Math.exp(-dt * rate); const c = h.cur; for (const key of PKEYS) c[key] = lerp(c[key], T[key], k); for (const key of PPTS) { c[key][0] = lerp(c[key][0], T[key][0], k); c[key][1] = lerp(c[key][1], T[key][1], k); } c.legs = 1; c.arms = 1; c.kb = T.kb ?? -1; }
 
-/** Bras qui entre dans le cadre (gros plan) : de bas à droite (side 1) ou de bas à gauche (side -1). k : 0 = hors champ. */
-function reach(ctx, gx, gy, { side = 1, pose = 'grip', hand = 19, k = 1, seed = 300, lift = 0 } = {}) {
-  if (k < 0.01) return; const off = (1 - k) * 220; const ex = gx + side * (58 + off * 0.5 - lift * 20), ey = gy + 132 + off - lift * 10; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy) || 1;
-  arm(ctx, [[gx + side * (170 + off), gy + 420 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 36, w1: 22, pose, hand, flip: side > 0, seed, bend: -0.22 * side });
+/** Avant-bras en vue subjective (gros plan) : il monte d'un coin bas de l'écran, large près de nous (la manche du pull,
+ *  le coude hors champ), et s'affine vers le poignet, avec une légère courbe, des plis de manche et le poignet côtelé.
+ *  side 1 : main droite (coin bas droit), -1 : main gauche. k : 0 = rentré hors champ. La main reste celle de hero.js. */
+function reach(ctx, gx, gy, { side = 1, pose = 'grip', hand = 19, k = 1, seed = 300 } = {}) {
+  if (k < 0.01) return; const v = view(); const off = (1 - easeOut(k)) * 260;
+  // la base de la manche, sous le bord de l'écran, côté de la main : jamais trop loin de la main (pas d'étirement)
+  const bx = side > 0 ? Math.max(gx + 70, Math.min(gx + 150, v.x1 - 30)) : Math.min(gx - 70, Math.max(gx - 150, v.x0 + 30)); const by = Math.max(v.y1 + 70, gy + 230) + off;
+  const wy0 = gy + off; // la main suit (elle descend avec la manche quand elle se retire)
+  const dx = gx - bx, dy = wy0 - by; const L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L; const nx = -uy * side, ny = ux * side;
+  // le coude, hors champ, pousse la manche vers l'extérieur : une courbe douce plutôt qu'une barre
+  const mx = bx + dx * 0.5 + nx * 20, my = by + dy * 0.5 + ny * 20;
+  const wx = gx - ux * 10, wy = wy0 - uy * 10;
+  const joints = [[bx, by], [mx, my], [wx, wy]];
+  const r = arm(ctx, joints, { w0: 74, w1: 23, pose, hand, flip: side > 0, seed, bend: -0.18 * side });
+  // plis de manche : des arcs plus serrés près du poignet (la manche se tasse), plus amples vers nous
+  const at = (u) => { const q = u < 0.5 ? u * 2 : (u - 0.5) * 2; const A = u < 0.5 ? joints[0] : joints[1], B = u < 0.5 ? joints[1] : joints[2]; return [lerp(A[0], B[0], q), lerp(A[1], B[1], q)]; };
+  let d = ''; [[0.5, 0.55, 1], [0.66, 0.5, -1], [0.78, 0.45, 1], [0.86, 0.38, -1], [0.3, 0.6, -1]].forEach(([u, len, sd], i) => {
+    const c = at(u), c2 = at(Math.min(1, u + 0.02)); const ta = Math.atan2(c2[1] - c[1], c2[0] - c[0]); const w = lerp(74, 23, u) * 0.5 * len; const px = -Math.sin(ta), py = Math.cos(ta); const o0 = sd * w * 0.15;
+    d += `M${N(c[0] + px * (o0 - w))} ${N(c[1] + py * (o0 - w))} Q${N(c[0] + Math.cos(ta) * w * 0.28 + px * o0)} ${N(c[1] + Math.sin(ta) * w * 0.28 + py * o0)} ${N(c[0] + px * (o0 + w * 0.7))} ${N(c[1] + py * (o0 + w * 0.7))} `; void i; });
+  stroke(ctx, d, { w: 1, a: 0.42, double: false, halo: 0, seed: seed + 7 });
+  // un peu de volume : la lumière de la fenêtre effleure le dessus de la manche
+  const e0 = at(0.2), e1 = at(0.85); const ta = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]); const px = -Math.sin(ta) * -side, py = Math.cos(ta) * -side;
+  stroke(ctx, `M${N(e0[0] + px * 24)} ${N(e0[1] + py * 24)} Q${N((e0[0] + e1[0]) / 2 + px * 20)} ${N((e0[1] + e1[1]) / 2 + py * 20)} ${N(e1[0] + px * 8)} ${N(e1[1] + py * 8)}`, { w: 2.2, color: '#b9a6e0', a: 0.18, double: false, halo: 0 });
+  return r;
 }
 function rect(x0, y0, x1, y1) { return `M${N(x0)} ${N(y0)} L${N(x1)} ${N(y0)} L${N(x1)} ${N(y1)} L${N(x0)} ${N(y1)} Z`; }
 function ellP(cx, cy, rx, ry, a0 = 0, a1 = TAU, n = 28) { let d = ''; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; d += (i ? 'L' : 'M') + N(cx + Math.cos(a) * rx) + ' ' + N(cy + Math.sin(a) * ry) + ' '; } return d; }
