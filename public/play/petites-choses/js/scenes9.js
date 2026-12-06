@@ -34,8 +34,8 @@ function approach(h, T, rate, dt) { h.to = null; const k = 1 - Math.exp(-dt * ra
 
 /** Bras qui entre dans le cadre (gros plan) : de bas à droite (side 1) ou de bas à gauche (side -1). k : 0 = hors champ. */
 function reach(ctx, gx, gy, { side = 1, pose = 'grip', hand = 19, k = 1, seed = 300, lift = 0 } = {}) {
-  if (k < 0.01) return; const off = (1 - k) * 220; const ex = gx + side * (66 + off * 0.5 - lift * 20), ey = gy + 128 + off - lift * 10; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy) || 1;
-  arm(ctx, [[gx + side * (300 + off), gy + 560 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 36, w1: 22, pose, hand, flip: side > 0, seed, bend: -0.22 * side });
+  if (k < 0.01) return; const off = (1 - k) * 220; const ex = gx + side * (58 + off * 0.5 - lift * 20), ey = gy + 132 + off - lift * 10; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy) || 1;
+  arm(ctx, [[gx + side * (170 + off), gy + 420 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 36, w1: 22, pose, hand, flip: side > 0, seed, bend: -0.22 * side });
 }
 function rect(x0, y0, x1, y1) { return `M${N(x0)} ${N(y0)} L${N(x1)} ${N(y0)} L${N(x1)} ${N(y1)} L${N(x0)} ${N(y1)} Z`; }
 function ellP(cx, cy, rx, ry, a0 = 0, a1 = TAU, n = 28) { let d = ''; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; d += (i ? 'L' : 'M') + N(cx + Math.cos(a) * rx) + ' ' + N(cy + Math.sin(a) * ry) + ' '; } return d; }
@@ -188,8 +188,8 @@ function bernard(ctx, x, y, o = {}) {
   const body = `M-24 ${-46} Q-30 ${-90 + br} -16 ${-108 + br} L16 ${-108 + br} Q30 ${-90 + br} 24 -46 Q0 -40 -24 -46 Z`; stroke(ctx, body, { w: 3.2, seed: 472, double: false, halo: 1.2 }); fill(ctx, body, '#4c4560', 1, 472, 0.8); wash(ctx, body, 'sauge', 0.35);
   stroke(ctx, `M0 ${-104 + br} L0 -44 M-5 -84 l0 0.1 M-5 -70 l0 0.1 M-5 -56 l0 0.1`, { w: 1.8, a: 0.7, double: false, halo: 0 }); stroke(ctx, `M-10 ${-106 + br} L0 ${-92 + br} L10 ${-106 + br}`, { w: 1.2, color: '#e9dcc8', double: false, halo: 0 });
   // bras : l'un tient la porte, l'autre s'avance pour prendre l'assiette
-  const shA = [-18, -100 + br], shB = [18, -100 + br]; const hA = [-34, -64], hB = [lerp(26, 52, rk), lerp(-58, -78, rk)];
-  for (const [sh, hd, sd] of [[shA, hA, -1], [shB, hB, 1]]) { const el = [(sh[0] + hd[0]) / 2 + sd * 6, (sh[1] + hd[1]) / 2 + 8]; arm(ctx, [sh, el, hd], { w0: 13, w1: 11, pose: sd > 0 && rk > 0.4 ? 'open' : 'relax', hand: 10, seed: 473 + sd, flip: sd < 0, mood: 0.6 }); }
+  const shA = [-18, -100 + br], shB = [18, -100 + br]; const hA = [lerp(-34, -40, rk), lerp(-64, -112, rk)], hB = [34, -64];
+  for (const [sh, hd, sd] of [[shA, hA, -1], [shB, hB, 1]]) { const el = [(sh[0] + hd[0]) / 2 + sd * 6, (sh[1] + hd[1]) / 2 + 8]; arm(ctx, [sh, el, hd], { w0: 13, w1: 11, pose: sd < 0 && rk > 0.4 ? 'open' : 'relax', hand: 10, seed: 473 + sd, flip: sd < 0, mood: 0.6 }); }
   // tête : un mochi un peu plus large, quelques rides, cheveux blancs en nuage sur les côtés
   ctx.save(); ctx.translate(0, -136 + br); ctx.rotate(tilt);
   for (const sd of [-1, 1]) obj(ctx, [blob(sd * 27, -6, 9, 11, sd + 2, 0.18, 14)], { w: 1.1, seed: 474 + sd, fill: '#e8e4dc' });
@@ -274,7 +274,7 @@ export class Gateau {
   }
   async door() {
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'door'; camSet(200, 556, 1.1); G.fadeT = 0; audio.loop('room', true, 0.2);
-    const h = this.hero; h.x = 112; h.y = FL - 52 * 1.2; h.flip = 1; h.pose('offer', 0.01); h.update(0); h.cur.legs = 1; h.closeT = 0; h.lookX = 0.2; h.setHand('a', 'hold'); h.setHand('b', 'hold');
+    const h = this.hero; h.x = 140; h.y = FL - 52 * 1.2; h.flip = 1; h.pose('offer', 0.01); h.update(0); h.cur.legs = 1; h.closeT = 0; h.lookX = 0.2; h.setHand('a', 'hold'); h.setHand('b', 'hold');
     await sleep(1.2); if (!this.opts.replay) await say('Le voisin du dessous. On ne s’est jamais vraiment parlé.', { hold: 2.6 });
     this.step = 'knock'; this.hint = { kind: 'tap', x: 262, y: 590, label: 'Frappe à la porte' };
     await until(() => this.knocks >= 2); this.hint = null; this.step = null;
@@ -358,7 +358,7 @@ export class Gateau {
     }
   }
   potLip() { const P = this.pot; const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const lx = 17, ly = -44; return { x: P.x + lx * c - ly * s, y: P.y + lx * s + ly * c }; }
-  plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(170, 226, easeInOut(k)), y: lerp(574, 566, k) }; }
+  plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(188, 222, easeInOut(k)), y: lerp(572, 566, k) }; }
   down(p) {
     const E = this.eggs[this.ei];
     if (this.step === 'egg' && dist(p.x, p.y, E.x, E.y - 8) < 46) { this.drag = { kind: 'egg', ox: E.x - p.x, oy: E.y - p.y }; E.st = 'held'; audio.thock(300, 0.06); haptic('tick'); }
@@ -453,7 +453,7 @@ export class Gateau {
     if (P && (P.lift > 0.02 || this.drag?.kind === 'pot')) { const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const gx = P.x + (-17) * c - (-24) * s, gy = P.y + (-17) * s + (-24) * c; reach(ctx, gx - 4, gy, { side: -1, pose: 'grip', k: Math.max(P.lift, 0.6), seed: 460 }); }
     if (holding) { egg(ctx, E.x, E.y - 19, E.rot, { cracks: E.cracks }); reach(ctx, E.x + 8, E.y - 10, { side: 1, pose: 'hold', hand: 18, seed: 462 }); }
     if (E.st === 'toOpen' || (this.step === 'open' && E.st !== 'gone')) { const o = E.open; egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: o }); reach(ctx, E.x - 18 - o * 16, E.y + 6, { side: -1, pose: 'hold', hand: 17, seed: 463 }); reach(ctx, E.x + 18 + o * 16, E.y + 6, { side: 1, pose: 'hold', hand: 17, seed: 464 }); }
-    if (E.st === 'gone' && E.a > 0.02 && this.step === 'open') egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: 1, a: E.a });
+    if (E.st === 'gone' && E.a > 0.02 && this.step === 'open') { egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: 1, a: E.a }); reach(ctx, E.x - 34, E.y + 6, { side: -1, pose: 'hold', hand: 17, seed: 463, k: E.a }); reach(ctx, E.x + 34, E.y + 6, { side: 1, pose: 'hold', hand: 17, seed: 464, k: E.a }); }
     for (const f of this.fallers) yolk(ctx, f.x, f.y, f.st * 0.6);
     if (this.whK > 0.05) { const ang = clamp((this.wh.x - BOWL.x) / 300, -0.25, 0.25) + 0.3; const hx = this.wh.x + Math.sin(ang) * 86, hy = this.wh.y + (1 - this.whK) * 60 - Math.cos(ang) * 86; reach(ctx, hx + 2, hy + 6, { side: 1, pose: 'grip', k: this.whK, seed: 466 }); }
     if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { reach(ctx, bx - BOWL.rx + 10, brim + 20, { side: -1, pose: 'hold', seed: 467, k: 0.4 + this.tiltB }); }
@@ -503,17 +503,17 @@ export class Gateau {
           fill(ctx, d, '#f0d098', ga, 504, 0.7); ctx.globalAlpha = ga * 0.5; ctx.fillStyle = '#b07a3e'; for (let i = 0; i < 16; i++) { const a = s0 + sw * ((i * 0.618) % 1), r = 0.2 + ((i * 0.37) % 0.75); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rx * r, top + Math.sin(a) * ry * r, 1.1, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
           if (side) { const pts = side.slice(1).split(' L').map((q) => q.split(' ').map(Number)); let sd = side; for (let i = pts.length - 1; i >= 0; i--) sd += ` L${pts[i][0]} ${N(pts[i][1] + h)}`; sd += ' Z'; fill(ctx, sd, '#e6be82', ga, 505, 0.7); stroke(ctx, sd, { w: 1, a: ga * 0.6, double: false, halo: 0 }); }
           stroke(ctx, d, { w: 1, a: ga * 0.7, double: false });
-          const u = easeInOut(this.slice); const sx = lerp(x + Math.cos(s0 + sw / 2) * rx * 0.5, 348, u), sy = lerp(top + Math.sin(s0 + sw / 2) * ry * 0.5, 592, u) - Math.sin(u * PI) * 70; this.sliceAt = { x: sx, y: sy, s: lerp(1, 0.8, u) }; } } }
+          const u = easeInOut(this.slice); const sx = lerp(x + Math.cos(s0 + sw / 2) * rx * 0.5, 338, u), sy = lerp(top + Math.sin(s0 + sw / 2) * ry * 0.5, 592, u) - Math.sin(u * PI) * 70; this.sliceAt = { x: sx, y: sy, s: lerp(1, 0.8, u) }; } } }
     // crème et fraises
     const ds = [...this.dollops].sort((a, b) => a.y - b.y); for (const d of ds) { const r = d.r * easeOut(d.k) * (1 + Math.sin(d.k * PI) * 0.15); if (this.cuts.length === 2 && this.slice > 0 && this.inSlice(d.x, d.y)) continue; ellFill(ctx, d.x, d.y + 1, r + 1, r * 0.55, 'rgba(90,40,20,0.25)'); obj(ctx, [blob(d.x, d.y - r * 0.3, r, r * 0.72, d.s, 0.12, 12)], { w: 0.9, seed: d.s, fill: '#fbf3e6' }); stroke(ctx, `M${N(d.x - r * 0.3)} ${N(d.y - r * 0.6)} q${N(r * 0.3)} ${N(-r * 0.4)} ${N(r * 0.5)} 0`, { w: 0.7, color: '#c7b7a8', a: 0.6, double: false, halo: 0 }); }
     for (const b of this.berries) { if (this.cuts.length === 2 && this.slice > 0 && this.inSlice(b.x, b.y)) continue; const k = easeOut(b.k); const bounce = Math.sin(b.k * PI * 2) * (1 - b.k) * 6; this.strawberry(ctx, b.x, b.y - 6 - bounce, 1 * (0.8 + 0.2 * k), b.r); }
     // la petite assiette pour le voisin, et la part qui s'y pose
-    if (this.cuts.length) { obj(ctx, ellP(348, 604, 28, 7), { w: 1.2, seed: 549, fill: '#d8d2c8', wash: 'rose', wa: 0.2 }); stroke(ctx, ellP(348, 603, 18, 4), { w: 0.7, a: 0.4, double: false, halo: 0 }); }
+    if (this.cuts.length) { obj(ctx, ellP(338, 604, 26, 7), { w: 1.2, seed: 549, fill: '#d8d2c8', wash: 'rose', wa: 0.2 }); stroke(ctx, ellP(338, 603, 17, 4), { w: 0.7, a: 0.4, double: false, halo: 0 }); }
     if (this.sliceAt && this.slice > 0) this.drawSlice(ctx, this.sliceAt.x, this.sliceAt.y, this.sliceAt.s);
     // bol de fraises, poche à douille, couteau
     obj(ctx, `M40 588 Q42 612 72 614 Q102 612 104 588 Z`, { w: 1.3, seed: 505, fill: '#d8ccb6', wash: 'ciel', wa: 0.3 }); ellFill(ctx, 72, 588, 32, 8, '#a09079'); for (let i = 0; i < 5 - this.berries.length; i++) this.strawberry(ctx, 56 + i * 8, 586 - (i % 2) * 4, 0.9, i * 0.4 + (this.step === 'berries' && G.nudge > 0 && i === 0 ? Math.sin(G.t * 9) * 0.3 * G.nudge : 0));
     stroke(ctx, ellP(72, 588, 32, 8), { w: 1.2, seed: 506 });
-    if (this.berry) { this.strawberry(ctx, this.berry.x, this.berry.y - 4, 1, 0); reach(ctx, this.berry.x + 8, this.berry.y - 2, { side: 1, pose: 'pinch', hand: 17, seed: 507 }); }
+    if (this.berry) { this.strawberry(ctx, this.berry.x, this.berry.y - 4, 1, 0); reach(ctx, this.berry.x - 8, this.berry.y - 2, { side: -1, pose: 'pinch', hand: 17, seed: 507 }); }
     if (this.step === 'cream') { const b = this.bag || { x: 330, y: 470 }; const bx = this.drag ? b.x : 330, by = this.drag ? b.y : 470; const ooze = G.nudge * (0.5 + 0.5 * Math.sin(G.t * 3));
       ctx.save(); ctx.translate(bx, by); ctx.rotate(0.5); obj(ctx, 'M-3 -2 L3 -2 L16 -56 Q0 -66 -16 -56 Z', { w: 1.3, seed: 508, fill: '#e9e2d6', wash: 'ciel', wa: 0.2 }); stroke(ctx, 'M-12 -50 Q0 -46 12 -50', { w: 0.8, a: 0.5, double: false, halo: 0 }); if (ooze > 0.05) { ctx.fillStyle = '#fbf3e6'; ctx.beginPath(); ctx.arc(0, 2 + ooze * 3, 2 + ooze * 2, 0, TAU); ctx.fill(); } ctx.restore();
       reach(ctx, bx + Math.sin(0.5) * 40 + 2, by - Math.cos(0.5) * 40 + 2, { side: 1, pose: 'grip', hand: 18, seed: 509 }); }
@@ -544,8 +544,8 @@ export class Gateau {
       const ig = ctx.createLinearGradient(0, dy0, 0, dy1); ig.addColorStop(0, '#6a4a5a'); ig.addColorStop(1, '#8a5a4a'); ctx.fillStyle = ig; ctx.fillRect(dx0, dy0, dx1 - dx0, dy1 - dy0); wash(ctx, rect(dx0, dy0, dx1, dy1), 'peche', 0.5);
       stroke(ctx, `M${dx0 + 70} ${dy0 + 40} L${dx0 + 70} ${dy0 + 150} M${dx0 + 60} ${dy0 + 46} L${dx0 + 80} ${dy0 + 46}`, { w: 1, a: 0.6, double: false }); obj(ctx, rect(dx0 + 14, dy0 + 40, dx0 + 44, dy0 + 76), { w: 1, seed: 543, fill: '#4a3a5a', wash: 'or', wa: 0.4 });
       ctx.globalCompositeOperation = 'lighter'; glow(ctx, dx0 + 60, dy0 + 60, 120, 36, 0.35 * this.doorK); ctx.globalCompositeOperation = 'source-over';
-      bernard(ctx, dx0 + 58, dy1, this.bern);
-      const w = (dx1 - dx0) * Math.cos(this.doorK * 1.25); const leaf = `M${dx1} ${dy0} L${N(dx1 - w)} ${dy0 - 6 * this.doorK} L${N(dx1 - w)} ${dy1 + 4 * this.doorK} L${dx1} ${dy1} Z`;
+      bernard(ctx, dx0 + 46, dy1, this.bern);
+      const w = (dx1 - dx0) * Math.cos(this.doorK * 1.4); const leaf = `M${dx1} ${dy0} L${N(dx1 - w)} ${dy0 - 6 * this.doorK} L${N(dx1 - w)} ${dy1 + 4 * this.doorK} L${dx1} ${dy1} Z`;
       obj(ctx, leaf, { w: 1.5, seed: 544, fill: '#3a2c48', wash: 'rose', wa: 0.25 });
     } else {
       obj(ctx, rect(dx0 + sh, dy0, dx1 + sh, dy1), { w: 1.5, seed: 545, fill: '#3a2c48', wash: 'rose', wa: 0.25 }); stroke(ctx, `${rect(dx0 + 14 + sh, dy0 + 18, dx1 - 14 + sh, dy0 + 100)} ${rect(dx0 + 14 + sh, dy0 + 122, dx1 - 14 + sh, dy1 - 18)}`, { w: 1, a: 0.5, double: false, seed: 546 });
@@ -849,7 +849,8 @@ GOM.gateau.icon = (ctx) => {
   P((c) => { c.moveTo(-0.5, 0.06); c.lineTo(0.48, -0.12); c.lineTo(0.5, 0.38); c.lineTo(-0.48, 0.5); c.closePath(); });
   P((c) => { c.moveTo(-0.5, 0.06); c.quadraticCurveTo(-0.2, -0.04, 0.1, -0.1); c.lineTo(0.48, -0.12); c.moveTo(-0.49, 0.24); c.lineTo(0.49, 0.1); });
   P((c) => { c.moveTo(-0.18, -0.02); c.quadraticCurveTo(-0.16, -0.22, 0, -0.2); c.quadraticCurveTo(0.14, -0.26, 0.18, -0.08); });
-  P((c) => { c.moveTo(0.02, -0.26); c.bezierCurveTo(-0.14, -0.38, -0.06, -0.58, 0.04, -0.52); c.bezierCurveTo(0.14, -0.58, 0.22, -0.38, 0.02, -0.26); c.moveTo(-0.02, -0.52); c.lineTo(0.06, -0.62); });
+  P((c) => { c.moveTo(0.02, -0.2); c.bezierCurveTo(-0.24, -0.3, -0.2, -0.54, 0.02, -0.5); c.bezierCurveTo(0.24, -0.54, 0.28, -0.3, 0.02, -0.2); c.moveTo(-0.12, -0.52); c.lineTo(-0.04, -0.47); c.lineTo(0.02, -0.58); c.lineTo(0.08, -0.47); c.lineTo(0.16, -0.52); });
+  for (const [sx, sy] of [[-0.06, -0.4], [0.08, -0.38], [0.01, -0.3]]) eye(sx, sy, 0.022);
   eye(-0.14, 0.3); eye(0.12, 0.27); ctx.beginPath(); ctx.arc(-0.01, 0.34, 0.07, 0.3, PI - 0.3); ctx.stroke();
 };
 GOM.danse.icon = (ctx) => {

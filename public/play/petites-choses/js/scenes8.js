@@ -166,7 +166,7 @@ export class Bulles {
   place() { const B = this.B; Object.assign(this.wand, { x: B.x, y: B.y + 4, tx: B.x, ty: B.y + 4 }); }
   geo() { const W = this.wand; const B = this.B; const mY = B.y - 15; const d = clamp((mY - W.y) / 34, 0, 1); const a = lerp(PI / 2, -PI / 2 + 0.45, easeInOut(d)); return { a, hx: W.x - Math.cos(a) * WL, hy: W.y - Math.sin(a) * WL, mY, d }; }
   async enter() {
-    camSet(200, 470, 1); audio.loop('wind', true, 0.35); audio.loop('room', false); audio.open(1); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.85, G.warm));
+    camSet(196, 486, 1.1); audio.loop('wind', true, 0.35); audio.loop('room', false); audio.open(1); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.85, G.warm));
     if (!this.opts.replay) await card('Chapitre neuf', 'Les bulles', 2.2);
     stamp('samedi, au parc'); await sleep(0.6);
     // une petite fille arrive en courant, une traînée de bulles derrière elle
@@ -187,7 +187,7 @@ export class Bulles {
     await until(() => this.blown >= 1); this.hint = null; await sleep(1.6);
     // 3. jouer : on souffle, on trempe, on balaie l'air, on fait éclater
     this.free = true; const tp = G.t;
-    await until(() => (this.popped >= 9 && (this.blown >= 3 || this.swept >= 10)) || G.t - tp > 140);
+    await until(() => (this.popped >= 9 && (this.blown >= 3 || this.swept >= 10)) || G.t - tp > 150 || (G.t - tp > 90 && this.popped >= 4));
     this.free = false; this.hint = null; await until(() => !this.blow && !this.press); await sleep(0.8);
     // 4. la dernière, la plus grande
     k.mode = 'watch'; h.lookX = 0.4; await say('Une dernière. La plus grande.', { hold: 2 }); this.finale = true;
@@ -267,7 +267,7 @@ export class Bulles {
       let tgt = null, bd = 1e9; for (const b of this.bub) { if (b.final || b.y < PG - 190 || b.x < 170 || b.x > 430) continue; const d = Math.abs(b.x - k.x); if (d < bd) { bd = d; tgt = b; } }
       if (tgt && k.cd <= 0) { runTo(tgt.x, 150); if (Math.abs(tgt.x - k.x) < 22 && k.y === 0 && tgt.y > PG - 160) { k.vy = 300; audio.hiss({ f: 900, q: 1, a: 0.02, dec: 0.05 }); } }
       else { runTo(k.home ?? 300, 70); if (Math.random() < dt * 0.1) k.home = rand(250, 360); }
-      if (k.y > 0 && k.hbW) { for (const b of this.bub) { if (!b.final && dist(b.x, b.y, k.hbW.x, k.hbW.y) < b.R + 12) { this.popB(b, 'kid'); k.cd = 2.2; break; } } }
+      if (k.y > 0 && k.hbW) { for (const b of this.bub) { if (!b.final && dist(b.x, b.y, k.hbW.x, k.hbW.y) < b.R + 12) { this.popB(b, 'kid'); k.cd = rand(3.5, 5); break; } } }
     } else if (k.mode === 'watch') { runTo(300, 60); k.dir = -1; k.look = 0.6; }
     else { k.run = lerp(k.run, 0, 1 - Math.exp(-dt * 8)); }
     if (k.y > 0 || k.vy > 0) { k.y += k.vy * dt; k.vy -= 900 * dt; if (k.y <= 0) { k.y = 0; k.vy = 0; audio.thock(130, 0.05); } }
@@ -385,7 +385,18 @@ export class Bulles {
     if (this.finalB && this.bub.includes(this.finalB)) { const fb = this.finalB; drawBubble(ctx, fb, t, () => this.reflection(ctx, fb)); }
     for (const p of this.pops) { const u = (t - p.t) / 0.4; ctx.globalAlpha = 0.7 * (1 - u); ctx.fillStyle = '#f4f8ff'; const n = Math.max(8, Math.min(22, p.R | 0)); for (let i = 0; i < n; i++) { const a = (i / n) * TAU; const rr = p.R * (1 + u * 0.5); ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr + u * u * 10, 1.1 * (1 - u * 0.5), 0, TAU); ctx.fill(); } }
     ctx.globalAlpha = 1;
-    this.petals.draw(ctx, 0.4 + 0.6 * (G.color.rose ?? 1));
+    this.petals.draw(ctx, 0.4 + 0.6 * (G.color.rose ?? 1)); this.fore(ctx, t);
+  }
+  /** Premier plan : un massif fleuri au bas de l'image, herbes hautes qui ondulent, pétales tombés sur les pavés. */
+  fore(ctx, t) {
+    const v = view(); const y = v.y1; const x0 = v.x0 - 20, x1 = v.x1 + 20;
+    if (!this.fg) { const R = seeded(77); this.fg = { grass: Array.from({ length: 44 }, () => ({ x: x0 + R() * (x1 - x0), h: 40 + R() * 70, b: R() * 2 - 1 })), fl: Array.from({ length: 22 }, () => ({ x: x0 + R() * (x1 - x0), y: y - 30 - R() * 56, s: 0.9 + R() * 0.9, h: [346, 340, 44, 290, 12][Math.floor(R() * 5)], ph: R() * TAU })), fallen: Array.from({ length: 30 }, () => ({ x: -60 + R() * 520, y: PG + 6 + R() * 120, r: R() * TAU, s: 2 + R() * 2 })) }; }
+    ctx.globalAlpha = 0.45 + 0.45 * (G.color.rose ?? 1); for (const q of this.fg.fallen) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.scale(1, 0.5); ctx.fillStyle = hsl(346, 84, 1, 70); ctx.beginPath(); ctx.arc(0, 0, q.s, 0, TAU); ctx.fill(); ctx.restore(); } ctx.globalAlpha = 1;
+    const bed = `M${N(x0)} ${N(y + 10)} L${N(x0)} ${N(y - 62)} Q${N(x0 + 60)} ${N(y - 92)} ${N(x0 + 130)} ${N(y - 74)} Q${N(x0 + 220)} ${N(y - 100)} ${N(x0 + 300)} ${N(y - 70)} Q${N(x0 + 360)} ${N(y - 86)} ${N(x1)} ${N(y - 66)} L${N(x1)} ${N(y + 10)} Z`;
+    fill(ctx, bed, '#1a2348', 1, 878, 0.5); wash(ctx, bed, 'sauge', 0.3); stroke(ctx, bed, { w: 1.4, seed: 878 });
+    let gs = ''; for (const g of this.fg.grass) { const sw = Math.sin(t * 1.3 + g.x * 0.03) * 5 + g.b * 4; gs += `M${N(g.x)} ${N(y + 4)} Q${N(g.x + sw * 0.4)} ${N(y - g.h * 0.6)} ${N(g.x + sw)} ${N(y - g.h)} `; } stroke(ctx, gs, { w: 1.1, a: 0.8, double: false, halo: 0.4, seed: 879 });
+    for (const f of this.fg.fl) { const sw = Math.sin(t * 1.3 + f.x * 0.03) * 3; const fx = f.x + sw, fy = f.y; stroke(ctx, `M${N(f.x)} ${N(y)} Q${N(f.x + sw * 0.5)} ${N((fy + y) / 2)} ${N(fx)} ${N(fy)}`, { w: 1, a: 0.7, double: false, halo: 0.3 });
+      ctx.globalAlpha = 0.5 + 0.5 * (G.color.rose ?? 1); ctx.fillStyle = hsl(f.h, 78, 1, 74); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + f.ph; ctx.beginPath(); ctx.ellipse(fx + Math.cos(a) * 3.6 * f.s, fy + Math.sin(a) * 3.6 * f.s, 2.8 * f.s, 1.9 * f.s, a, 0, TAU); ctx.fill(); } ctx.fillStyle = '#f8e2a0'; ctx.beginPath(); ctx.arc(fx, fy, 1.6 * f.s, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
   }
   /** Dans la grande bulle : lui, à l'envers, tout petit, et le ciel. */
   reflection(ctx, b) {
@@ -452,7 +463,7 @@ export class Fruits {
   }
   heroY(x) { return gy(x) - 52 * FS; }
   async enter() {
-    const h = this.hero; camSet(330, 520, 1); audio.loop('wind', true, 0.25); audio.open(0.9); if (!audio.musicOn) audio.startMusic();
+    const h = this.hero; camSet(372, 478, 1.2); audio.loop('wind', true, 0.25); audio.open(0.9); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre dix', 'Les oranges', 2.2);
     stamp('en rentrant'); this.hx = 292; await until(() => Math.abs(h.x - 292) < 3); await sleep(0.4);
     // le sac se déchire
@@ -476,14 +487,14 @@ export class Fruits {
     r.hb = [22, -40]; r.offer = true; await say('« Pour toi, mon grand. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     h.grab('b', this.offerPos().x, this.offerPos().y, 1); await sleep(0.7); r.offer = false; r.hb = null; this.mine = true; audio.thock(240, 0.08); h.smileX = 0.5; await say('« Merci. »', { hold: 1.2 });
     // éplucher : gros plan
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(200, 430, 1); G.fadeT = 0; await sleep(0.6);
-    this.hint = { kind: 'drag', x: 200, y: 350, x2: 278, y2: 430, label: 'Tourne autour pour l’éplucher', ly: 760 };
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(200, 430, 1); G.camT = { x: 200, y: 430, z: 1 }; G.fadeT = 0; await sleep(0.6);
+    this.hint = { kind: 'drag', x: 200, y: 312, x2: 306, y2: 410, label: 'Tourne autour pour l’éplucher', ly: 780 };
     await until(() => this.peelK > 0.04); this.hint = null; await until(() => this.peelDone);
     await sleep(0.4); await say('En un seul morceau.', { hold: 1.6 });
-    this.hint = { kind: 'tap', x: 200, y: 446, label: 'Ouvre-la', ly: 760 }; await until(() => this.split > 0); this.hint = null;
+    this.hint = { kind: 'tap', x: 200, y: 420, label: 'Ouvre-la', ly: 780 }; await until(() => this.split > 0); this.hint = null;
     await until(() => this.split >= 1); await sleep(0.3); const t1 = G.t; await until(() => { this.share = clamp((G.t - t1) / 1.6, 0, 1); return this.share >= 1; }); await sleep(0.8);
     // retour : on mange chacun son quartier
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = false; this.step = 'eat'; camSet(96, 500, 1.18); G.fadeT = 0; this.eatT = G.t; r.smile = 0.9; await sleep(1.6);
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = false; this.step = 'eat'; camSet(110, 520, 1.3); G.fadeT = 0; this.eatT = G.t; r.smile = 0.9; await sleep(1.6);
     const first = await gather(this, 'oranges', this.hero.chest());
     if (!first) return;
     warmTo(0.97); await sleep(0.4); await say('« Les oranges, c’est meilleur à deux. »', { kind: 'quiet', pos: 'high', hold: 2.2 });
@@ -553,12 +564,12 @@ export class Fruits {
     if (Math.random() < dt0 * 0.4) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2));
     // caméra : elle suit ce qui roule, puis se pose sur eux deux
     let cx = h.x; if (this.step === 'walk') cx = h.x - 120; else if (this.step === 'catch') { const roll = this.fr.filter((o) => o.state === 'roll'); const xs = [h.x, ...roll.map((o) => o.x)]; cx = clamp((Math.min(...xs) + Math.max(...xs)) / 2, 200, 372); } else if (this.step === 'fish') cx = 340; else cx = (h.x + r.x) / 2 + 40;
-    const cz = this.step === 'give' || this.step === 'carry' ? 1.12 : 1; G.camT = { x: clamp(cx, 140, 372), y: this.step === 'give' ? 500 : 520, z: cz }; G.camK = 1.4;
+    const cz = this.step === 'give' ? 1.3 : 1.2; G.camT = { x: clamp(cx, 160, 372), y: this.step === 'give' ? 500 : 478, z: cz }; G.camK = 1.4;
     const v = view(); this.nextFlock -= dt; if (this.nextFlock < 0 && !this.flock) { this.flock = Array.from({ length: 5 }, (_, i) => ({ x: v.x1 + 30 + i * 22, y: 170 + (i % 2) * 12 + i * 5, ph: rand(TAU) })); this.nextFlock = rand(14, 22); }
     if (this.flock) { for (const f of this.flock) { f.x -= 40 * dt; f.ph += dt * 9; } if (this.flock.every((f) => f.x < v.x0 - 40)) this.flock = null; }
   }
   // ---------- gros plan : éplucher ----------
-  get O() { return { x: 200, y: 452, R: 66 }; }
+  get O() { return { x: 200, y: 420, R: 84 }; }
   peelPoint() { const O = this.O; const p = this.peelK; const yl = O.y - O.R + 2 * O.R * Math.min(0.97, 0.06 + p * 0.91); const ph = p * TAU * 4 + 0.6; const w = Math.sqrt(Math.max(0, 1 - ((yl - O.y) / O.R) ** 2)) * O.R; return { x: O.x + Math.sin(ph) * w, y: yl + Math.cos(ph) * 4, front: Math.cos(ph) > -0.15, yl }; }
   updatePeel(dt) {
     const O = this.O; const A = this.peelPoint();
@@ -572,7 +583,8 @@ export class Fruits {
   }
   drawClose(ctx) {
     const v = view(); const t = G.t; const O = this.O;
-    const g = ctx.createLinearGradient(0, v.y0, 0, v.y1); g.addColorStop(0, '#2a2a66'); g.addColorStop(0.55, '#5a4a86'); g.addColorStop(1, '#2a2048'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20);
+    const g = ctx.createLinearGradient(0, v.y0, 0, v.y1); g.addColorStop(0, '#262862'); g.addColorStop(0.5, '#5a4a88'); g.addColorStop(0.75, '#8a5a7e'); g.addColorStop(1, '#2a2048'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20);
+    this.bokeh(ctx, t);
     const A = this.peelPoint();
     if (this.split <= 0) {
       if (!A.front && !this.peelDone) this.drawStrip(ctx);
@@ -599,13 +611,22 @@ export class Fruits {
       if (this.share > 0) { const u = Math.sin(clamp(this.share, 0, 1) * PI); const hx = lerp(-60, O.x - 60, u), hy = O.y - 26; tube(ctx, [[-120, hy + 80], [hx - 40, hy + 26], [hx - 6, hy + 4]], 34, 26, 880, { color: '#a5668a', flat: true }); drawHand(ctx, hx, hy, -0.2, 30, 'pinch', { seed: 881, skin: '#f0cdb6' }); }
     }
     // ses mains à lui, qui tiennent le fruit par en dessous
-    arm(ctx, [[-50, 1060], [30, 820], [O.x - 54, O.y + 58]], { w0: 54, w1: 40, pose: 'hold', hand: 40, seed: 882, bend: 0.1 });
-    arm(ctx, [[450, 1060], [370, 820], [O.x + 54, O.y + 58]], { w0: 54, w1: 40, pose: 'hold', hand: 40, seed: 883, bend: -0.1, flip: true });
+    const hy = O.y + O.R * 0.78 + (this.split > 0 ? 12 : 0);
+    arm(ctx, [[40, 1120], [70, 900], [O.x - O.R * 0.62, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 50, seed: 882, bend: 0.06 });
+    arm(ctx, [[360, 1120], [330, 900], [O.x + O.R * 0.62, hy]], { w0: 62, w1: 46, pose: 'cup', hand: 50, seed: 883, bend: -0.06, flip: true });
+  }
+  /** La rue, floue derrière : fenêtres et lampadaires en taches de lumière, la silhouette de Mme Rose. */
+  bokeh(ctx, t) {
+    if (!this.bk) { const R = seeded(31); this.bk = Array.from({ length: 22 }, () => ({ x: -20 + R() * 440, y: 60 + R() * 520, r: 14 + R() * 34, h: [38, 30, 44, 340, 20][Math.floor(R() * 5)], a: 0.08 + R() * 0.14, ph: R() * TAU })); }
+    for (const b of this.bk) { const g = ctx.createRadialGradient(b.x, b.y, b.r * 0.6, b.x, b.y, b.r); const a = b.a * (0.8 + 0.2 * Math.sin(t * 0.6 + b.ph)) * (0.6 + 0.4 * G.warm); g.addColorStop(0, hsl(b.h, 72, a, 80)); g.addColorStop(0.85, hsl(b.h, 72, a * 1.3, 80)); g.addColorStop(1, hsl(b.h, 72, 0, 80)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); }
+    // elle, floue, à gauche
+    const g2 = ctx.createRadialGradient(10, 520, 10, 10, 560, 150); g2.addColorStop(0, 'rgba(165,102,138,0.55)'); g2.addColorStop(1, 'rgba(165,102,138,0)'); ctx.fillStyle = g2; ctx.fillRect(-140, 380, 300, 340);
+    const g3 = ctx.createRadialGradient(18, 360, 4, 18, 360, 70); g3.addColorStop(0, 'rgba(240,205,182,0.5)'); g3.addColorStop(1, 'rgba(240,205,182,0)'); ctx.fillStyle = g3; ctx.fillRect(-60, 280, 160, 160);
   }
   drawStrip(ctx) {
     const C = this.chain; if (C.length < 2) return; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(C[0].x, C[0].y); for (const p of C) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1;
-    for (let i = 0; i < C.length - 1; i++) { const tw = Math.sin(i * 0.55 + 0.4); ctx.strokeStyle = tw > 0 ? '#ef8a34' : '#f8d9a6'; ctx.lineWidth = 8.5 * (0.55 + 0.45 * Math.abs(tw)); ctx.beginPath(); ctx.moveTo(C[i].x, C[i].y); ctx.lineTo(C[i + 1].x, C[i + 1].y); ctx.stroke(); }
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(C[0].x, C[0].y); for (const p of C) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1;
+    for (let i = 0; i < C.length - 1; i++) { const tw = Math.sin(i * 0.55 + 0.4); ctx.strokeStyle = tw > 0 ? '#ef8a34' : '#f8d9a6'; ctx.lineWidth = 11 * (0.55 + 0.45 * Math.abs(tw)); ctx.beginPath(); ctx.moveTo(C[i].x, C[i].y); ctx.lineTo(C[i + 1].x, C[i + 1].y); ctx.stroke(); }
   }
   draw(ctx) {
     if (this.close) { this.drawClose(ctx); return; }
@@ -624,6 +645,12 @@ export class Fruits {
     stroke(ctx, d, { w: 1.6, seed: 891 }); stroke(ctx, 'M128 576 L128 590 M158 590 L158 604 M188 604 L188 618 M96 586 L218 630', { w: 1, a: 0.4, double: false, seed: 892 });
     stroke(ctx, 'M120 540 L120 574 M210 584 L210 618 M118 542 L212 586', { w: 1.3, seed: 893 });
     let cb = ''; for (let i = 0; i < 26; i++) { const x = -100 + i * 26 + (i % 3) * 5; const y = gy(x) + 14 + (i % 4) * 9; cb += `M${x} ${N(y)} q8 -2 16 0 `; } stroke(ctx, cb, { w: 0.8, a: 0.2, double: false, halo: 0 });
+    if (!this.cob) { let c = ''; let k2 = ''; for (let r = 0; r < 9; r++) for (let x = -200 + (r % 2) * 11; x < 820; x += 22) { const y = gy(x) + 30 + r * 20 + r * r * 1.2; const w = 16 + r * 1.5; c += `M${N(x)} ${N(y)} q${N(w / 2)} ${N(-4 - r * 0.3)} ${N(w)} 0 `; } for (let x = -200; x < 820; x += 40) k2 += `M${x} ${N(gy(x) + 22)} L${x + 40} ${N(gy(x + 40) + 22)} `; this.cob = c; this.curb = k2; }
+    stroke(ctx, this.cob, { w: 0.8, a: 0.26, double: false, halo: 0, seed: 899 }); stroke(ctx, this.curb, { w: 1.2, a: 0.55, double: false, seed: 898 });
+    this.drawCat(ctx, t);
+    // pavés mouillés : flaques de lumière sous les lampadaires, reflets des fenêtres
+    for (const x of [262, 512]) { const g0 = gy(x); const g = ctx.createRadialGradient(x, g0 + 8, 2, x, g0 + 8, 90); g.addColorStop(0, `rgba(246,200,130,${0.22 + 0.16 * G.warm})`); g.addColorStop(1, 'rgba(246,200,130,0)'); ctx.fillStyle = g; ctx.save(); ctx.translate(x, g0 + 8); ctx.scale(1, 0.32); ctx.translate(-x, -(g0 + 8)); ctx.fillRect(x - 90, g0 - 82, 180, 180); ctx.restore(); }
+    for (const b of this.bld) for (const w of b.wins) { if (!w.lit || w.y < b.top + 60) continue; const g0 = gy(w.x + 8); if (w.y + 120 < g0 - 200) continue; ctx.globalAlpha = 0.08 + 0.08 * G.warm; ctx.fillStyle = '#f3c27c'; for (let i = 0; i < 4; i++) { const yy = g0 + 10 + i * 9; ctx.fillRect(w.x + 3 + Math.sin(t * 2 + i + w.ph) * 1.5, yy, 10 - i * 2, 3); } } ctx.globalAlpha = 1;
     // lampadaires allumés
     lampPost(ctx, 250, gy(250), 140, 894); lampPost(ctx, 500, gy(500), 150, 895);
     // le banc et la flaque dessous
@@ -646,7 +673,30 @@ export class Fruits {
     // les oranges libres
     for (const o of this.fr) if (o.state !== 'held' && o.state !== 'bag') { if (o.state === 'trap' || o.state === 'fish') { ctx.save(); drawOrange(ctx, o.x, o.y, o.r, o); ctx.restore(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#4a5a9a'; ctx.fillRect(o.x - o.r - 2, o.y + o.r * 0.4, o.r * 2 + 4, o.r); ctx.globalAlpha = 1; } else drawOrange(ctx, o.x, o.y, o.r, o); }
     if (this.step === 'eat') { const p = h.hand('b'); const u = G.t - (this.eatT || 0); if (u < 3.6) { ctx.fillStyle = '#f6a64c'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 3, 3.6, 6, 0.4, 0, TAU); ctx.fill(); } }
-    this.petals.draw(ctx, 0.35 + 0.5 * (G.color.rose ?? 1));
+    this.petals.draw(ctx, 0.35 + 0.5 * (G.color.rose ?? 1)); this.fore(ctx, t);
+  }
+  /** Premier plan : une rambarde de fer, des pots de géraniums, une glycine qui pend d'en haut. */
+  fore(ctx, t) {
+    const v = view(); const y = v.y1 - 26; const x0 = v.x0 - 20, x1 = v.x1 + 20;
+    const wall = `M${N(x0)} ${N(v.y1 + 10)} L${N(x0)} ${N(y)} L${N(x1)} ${N(y - 8)} L${N(x1)} ${N(v.y1 + 10)} Z`; fill(ctx, wall, '#1a1840', 1, 960, 0.6); wash(ctx, wall, 'peche', 0.1); stroke(ctx, `M${N(x0)} ${N(y)} L${N(x1)} ${N(y - 8)}`, { w: 1.5, seed: 960 });
+    let rail = `M${N(x0)} ${N(y - 54)} L${N(x1)} ${N(y - 62)} `; for (let x = Math.floor(x0 / 22) * 22; x < x1; x += 22) { const yt = y - 54 - ((x - x0) / (x1 - x0)) * 8, yb = y - ((x - x0) / (x1 - x0)) * 8; rail += `M${N(x)} ${N(yt)} L${N(x)} ${N(yb)} M${N(x + 11)} ${N(yt + 14)} q4 -6 0 -10 q-4 4 0 10 `; } stroke(ctx, rail, { w: 1.3, a: 0.9, seed: 961 });
+    for (const [px, ps] of [[x0 + 50, 1.1], [x1 - 70, 1.3]]) { const py = y - ((px - x0) / (x1 - x0)) * 8; obj(ctx, `M${N(px - 18 * ps)} ${N(py)} L${N(px - 22 * ps)} ${N(py - 26 * ps)} L${N(px + 22 * ps)} ${N(py - 26 * ps)} L${N(px + 18 * ps)} ${N(py)} Z`, { w: 1.3, seed: 962, fill: '#7a3e3a', wash: 'peche', wa: 0.4 });
+      for (let i = 0; i < 9; i++) { const a = -PI / 2 + (i - 4) * 0.32 + Math.sin(t * 1.1 + i) * 0.05; const L = (22 + (i % 3) * 8) * ps; const fx = px + Math.cos(a) * L, fy = py - 26 * ps + Math.sin(a) * L; stroke(ctx, `M${N(px)} ${N(py - 26 * ps)} Q${N(px + Math.cos(a) * L * 0.5)} ${N(py - 26 * ps - L * 0.6)} ${N(fx)} ${N(fy)}`, { w: 1, a: 0.8, double: false, halo: 0.3 });
+        ctx.fillStyle = hsl(122, 42, 0.8, 40); ctx.beginPath(); ctx.ellipse((px + fx) / 2, (py - 26 * ps + fy) / 2, 5 * ps, 3 * ps, a, 0, TAU); ctx.fill();
+        if (i % 2 === 0) { ctx.globalAlpha = 0.5 + 0.5 * (G.color.rose ?? 1); ctx.fillStyle = hsl(352, 74, 1, 62); for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(fx + Math.cos(k * 1.3) * 3.2 * ps, fy + Math.sin(k * 1.3) * 3.2 * ps, 2.4 * ps, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; } } }
+    // glycine qui pend du haut, à droite
+    let st = ''; const gx = v.x1 - 40, gy0 = v.y0 - 10; for (let i = 0; i < 4; i++) { const sx = gx + i * 18 - 20; const L = 60 + i * 24; const sw = Math.sin(t * 0.9 + i) * 4; st += `M${N(sx)} ${N(gy0)} Q${N(sx + sw)} ${N(gy0 + L * 0.6)} ${N(sx + sw * 1.5)} ${N(gy0 + L)} `; } stroke(ctx, st, { w: 1.1, a: 0.8, double: false, halo: 0.3, seed: 963 });
+    for (let i = 0; i < 4; i++) { const sx = gx + i * 18 - 20; const L = 60 + i * 24; const sw = Math.sin(t * 0.9 + i) * 4; for (let k = 0; k < 9; k++) { const u = 0.4 + k / 14; ctx.globalAlpha = (0.4 + 0.5 * (G.color.rose ?? 1)) * (1 - k / 12); ctx.fillStyle = hsl(278 + k * 3, 74, 1, 74); ctx.beginPath(); ctx.arc(sx + sw * 1.5 * u + Math.sin(k * 2) * 3, gy0 + L * u + 6, 3.2 - k * 0.2, 0, TAU); ctx.fill(); } } ctx.globalAlpha = 1;
+  }
+  /** Un chat roulé en boule sur la marche du haut : la queue bat doucement, une oreille frémit. */
+  drawCat(ctx, t) {
+    const x = 146, y = 590; const br = Math.sin(t * 1.6) * 0.8; const tw = Math.sin(t * 0.9) * 0.4 + (Math.sin(t * 3.1) > 0.97 ? 0.4 : 0);
+    obj(ctx, [blob(x, y - 7 - br * 0.3, 13, 7 + br * 0.4, 61, 0.05, 20)], { w: 1.4, seed: 961, fill: '#3a2e44', wash: 'peche', wa: 0.25 });
+    obj(ctx, [blob(x - 11, y - 9, 6.5, 5.5, 62, 0.04, 16)], { w: 1.3, seed: 962, fill: '#3a2e44' });
+    stroke(ctx, `M${N(x - 15)} ${N(y - 13)} l-1 -5 l4 3 M${N(x - 9)} ${N(y - 14)} l${N(1 + tw)} -5 l2 5`, { w: 1.1, double: false, halo: 0.4 });
+    stroke(ctx, `M${N(x - 14)} ${N(y - 9)} q2 1 3 0 M${N(x - 10)} ${N(y - 9)} q2 1 3 0`, { w: 0.9, a: 0.8, double: false, halo: 0 });
+    const ts = Math.sin(t * 1.3) * 5; stroke(ctx, `M${N(x + 11)} ${N(y - 4)} Q${N(x + 20)} ${N(y - 2)} ${N(x + 16 + ts * 0.3)} ${N(y - 12 - ts * 0.2)} Q${N(x + 13 + ts)} ${N(y - 18)} ${N(x + 8 + ts)} ${N(y - 16)}`, { w: 2.2, double: false, halo: 0.6, color: INK });
+    if (Math.sin(t * 0.5) > 0.6) handText(ctx, 'z', x - 22, y - 24 - (t % 2) * 4, { size: 9, font: 'Caveat', color: INK, a: 0.5 * Math.sin((t % 2) * PI / 2) });
   }
   drawBuilding(ctx, b, t) {
     obj(ctx, b.d, { w: 1.4, seed: b.seed, fill: b.col, wash: 'rose', wa: 0.12 }); obj(ctx, b.rp, { w: 1.4, seed: b.seed + 1, fill: '#3a2a4e', wash: 'peche', wa: 0.2 }); if (b.ch) stroke(ctx, b.ch, { w: 1.2, seed: b.seed + 2 });
@@ -680,7 +730,7 @@ export class Fruits {
   }
   light(ctx) {
     const t = G.t;
-    if (this.close) { for (const [x, y, r, h] of [[60, 180, 70, 36], [340, 240, 90, 44], [120, 700, 60, 30], [330, 640, 80, 300], [260, 120, 50, 20]]) glow(ctx, x, y, r, h, 0.16); glow(ctx, 200, 452, 140, 34, 0.12 + this.peelK * 0.1); return; }
+    if (this.close) { for (const [x, y, r, h] of [[60, 180, 70, 36], [340, 240, 90, 44], [120, 700, 60, 30], [330, 640, 80, 300], [260, 120, 50, 20]]) glow(ctx, x, y, r, h, 0.16); glow(ctx, 200, 420, 170, 34, 0.06 + this.peelK * 0.05); return; }
     glow(ctx, 360, 520, 260, 30, 0.22); glow(ctx, 360, 540, 80, 40, 0.4);
     for (const x of [250, 500]) { const g0 = gy(x); glow(ctx, x + 12, g0 - 146, 60, 38, 0.3 + 0.2 * G.warm); glow(ctx, x + 12, g0 - 146, 14, 44, 0.7); }
     glow(ctx, -30, 500, 120, 34, 0.25); glow(ctx, PUD, gy(PUD), 30, 38, 0.18);
@@ -690,7 +740,7 @@ export class Fruits {
   down(p) {
     if (this.close) {
       const O = this.O; if (this.peelDone) { if (this.split === 0 && dist(p.x, p.y, O.x, O.y) < O.R * 1.4) { this.split = 0.001; audio.hiss({ f: 1200, q: 1, a: 0.08, dec: 0.12 }); audio.arp([7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.25, gap: 0.06 }); haptic('soft'); for (let i = 0; i < 16; i++) G.P.add(O.x, O.y, rand(-120, 120), rand(-140, -20), { h: 36, life: 0.9, k: 1, s: 2.4, drag: 1, grav: 400, tur: 0 }); } return; }
-      if (dist(p.x, p.y, O.x, O.y) < O.R * 2.4) this.lastA = Math.atan2(p.y - O.y, p.x - O.x); return;
+      if (dist(p.x, p.y, O.x, O.y) < O.R * 2.6) this.lastA = Math.atan2(p.y - O.y, p.x - O.x); return;
     }
     if (this.step === 'catch') { let best = null, bd = 52; for (const o of this.fr) { if (o.state !== 'roll' && o.state !== 'rest') continue; const d = dist(p.x, p.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
       if (best) { const c = this.hero.chest(); if (Math.abs(best.x - c.x) < 105 || best.slip) this.catch(best); else { this.goal = best; audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.08 }); } } return; }
@@ -702,7 +752,7 @@ export class Fruits {
     if (this.close) { if (this.lastA == null || this.peelDone) return; const O = this.O; const a = Math.atan2(p.y - O.y, p.x - O.x); const da = wrapAngle(a - this.lastA); this.lastA = a; if (dist(p.x, p.y, O.x, O.y) < O.R * 0.35) return; G.idle = 0;
       const prev = this.peelK; this.peelK = Math.min(1, this.peelK + Math.abs(da) / (TAU * 3.2)); audio.peel(clamp(Math.abs(da) * 6, 0, 1.2)); audio.rustle(Math.abs(da) * 3);
       if (Math.floor(prev * 24) !== Math.floor(this.peelK * 24)) { haptic('tick'); const A = this.peelPoint(); for (let i = 0; i < 3; i++) G.P.add(A.x, A.y, rand(-50, 50), rand(-90, -20), { h: 36, life: 0.9, k: 1, s: 2.2, drag: 1, grav: 320, tur: 0 }); G.P.add(A.x, A.y, rand(-10, 10), -30, { h: 34, life: 2.4, k: 3, s: 12, drag: 1, grav: -12, tur: 14, a: 0.5 }); if (Math.random() < 0.5) audio.note(audio.snap(Math.round(2 + this.peelK * 14)), { kind: 'kalimba', vel: 0.12 }); }
-      if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, 200, 452, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
+      if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, 200, 420, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
     if (this.step === 'fish' && this.drag) { G.idle = 0; const sl = this.fr.find((o) => o.slip); sl.x = clamp(p.x + this.drag.ox, BENCH.x0 - 14, PUD + 10); if (Math.random() < 0.2) audio.splash?.(0.08, 0.4); if (Math.random() < 0.3) this.ripples.push({ x: sl.x, t: G.t }); return; }
     if (this.step === 'give' && this.drag?.o) { const D = this.drag; D.vx = (p.x - D.lx) * 30; D.vy = (p.y - D.ly) * 30; D.lx = p.x; D.ly = p.y; D.o.tx = p.x; D.o.ty = p.y; G.idle = 0; }
   }

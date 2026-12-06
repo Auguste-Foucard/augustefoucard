@@ -12,7 +12,6 @@ import { drawHand, cuff } from './hand.js';
 import { obj, wash } from './draw.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
-import { mix } from './mood.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
 const PI = Math.PI; const N = (v) => +v.toFixed(1);
@@ -25,6 +24,9 @@ function closedSpline(P, n = 5) { const out = []; const m = P.length;
 function leafPoly(ox, oy, ang, len, w) { const tx = ox + Math.cos(ang) * len, ty = oy + Math.sin(ang) * len; const nx = -Math.sin(ang), ny = Math.cos(ang); const mx = (ox + tx) / 2, my = (oy + ty) / 2; const o = [];
   for (const sd of [1, -1]) for (let i = 0; i <= 8; i++) { const u = sd > 0 ? i / 8 : 1 - i / 8; const v = 1 - u; const cx = mx + nx * w * sd, cy = my + ny * w * sd; o.push(v * v * ox + 2 * v * u * cx + u * u * tx, v * v * oy + 2 * v * u * cy + u * u * ty); } return o; }
 const PAPER = '#efe4cf';
+/** Mélange de deux couleurs (#hex ou rgb(), pour pouvoir imbriquer). */
+function rgbOf(c) { if (c[0] === '#') { const h = c.length === 4 ? c.slice(1).split('').map((x) => x + x).join('') : c.slice(1); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); } return c.slice(c.indexOf('(') + 1, -1).split(',').map(Number); }
+function mixc(a, b, t) { const A = rgbOf(a), B = rgbOf(b); t = clamp(t, 0, 1); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; }
 
 // ---------- Les gommettes ----------
 GOM.rire.icon = (c) => {
@@ -451,7 +453,7 @@ const SHOULDER = [140, 900]; const PK0 = 236, CAN0 = 164;
 function sprout(ctx, x, y, g, t, k, open = 0) {
   if (g <= 0.02) return; const sway = Math.sin(t * 1.2) * 1.6 * Math.min(1, g / 2) + Math.sin(t * 2.7) * 0.5;
   const H = g < 1 ? 16 * easeOut(g) : g < 2 ? 16 + 10 * (g - 1) : g < 3 ? 26 + 34 * easeInOut(g - 2) : g < 4 ? 60 + 34 * easeInOut(g - 3) : 94 + 10 * easeInOut(g - 4);
-  const hook = clamp(1.4 - g, 0, 1); const green = mix('#8a8f88', '#6fb35e', k); const greenHi = mix('#a5aaa3', '#a8dc8a', k);
+  const hook = clamp(1.4 - g, 0, 1); const green = mixc('#8a8f88', '#6fb35e', k); const greenHi = mixc('#a5aaa3', '#a8dc8a', k);
   const tipX = x + sway + hook * 6, tipY = y - H + hook * 7; const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(x + sway * u * u + Math.sin(u * 3) * 1.2 + hook * 7 * Math.sin(u * PI * 0.9) * u, y - H * u + hook * 8 * u * u * u); }
   stroke(ctx, [pts], { w: 3.6, color: INK, double: false, halo: 1 }); stroke(ctx, [pts], { w: 2, color: green, double: false, halo: 0 });
   const at = (u) => [x + sway * u * u + Math.sin(u * 3) * 1.2, y - H * u];
@@ -464,7 +466,7 @@ function sprout(ctx, x, y, g, t, k, open = 0) {
     for (const sd of [-1, 1]) { const a = -PI / 2 + sd * lerp(0.12, 1.25, u) + hook * 1.9; const lp = blob(cx + Math.cos(a) * sz * 0.9, cy + Math.sin(a) * sz * 0.9, sz, sz * 0.62, sd + 3, 0.04, 16); stroke(ctx, [lp], { w: 2.4, double: false, halo: 1, seed: 820 + sd }); fill(ctx, [lp], greenHi, 1, 820 + sd, 0.4); } }
   // le bouton, puis la fleur (corail, comme ses feuilles à lui)
   if (g > 3.4) { const [bx, by] = at(1); const b = easeOut(clamp((g - 3.4) / 0.6, 0, 1)); const o = easeOut(open);
-    if (o < 0.98) { const bud = [bx, by, bx - 5 * b, by - 6 * b, bx, by - 14 * b, bx + 5 * b, by - 6 * b, bx, by]; stroke(ctx, [bud], { w: 2.4, double: false, halo: 1 }); fill(ctx, [bud], mix('#9a9096', '#f4a07a', k), 1 - o, 830, 0.4); }
+    if (o < 0.98) { const bud = [bx, by, bx - 5 * b, by - 6 * b, bx, by - 14 * b, bx + 5 * b, by - 6 * b, bx, by]; stroke(ctx, [bud], { w: 2.4, double: false, halo: 1 }); fill(ctx, [bud], mixc('#9a9096', '#f4a07a', k), 1 - o, 830, 0.4); }
     if (o > 0.02) { for (let i = 0; i < 6; i++) { const a = -PI / 2 + (i / 6) * TAU + o * 0.3 + Math.sin(t + i) * 0.03; const lp = leafPoly(bx, by - 6, a, 4 + 13 * o, 2 + 5 * o); stroke(ctx, [lp], { w: 2.2, double: false, halo: 1.2, seed: 840 + i }); fill(ctx, [lp], i % 2 ? '#f39a68' : '#f7b88a', 1, 840 + i, 0.35); }
       ctx.fillStyle = '#ffd66e'; ctx.beginPath(); ctx.arc(bx, by - 6, 3.4 * o, 0, TAU); ctx.fill(); }
   }
@@ -535,9 +537,9 @@ export class Plante {
     const s = this.step; const d = this.drag;
     if (s === 'tear') return { x: this.pk.x - 13 + this.tear * 30, y: SILL - 43, pose: 'pinch', b: -0.9 };
     if (s === 'pour' || (this.pk.carry && s !== 'press')) { const P = this.pk, c = Math.cos(P.rot), sn = Math.sin(P.rot); return { x: P.x - 4 * c + 16 * sn, y: P.y - 4 * sn - 16 * c, pose: 'grip', b: 0.2 }; }
-    if (s === 'press' && d) return { x: this.seed.x - 14, y: this.seed.y - 26 + this.depth * 6, pose: 'point', b: 1.15 };
-    if (s === 'cover' && d) return { x: d.x - 10, y: Math.min(d.y, SOIL - 6) - 12, pose: 'flat', b: 0.9 };
-    if (s === 'water' && this.can.carry) { const C = this.can, c = Math.cos(C.tilt), sn = Math.sin(C.tilt); return { x: C.x - 6 * c + 24 * sn, y: C.y - 6 * sn - 24 * c, pose: 'grip', b: 0.3 }; }
+    if (s === 'press' && d) return { x: this.seed.x - 9, y: this.seed.y - 12 + this.depth * 5, pose: 'point', b: 1.75 };
+    if (s === 'cover' && d) return { x: d.x - 6, y: Math.min(d.y, SOIL - 4) - 8, pose: 'flat', b: 1.35 };
+    if (s === 'water' && this.can.carry) { const C = this.can, c = Math.cos(C.tilt), sn = Math.sin(C.tilt); return { x: C.x + 25 - 27 * c + 4 * sn, y: C.y - 20 - 27 * sn - 4 * c, pose: 'grip', b: 0.3 }; }
     return null;
   }
   update(dt) {
@@ -556,8 +558,8 @@ export class Plante {
     if (this.step === 'press' && this.drag && dist(this.drag.x, this.drag.y, this.seed.x, this.seed.y) < 40) { this.depth = Math.min(1, this.depth + dt / 1.4); G.idle = 0; if (Math.random() < dt * 7) { audio.hiss({ f: rand(600, 1100), q: 0.8, a: 0.03, dec: 0.06 }); this.crumb(this.seed.x, this.seed.y, 1); } if (this.depth >= 1 && !this.pressed) { this.pressed = true; audio.thock(160, 0.12); haptic('soft'); } }
     // l'arrosoir
     const C = this.can; if (!C.carry) { C.x = lerp(C.x, CAN0, 1 - Math.exp(-dt * 4)); C.y = lerp(C.y, SILL - 2, 1 - Math.exp(-dt * 4)); C.tilt = lerp(C.tilt, 0, 1 - Math.exp(-dt * 5)); }
-    else { const over = smooth(CAN0 + 8, POT.x - 76, C.x); const low = clamp((C.y - 560) / 50, 0, 1); C.tilt = lerp(C.tilt, over * (0.35 + 0.55 * low), 1 - Math.exp(-dt * 7)); }
-    const flow = this.step === 'water' ? clamp((C.tilt - 0.38) / 0.4, 0, 1) : 0; audio.tune('pour', { level: flow * 1.2, f: 700 + this.wet * 500 }); if (flow > 0 && !this.pouring) { this.pouring = true; audio.loop('pour', true, 0.01); }
+    else { const over = smooth(CAN0 + 6, POT.x - 84, C.x); const lift = clamp((SILL - 2 - C.y) / 46, 0, 1); C.tilt = lerp(C.tilt, over * (0.1 + 0.68 * lift), 1 - Math.exp(-dt * 7)); }
+    const flow = this.step === 'water' ? clamp((C.tilt - 0.36) / 0.36, 0, 1) : 0; audio.tune('pour', { level: flow * 1.2, f: 700 + this.wet * 500 }); if (flow > 0 && !this.pouring) { this.pouring = true; audio.loop('pour', true, 0.01); }
     if (flow > 0.02) { const s = this.spout(); for (let i = 0; i < 3; i++) if (Math.random() < flow) this.drops.push({ x: s.x + rand(-2, 2), y: s.y, vx: Math.cos(C.tilt * 0.9) * 40 + rand(-12, 12), vy: rand(10, 40) }); G.idle = 0; }
     this.drops = this.drops.filter((d) => { d.vy += 520 * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (d.y > SOIL && Math.abs(d.x - POT.x) < 28) { this.wet = Math.min(1, this.wet + 0.0016); if (Math.random() < 0.08) audio.drop(0.2); return false; } return d.y < SILL + 4; });
     if (this.wet >= 1 && !this.watered) { this.watered = true; audio.arp([7, 9, 12].map((x) => audio.snap(x)), { kind: 'glass', vel: 0.18, gap: 0.12 }); haptic('soft'); }
@@ -568,7 +570,7 @@ export class Plante {
     h.update(dt);
   }
   packetMouth() { const P = this.pk; const a = P.rot; return { x: P.x + Math.sin(a) * 22, y: P.y - Math.cos(a) * 22 - 18 * Math.cos(a) * 0 }; }
-  spout() { const C = this.can; const lx = 60, ly = -20; const c = Math.cos(C.tilt), s = Math.sin(C.tilt); return { x: C.x + lx * c - ly * s, y: C.y + lx * s + ly * c }; }
+  spout() { const C = this.can; const lx = 46, ly = -12; const c = Math.cos(C.tilt), s = Math.sin(C.tilt); return { x: C.x + 25 + lx * c - ly * s, y: C.y - 20 + lx * s + ly * c }; }
   crumb(x, y, n) { for (let i = 0; i < n; i++) this.crumbs.push({ x: x + rand(-4, 4), y, vx: rand(-30, 30), vy: rand(-60, -20), t: G.t }); }
   down(p) {
     G.idle = 0; this.drag = { x: p.x, y: p.y, x0: p.x, y0: p.y };
@@ -591,17 +593,17 @@ export class Plante {
   // ---------- dessin ----------
   sky(ctx) {
     const u = this.u, n = this.night, cl = this.cloudK; const W = WIN; const d = Math.sin(u * PI);
-    const top = mix(mix('#3a4a7a', '#4f86c6', d), '#5d6274', cl * 0.85), bot = mix(mix('#e79a6e', '#cfe2f0', d), '#8f939e', cl * 0.85);
+    const top = mixc(mixc('#3a4a7a', '#4f86c6', d), '#5d6274', cl * 0.85), bot = mixc(mixc('#e79a6e', '#cfe2f0', d), '#8f939e', cl * 0.85);
     const g = ctx.createLinearGradient(0, W.y0, 0, W.y1); g.addColorStop(0, top); g.addColorStop(1, bot); ctx.fillStyle = g; ctx.fillRect(W.x0, W.y0, W.x1 - W.x0, W.y1 - W.y0);
     if (n > 0.01) { ctx.globalAlpha = n; ctx.fillStyle = '#0b0f2c'; ctx.fillRect(W.x0, W.y0, W.x1 - W.x0, W.y1 - W.y0); ctx.globalAlpha = 1; for (let i = 0; i < 30; i++) { const x = W.x0 + ((i * 97) % (W.x1 - W.x0)), y = W.y0 + ((i * 53) % 220); ctx.globalAlpha = n * (0.4 + 0.4 * Math.sin(G.t * 2 + i)); ctx.fillStyle = '#fff4d6'; ctx.fillRect(x, y, 1.4, 1.4); } ctx.globalAlpha = 1; }
     // le soleil, derrière les nuages les jours gris
-    const s = SUN(u); if (n < 0.9 && this.step !== 'intro') { ctx.globalAlpha = (1 - n) * (1 - cl * 0.6); ctx.fillStyle = mix('#ffd48a', '#fff3c8', d); ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; stroke(ctx, [blob(s.x, s.y, 16, 16, 2, 0.03, 20)], { w: 1.4, a: (1 - n) * 0.8, double: false, halo: 1.2 }); }
+    const s = SUN(u); if (n < 0.9 && this.step !== 'intro') { ctx.globalAlpha = (1 - n) * (1 - cl * 0.6); ctx.fillStyle = mixc('#ffd48a', '#fff3c8', d); ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; stroke(ctx, [blob(s.x, s.y, 16, 16, 2, 0.03, 20)], { w: 1.4, a: (1 - n) * 0.8, double: false, halo: 1.2 }); }
     if (n > 0.05) { const m = { x: lerp(W.x1 - 40, W.x0 + 60, n), y: W.y0 + 70 }; ctx.globalAlpha = n; ctx.fillStyle = '#f6edd0'; ctx.beginPath(); ctx.arc(m.x, m.y, 11, 0, TAU); ctx.fill(); ctx.fillStyle = '#0b0f2c'; ctx.beginPath(); ctx.arc(m.x + 5, m.y - 3, 10, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
     // nuages
-    if (cl > 0.02) for (let i = 0; i < 5; i++) { const x = W.x0 + ((i * 83 + G.t * (4 + i)) % 360) - 40, y = W.y0 + 30 + i * 34; ctx.globalAlpha = cl * 0.75 * (1 - n * 0.6); fill(ctx, [blob(x, y, 70 - i * 6, 16, i, 0.12, 24)], mix(mix('#7c808c', '#e6e8ef', 1 - cl), '#1c2142', n), 1, 900 + i, 0.3); ctx.globalAlpha = 1; }
+    if (cl > 0.02) for (let i = 0; i < 5; i++) { const x = W.x0 + ((i * 83 + G.t * (4 + i)) % 360) - 40, y = W.y0 + 30 + i * 34; ctx.globalAlpha = cl * 0.75 * (1 - n * 0.6); fill(ctx, [blob(x, y, 70 - i * 6, 16, i, 0.12, 24)], mixc(mixc('#7c808c', '#e6e8ef', 1 - cl), '#1c2142', n), 1, 900 + i, 0.3); ctx.globalAlpha = 1; }
     // les toits d'en face
     const roof = 'M40 560 L40 520 L84 520 L84 500 L92 500 L92 520 L120 520 L146 492 L172 520 L172 540 L214 540 L214 506 L262 506 L262 486 L272 486 L272 506 L300 506 L320 486 L340 506 L360 506 L360 660 L40 660 Z';
-    fill(ctx, roof, mix('#2a2c48', '#3a3560', 1 - this.grey), 1, 910, 0.5); stroke(ctx, roof, { w: 1, a: 0.45, double: false });
+    fill(ctx, roof, mixc('#2a2c48', '#3a3560', 1 - this.grey), 1, 910, 0.5); stroke(ctx, roof, { w: 1, a: 0.45, double: false });
     for (const [x, y] of [[54, 540], [70, 590], [130, 560], [150, 610], [186, 570], [230, 530], [246, 580], [290, 530], [316, 590], [96, 620]]) { const lit = (this.night > 0.3 || this.cloudK > 0.5) && (x + y) % 3 !== 0; fill(ctx, `M${x} ${y} L${x + 12} ${y} L${x + 12} ${y + 16} L${x} ${y + 16} Z`, lit ? '#f2c27a' : '#4a4a6a', lit ? 0.75 : 0.6, x, 0.1); }
   }
   drawRoom(ctx) {
@@ -628,33 +630,33 @@ export class Plante {
   }
   drawPot(ctx) {
     const x = POT.x, b = POT.base; const k = 1 - this.grey * 0.7;
-    const body = `M${x - 27} ${b - 44} L${x + 27} ${b - 44} L${x + 21} ${b} L${x - 21} ${b} Z`; obj(ctx, body, { w: 1.5, seed: 951, fill: mix('#5a4a52', '#b86a4a', k) });
-    const rim = `M${x - 31} ${b - 54} L${x + 31} ${b - 54} L${x + 31} ${b - 44} L${x - 31} ${b - 44} Z`; obj(ctx, rim, { w: 1.5, seed: 952, fill: mix('#62525a', '#c87a56', k) });
+    const body = `M${x - 27} ${b - 44} L${x + 27} ${b - 44} L${x + 21} ${b} L${x - 21} ${b} Z`; obj(ctx, body, { w: 1.5, seed: 951, fill: mixc('#5a4a52', '#b86a4a', k) });
+    const rim = `M${x - 31} ${b - 54} L${x + 31} ${b - 54} L${x + 31} ${b - 44} L${x - 31} ${b - 44} Z`; obj(ctx, rim, { w: 1.5, seed: 952, fill: mixc('#62525a', '#c87a56', k) });
     // la terre (plus sombre quand elle est mouillée), le trou, le petit monticule
-    const wet = this.wet; ctx.fillStyle = mix(mix('#6a564c', '#8a5e44', k), '#4a3026', wet); ctx.beginPath(); ctx.ellipse(x, SOIL, 27, 4.5, 0, 0, TAU); ctx.fill();
+    const wet = this.wet; ctx.fillStyle = mixc(mixc('#6a564c', '#8a5e44', k), '#4a3026', wet); ctx.beginPath(); ctx.ellipse(x, SOIL, 27, 4.5, 0, 0, TAU); ctx.fill();
     if (this.depth > 0.05 && this.cover < 1) { ctx.fillStyle = '#20140f'; ctx.globalAlpha = this.depth * (1 - this.cover); ctx.beginPath(); ctx.ellipse(x - 4, SOIL + 0.5, 5, 2, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
-    if (this.cover > 0.05) { ctx.fillStyle = mix('#7a5640', '#4a3026', wet); ctx.globalAlpha = this.cover; ctx.beginPath(); ctx.ellipse(x - 3, SOIL - 1, 9, 2.6 * this.cover, 0, PI, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+    if (this.cover > 0.05) { ctx.fillStyle = mixc('#7a5640', '#4a3026', wet); ctx.globalAlpha = this.cover; ctx.beginPath(); ctx.ellipse(x - 3, SOIL - 1, 9, 2.6 * this.cover, 0, PI, TAU); ctx.fill(); ctx.globalAlpha = 1; }
     if (wet > 0.2) { ctx.fillStyle = 'rgba(200,225,255,0.4)'; for (const [dx, dy] of [[-12, -1], [9, 1], [16, -2]]) { ctx.globalAlpha = wet * 0.6; ctx.beginPath(); ctx.ellipse(x + dx, SOIL + dy, 3, 0.8, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
     stroke(ctx, `M${x - 27} ${SOIL} Q${x} ${SOIL + 5} ${x + 27} ${SOIL}`, { w: 1, a: 0.5, double: false, halo: 0 });
     ctx.save(); ctx.translate(x, b - 22); ctx.fillStyle = '#2b1b24'; ctx.globalAlpha = 0.7; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 7, 0, 1.6, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; stroke(ctx, this.g >= 4 ? 'M-3 4 Q0 7 3 4' : 'M-3 5 Q0 4 3 5', { w: 1, color: '#2b1b24', double: false, halo: 0 }); ctx.restore();
   }
   drawPacket(ctx) {
     const P = this.pk; ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.rot); const tk = this.tear; const k = 1 - this.grey * 0.5;
-    const d = 'M-15 0 L15 0 L15 -38 L-15 -38 Z'; fill(ctx, d, mix('#b8ad9c', '#ecdcb6', k), 1, 961, 0.4); stroke(ctx, d, { w: 1.2, double: false, halo: 0.6 });
-    ctx.strokeStyle = '#4e7a48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, -22); ctx.stroke(); ctx.fillStyle = mix('#a8968e', '#f39a68', k); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ctx.beginPath(); ctx.arc(Math.cos(a) * 4, -25 + Math.sin(a) * 4, 2.6, 0, TAU); ctx.fill(); }
+    const d = 'M-15 0 L15 0 L15 -38 L-15 -38 Z'; fill(ctx, d, mixc('#b8ad9c', '#ecdcb6', k), 1, 961, 0.4); stroke(ctx, d, { w: 1.2, double: false, halo: 0.6 });
+    ctx.strokeStyle = '#4e7a48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, -22); ctx.stroke(); ctx.fillStyle = mixc('#a8968e', '#f39a68', k); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ctx.beginPath(); ctx.arc(Math.cos(a) * 4, -25 + Math.sin(a) * 4, 2.6, 0, TAU); ctx.fill(); }
     ctx.font = '9px Caveat, cursive'; ctx.fillStyle = '#4a3a52'; ctx.textAlign = 'center'; ctx.fillText('surprise', 0, -2); ctx.textAlign = 'left';
     // la bande du haut, déchirée petit à petit
-    if (!this.strip) { const sx = -15 + tk * 30; ctx.fillStyle = mix('#b8ad9c', '#ecdcb6', k); ctx.fillRect(sx, -44, 15 - sx, 6); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(sx, -44, 15 - sx, 6);
-      if (tk > 0.02) { ctx.beginPath(); ctx.moveTo(-15, -38); for (let x = -15; x <= sx; x += 3) ctx.lineTo(x, -38 - (x % 2 ? 1.2 : 0)); ctx.stroke(); ctx.save(); ctx.translate(sx, -41); ctx.rotate(-tk * 1.2); ctx.fillStyle = mix('#b8ad9c', '#ecdcb6', k); ctx.fillRect(-tk * 30, -3, tk * 30, 6); ctx.strokeRect(-tk * 30, -3, tk * 30, 6); ctx.restore(); } }
+    if (!this.strip) { const sx = -15 + tk * 30; ctx.fillStyle = mixc('#b8ad9c', '#ecdcb6', k); ctx.fillRect(sx, -44, 15 - sx, 6); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(sx, -44, 15 - sx, 6);
+      if (tk > 0.02) { ctx.beginPath(); ctx.moveTo(-15, -38); for (let x = -15; x <= sx; x += 3) ctx.lineTo(x, -38 - (x % 2 ? 1.2 : 0)); ctx.stroke(); ctx.save(); ctx.translate(sx, -41); ctx.rotate(-tk * 1.2); ctx.fillStyle = mixc('#b8ad9c', '#ecdcb6', k); ctx.fillRect(-tk * 30, -3, tk * 30, 6); ctx.strokeRect(-tk * 30, -3, tk * 30, 6); ctx.restore(); } }
     else { ctx.beginPath(); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.moveTo(-15, -38); for (let x = -15; x <= 15; x += 3) ctx.lineTo(x, -38 - (x % 2 ? 1.4 : 0)); ctx.stroke(); }
     if (this.glint && this.step === 'intro') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 8, -30, 14, 44, 0.5 * (0.5 + 0.5 * Math.sin(G.t * 3))); ctx.restore(); }
     ctx.restore();
     if (this.strip) { const S = this.strip; ctx.save(); ctx.translate(S.x, S.y); ctx.rotate(S.r); ctx.fillStyle = '#ecdcb6'; ctx.fillRect(-15, -2.5, 30, 5); ctx.strokeStyle = INK; ctx.lineWidth = 0.7; ctx.strokeRect(-15, -2.5, 30, 5); ctx.restore(); }
   }
   drawCan(ctx) {
-    const C = this.can; ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.tilt); const k = 1 - this.grey * 0.6; const nud = this.step === 'water' && !C.carry ? (G.nudge || 0) : 0; if (nud) ctx.rotate(Math.sin(G.t * 9) * 0.04 * nud);
-    const body = 'M4 -2 L46 -2 L44 -36 Q25 -42 6 -36 Z'; obj(ctx, body, { w: 1.5, seed: 971, fill: mix('#4a5a5e', '#5e9a8a', k) });
-    stroke(ctx, 'M44 -12 L64 -30 M46 -6 L66 -26', { w: 1.4, seed: 972 }); obj(ctx, 'M62 -34 L72 -26 L68 -22 L58 -30 Z', { w: 1.2, seed: 973, fill: mix('#4a5a5e', '#5e9a8a', k) });
+    const C = this.can; ctx.save(); ctx.translate(C.x + 25, C.y - 20); ctx.rotate(C.tilt); ctx.translate(-25, 20); const k = 1 - this.grey * 0.6; const nud = this.step === 'water' && !C.carry ? (G.nudge || 0) : 0; if (nud) ctx.rotate(Math.sin(G.t * 9) * 0.04 * nud);
+    const body = 'M4 -2 L46 -2 L44 -36 Q25 -42 6 -36 Z'; obj(ctx, body, { w: 1.5, seed: 971, fill: mixc('#4a5a5e', '#5e9a8a', k) });
+    stroke(ctx, 'M44 -12 L64 -30 M46 -6 L66 -26', { w: 1.4, seed: 972 }); obj(ctx, 'M62 -34 L72 -26 L68 -22 L58 -30 Z', { w: 1.2, seed: 973, fill: mixc('#4a5a5e', '#5e9a8a', k) });
     stroke(ctx, 'M8 -36 Q-10 -40 -6 -20 Q-4 -6 6 -8', { w: 2, seed: 974 }); stroke(ctx, 'M14 -22 Q25 -26 36 -22', { w: 0.8, a: 0.4, double: false });
     ctx.restore();
   }
@@ -667,13 +669,13 @@ export class Plante {
   draw(ctx) {
     this.drawRoom(ctx);
     // le rebord : le pot, le sachet, l'arrosoir, la tasse froide
-    obj(ctx, 'M112 668 L112 646 Q122 640 132 646 L132 668 Z', { w: 1.2, seed: 990, fill: mix('#6a6070', '#d8c4a6', 1 - this.grey) }); stroke(ctx, 'M132 650 Q140 652 138 660 Q136 664 132 663', { w: 1.1, double: false });
-    this.drawCan(ctx); this.drawPot(ctx);
+    obj(ctx, 'M112 668 L112 646 Q122 640 132 646 L132 668 Z', { w: 1.2, seed: 990, fill: mixc('#6a6070', '#d8c4a6', 1 - this.grey) }); stroke(ctx, 'M132 650 Q140 652 138 660 Q136 664 132 663', { w: 1.1, double: false });
+    const canFront = this.can.carry || this.can.tilt > 0.05; if (!canFront) this.drawCan(ctx); this.drawPot(ctx);
     sprout(ctx, POT.x - 3, SOIL, this.g, G.t, 1 - this.grey, this.open);
     for (const s of [this.seed, ...this.seeds]) { if (!s || (s === this.seed && this.depth >= 1)) continue; if (s !== this.seed && s.landed) continue; ctx.fillStyle = '#c9a46a'; ctx.beginPath(); ctx.ellipse(s.x, s.y + (s === this.seed ? this.depth * 3 : 0), 2.6, 1.7, 0.4, 0, TAU); ctx.fill(); ctx.strokeStyle = '#3b2b2a'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (this.seed && this.seed.landed && this.step === 'press') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, this.seed.x, this.seed.y, 10 + (G.nudge || 0) * 8, 44, 0.25 + 0.25 * Math.sin(G.t * 3) + (G.nudge || 0) * 0.3); ctx.restore(); }
     ctx.fillStyle = '#5a4030'; for (const c of this.crumbs) { ctx.beginPath(); ctx.arc(c.x, c.y, 1.3, 0, TAU); ctx.fill(); }
-    this.drawPacket(ctx);
+    this.drawPacket(ctx); if (canFront) this.drawCan(ctx);
     ctx.fillStyle = 'rgba(205,228,255,0.85)'; for (const d of this.drops) { ctx.beginPath(); ctx.ellipse(d.x, d.y, 1.1, 2.4, 0, 0, TAU); ctx.fill(); }
     // lui, debout près de la fenêtre (hors champ en gros plan)
     ctx.fillStyle = 'rgba(5,8,30,0.35)'; ctx.beginPath(); ctx.ellipse(this.hero.x + 4, PF + 2, 34, 5, 0, 0, TAU); ctx.fill(); this.hero.draw(ctx);
