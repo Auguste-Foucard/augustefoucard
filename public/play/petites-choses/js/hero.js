@@ -25,17 +25,18 @@ export const POSES = {
   // lire assis par terre : dos presque droit, genoux un peu repliés, la lettre tenue à deux mains devant la poitrine,
   // la tête juste un peu baissée vers le papier (l'émotion passe par le regard, les épaules et la respiration)
   read: { ta: -PI / 2 + 0.1, na: 0.1, ht: -0.04, ha: [26, -40], hb: [50, -38], fa: [42, 4], fb: [50, 6], look: 0.4, legs: 1, arms: 1 },
-  // dormir sur le côté : la tête posée sur l'oreiller (presque droite, la joue contre le tissu), une main près du visage
-  lieSide: { ta: PI + 0.3, na: 0.25, ht: 0.72, ha: [-30, 4], hb: [-56, -10], fa: [44, 10], fb: [50, 6], look: 0, legs: 0, arms: 1, kb: 1 },
+  // dormir sur le côté : le corps à l'horizontale sous la couverture, le cou qui remonte doucement vers l'oreiller, la
+  // tête posée (à peine penchée, la joue contre le tissu), le bras du dessus replié, la main en poing lâche près du menton
+  lieSide: { ta: PI + 0.16, na: 0.41, ht: 0.59, eb: -1, ha: [-14, 12], hb: [-53, 0], fa: [44, 10], fb: [50, 6], look: 0, legs: 0, arms: 1, kb: 1 },
   // se redresser : appui sur le coude, puis à demi assis (la tête se redresse avant le buste)
-  prop: { ta: PI + 0.72, na: 0.16, ht: 0.52, ha: [-34, -24], hb: [-30, 10], fa: [44, 10], fb: [50, 6], look: 0.1, legs: 0, arms: 1, kb: 1 },
-  lean: { ta: PI + 1.15, na: 0.12, ht: 0.22, ha: [6, -16], hb: [-12, 12], fa: [48, 6], fb: [52, 6], look: 0.2, legs: 0, arms: 1, kb: 1 },
+  prop: { ta: PI + 0.72, na: 0.16, ht: 0.52, eb: -1, ha: [-38, 6], hb: [-30, 10], fa: [44, 10], fb: [50, 6], look: 0.1, legs: 0, arms: 1, kb: 1 },
+  lean: { ta: PI + 1.15, na: 0.12, ht: 0.22, eb: 0, ha: [10, 8], hb: [-12, 12], fa: [48, 6], fb: [52, 6], look: 0.2, legs: 0, arms: 1, kb: 1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
-const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
+const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb', 'eb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
 const angLerp = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const lerpK = (k, a, b, t) => (k === 'ta' ? angLerp(a, b, t) : lerp(a, b, t));
-const clone = (p) => ({ kb: -1, ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
+const clone = (p) => ({ kb: -1, eb: 1, ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
 
 /** Articulation à deux segments : renvoie le coude (ou le genou). */
 function ik(rx, ry, tx, ty, a, b, bend) {
@@ -84,7 +85,7 @@ export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, 
  * revit). o : look, open, smile, worry, blush, mouth, tear, mood, perk (redressement de joie), tuft (inertie), seed.
  */
 export function drawHead(ctx, x, y, rot, o = {}) {
-  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
+  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
   const R = 30, RY = 27.5; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   const lk = clamp(look, -1, 1); const fx = lk * 8;
   // visage : rond, un peu plus large que haut, le bas légèrement aplati (comme un mochi posé)
@@ -114,9 +115,10 @@ export function drawHead(ctx, x, y, rot, o = {}) {
   stroke(ctx, `M${N(bx)} ${N(by + 4)} Q${N(bx + 1 + tuft[0] * 0.2)} ${N(by - 2)} ${N(bx + tuft[0] * 0.3)} ${N(by - 5)}`, { w: 2.6, color: INK, double: false, halo: 0.8 });
   stroke(ctx, `M${N(bx)} ${N(by + 4)} Q${N(bx + 1 + tuft[0] * 0.2)} ${N(by - 2)} ${N(bx + tuft[0] * 0.3)} ${N(by - 5)}`, { w: 1.4, color: C.leaf, double: false, halo: 0 });
   for (const sd of [-1, 1]) {
-    const spread = lerp(1.5, 0.48, Math.min(1, up)) + Math.sin(t * 1.3 + sd) * 0.05 * (0.4 + up) - tuft[0] * 0.03 * sd + perk * 0.15 * Math.sin(t * 6 + sd);
+    // à l'inspiration, les deux feuilles se soulèvent et se rapprochent un peu ; elles se reposent à l'expiration
+    const spread = lerp(1.5, 0.48, Math.min(1, up)) + Math.sin(t * 1.3 + sd) * 0.05 * (0.4 + up) * (1 - leafBreath * 0.6) - breath * 0.07 * leafBreath - tuft[0] * 0.03 * sd + perk * 0.15 * Math.sin(t * 6 + sd);
     const len = lerp(22, 26, Math.min(1, up)) * (1 + perk * 0.08); const a = -PI / 2 + sd * spread; const ox = bx + tuft[0] * 0.3, oy = by - 5;
-    const dn = 1 - Math.min(1, up); const tx = ox + Math.cos(a) * len * (1 - dn * 0.15), ty = oy + Math.sin(a) * len + dn * 11; const nx = -Math.sin(a), ny = Math.cos(a); const w = 9 * (0.85 + 0.15 * up);
+    const dn = 1 - Math.min(1, up); const tx = ox + Math.cos(a) * len * (1 - dn * 0.15), ty = oy + Math.sin(a) * len + dn * 11 - breath * 1.6 * leafBreath; const nx = -Math.sin(a), ny = Math.cos(a); const w = 9 * (0.85 + 0.15 * up);
     const mx = (ox + tx) / 2, my = (oy + ty) / 2 - dn * 2; const sag = 0;
     const leaf = [[ox, oy], ...qpts(ox, oy, mx + nx * w + sag, my + ny * w, tx, ty, 7).slice(1), ...qpts(tx, ty, mx - nx * w + sag, my - ny * w, ox, oy, 7).slice(1)].flat();
     stroke(ctx, [leaf], { w: 3.2, seed: seed + 30 + sd, double: false, halo: 1.2 }); fill(ctx, [leaf], C.leaf, 1, seed + 30 + sd, 0.45);
@@ -176,7 +178,7 @@ export class Hero {
     // en marchant, les bras se détachent du corps et se balancent à l'opposé des jambes (les mains ne restent pas jointes devant)
     const hand = (k, sh) => { const side = k === 'ha' ? -1 : 1; const rest = [p[k][0] + (side * 4 - p[k][0]) * 0.75 * gait, p[k][1] + (8 - p[k][1]) * 0.6 * gait]; let t = [rest[0] + b * 0.6 + (k === 'ha' ? -sw : sw), rest[1] - b * 0.8 - Math.abs(sw) * 0.3]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
       this.rw[key] = lerp(this.rw[key], R ? R.w : 0, 1 - Math.exp(-dt * 6)); if (R || this.rw[key] > 0.01) { const tl = R ? this.toLocal(R.x, R.y) : t; this._last = tl; t = [lerp(t[0], tl[0], this.rw[key]), lerp(t[1], tl[1], this.rw[key])]; }
-      return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, 1)]; };
+      return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, k === 'hb' ? (p.eb ?? 1) : 1)]; }; // eb : coude du bras du dessus (−1 = vers le bas)
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
     const hipA = [-nx * 8 + ux * 4, -ny * 8 + uy * 4], hipB = [nx * 8 + ux * 4, ny * 8 + uy * 4];
     // la marche : un pied se lève et passe devant pendant que l'autre pousse ; le corps monte un peu à chaque pas
@@ -239,10 +241,12 @@ export class Hero {
       ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
     if (p.legs > 0.5) leg(J.hipB, J.kB, J.fb, 23);
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
-    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud });
+    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath });
+    // endormi : le bras du dessus passe sous la couverture (seule la main en dépasse, près du visage)
+    if (this.armBUnder && p.arms > 0.5) limb(J.shB, J.eB, J.hB, 'b', 13);
     leave();
     if (between) between(ctx);
-    if (p.arms > 0.5) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }
+    if (p.arms > 0.5 && !this.armBUnder) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }
   }
   /** Humeur propre (forçable : vivid = pleinement vivant, moodX = décalage). */
   moodK() { return this.vivid ? 1 : clamp(moodK() + (this.moodX || 0), 0, 1); }
