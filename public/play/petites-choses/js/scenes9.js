@@ -38,9 +38,10 @@ function approach(h, T, rate, dt) { h.to = null; const k = 1 - Math.exp(-dt * ra
 function reach(ctx, gx, gy, { side = 1, pose = 'grip', hand = 19, k = 1, seed = 300 } = {}) {
   if (k < 0.01) return; const v = view(); const off = (1 - easeOut(k)) * 260;
   // la base de la manche, sous le bord de l'écran, côté de la main : jamais trop loin de la main (pas d'étirement)
-  const bx = side > 0 ? Math.max(gx + 110, v.x1 + 80) : Math.min(gx - 110, v.x0 - 80); const by = gy + 280 + off;
-  const wy0 = gy + off; // la main suit (elle descend avec la manche quand elle se retire)
-  const dx = gx - bx, dy = wy0 - by; const L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L; const nx = -uy * side, ny = ux * side;
+  const bx0 = side > 0 ? Math.max(gx + 110, v.x1 + 80) : Math.min(gx - 110, v.x0 - 80); const by0 = gy + 280;
+  const dx = gx - bx0, dy = gy - by0; const L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L; const nx = -uy * side, ny = ux * side;
+  // en entrant / sortant, tout le bras glisse le long de son axe, depuis le coin
+  const bx = bx0 - ux * off, by = by0 - uy * off, wy0 = gy - uy * off; gx -= ux * off;
   // le coude, hors champ, pousse la manche vers l'extérieur : une courbe douce plutôt qu'une barre
   const mx = bx + dx * 0.5 + nx * 20, my = by + dy * 0.5 + ny * 20;
   const wx = gx - ux * 10, wy = wy0 - uy * 10;

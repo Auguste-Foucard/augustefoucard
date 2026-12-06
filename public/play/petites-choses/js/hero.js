@@ -172,8 +172,9 @@ export class Hero {
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
     const rot = ta + na + PI / 2 + p.ht + hunch * 0.06 + noise2(G.t * 0.17, 7) * 0.04;
     const shA = [ch[0] - ux * 9 - nx * 11, ch[1] - uy * 9 - ny * 11], shB = [ch[0] - ux * 9 + nx * 10, ch[1] - uy * 9 + ny * 10];
-    const gait = this.gait || 0; const gp = this.gph || 0; const sw = Math.sin(gp) * 11 * gait;
-    const hand = (k, sh) => { let t = [p[k][0] + b * 0.6 + (k === 'ha' ? -sw : sw), p[k][1] - b * 0.8 - Math.abs(sw) * 0.25]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
+    const gait = this.gait || 0; const gp = this.gph || 0; const sw = Math.sin(gp) * 17 * gait;
+    // en marchant, les bras se détachent du corps et se balancent à l'opposé des jambes (les mains ne restent pas jointes devant)
+    const hand = (k, sh) => { const side = k === 'ha' ? -1 : 1; const rest = [p[k][0] + (side * 4 - p[k][0]) * 0.75 * gait, p[k][1] + (8 - p[k][1]) * 0.6 * gait]; let t = [rest[0] + b * 0.6 + (k === 'ha' ? -sw : sw), rest[1] - b * 0.8 - Math.abs(sw) * 0.3]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
       this.rw[key] = lerp(this.rw[key], R ? R.w : 0, 1 - Math.exp(-dt * 6)); if (R || this.rw[key] > 0.01) { const tl = R ? this.toLocal(R.x, R.y) : t; this._last = tl; t = [lerp(t[0], tl[0], this.rw[key]), lerp(t[1], tl[1], this.rw[key])]; }
       return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, 1)]; };
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
