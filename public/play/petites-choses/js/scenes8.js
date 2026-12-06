@@ -527,7 +527,7 @@ export class Fruits {
     }
     this.ripples = this.ripples.filter((p) => G.t - p.t < 2);
     // aller chercher une orange qu'on a désignée
-    if (this.goal && this.step === 'catch') { const o = this.goal; if (o.state !== 'roll' && o.state !== 'rest') this.goal = null; else { this.hx = clamp(o.x + (o.x > h.x ? -30 : 30), 230, WALL - 20); if (dist(o.x, o.y, h.chest().x, h.chest().y) < 70) this.catch(o); } }
+    if (this.goal && this.step === 'catch') { const o = this.goal; if (o.state !== 'roll' && o.state !== 'rest') this.goal = null; else { this.hx = clamp(o.x + (o.x > h.x ? -30 : 30), 230, WALL - 20); if (Math.abs(o.x - h.x) < 44) this.catch(o); } }
     // marcher
     const dx = this.hx - h.x; const sp = this.step === 'walk' ? 60 : this.step === 'catch' ? 220 : 80; const mv = clamp(dx * 4, -sp, sp); h.x += mv * dt;
     const walking = Math.abs(mv) > 6; h.gait = lerp(h.gait || 0, walking ? clamp(Math.abs(mv) / 70, 0.6, 1.3) : 0, 1 - Math.exp(-dt * 8)); if (walking) { h.gph = (h.gph || 0) + dt * (5 + Math.abs(mv) / 30); if (this.step !== 'fish') h.flip = mv > 0 && this.step === 'catch' ? 1 : -1; }
@@ -693,7 +693,7 @@ export class Fruits {
       if (dist(p.x, p.y, O.x, O.y) < O.R * 2.4) this.lastA = Math.atan2(p.y - O.y, p.x - O.x); return;
     }
     if (this.step === 'catch') { let best = null, bd = 52; for (const o of this.fr) { if (o.state !== 'roll' && o.state !== 'rest') continue; const d = dist(p.x, p.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
-      if (best) { const c = this.hero.chest(); if (dist(best.x, best.y, c.x, c.y) < 120 || best.slip) this.catch(best); else { this.goal = best; audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.08 }); } } return; }
+      if (best) { const c = this.hero.chest(); if (Math.abs(best.x - c.x) < 105 || best.slip) this.catch(best); else { this.goal = best; audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.08 }); } } return; }
     if (this.step === 'fish') { const sl = this.fr.find((o) => o.slip); if (sl && dist(p.x, p.y, sl.x, sl.y) < 46) { this.drag = { ox: sl.x - p.x }; sl.state = 'fish'; audio.hiss({ f: 600, q: 1, a: 0.04, dec: 0.1 }); } return; }
     if (this.step === 'give') { const held = this.fr.filter((o) => o.state === 'held'); for (let i = held.length - 1; i >= 0; i--) { const o = held[i]; if (dist(p.x, p.y, o.x, o.y) < 30) { o.state = 'drag'; o.tx = p.x; o.ty = p.y; this.drag = { o, vx: 0, vy: 0, lx: p.x, ly: p.y }; haptic('tick'); audio.hiss({ f: 1600, q: 1, a: 0.03, dec: 0.05 }); return; } }
       const top = held[held.length - 1]; if (top && dist(p.x, p.y, top.x, top.y) < 60) { top.state = 'drag'; top.tx = p.x; top.ty = p.y; this.drag = { o: top, vx: 0, vy: 0, lx: p.x, ly: p.y }; } }

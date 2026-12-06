@@ -20,11 +20,11 @@ const PI = Math.PI;
 POSES.offer = { ta: -PI / 2 + 0.04, na: 0.14, ht: 0.05, ha: [30, -30], hb: [38, -28], fa: [-4, 52], fb: [8, 52], look: 0.45, legs: 1, arms: 1 };
 POSES.offerFar = { ta: -PI / 2 + 0.12, na: 0.1, ht: 0.04, ha: [46, -34], hb: [54, -32], fa: [-6, 52], fb: [12, 52], look: 0.55, legs: 1, arms: 1 };
 POSES.kneel = { ta: -PI / 2 + 0.42, na: 0.32, ht: 0.1, ha: [34, 10], hb: [44, 12], fa: [-14, 30], fb: [22, 36], look: 0.4, legs: 1, arms: 1, kb: -1 };
-POSES.swayL = { ta: -PI / 2 - 0.13, na: -0.1, ht: -0.1, ha: [-28, -14], hb: [22, -30], fa: [-14, 52], fb: [10, 50], look: 0.15, legs: 1, arms: 1 };
-POSES.swayR = { ta: -PI / 2 + 0.13, na: 0.12, ht: 0.1, ha: [-20, -30], hb: [30, -14], fa: [-8, 50], fb: [16, 52], look: 0.45, legs: 1, arms: 1 };
-POSES.armsUp = { ta: -PI / 2 + 0.02, na: -0.16, ht: -0.08, ha: [-22, -76], hb: [24, -78], fa: [-9, 52], fb: [11, 52], look: 0.3, legs: 1, arms: 1 };
+POSES.swayL = { ta: -PI / 2 - 0.2, na: -0.16, ht: -0.14, ha: [-34, -10], hb: [18, -40], fa: [-14, 52], fb: [10, 50], look: 0.15, legs: 1, arms: 1 };
+POSES.swayR = { ta: -PI / 2 + 0.2, na: 0.18, ht: 0.14, ha: [-16, -40], hb: [36, -10], fa: [-8, 50], fb: [16, 52], look: 0.45, legs: 1, arms: 1 };
+POSES.armsUp = { ta: -PI / 2 + 0.02, na: -0.2, ht: -0.08, ha: [-26, -86], hb: [28, -88], fa: [-9, 52], fb: [11, 52], look: 0.3, legs: 1, arms: 1 };
 POSES.groove = { ta: -PI / 2 + 0.03, na: 0.04, ht: 0, ha: [-16, -10], hb: [20, -12], fa: [-6, 52], fb: [10, 52], look: 0.3, legs: 1, arms: 1 };
-POSES.dip = { ta: -PI / 2 + 0.06, na: 0.18, ht: 0.06, ha: [-24, -22], hb: [26, -24], fa: [-14, 44], fb: [16, 44], look: 0.35, legs: 1, arms: 1 };
+POSES.dip = { ta: -PI / 2 + 0.08, na: 0.22, ht: 0.06, ha: [-30, -30], hb: [32, -32], fa: [-16, 40], fb: [18, 40], look: 0.35, legs: 1, arms: 1 };
 
 const PKEYS = ['ta', 'na', 'ht', 'look']; const PPTS = ['ha', 'hb', 'fa', 'fb'];
 /** Mélange de deux poses (objets), sans passer par l'interpolation brusque du personnage. */
@@ -41,9 +41,12 @@ function rect(x0, y0, x1, y1) { return `M${N(x0)} ${N(y0)} L${N(x1)} ${N(y0)} L$
 function ellP(cx, cy, rx, ry, a0 = 0, a1 = TAU, n = 28) { let d = ''; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; d += (i ? 'L' : 'M') + N(cx + Math.cos(a) * rx) + ' ' + N(cy + Math.sin(a) * ry) + ' '; } return d; }
 function ellFill(ctx, cx, cy, rx, ry, color, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
 /** Ciel de fenêtre (dégradé) + toits de la ville au loin, fenêtres allumées. */
-function windowScape(ctx, x0, y0, x1, y1, stops, t, seed = 1, lit = 0.6) {
+function windowScape(ctx, x0, y0, x1, y1, stops, t, seed = 1, lit = 0.6, sun = null) {
   const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach(([u, c]) => g.addColorStop(u, c)); ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+  if (sun) { const [sx, sy, sr, c] = sun; const hg = ctx.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 4); hg.addColorStop(0, c + 'aa'); hg.addColorStop(1, c + '00'); ctx.fillStyle = hg; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#fff4dc'; ctx.beginPath(); ctx.arc(sx - sr * 0.2, sy - sr * 0.2, sr * 0.6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    // deux petits nuages étirés devant le soleil
+    for (const [cx, cy, w] of [[sx - sr * 2.2, sy - sr * 1.4, sr * 2.4], [sx + sr * 1.4, sy - sr * 0.4, sr * 1.8]]) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#f6b8a0'; ctx.beginPath(); ctx.ellipse(cx + Math.sin(t * 0.05) * 6, cy, w, sr * 0.22, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   let d = `M${x0 - 4} ${y1}`; let x = x0 - 4; let k = seed; const R = () => { k = (k * 16807) % 2147483647; return k / 2147483647; }; const wins = [];
   while (x < x1 + 10) { const w = 18 + R() * 26, h = (y1 - y0) * (0.16 + R() * 0.26); const top = y1 - h; d += ` L${N(x)} ${N(top + 6)} L${N(x + w * 0.5)} ${N(top - 4 - R() * 4)} L${N(x + w)} ${N(top + 6)}`; if (R() < 0.5) d += ` L${N(x + w * 0.75)} ${N(top + 2)} L${N(x + w * 0.75)} ${N(top - 8)} L${N(x + w * 0.85)} ${N(top - 8)} L${N(x + w * 0.85)} ${N(top + 4)}`;
     for (let i = 0; i < 3; i++) if (R() < 0.6) wins.push([x + 4 + R() * (w - 10), top + 12 + R() * (h - 20), R()]); x += w + 2; }
@@ -98,10 +101,10 @@ function yolk(ctx, x, y, s = 1, a = 1) {
 }
 /** Le pot de yaourt (en verre) qui sert de mesure : « sucre », « farine ». */
 function pot(ctx, x, y, tilt, kind, fillK) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(-tilt);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
   const d = 'M-17 -44 L-14 0 Q0 4 14 0 L17 -44 Z'; fill(ctx, d, '#2a3060', 0.55, 410, 0.3);
   if (fillK > 0.01) { // le contenu suit l'inclinaison (il reste à plat)
-    ctx.save(); ctx.beginPath(); ctx.moveTo(-17, -44); ctx.lineTo(-14, 0); ctx.quadraticCurveTo(0, 4, 14, 0); ctx.lineTo(17, -44); ctx.closePath(); ctx.clip(); ctx.rotate(tilt);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(-17, -44); ctx.lineTo(-14, 0); ctx.quadraticCurveTo(0, 4, 14, 0); ctx.lineTo(17, -44); ctx.closePath(); ctx.clip(); ctx.rotate(-tilt);
     const lv = 4 - fillK * 40; ctx.fillStyle = kind === 'sucre' ? '#f4ecdc' : '#efe8de'; ctx.fillRect(-40, lv, 80, 60); if (kind === 'sucre') { ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 14; i++) ctx.fillRect(-14 + ((i * 7) % 28), lv + 2 + ((i * 5) % 30), 1.2, 1.2); } ctx.restore(); }
   stroke(ctx, d, { w: 1.4, seed: 411 }); stroke(ctx, 'M-15 -30 L15 -30', { w: 0.8, a: 0.35, double: false, halo: 0 });
   ctx.restore();
@@ -130,9 +133,8 @@ function kitchenClose(ctx, t, sway, o = {}) {
   const wg = ctx.createLinearGradient(0, v.y0, 0, COUNTER); wg.addColorStop(0, '#171a44'); wg.addColorStop(1, '#232457'); ctx.fillStyle = wg; ctx.fillRect(X0, v.y0 - 10, X1 - X0, COUNTER - v.y0 + 10);
   wash(ctx, rect(X0, v.y0 - 10, X1, COUNTER), 'peche', 0.1);
   // fenêtre
-  windowScape(ctx, 36, 170, 206, 400, [[0, '#4e5fa8'], [0.55, '#9b86b8'], [1, '#f3c99a']], t, 7, 0.35);
-  ctx.globalCompositeOperation = 'lighter'; glow(ctx, 160, 330, 60, 40, 0.25 * (0.6 + 0.4 * G.color.or)); ctx.globalCompositeOperation = 'source-over';
-  stroke(ctx, rect(36, 170, 206, 400), { w: 1.6, seed: 440 }); stroke(ctx, 'M121 170 L121 400 M36 285 L206 285', { w: 1.2, seed: 441 });
+  windowScape(ctx, 36, 170, 206, 400, [[0, '#4e5fa8'], [0.55, '#9b86b8'], [1, '#f3c99a']], t, 7, 0.35, [156, 340, 16, '#ffe2b0']);
+    stroke(ctx, rect(36, 170, 206, 400), { w: 1.6, seed: 440 }); stroke(ctx, 'M121 170 L121 400 M36 285 L206 285', { w: 1.2, seed: 441 });
   curtain(ctx, 30, 160, 330, 34, 1, Math.sin(t * 0.6) * 0.5 + sway, 'peche', 442); curtain(ctx, 212, 160, 330, 34, -1, Math.sin(t * 0.6 + 1) * 0.5 + sway, 'peche', 443);
   obj(ctx, 'M26 400 L216 400 L212 410 L30 410 Z', { w: 1.3, seed: 444, fill: '#2b2445' }); plant(ctx, 176, 400 - 22, 0.7, Math.sin(t * 0.8) * 0.06);
   // étagère et bocaux
@@ -150,8 +152,22 @@ function kitchenClose(ctx, t, sway, o = {}) {
     handText(ctx, 'Mamie ♥', 6, 36, { size: 10, color: '#b0485a', seed: 4 }); ctx.fillStyle = '#d0584e'; ctx.beginPath(); ctx.arc(0, -34, 3, 0, TAU); ctx.fill(); ctx.restore(); }
   // plan de travail
   const top = `M${N(X0)} ${COUNTER - 8} L${N(X1)} ${COUNTER - 8} L${N(X1)} ${COUNTER + 10} L${N(X0)} ${COUNTER + 10} Z`; obj(ctx, top, { w: 1.4, seed: 448, fill: '#3a2c48', wash: 'or', wa: 0.3 });
-  const cab = `M${N(X0)} ${COUNTER + 10} L${N(X1)} ${COUNTER + 10} L${N(X1)} ${N(v.y1 + 20)} L${N(X0)} ${N(v.y1 + 20)} Z`; fill(ctx, cab, '#1a1940', 1, 449, 0.6);
-  let cd = ''; for (const x of [40, 200, 360]) cd += `M${x} ${COUNTER + 22} L${x} ${N(v.y1 + 20)} `; stroke(ctx, cd + `M110 ${COUNTER + 40} L130 ${COUNTER + 40} M270 ${COUNTER + 40} L290 ${COUNTER + 40}`, { w: 1, a: 0.5, double: false, seed: 450 });
+  const cab = `M${N(X0)} ${COUNTER + 10} L${N(X1)} ${COUNTER + 10} L${N(X1)} ${N(v.y1 + 20)} L${N(X0)} ${N(v.y1 + 20)} Z`; fill(ctx, cab, '#1d1b45', 1, 449, 0.6); wash(ctx, cab, 'sauge', 0.12);
+  // tiroirs, portes à panneaux, boutons ronds, plinthe et carrelage du sol : la cuisine continue sous le plan de travail
+  const FY = COUNTER + 236; let cd = ''; for (const x of [40, 200, 360]) cd += `M${x} ${COUNTER + 10} L${x} ${FY} `; cd += `M${N(X0)} ${COUNTER + 52} L${N(X1)} ${COUNTER + 52} `;
+  stroke(ctx, cd, { w: 1.1, a: 0.6, seed: 450 });
+  let pn = ''; for (const [a, b] of [[X0 + 10, 30], [50, 190], [210, 350], [370, X1 - 10]]) { if (b - a < 30) continue; pn += rect(a + 10, COUNTER + 66, b - 10, FY - 18) + ' '; } stroke(ctx, pn, { w: 0.9, a: 0.35, double: false, halo: 0, seed: 451 });
+  for (const kx of [120, 280]) { stroke(ctx, `M${kx - 14} ${COUNTER + 31} Q${kx} ${COUNTER + 36} ${kx + 14} ${COUNTER + 31}`, { w: 2, seed: kx }); }
+  for (const kx of [178, 222]) obj(ctx, [blob(kx, COUNTER + 150, 4.5, 4.5, kx, 0.08, 10)], { w: 1, seed: kx + 1, fill: '#e8c46a' });
+  // torchon pendu à la poignée du tiroir
+  const tw = 'M108 ' + (COUNTER + 34) + ' L132 ' + (COUNTER + 34) + ' Q136 ' + (COUNTER + 70) + ' 134 ' + (COUNTER + 104) + ' L106 ' + (COUNTER + 106) + ' Q102 ' + (COUNTER + 70) + ' 108 ' + (COUNTER + 34) + ' Z';
+  obj(ctx, tw, { w: 1.2, seed: 452, fill: '#2e2c58', wash: 'rose', wa: 0.45 }); stroke(ctx, `M106 ${COUNTER + 88} L134 ${COUNTER + 87} M106 ${COUNTER + 94} L134 ${COUNTER + 93}`, { w: 0.9, color: '#e27f86', a: 0.6, double: false, halo: 0 });
+  obj(ctx, `M${N(X0)} ${FY} L${N(X1)} ${FY} L${N(X1)} ${FY + 8} L${N(X0)} ${FY + 8} Z`, { w: 1, seed: 453, fill: '#151338' });
+  floor(ctx, FY + 8, 0.6);
+  // un panier de pommes posé au sol, une petite plante : quelqu'un vit ici
+  for (const [ax, ay] of [[310, FY + 22], [326, FY + 18], [340, FY + 23]]) obj(ctx, [blob(ax, ay, 8, 7.5, ax, 0.08, 12)], { w: 1, seed: ax, fill: '#7a2e3a', wash: 'rose', wa: 0.5 });
+  obj(ctx, `M294 ${FY + 24} L356 ${FY + 24} L350 ${FY + 50} L300 ${FY + 50} Z`, { w: 1.2, seed: 454, fill: '#4a3428', wash: 'or', wa: 0.4 }); stroke(ctx, `M297 ${FY + 33} L353 ${FY + 33} M299 ${FY + 42} L351 ${FY + 42}`, { w: 0.8, a: 0.5, double: false, halo: 0 });
+  plant(ctx, 62, FY + 34, 1.1, Math.sin(t * 0.7 + 1) * 0.05);
 }
 /** Lumière de la fenêtre du matin sur le plan de travail. */
 function kitchenLight(ctx, t) {
@@ -257,7 +273,7 @@ export class Gateau {
     this.ding = G.t; audio.note(16, { kind: 'bell', vel: 0.4 }); audio.note(16, { kind: 'bell', vel: 0.3, delay: 0.35 }); haptic('soft'); h.lookX = 0.5; h.blink = 1; await sleep(1.2); audio.loop('wind', false);
   }
   async door() {
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'door'; camSet(200, 520, 1.02); G.fadeT = 0; audio.loop('room', true, 0.2);
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'door'; camSet(200, 556, 1.1); G.fadeT = 0; audio.loop('room', true, 0.2);
     const h = this.hero; h.x = 112; h.y = FL - 52 * 1.2; h.flip = 1; h.pose('offer', 0.01); h.update(0); h.cur.legs = 1; h.closeT = 0; h.lookX = 0.2; h.setHand('a', 'hold'); h.setHand('b', 'hold');
     await sleep(1.2); if (!this.opts.replay) await say('Le voisin du dessous. On ne s’est jamais vraiment parlé.', { hold: 2.6 });
     this.step = 'knock'; this.hint = { kind: 'tap', x: 262, y: 590, label: 'Frappe à la porte' };
@@ -300,15 +316,15 @@ export class Gateau {
       if (this.step === 'potIn') { P.x = lerp(P.x, R.x, 1 - Math.exp(-dt * 6)); }
       else if (this.step === 'potOut') { P.lift = lerp(P.lift, 0, 1 - Math.exp(-dt * 5)); P.tilt = lerp(P.tilt, 0, 1 - Math.exp(-dt * 7)); P.x = lerp(P.x, R.x - 140, 1 - Math.exp(-dt * 2.4)); P.flow = 0; }
       else { P.lift = lerp(P.lift, hold ? 1 : P.lift > 0.5 && P.tilt > 0.2 ? 1 : 0, 1 - Math.exp(-dt * 7)); if (!hold) P.tilt = lerp(P.tilt, 0, 1 - Math.exp(-dt * 5));
-        P.x = lerp(R.x, BOWL.x - 46, easeOut(P.lift)); P.y = lerp(R.y, BOWL.rim - 54, easeOut(P.lift)) - Math.sin(P.lift * PI) * 10;
+        P.x = lerp(R.x, BOWL.x - 44, easeOut(P.lift)); P.y = lerp(R.y, BOWL.rim - 50, easeOut(P.lift)) - Math.sin(P.lift * PI) * 10;
         if (this.step === 'pour' && P.nudge !== false && G.nudge > 0 && !hold) P.tilt = Math.max(P.tilt, 0.08 * G.nudge * (0.5 + 0.5 * Math.sin(t * 3))); }
       const amt = P.kind === 'sucre' ? 'sugar' : 'flour'; P.flow = lerp(P.flow, this.step === 'pour' && this[amt] < 1 ? smooth(0.75, 1.25, P.tilt) * P.lift : 0, 1 - Math.exp(-dt * 10));
       if (P.flow > 0.03) { this[amt] = Math.min(1, this[amt] + P.flow * dt * 0.42); P.fill = 1 - this[amt] * 0.9; const lip = this.potLip();
-        const n = P.kind === 'sucre' ? 3 : 2; for (let i = 0; i < n; i++) if (Math.random() < P.flow * dt * 60) this.flakes.push({ x: lip.x + rand(-3, 3), y: lip.y, vx: rand(10, 40), vy: rand(0, 30), kind: P.kind, life: 1.2 });
+        const n = P.kind === 'sucre' ? 3 : 2; for (let i = 0; i < n; i++) if (Math.random() < P.flow * dt * 60) this.flakes.push({ x: lip.x + rand(-3, 3), y: lip.y, vx: rand(-10, 25), vy: rand(10, 40), kind: P.kind, life: 1.2 });
         if (P.kind === 'sucre') { if (Math.random() < P.flow * dt * 26) audio.hiss({ f: rand(5000, 8000), q: 4, a: 0.03 * P.flow, dec: 0.01 }); } else if (Math.random() < P.flow * dt * 10) audio.hiss({ f: 900, q: 0.6, a: 0.04 * P.flow, dec: 0.08, type: 'lowpass' });
         if (this[amt] >= 1) { audio.arp([7, 9, 12].map((d) => audio.snap(d + this.pi * 2)), { kind: 'kalimba', vel: 0.22, gap: 0.09 }); haptic('soft'); } }
     }
-    for (const f of this.flakes) { f.vy += 700 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt; const surf = BOWL.rim + 6; if (f.y > surf && Math.abs(f.x - BOWL.x) < BOWL.rx - 8) { f.life = 0; if (f.kind === 'farine' && Math.random() < 0.35) for (let i = 0; i < 2; i++) this.drops.push({ x: f.x, y: surf - 2, vx: rand(-30, 30), vy: rand(-50, -20), c: 'puff', life: 0.9, r: rand(4, 9) }); } }
+    for (const f of this.flakes) { f.vy += 700 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt; if (f.y > COUNTER) f.life = 0; const surf = BOWL.rim + 6; if (f.y > surf && Math.abs(f.x - BOWL.x) < BOWL.rx - 8) { f.life = 0; if (f.kind === 'farine' && Math.random() < 0.35) for (let i = 0; i < 2; i++) this.drops.push({ x: f.x, y: surf - 2, vx: rand(-30, 30), vy: rand(-50, -20), c: 'puff', life: 0.9, r: rand(4, 9) }); } }
     this.flakes = this.flakes.filter((f) => f.life > 0);
     // ---- fouet
     this.whK = lerp(this.whK, this.step === 'whisk' || (this.step === 'mould' && this.mix >= 1 && this.tiltB < 0.05 && false) ? 1 : 0, 1 - Math.exp(-dt * 5));
@@ -341,7 +357,7 @@ export class Gateau {
       const B = this.bern; B.tilt = lerp(B.tilt, this.step === 'given' ? 0.08 : 0, 1 - Math.exp(-dt * 2));
     }
   }
-  potLip() { const P = this.pot; const c = Math.cos(-P.tilt), s = Math.sin(-P.tilt); const lx = 17, ly = -44; return { x: P.x + lx * c - ly * s, y: P.y + lx * s + ly * c }; }
+  potLip() { const P = this.pot; const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const lx = 17, ly = -44; return { x: P.x + lx * c - ly * s, y: P.y + lx * s + ly * c }; }
   plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(170, 226, easeInOut(k)), y: lerp(574, 566, k) }; }
   down(p) {
     const E = this.eggs[this.ei];
@@ -434,7 +450,7 @@ export class Gateau {
     this.drawDrops(ctx);
     // les mains
     const P = this.pot; if (P && P.lift >= 0.3) pot(ctx, P.x, P.y, P.tilt, P.kind, P.fill);
-    if (P && (P.lift > 0.02 || this.drag?.kind === 'pot')) { const c = Math.cos(-P.tilt), s = Math.sin(-P.tilt); const gx = P.x + (-17) * c - (-24) * s, gy = P.y + (-17) * s + (-24) * c; reach(ctx, gx - 4, gy, { side: -1, pose: 'grip', k: Math.max(P.lift, 0.6), seed: 460 }); }
+    if (P && (P.lift > 0.02 || this.drag?.kind === 'pot')) { const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const gx = P.x + (-17) * c - (-24) * s, gy = P.y + (-17) * s + (-24) * c; reach(ctx, gx - 4, gy, { side: -1, pose: 'grip', k: Math.max(P.lift, 0.6), seed: 460 }); }
     if (holding) { egg(ctx, E.x, E.y - 19, E.rot, { cracks: E.cracks }); reach(ctx, E.x + 8, E.y - 10, { side: 1, pose: 'hold', hand: 18, seed: 462 }); }
     if (E.st === 'toOpen' || (this.step === 'open' && E.st !== 'gone')) { const o = E.open; egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: o }); reach(ctx, E.x - 18 - o * 16, E.y + 6, { side: -1, pose: 'hold', hand: 17, seed: 463 }); reach(ctx, E.x + 18 + o * 16, E.y + 6, { side: 1, pose: 'hold', hand: 17, seed: 464 }); }
     if (E.st === 'gone' && E.a > 0.02 && this.step === 'open') egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: 1, a: E.a });
@@ -474,18 +490,26 @@ export class Gateau {
     const t = G.t; kitchenClose(ctx, t, 0, { noRecipe: false });
     const { x, top, rx, ry, h } = CAKE;
     // assiette, gâteau doré
-    ellFill(ctx, x, top + h + 12, rx + 34, ry + 8, 'rgba(5,8,30,0.4)'); obj(ctx, ellP(x, top + h + 8, rx + 30, ry + 7), { w: 1.4, seed: 500, fill: '#d8d2c8', wash: 'ciel', wa: 0.2 });
+    ellFill(ctx, x, top + h + 12, rx + 22, ry + 8, 'rgba(5,8,30,0.4)'); obj(ctx, ellP(x, top + h + 8, rx + 18, ry + 7), { w: 1.4, seed: 500, fill: '#d8d2c8', wash: 'ciel', wa: 0.2 });
     const side = `M${x - rx} ${top} L${x - rx + 2} ${top + h} Q${x} ${top + h + ry * 2} ${x + rx - 2} ${top + h} L${x + rx} ${top} Z`; obj(ctx, side, { w: 1.6, seed: 501, fill: '#b9773a', wash: 'or', wa: 0.3 });
     ctx.save(); ctx.clip(new Path2D(side)); ctx.fillStyle = 'rgba(80,30,10,0.2)'; for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.arc(x - rx + ((i * 37) % (rx * 2)), top + 6 + ((i * 23) % h), 1.2, 0, TAU); ctx.fill(); } ctx.restore();
     const topP = ellP(x, top, rx, ry); fill(ctx, topP, '#d39a55', 1, 502, 0.4); stroke(ctx, topP, { w: 1.4, seed: 503 });
     // la part : deux coups de couteau, puis la part qui s'en va
     if (this.cuts.length) { for (const a of this.cuts) stroke(ctx, `M${x} ${top} L${N(x + Math.cos(a) * rx)} ${N(top + Math.sin(a) * ry)}`, { w: 1.3, color: '#6a3a1a', double: false, halo: 0 });
       if (this.cuts.length === 2) { const [a0, a1] = [this.cuts[0], this.cuts[1]]; let da = a1 - a0; while (da > PI) da -= TAU; while (da < -PI) da += TAU; const s0 = da > 0 ? a0 : a1, sw = Math.abs(da);
-        if (this.slice > 0) { let d = `M${x} ${top}`; for (let i = 0; i <= 10; i++) { const a = s0 + (sw * i) / 10; d += ` L${N(x + Math.cos(a) * rx)} ${N(top + Math.sin(a) * ry)}`; } d += ' Z'; fill(ctx, d, '#e8c189', clamp(this.slice * 3, 0, 1), 504, 0.5); stroke(ctx, d, { w: 1, a: clamp(this.slice * 3, 0, 1) * 0.7, double: false });
-          const u = easeInOut(this.slice); const sx = lerp(x + Math.cos(s0 + sw / 2) * rx * 0.5, 320, u), sy = lerp(top + Math.sin(s0 + sw / 2) * ry * 0.5, 470, u) - Math.sin(u * PI) * 40; this.drawSlice(ctx, sx, sy, 1); } } }
+        if (this.slice > 0) { const ga = clamp(this.slice * 3, 0, 1); let d = `M${x} ${top}`; let side = ''; for (let i = 0; i <= 10; i++) { const a = s0 + (sw * i) / 10; d += ` L${N(x + Math.cos(a) * rx)} ${N(top + Math.sin(a) * ry)}`; } d += ' Z';
+          // le creux laissé par la part : la mie à l'intérieur, et l'entaille sur le flanc
+          for (let i = 0; i <= 10; i++) { const a = s0 + (sw * i) / 10; if (Math.sin(a) < 0) continue; side += (side ? ' L' : 'M') + N(x + Math.cos(a) * rx) + ' ' + N(top + Math.sin(a) * ry); }
+          fill(ctx, d, '#f0d098', ga, 504, 0.7); ctx.globalAlpha = ga * 0.5; ctx.fillStyle = '#b07a3e'; for (let i = 0; i < 16; i++) { const a = s0 + sw * ((i * 0.618) % 1), r = 0.2 + ((i * 0.37) % 0.75); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rx * r, top + Math.sin(a) * ry * r, 1.1, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
+          if (side) { const pts = side.slice(1).split(' L').map((q) => q.split(' ').map(Number)); let sd = side; for (let i = pts.length - 1; i >= 0; i--) sd += ` L${pts[i][0]} ${N(pts[i][1] + h)}`; sd += ' Z'; fill(ctx, sd, '#e6be82', ga, 505, 0.7); stroke(ctx, sd, { w: 1, a: ga * 0.6, double: false, halo: 0 }); }
+          stroke(ctx, d, { w: 1, a: ga * 0.7, double: false });
+          const u = easeInOut(this.slice); const sx = lerp(x + Math.cos(s0 + sw / 2) * rx * 0.5, 348, u), sy = lerp(top + Math.sin(s0 + sw / 2) * ry * 0.5, 592, u) - Math.sin(u * PI) * 70; this.sliceAt = { x: sx, y: sy, s: lerp(1, 0.8, u) }; } } }
     // crème et fraises
     const ds = [...this.dollops].sort((a, b) => a.y - b.y); for (const d of ds) { const r = d.r * easeOut(d.k) * (1 + Math.sin(d.k * PI) * 0.15); if (this.cuts.length === 2 && this.slice > 0 && this.inSlice(d.x, d.y)) continue; ellFill(ctx, d.x, d.y + 1, r + 1, r * 0.55, 'rgba(90,40,20,0.25)'); obj(ctx, [blob(d.x, d.y - r * 0.3, r, r * 0.72, d.s, 0.12, 12)], { w: 0.9, seed: d.s, fill: '#fbf3e6' }); stroke(ctx, `M${N(d.x - r * 0.3)} ${N(d.y - r * 0.6)} q${N(r * 0.3)} ${N(-r * 0.4)} ${N(r * 0.5)} 0`, { w: 0.7, color: '#c7b7a8', a: 0.6, double: false, halo: 0 }); }
     for (const b of this.berries) { if (this.cuts.length === 2 && this.slice > 0 && this.inSlice(b.x, b.y)) continue; const k = easeOut(b.k); const bounce = Math.sin(b.k * PI * 2) * (1 - b.k) * 6; this.strawberry(ctx, b.x, b.y - 6 - bounce, 1 * (0.8 + 0.2 * k), b.r); }
+    // la petite assiette pour le voisin, et la part qui s'y pose
+    if (this.cuts.length) { obj(ctx, ellP(348, 604, 28, 7), { w: 1.2, seed: 549, fill: '#d8d2c8', wash: 'rose', wa: 0.2 }); stroke(ctx, ellP(348, 603, 18, 4), { w: 0.7, a: 0.4, double: false, halo: 0 }); }
+    if (this.sliceAt && this.slice > 0) this.drawSlice(ctx, this.sliceAt.x, this.sliceAt.y, this.sliceAt.s);
     // bol de fraises, poche à douille, couteau
     obj(ctx, `M40 588 Q42 612 72 614 Q102 612 104 588 Z`, { w: 1.3, seed: 505, fill: '#d8ccb6', wash: 'ciel', wa: 0.3 }); ellFill(ctx, 72, 588, 32, 8, '#a09079'); for (let i = 0; i < 5 - this.berries.length; i++) this.strawberry(ctx, 56 + i * 8, 586 - (i % 2) * 4, 0.9, i * 0.4 + (this.step === 'berries' && G.nudge > 0 && i === 0 ? Math.sin(G.t * 9) * 0.3 * G.nudge : 0));
     stroke(ctx, ellP(72, 588, 32, 8), { w: 1.2, seed: 506 });
@@ -525,9 +549,11 @@ export class Gateau {
       obj(ctx, leaf, { w: 1.5, seed: 544, fill: '#3a2c48', wash: 'rose', wa: 0.25 });
     } else {
       obj(ctx, rect(dx0 + sh, dy0, dx1 + sh, dy1), { w: 1.5, seed: 545, fill: '#3a2c48', wash: 'rose', wa: 0.25 }); stroke(ctx, `${rect(dx0 + 14 + sh, dy0 + 18, dx1 - 14 + sh, dy0 + 100)} ${rect(dx0 + 14 + sh, dy0 + 122, dx1 - 14 + sh, dy1 - 18)}`, { w: 1, a: 0.5, double: false, seed: 546 });
-      ellFill(ctx, dx1 - 18 + sh, 590, 4, 4, '#e8c46a'); handText(ctx, '3', (dx0 + dx1) / 2 - 4 + sh, dy0 - 16, { size: 14, font: 'Caveat', color: INK, a: 0.8 });
+      ellFill(ctx, dx1 - 18 + sh, 590, 4, 4, '#e8c46a'); obj(ctx, rect(dx0 + 30 + sh, dy0 + 40, dx1 - 30 + sh, dy0 + 60), { w: 0.9, seed: 549, fill: '#d8c8a8' }); handText(ctx, 'M. Bernard', dx0 + 35 + sh, dy0 + 55, { size: 11, font: 'Caveat', color: '#3a2a3a', seed: 5, jitter: 0.5 });
       if (this.under) { ctx.globalCompositeOperation = 'lighter'; const k = clamp((G.t - this.under) / 1.2, 0, 1); glow(ctx, (dx0 + dx1) / 2, dy1, 60, 36, 0.4 * k); ctx.globalCompositeOperation = 'source-over'; }
     }
+    // un cadre sur le palier, un portemanteau d'escalier, le numéro de l'étage
+    obj(ctx, rect(338, 446, 384, 500), { w: 1.2, seed: 556, fill: '#2a2650' }); ctx.save(); ctx.beginPath(); ctx.rect(342, 450, 38, 46); ctx.clip(); const pg = ctx.createLinearGradient(0, 450, 0, 496); pg.addColorStop(0, '#f2a86a'); pg.addColorStop(1, '#5a6aa8'); ctx.fillStyle = pg; ctx.globalAlpha = 0.6 + 0.3 * G.color.peche; ctx.fillRect(342, 450, 38, 46); ctx.globalAlpha = 1; fill(ctx, 'M342 484 L352 474 L362 482 L372 470 L380 478 L380 496 L342 496 Z', '#2a2650', 0.8, 557); ctx.restore();
     obj(ctx, `M${dx0 - 6} ${FL - 2} L${dx1 + 6} ${FL - 2} L${dx1 + 16} ${FL + 12} L${dx0 - 16} ${FL + 12} Z`, { w: 1.1, seed: 547, fill: '#4a3048', wash: 'rose', wa: 0.3 });
     plant(ctx, 352, FL - 22, 0.9, Math.sin(t * 0.6) * 0.04);
     ctx.fillStyle = 'rgba(5,8,30,0.35)'; ctx.beginPath(); ctx.ellipse(this.hero.x, FL + 2, 30, 5, 0, 0, TAU); ctx.fill();
@@ -600,10 +626,12 @@ export class Vinyle {
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }
   clock() { return this.useAudio ? audio.t : G.t; }
+  /** Une note qui sonne juste avec l'accord du moment (degrés pentatoniques). */
+  tone(i) { const r = ROOTS[Math.floor(this.beats / 4) % 4]; return r + [0, 2, 3, 5][i % 4] + 5 * Math.floor(i / 4) + 5; }
   /** Position musicale : temps (en battements) depuis le début du morceau. */
   get beats() { return this.playing ? (this.clock() - this.t0) / BEAT : 0; }
   async enter() {
-    camSet(200, 520, 1.02); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic();
+    camSet(200, 548, 1.1); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre douze', 'Danser', 2.2);
     stamp('le soir'); await sleep(0.6);
     if (!this.opts.replay) await say('Au fond du carton, il restait ça.', { hold: 2 });
@@ -621,7 +649,7 @@ export class Vinyle {
     await until(() => this.playing); this.hint = null; this.step = null;
     await sleep(BEAT * 6);
     // 3. retour au salon : la musique remplit la pièce
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'room'; const h = this.hero; h.x = 190; h.y = RF - 52 * 1.22; h.flip = 1; h.pose('groove', 0.01); h.update(0); camSet(200, 520, 1.02); G.fadeT = 0; this.groove = 0.2;
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'room'; const h = this.hero; h.x = 190; h.y = RF - 52 * 1.22; h.flip = 1; h.pose('groove', 0.01); h.update(0); camSet(200, 548, 1.1); G.fadeT = 0; this.groove = 0.2;
     await sleep(BEAT * 4); if (!this.opts.replay) await say('Je connaissais toutes les paroles.', { hold: 2.2 });
     h.lookX = 0.5; await sleep(1.2); h.lookX = -0.2; await sleep(0.8); h.lookX = 0.2;
     if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
@@ -647,9 +675,9 @@ export class Vinyle {
       if (!audio.live()) continue;
       if (!intro || i8 % 4 === 0) { if (i8 === 0 || i8 === 4 || (i8 === 7 && v > 0.5)) audio.thock(52, 0.55, dl, 0.26); if (!intro && (i8 === 2 || i8 === 6)) { audio.hiss({ f: 2100, q: 0.9, a: 0.05 + v * 0.03, dec: 0.1, delay: dl }); audio.thock(210, 0.06, dl); } }
       if (!intro) audio.hiss({ f: 9000, q: 0.8, a: i8 % 2 ? 0.016 : 0.009, dec: 0.025, delay: dl, type: 'highpass' });
-      if (i8 === 0 || i8 === 3 || i8 === 6) audio.note(r - 10 + (i8 === 3 ? 3 : 0), { kind: 'harp', vel: 0.5, delay: dl });
-      const ch = [r, r + 2, r + 3, r + 5]; audio.note(ch[[0, 2, 1, 3, 2, 1, 3, 2][i8]] + 5, { kind: 'kalimba', vel: 0.12 + v * 0.1, delay: dl, pan: i8 % 2 ? 0.3 : -0.3 });
-      if (v > 0.3 || this.peakOn) { const m = MELODY[s % 16]; if (m !== null) audio.note(m + (this.peakOn ? 5 : 0), { kind: this.peakOn ? 'bell' : 'keys', vel: 0.16 + v * 0.12, delay: dl }); }
+      if (i8 === 0 || i8 === 3 || i8 === 6) audio.note(r - 10 + (i8 === 3 ? 3 : 0), { kind: 'harp', vel: 0.5, delay: dl, dur: 0.7 });
+      const ch = [r, r + 2, r + 3, r + 5]; audio.note(ch[[0, 2, 1, 3, 2, 1, 3, 2][i8]] + 5, { kind: 'kalimba', vel: 0.12 + v * 0.1, delay: dl, pan: i8 % 2 ? 0.3 : -0.3, dur: 0.5 });
+      if (v > 0.3 || this.peakOn) { const m = MELODY[s % 16]; if (m !== null) audio.note(m + (this.peakOn ? 5 : 0), { kind: this.peakOn ? 'bell' : 'keys', vel: 0.16 + v * 0.12, delay: dl, dur: 0.8 }); }
       if (Math.random() < 0.5) audio.hiss({ f: rand(3000, 7000), q: 2, a: 0.008, dec: 0.005, delay: dl + rand(0, 0.2) }); // le grésillement du disque
       if (i8 % 2 === 0) this.onBeat(s / 2, dl);
     }
@@ -661,11 +689,11 @@ export class Vinyle {
     const b = this.beats; const off = (b - Math.round(b)) * BEAT; const on = Math.abs(off) < 0.16; const h = this.hero; G.idle = 0;
     const pose = kind === 'up' ? 'armsUp' : kind === 'down' ? 'dip' : kind === 'left' ? 'swayL' : kind === 'right' ? 'swayR' : this.moves % 2 ? 'swayL' : 'swayR';
     this.mv = { pose, t0: G.t, dur: BEAT * (kind === 'up' ? 1.6 : 1.1) }; this.moves++; if (kind === 'up' && on) this.hop = G.t;
-    this.vibe = Math.min(1, this.vibe + (on ? 0.065 : 0.025)); this.combo = on ? this.combo + 1 : Math.max(0, this.combo - 1);
+    this.vibe = Math.min(1, this.vibe + (on ? 0.036 : 0.016)); this.combo = on ? this.combo + 1 : Math.max(0, this.combo - 1);
     const hd = h.head(); const C = this.combo;
-    if (on) { audio.note(audio.snap(12 + (C % 5) * 2), { kind: 'glass', vel: 0.22 }); haptic('tick'); burst(G.P, hd.x, hd.y - 20, { n: 10 + Math.min(20, C * 2), speed: 70 + C * 6, hues: [44, 340, 200, 280], life: 1.4, k: 4, s: 2.6, grav: 10 }); for (let i = 0; i < 2; i++) this.spawnNote(hd.x + rand(-20, 20), hd.y - 10, rand(-80, 80), rand(-90, -40)); this.flash = 1; }
-    else { audio.note(audio.snap(9), { kind: 'keys', vel: 0.1 }); this.spawnNote(hd.x, hd.y, rand(-40, 40), -60); }
-    if (C > 0 && C % 4 === 0) { audio.arp([7, 9, 12, 14].map((d) => audio.snap(d + 2)), { kind: 'kalimba', vel: 0.2, gap: 0.07 }); h.perkT = 0.6; }
+    if (on) { audio.note(this.tone(4 + (C % 6)), { kind: 'glass', vel: 0.22, dur: 0.6 }); haptic('tick'); burst(G.P, hd.x, hd.y - 20, { n: 10 + Math.min(20, C * 2), speed: 70 + C * 6, hues: [44, 340, 200, 280], life: 1.4, k: 4, s: 2.6, grav: 10 }); for (let i = 0; i < 2; i++) this.spawnNote(hd.x + rand(-20, 20), hd.y - 10, rand(-80, 80), rand(-90, -40)); this.flash = 1; }
+    else { audio.note(this.tone(2), { kind: 'keys', vel: 0.1, dur: 0.5 }); this.spawnNote(hd.x, hd.y, rand(-40, 40), -60); }
+    if (C > 0 && C % 4 === 0) { audio.arp([4, 5, 6, 7].map((d) => this.tone(d)), { kind: 'kalimba', vel: 0.2, gap: 0.07 }); h.perkT = 0.6; }
     h.smileX = 0.2 + this.vibe * 0.6; h.blushX = this.vibe * 0.4;
   }
   update(dt) {
@@ -696,7 +724,7 @@ export class Vinyle {
       approach(h, T, 11, dt);
       // tête qui hoche, petit rebond à chaque temps, saut sur les bras levés
       h.cur.na += Math.sin(b * TAU) * 0.05 * amp; const bob = -pulse * 3 * amp; const hp = clamp((t - (this.hop || -9)) / (BEAT * 0.9), 0, 1); const jump = hp < 1 ? -Math.sin(hp * PI) * 16 : 0;
-      h.y = RF - 52 * 1.22 + bob + jump; h.update(dt);
+      h.y = RF - 52 * 1.22 + bob + jump; h.x = 190 + sw * amp * 7; h.update(dt);
       if (this.step === 'dance' && G.nudge > 0) h.lookX = 0.2 + Math.sin(t * 2) * 0.1; // il tape du pied, hoche la tête : vas-y
     } else h.update(dt);
   }
@@ -727,8 +755,9 @@ export class Vinyle {
     // papier peint : de petites fleurs, à peine
     let pp = ''; for (let i = 0; i < 14; i++) for (let j = 0; j < 8; j++) { const x = X0 + i * 34 + (j % 2) * 17, y = 120 + j * 64; if (x > 110 && x < 345 && y > 150 && y < 490) continue; pp += `M${N(x)} ${N(y)} l2 -3 l2 3 l-2 3 z `; } stroke(ctx, pp, { w: 0.7, a: 0.16 + V * 0.12, double: false, halo: 0 });
     // la grande fenêtre du soir
-    const wx0 = 124, wx1 = 334, wy0 = 190, wy1 = 470; windowScape(ctx, wx0, wy0, wx1, wy1, [[0, '#2c2f7a'], [0.45, '#7a4f8f'], [0.8, '#e0786e'], [1, '#f7b26a']], t, 21, 0.5 + V * 0.4);
-    ctx.save(); ctx.beginPath(); ctx.rect(wx0, wy0, wx1 - wx0, wy1 - wy0); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 270, wy1 - 20, 80, 24, 0.4); glow(ctx, 270, wy1 - 20, 26, 40, 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+    const wx0 = 124, wx1 = 334, wy0 = 190, wy1 = 470; windowScape(ctx, wx0, wy0, wx1, wy1, [[0, '#2c2f7a'], [0.45, '#7a4f8f'], [0.8, '#e0786e'], [1, '#f7b26a']], t, 21, 0.5 + V * 0.4, [262, 418, 22, '#ffc27a']);
+    // des oiseaux au loin
+    let bd = ''; for (let i = 0; i < 3; i++) { const bx = 150 + ((t * 6 + i * 50) % 200), by = 250 + i * 14 + Math.sin(t * 0.8 + i) * 4, w = Math.sin(t * 6 + i * 2) * 2; bd += `M${N(bx - 4)} ${N(by - w)} Q${N(bx - 2)} ${N(by - 2)} ${N(bx)} ${N(by)} Q${N(bx + 2)} ${N(by - 2)} ${N(bx + 4)} ${N(by - w)} `; } ctx.save(); ctx.beginPath(); ctx.rect(wx0, wy0, wx1 - wx0, wy1 - wy0); ctx.clip(); stroke(ctx, bd, { w: 0.9, color: '#2a1838', a: 0.7, double: false, halo: 0 }); ctx.restore();
     stroke(ctx, rect(wx0, wy0, wx1, wy1), { w: 1.7, seed: 610 }); stroke(ctx, `M${(wx0 + wx1) / 2} ${wy0} L${(wx0 + wx1) / 2} ${wy1} M${wx0} 320 L${wx1} 320`, { w: 1.2, seed: 611 });
     obj(ctx, `M${wx0 - 10} ${wy1} L${wx1 + 10} ${wy1} L${wx1 + 6} ${wy1 + 10} L${wx0 - 6} ${wy1 + 10} Z`, { w: 1.2, seed: 612, fill: '#2b2445' });
     const sw = Math.sin(t * 0.7) * 0.4 + pulse * V * 0.5 + (this.playing ? Math.sin(t * 2.2) * 0.2 : 0);
@@ -761,13 +790,14 @@ export class Vinyle {
   drawSleeve(ctx) {
     const v = view(); const t = G.t; const g = ctx.createLinearGradient(0, v.y0, 0, v.y1); g.addColorStop(0, '#191846'); g.addColorStop(1, '#2a1f50'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 20, v.y0 - 20, v.x1 - v.x0 + 40, v.y1 - v.y0 + 40);
     ctx.globalCompositeOperation = 'lighter'; for (const [x, y, r, h] of [[60, 160, 60, 30], [330, 220, 80, 340], [300, 700, 70, 40], [80, 720, 50, 200]]) glow(ctx, x, y, r, h, 0.12); ctx.globalCompositeOperation = 'source-over';
-    const sx = 170, sy = 440; const o = easeOut(this.out);
+    const sx = 150, sy = 440; const o = easeOut(this.out); ctx.save(); ctx.translate(200, 440); ctx.scale(1.12, 1.12); ctx.translate(-200, -440);
     // le disque glisse hors de la pochette (dessous), la pochette par-dessus
     const dx = sx + 20 + o * 150; disc(ctx, dx, sy, 100, 100, -o * 1.2, 1, this.sheenT ? Math.max(0, 1 - (G.t - this.sheenT)) : 0);
     sleeve(ctx, sx, sy, 1, t);
     reach(ctx, sx - 96, sy + 70, { side: -1, pose: 'grip', hand: 22, seed: 640 });
     reach(ctx, dx + 92, sy + 24, { side: 1, pose: 'pinch', hand: 22, seed: 641 });
     if (this.step === 'slide' && G.nudge > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, dx + 96, sy, 30, 44, 0.3 * G.nudge * (0.6 + 0.4 * Math.sin(t * 3))); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.restore();
   }
   drawDeck(ctx) {
     const v = view(); const t = G.t; const g = ctx.createLinearGradient(0, v.y0, 0, v.y1); g.addColorStop(0, '#1a1946'); g.addColorStop(1, '#271e4e'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 20, v.y0 - 20, v.x1 - v.x0 + 40, v.y1 - v.y0 + 40);
@@ -806,6 +836,7 @@ export class Vinyle {
     glow(ctx, 372, 402, 90 + V * 40, 40, 0.22 + V * 0.14); glow(ctx, 372, 402, 20, 44, 0.6); reflect(ctx, 372, RF, 40, 60, 0.12, 40);
     this.lights.forEach((l, i) => { const on = clamp(V * this.lights.length * 1.1 - i, 0, 1); if (on <= 0) return; const tw = 0.7 + 0.3 * Math.sin(t * 3 + i) + pulse * 0.3; glow(ctx, l.x, l.y, 14, l.h, 0.5 * on * tw); glow(ctx, l.x, l.y, 3, l.h, on); });
     if (this.playing) glow(ctx, 304, 596, 50 + pulse * 20, 30, 0.1 + pulse * 0.1);
+    if (V > 0.05) { const hs = [340, 44, 200, 280, 120]; for (let i = 0; i < 5; i++) { const px = 200 + Math.sin(t * 0.3 + i * 1.7) * 170, py = 420 + Math.cos(t * 0.23 + i * 2.3) * 160; glow(ctx, px, py, 110 + 30 * Math.sin(t + i), hs[i], V * 0.09 * (0.7 + pulse * 0.5)); } }
     for (const n of this.notes) { const u = n.u ?? 0; glow(ctx, n.x, n.y, 16 * n.s, n.h, 0.25 * Math.sin(clamp(u, 0, 1) * PI)); }
     if (this.view === 'room' && (this.step === 'dance' || this.peakOn || this.step === 'after')) { const hd = this.hero.head(); glow(ctx, hd.x, hd.y + 40, 120 + V * 80, [340, 44, 200][Math.floor(this.beats) % 3], (0.06 + V * 0.1) * (0.6 + pulse * 0.4) + this.flash * 0.1); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.4 + V * 0.6, t, [44, 340], Math.sin(this.hero.ph)); }
   }

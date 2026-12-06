@@ -36,7 +36,7 @@
 import { G, view } from './engine.js';
 import { stroke, fill, grain, blob, handText, INK, ink } from './ink.js';
 import { glow } from './light.js';
-import { TAU, clamp, lerp, noise2, smooth } from './util.js';
+import { TAU, clamp, lerp, smooth } from './util.js';
 
 export const N = (v) => +v.toFixed(1);
 export function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -388,7 +388,7 @@ export class Street {
     const ay = base - gh + 30, ah = 26; const aw = wob([[x - 2, ay], [x + w + 2, ay], [x + w + 8, ay + ah], [x - 8, ay + ah]], R, 0.4, 0.3); const AP = toPath(aw);
     const c1 = mixc('#2a2a4c', S.awn[0], k * (0.5 + 0.5 * ck(S.wash))), c2 = mixc('#4a4666', S.awn[1], k); g.fillStyle = c2; g.fill(AP); g.save(); g.clip(AP); g.fillStyle = c1; const nS = Math.max(5, Math.round(w / 14)); for (let i = 0; i < nS; i += 2) { const u0 = i / nS, u1 = (i + 1) / nS; g.beginPath(); g.moveTo(x - 2 + u0 * (w + 4), ay); g.lineTo(x - 2 + u1 * (w + 4), ay); g.lineTo(x - 8 + u1 * (w + 16), ay + ah); g.lineTo(x - 8 + u0 * (w + 16), ay + ah); g.fill(); } g.restore(); grain(g, AP, 0.6, 0.3);
     const sc2 = [x - 8, ay + ah]; for (let i = 0; i < nS; i++) { const u0 = i / nS, u1 = (i + 1) / nS; const a0 = x - 8 + u0 * (w + 16), a1 = x - 8 + u1 * (w + 16); for (let q = 1; q <= 5; q++) { const u = q / 5; sc2.push(lerp(a0, a1, u), ay + ah + Math.sin(u * Math.PI) * 5); } }
-    g.fillStyle = i2(c1, c2); const SP = new Path2D(); SP.moveTo(sc2[0], sc2[1]); for (let i = 2; i < sc2.length; i += 2) SP.lineTo(sc2[i], sc2[i + 1]); SP.closePath(); g.fill(SP); stroke(g, [aw], { w: 1.2, double: false }); stroke(g, [sc2], { w: 1, double: false });
+    g.fillStyle = c1; const SP = new Path2D(); SP.moveTo(sc2[0], sc2[1]); for (let i = 2; i < sc2.length; i += 2) SP.lineTo(sc2[i], sc2[i + 1]); SP.closePath(); g.fill(SP); stroke(g, [aw], { w: 1.2, double: false }); stroke(g, [sc2], { w: 1, double: false });
     if (S.lights) { // fil de la guirlande (les ampoules s'allument dans la passe de lumière)
       stroke(g, [b.bulbs.flat()], { w: 0.7, a: 0.7, double: false, halo: 0 }); g.fillStyle = mixc('#8a7a66', '#fff0c8', k); for (const [bx, by] of b.bulbs) { g.beginPath(); g.arc(bx, by + 2.5, 1.8, 0, TAU); g.fill(); } }
     if (S.terrace) for (const tx of [x + 18, x + w * 0.58]) this.table(g, tx, base, R, k);
@@ -485,7 +485,6 @@ export class Street {
     this.each(this.props, S, v, 1, this.period, (p, o) => { if (p.kind === 'lamp') lampLight(ctx, p.x + o, this.base + 12, 1, t, a); }, 200);
   }
 }
-function i2(a, b) { return a; }
 
 // =====================================================================================================================
 // ---------- Le parc ----------

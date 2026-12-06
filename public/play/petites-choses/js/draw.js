@@ -37,6 +37,16 @@ export function floor(ctx, y, a = 0.9) {
   stroke(ctx, `M${N(X0)} ${y} L${N(X1)} ${y}`, { w: 1.4, a, seed: 2 });
 }
 
+/** Les toits d'en face, en bas de la fenêtre (même profil que la ligne d'horizon des scènes), et leurs fenêtres. */
+const CITY_LINE = [[170, 410], [182, 410], [182, 400], [190, 400], [196, 392], [214, 404], [226, 404], [226, 392], [232, 392], [240, 380], [262, 396], [272, 396], [272, 388], [280, 386], [300, 386], [300, 394], [330, 400]];
+function cityBand(ctx) {
+  const w = G.warm || 0; let d = 'M170 432 '; for (const [x, y] of CITY_LINE) d += `L${x} ${y} `; d += 'L330 432 Z';
+  fill(ctx, d, '#0a1131', 0.92, 35, 0.6); stroke(ctx, 'M186 400 l0 -8 l4 0 l0 8 M268 388 l0 -9 l5 0 l0 9 M296 386 l0 -7 l4 0 l0 7', { w: 0.8, a: 0.35, double: false, halo: 0 });
+  ctx.fillStyle = `hsl(40,${N(30 + 55 * w)}%,${N(55 + 15 * w)}%)`; for (const [x, y, k] of [[200, 414, 0.2], [208, 422, 0.5], [246, 404, 0.1], [256, 416, 0.35], [284, 400, 0.6], [292, 412, 0.25], [312, 414, 0.45], [178, 418, 0.7]]) { if (k > 0.25 + 0.6 * w) continue; ctx.globalAlpha = 0.5 + 0.25 * Math.sin(G.t * 0.4 + x); ctx.fillRect(x, y, 3, 4); } ctx.globalAlpha = 1;
+}
+/** Un reflet sur la vitre : deux traits obliques très pâles. */
+function glassSheen(ctx, x0, y0, x1, y1) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.06; ctx.fillStyle = '#e8e4ff'; ctx.beginPath(); ctx.moveTo(x0 + 30, y0); ctx.lineTo(x0 + 56, y0); ctx.lineTo(x0, y0 + 70); ctx.lineTo(x0, y0 + 36); ctx.closePath(); ctx.moveTo(x0 + 120, y0 + 98); ctx.lineTo(x0 + 132, y0 + 98); ctx.lineTo(x0 + 98, y0 + 140); ctx.lineTo(x0 + 92, y0 + 134); ctx.closePath(); ctx.fill(); ctx.restore(); }
+
 // ---------- Pluie ----------
 export class Rain {
   constructor(x0, y0, x1, y1, n = 60, o = {}) { Object.assign(this, { x0, y0, x1, y1, wind: 0.18, speed: 520, len: 16, a: 0.4 }, o); this.d = []; for (let i = 0; i < n; i++) this.d.push(this.spawn(true)); }
@@ -55,8 +65,10 @@ export const ROOM = { floor: 660, win: [170, 236, 330, 430], bed: [36, 330], mat
 /** Fenêtre à petits carreaux. o : sky (fn de dessin du dehors), curtain (0 fermé → 1 ouvert), light (or du matin) */
 export function windowView(ctx, o = {}) {
   const [x0, y0, x1, y1] = ROOM.win; const fr = `M${x0} ${y0} L${x1} ${y0} L${x1} ${y1} L${x0} ${y1} Z`;
-  fill(ctx, fr, '#081028'); if (o.sky) { ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip(); o.sky(ctx); ctx.restore(); }
-  stroke(ctx, fr, { w: 1.6, seed: 31 });
+  fill(ctx, fr, '#081028'); if (o.sky) { ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip(); o.sky(ctx); if (o.city !== false) cityBand(ctx); glassSheen(ctx, x0, y0, x1, y1); ctx.restore(); }
+  // l'épaisseur du mur dans l'embrasure (un peu d'ombre côté gauche et en haut)
+  ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#060a20'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1 - 6, y0 + 6); ctx.lineTo(x0 + 6, y0 + 6); ctx.lineTo(x0 + 6, y1 - 4); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fill(); ctx.restore();
+  stroke(ctx, fr, { w: 1.6, seed: 31 }); stroke(ctx, `M${x0 + 6} ${y1 - 4} L${x0 + 6} ${y0 + 6} L${x1 - 6} ${y0 + 6}`, { w: 0.8, a: 0.35, double: false, seed: 34 });
   const mx = (x0 + x1) / 2, my = y0 + (y1 - y0) * 0.45; stroke(ctx, `M${mx} ${y0} L${mx} ${y1} M${x0} ${my} L${x1} ${my}`, { w: 1.2, seed: 32 });
   stroke(ctx, `M${x0 - 12} ${y1 + 4} L${x1 + 12} ${y1 + 4} L${x1 + 8} ${y1 + 12} L${x0 - 8} ${y1 + 12} Z`, { w: 1.2, seed: 33 }); // rebord
 }
@@ -71,6 +83,9 @@ export function curtains(ctx, k, sway = 0, o = {}) {
     d += `L${N(outer)} ${top} Z`; obj(ctx, d, { w: 1.5, seed: 41 + side, wash: o.wash, wa: 0.22 });
     let folds = ''; for (let i = 1; i < 4; i++) { const u = i / 4; const xt = lerp(inner, outer, u), xb = lerp(inner + side * 4, outer, u) + Math.sin(G.t * 0.7 + i) * 1.2; folds += `M${N(xt)} ${top + 6} Q${N(xt + side * 3)} ${N((top + bot) / 2)} ${N(xb)} ${bot - 4} `; }
     stroke(ctx, folds, { w: 0.9, a: 0.5, double: false, seed: 44 + side });
+    // un ourlet, et un petit motif de fleurettes qui ne se voit que lorsque la couleur revient
+    stroke(ctx, `M${N(inner + side * 3)} ${bot - 8} L${N(outer)} ${bot - 8}`, { w: 0.7, a: 0.35, double: false, halo: 0, seed: 46 + side });
+    const ck = o.wash ? (G.color[o.wash] || 0) : 0; if (ck > 0.05 && Math.abs(outer - inner) > 14) { const [h, sa, l] = PAL[o.wash]; ctx.fillStyle = `hsl(${h},${sa}%,${l + 8}%)`; for (let r = 0; r < 9; r++) for (let c = 0; c < 4; c++) { const u = (c + 0.5 + (r % 2) * 0.5) / 4.5; const x = lerp(inner + side * 4, outer - side * 4, u), y = top + 14 + r * ((bot - top - 26) / 8); ctx.globalAlpha = 0.35 * ck; ctx.beginPath(); ctx.arc(x + Math.sin(G.t * 0.7 + r) * (1 - k1) * sway * 2, y, 1.3, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   }
 }
 export function bed(ctx, o = {}) {
@@ -78,6 +93,14 @@ export function bed(ctx, o = {}) {
   obj(ctx, `M${bx0} ${F} L${bx0} ${M - 78} Q${bx0} ${M - 88} ${bx0 + 10} ${M - 88} L${bx0 + 12} ${M - 88} Q${bx0 + 20} ${M - 88} ${bx0 + 20} ${M - 78} L${bx0 + 20} ${F}`, { w: 1.5, seed: 50, wash: o.wash, wa: 0.2 });
   obj(ctx, `M${bx0 + 20} ${M} L${bx1} ${M} Q${bx1 + 6} ${M} ${bx1 + 6} ${M + 8} L${bx1 + 6} ${M + 26} L${bx0 + 20} ${M + 26} Z`, { w: 1.5, seed: 51 });
   stroke(ctx, `M${bx1 - 4} ${M + 26} L${bx1 - 4} ${F} M${bx0 + 40} ${M + 26} L${bx0 + 40} ${F}`, { w: 1.4, seed: 52 });
+  if (o.decor !== false) wallDecor(ctx);
+}
+/** Au-dessus du lit : un cadre (une petite montagne au soleil), une guirlande de photos tenues par des pinces. */
+function wallDecor(ctx) {
+  const c = G.color || {}; const fr = 'M46 404 L104 404 L104 452 L46 452 Z'; obj(ctx, fr, { w: 1.2, seed: 70, wash: 'or', wa: 0.12 }); stroke(ctx, 'M52 410 L98 410 L98 446 L52 446 Z', { w: 0.7, a: 0.45, double: false, seed: 71 });
+  const mt = 'M54 444 L68 424 L76 432 L84 420 L96 444 Z'; fill(ctx, mt, '#141a44', 1, 72, 0.4); wash(ctx, mt, 'sauge', 0.4); stroke(ctx, mt, { w: 0.8, a: 0.6, double: false, seed: 72 }); stroke(ctx, 'M88 416 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', { w: 0.8, a: 0.7, double: false, color: (c.or || 0) > 0.3 ? '#f6d27a' : INK });
+  const sw = Math.sin(G.t * 0.6) * 0.6; stroke(ctx, `M112 470 Q138 ${N(484 + sw)} 164 474`, { w: 0.8, a: 0.55, double: false, seed: 73 });
+  [[120, 476, -0.12, 'peche'], [142, 481, 0.05, 'ciel']].forEach(([x, y, r, key], i) => { ctx.save(); ctx.translate(x, y); ctx.rotate(r + sw * 0.02); const ph = 'M-8 2 L8 2 L8 22 L-8 22 Z'; obj(ctx, ph, { w: 1, seed: 74 + i, fill: '#1c1c4a', wash: key, wa: 0.3 }); stroke(ctx, 'M-6 4 L6 4 L6 16 L-6 16 Z', { w: 0.6, a: 0.45, double: false, seed: 76 + i }); stroke(ctx, 'M-1 -2 L-1 4 M1 -2 L1 4', { w: 0.9, a: 0.7, double: false, halo: 0 }); ctx.restore(); });
 }
 export function pillow(ctx) { const [p0, p1] = ROOM.pillow; const M = ROOM.mat; obj(ctx, `M${p0} ${M} Q${p0 - 4} ${M - 22} ${p0 + 10} ${M - 26} Q${(p0 + p1) / 2} ${M - 32} ${p1 - 8} ${M - 26} Q${p1 + 4} ${M - 20} ${p1} ${M} Z`, { w: 1.4, seed: 53 }); }
 /** Couverture : k = 0 couché (jusqu'au cou), 1 assis (sur les jambes). */
@@ -88,13 +111,17 @@ export function blanket(ctx, k, o = {}) {
   const d = `M${N(x0)} ${N(M + 2)} Q${N(x0 - 6 - lump * 6)} ${N(topY + 4)} ${N(x0 + 18)} ${N(topY - lump * 3)} Q${N(mx)} ${N(topY - lerp(6, 10, k))} ${N(kx)} ${N(lerp(M - 26, M - 22, k))} Q${bx1 - 4} ${M - 18} ${bx1 + 6} ${M + 4} L${bx1 + 8} ${M + 40} Q${N((x0 + bx1) / 2)} ${M + 46} ${N(x0 + 6)} ${M + 34} Z`;
   obj(ctx, d, { w: 1.5, seed: 54, wash: o.wash, wa: 0.24 }); stroke(ctx, `M${N(x0 + 30)} ${N(topY + 10)} Q${N(x0 + 70)} ${N(topY + 24)} ${N(x0 + 96)} ${M + 20}`, { w: 0.9, a: 0.45, double: false, seed: 55 });
 }
-export function nightstand(ctx, o = {}) { const F = ROOM.floor; obj(ctx, `M344 ${F} L344 602 L396 602 L396 ${F} M344 626 L396 626`, { w: 1.4, seed: 56 }); if (o.lamp) { stroke(ctx, `M370 602 L370 560 M354 560 L386 560 L378 534 L362 534 Z`, { w: 1.3, seed: 57 }); } }
+export function nightstand(ctx, o = {}) { const F = ROOM.floor; obj(ctx, `M344 ${F} L344 602 L396 602 L396 ${F} M344 626 L396 626`, { w: 1.4, seed: 56 });
+  stroke(ctx, 'M366 614 l8 0', { w: 2, a: 0.7, double: false, seed: 58 }); // la poignée du tiroir
+  [[350, 7, 26, 'ciel'], [358, 6, 22, 'rose'], [365, 8, 28, 'or']].forEach(([x, w, h, key], i) => { const d = `M${x} ${F - 2} L${x} ${F - h + 2} L${x + w} ${F - h + 2} L${x + w} ${F - 2} Z`; obj(ctx, d, { w: 0.9, seed: 80 + i, wash: key, wa: 0.3 }); }); // des livres en bas
+  { const d = `M377 ${F - 2} L377 ${F - 10} L391 ${F - 10} L391 ${F - 2} Z`; obj(ctx, d, { w: 0.9, seed: 83, wash: 'peche', wa: 0.25 }); stroke(ctx, `M377 ${F - 13} L391 ${F - 13}`, { w: 0.8, a: 0.5, double: false, seed: 84 }); } if (o.lamp) { stroke(ctx, `M370 602 L370 560 M354 560 L386 560 L378 534 L362 534 Z`, { w: 1.3, seed: 57 }); } }
 
 /** Petite plante (sur le rebord, dans l'appartement) : la sauge verdit quand le monde se colore. */
 export function plant(ctx, x, y, s = 1, sway = 0) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s;
-  obj(ctx, 'M-14 0 L14 0 L11 22 L-11 22 Z', { w: 1.4, seed: 60, wash: 'peche', wa: 0.25 });
-  const lf = (a, l, seed) => { const c = Math.cos(a + sway), sn = Math.sin(a + sway); const tx = c * l, ty = sn * l; const d = `M0 0 Q${N(tx * 0.5 - sn * 8)} ${N(ty * 0.5 + c * 8)} ${N(tx)} ${N(ty)} Q${N(tx * 0.5 + sn * 8)} ${N(ty * 0.5 - c * 8)} 0 0`; obj(ctx, d, { w: 1.2, seed, wash: 'sauge', wa: 0.45 }); };
-  lf(-2.2, 30, 61); lf(-1.6, 38, 62); lf(-1.0, 30, 63); lf(-1.9, 22, 64);
+  const lf = (a, l, seed, wa = 0.45) => { const c = Math.cos(a + sway), sn = Math.sin(a + sway); const tx = c * l, ty = sn * l; const d = `M0 0 Q${N(tx * 0.5 - sn * 8)} ${N(ty * 0.5 + c * 8)} ${N(tx)} ${N(ty)} Q${N(tx * 0.5 + sn * 8)} ${N(ty * 0.5 - c * 8)} 0 0`; obj(ctx, d, { w: 1.2, seed, wash: 'sauge', wa }); stroke(ctx, `M0 0 Q${N(tx * 0.45)} ${N(ty * 0.45)} ${N(tx * 0.85)} ${N(ty * 0.85)}`, { w: 0.6, a: 0.4, double: false, halo: 0, seed: seed + 5 }); };
+  lf(-2.6, 20, 65, 0.3); lf(-0.6, 22, 66, 0.3); // les feuilles du fond, plus sombres
+  obj(ctx, 'M-14 0 L14 0 L11 22 L-11 22 Z', { w: 1.4, seed: 60, wash: 'peche', wa: 0.25 }); stroke(ctx, 'M-15 0 L15 0 L15 5 L-15 5 Z', { w: 1, a: 0.7, double: false, seed: 67 }); stroke(ctx, 'M-6 12 q3 -3 6 0 q3 3 6 0', { w: 0.7, a: 0.4, double: false, halo: 0, seed: 68 });
+  lf(-2.2, 30, 61); lf(-1.6, 38, 62); lf(-1.0, 30, 63); lf(-1.9, 22, 64); lf(-1.3, 26, 69);
   ctx.restore(); ink.local = 1;
 }

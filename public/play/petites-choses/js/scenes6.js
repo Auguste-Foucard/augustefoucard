@@ -13,6 +13,7 @@ import { GOM, ORDER as GORDER } from './sticker.js';
 import { drawDog, dogState, dogUpdate } from './dog.js';
 import { gather, peak } from './scenes3.js';
 import { seeded, bird, clouds } from './scenes5.js';
+import { drawPark, parkLight, drawCityNight, cityNightLight, drawSunsetCity, sunsetCityLight } from './world.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, smooth } from './util.js';
 
 const N = (v) => +v.toFixed(1);
@@ -127,22 +128,7 @@ export class Chien {
   }
   draw(ctx) {
     const v = view();
-    sky(ctx, v.y0 - 10, 560, [[0, '#24306e'], [0.45, '#4c5a9c'], [0.8, '#c6a2a0'], [1, '#f0cf9e']]); clouds(ctx, this.cloudL, G.t);
-    // au loin : une ligne d'arbres et la ville, plus lente (parallaxe)
-    ctx.save(); ctx.translate(G.cam.x * 0.45 - 90, 0);
-    fill(ctx, 'M-400 560 Q-340 500 -280 540 Q-220 480 -150 530 Q-90 470 -20 525 L40 525 L40 470 L80 470 L80 500 L120 440 L160 500 L200 500 L200 520 Q260 480 330 530 Q400 490 470 530 Q540 470 620 530 Q700 490 780 540 Q860 500 940 545 L1100 560 Z', '#2c3266', 1, 501, 0.4);
-    stroke(ctx, 'M-400 560 Q-340 500 -280 540 Q-220 480 -150 530 Q-90 470 -20 525 L40 525 L40 470 L80 470 L80 500 L120 440 L160 500 L200 500 L200 520 Q260 480 330 530 Q400 490 470 530 Q540 470 620 530 Q700 490 780 540 Q860 500 940 545', { w: 1, a: 0.4, double: false }); ctx.restore();
-    // la pelouse
-    const g = ctx.createLinearGradient(0, 556, 0, v.y1); g.addColorStop(0, '#2a4066'); g.addColorStop(0.3, '#20335a'); g.addColorStop(1, '#141c40'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 20, 556, v.x1 - v.x0 + 40, v.y1 - 556);
-    wash(ctx, `M${N(v.x0 - 20)} 556 L${N(v.x1 + 20)} 556 L${N(v.x1 + 20)} ${N(v.y1)} L${N(v.x0 - 20)} ${N(v.y1)} Z`, 'sauge', 0.12, 0, 0); stroke(ctx, `M${N(v.x0 - 20)} 556 L${N(v.x1 + 20)} 556`, { w: 1.2, a: 0.5, double: false });
-    // l'allée
-    fill(ctx, 'M-300 760 Q200 690 1500 730 L1500 770 Q200 740 -300 800 Z', '#3a3466', 0.6, 502, 0.3);
-    // un grand arbre, un banc, un lampadaire
-    obj(ctx, 'M18 700 Q26 600 22 470 L48 470 Q46 600 58 700 Z', { w: 1.5, seed: 503, fill: '#2a2140' });
-    for (const [cx, cy, r, s] of [[34, 420, 70, 504], [-14, 470, 52, 505], [86, 460, 56, 506], [40, 360, 52, 507]]) { const b = blob(cx, cy, r, r * 0.82, s, 0.12, 30); obj(ctx, [b], { w: 1.4, seed: s, fill: '#22304e', wash: 'sauge', wa: 0.35 }); }
-    obj(ctx, 'M520 640 L640 640 L640 650 L520 650 Z M528 650 L528 690 M632 650 L632 690 M520 610 L640 610 L640 618 L520 618 Z M530 618 L530 640 M630 618 L630 640', { w: 1.4, seed: 508, wash: 'peche', wa: 0.3 });
-    stroke(ctx, 'M760 700 L760 520 Q760 500 778 500 M768 500 l20 0 l-5 12 l-10 0 z', { w: 1.5, seed: 509 });
-    obj(ctx, 'M980 700 Q990 610 984 520 L1006 520 Q1004 610 1016 700 Z', { w: 1.4, seed: 510, fill: '#2a2140' }); for (const [cx, cy, r, s] of [[996, 470, 64, 511], [950, 510, 46, 512], [1044, 500, 50, 513]]) obj(ctx, [blob(cx, cy, r, r * 0.8, s, 0.12, 30)], { w: 1.4, seed: s, fill: '#22304e', wash: 'sauge', wa: 0.35 });
+    drawPark(ctx, v); // le parc peint (world.js) : ciel, ville au loin, arbres en fleurs, pelouse, banc, lampadaire
     // herbes et fleurs
     let tf = ''; for (const t of this.tufts) { if (t.x < v.x0 - 20 || t.x > v.x1 + 20) continue; const sw = Math.sin(G.t * 1.4 + t.x * 0.02) * 2; tf += `M${N(t.x - 4 * t.s)} ${N(t.y)} q${N(sw)} ${N(-8 * t.s)} ${N(-2 * t.s + sw)} ${N(-12 * t.s)} M${N(t.x)} ${N(t.y)} q${N(sw)} ${N(-10 * t.s)} ${N(2 * t.s + sw)} ${N(-16 * t.s)} M${N(t.x + 4 * t.s)} ${N(t.y)} q${N(sw)} ${N(-7 * t.s)} ${N(5 * t.s + sw)} ${N(-10 * t.s)} `; }
     stroke(ctx, tf, { w: 1, a: 0.55, double: false, halo: 0.4 });
@@ -179,8 +165,7 @@ export class Chien {
     ctx.restore(); ctx.globalAlpha = 1;
   }
   light(ctx) {
-    glow(ctx, 300, 150, 260, 44, 0.18); glow(ctx, 300, 150, 60, 48, 0.5);
-    shafts(ctx, [200, 80, 420, 80], [-100, 760, 520, 760], 44, 0.04, G.t, 8, 31);
+    parkLight(ctx, view());
     for (const p of this.trail) { const a = 1 - (G.t - p.t) / 0.6; glow(ctx, p.x, p.y, 10 * a + 2, 56, 0.25 * a); }
     if (this.dog.st.happy > 0.9) glow(ctx, this.dog.x, PG - 40, 70, 70, 0.08);
     const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.6, G.t, [44, 92], Math.sin(this.hero.ph));
@@ -282,16 +267,14 @@ export class Message {
     const k = clamp(u / 4.6, 0, 1); const x = 250 + Math.sin(k * TAU * 0.9) * 120 + k * 60, y = 520 - k * 380 - Math.sin(k * Math.PI * 2) * 60; const s = lerp(1.2, 0.25, k); return { x, y, s, a: Math.atan2(-380 - Math.cos(k * TAU) * 120, 60 + Math.cos(k * TAU * 0.9) * 680) }; }
   draw(ctx) {
     const v = view();
-    sky(ctx, v.y0 - 10, 640, [[0, '#251f5c'], [0.4, '#6a4a86'], [0.7, '#d98a7a'], [0.9, '#f2b77a'], [1, '#f7d79c']]); clouds(ctx, this.cloudL, G.t);
-    fill(ctx, `M${N(v.x0 - 20)} 640 L${N(v.x0 - 20)} 600 Q60 560 140 590 Q220 540 300 585 Q360 560 ${N(v.x1 + 20)} 590 L${N(v.x1 + 20)} 640 Z`, '#2a2a5a', 1, 610, 0.4);
-    fill(ctx, `M${N(v.x0 - 20)} 640 L${N(v.x1 + 20)} 640 L${N(v.x1 + 20)} ${N(v.y1)} L${N(v.x0 - 20)} ${N(v.y1)} Z`, '#1a2146', 1, 611, 0.5);
+    drawSunsetCity(ctx, v); // les toits au soleil couchant, le balcon (world.js)
     // l'avion de papier
     if (this.plane && !this.plane.gone && (this.plane.u || 0) > 0.3) { const P = this.planePos(); ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.a); ctx.scale(P.s, P.s); const d = 'M-22 -6 L22 0 L-22 10 L-12 1 Z M-12 1 L22 0'; fill(ctx, d, '#efe2c6', 0.95, 7, 0); stroke(ctx, d, { w: 1.2, double: false, halo: 0.8 }); ctx.restore(); }
     for (const l of this.letters) { ctx.globalAlpha = 1 - l.t / 1.2; ctx.fillStyle = INK; ctx.font = '600 14px Jost, sans-serif'; ctx.fillText(l.ch, l.x + l.vx * l.t, l.y + this.lower * 560 + l.vy * l.t + 80 * l.t * l.t); } ctx.globalAlpha = 1;
     this.phone(ctx);
   }
   light(ctx) {
-    glow(ctx, 330, 600, 260, 30, 0.25); glow(ctx, 330, 600, 70, 38, 0.6); shafts(ctx, [240, 600, 420, 600], [-80, 0, 300, 0], 30, 0.035, G.t, 7, 41);
+    sunsetCityLight(ctx, view());
     if (this.plane && !this.plane.gone && (this.plane.u || 0) > 0.3) { const P = this.planePos(); glow(ctx, P.x, P.y, 30 * P.s + 10, 278, 0.4); if (Math.random() < 0.7) G.P.add(P.x, P.y, rand(-10, 10), rand(-10, 10), { h: [278, 300, 44, 200][(Math.random() * 4) | 0], life: rand(0.8, 1.6), k: 4, s: rand(1.4, 3), drag: 1, grav: 6, tur: 4 }); }
     if (this.replies) glow(ctx, 200, 400 + this.lower * 560, 160, 278, 0.08 * this.replies);
   }
@@ -358,9 +341,8 @@ export class Toit {
     // la nuit : un ciel profond, une voie lactée, des milliers de petits points
     sky(ctx, v.y0 - 10, 600, [[0, '#050822'], [0.5, '#0c1236'], [0.85, '#1c1d50'], [1, '#2c2560']]);
     ctx.fillStyle = INK; for (const s of this.field) { if (s.x < v.x0 || s.x > v.x1 || s.y < v.y0 || s.y > 600) continue; ctx.globalAlpha = clamp((0.45 + 0.4 * Math.sin(G.t * 1.3 + s.p)) * (0.55 + this.fly * 0.6), 0, 1); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
-    // la ville en dessous, ses fenêtres allumées
-    let x = v.x0 - 30; let cd = `M${N(x)} 640 `; const lit = []; let i = 0; while (x < v.x1 + 30) { const b = this.city[i++ % this.city.length]; cd += `L${N(x)} ${N(600 - b.h)} L${N(x + b.w)} ${N(600 - b.h)} `; if (i % 2) lit.push([x + b.w * 0.3, 600 - b.h + 16], [x + b.w * 0.62, 600 - b.h + 36]); x += b.w; } cd += `L${N(x)} 640 Z`;
-    fill(ctx, cd, '#17163e', 1, 701, 0.4); ctx.fillStyle = '#f2c27a'; for (const [lx, ly] of lit) { ctx.globalAlpha = 0.4 + 0.2 * Math.sin(G.t * 0.6 + lx); ctx.fillRect(lx, ly, 4, 6); } ctx.globalAlpha = 1;
+    // la ville en dessous : toits, cheminées, fenêtres allumées (world.js)
+    drawCityNight(ctx, v);
     // le toit : zinc, cheminée, antenne, un plaid, des guirlandes
     fill(ctx, `M${N(v.x0 - 30)} 640 L${N(v.x1 + 30)} 640 L${N(v.x1 + 30)} ${N(v.y1)} L${N(v.x0 - 30)} ${N(v.y1)} Z`, '#24224e', 1, 702, 0.5);
     let z = ''; for (let zx = -200; zx < 700; zx += 34) z += `M${zx} 640 L${zx - 30} ${N(v.y1)} `; stroke(ctx, z, { w: 0.8, a: 0.25, double: false }); stroke(ctx, `M${N(v.x0 - 30)} 640 L${N(v.x1 + 30)} 640`, { w: 1.6, seed: 703 });
@@ -372,6 +354,7 @@ export class Toit {
     this.hero.draw(ctx);
   }
   light(ctx) {
+    cityNightLight(ctx, view());
     const v = view(); const f = this.fly;
     // voie lactée
     for (let i = 0; i < 9; i++) { const u = i / 8; glow(ctx, lerp(-260, 640, u), lerp(80, -520, u) + Math.sin(i * 1.7) * 30, 160 + (i % 3) * 30, [260, 220, 300][i % 3], 0.06 + f * 0.08); }
