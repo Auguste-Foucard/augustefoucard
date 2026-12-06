@@ -201,7 +201,7 @@ export class Gateau {
     this.pot = null; this.pi = 0; this.wh = { x: BOWL.x + 30, y: BOWL.rim + 8, on: false }; this.whK = 0; this.armK = 0; this.lArmK = 0;
     this.pourK = 0; this.mould = 0; this.tiltB = 0; this.cake = 0; this.dollops = []; this.berries = []; this.berry = null; this.cuts = []; this.knife = null; this.slice = 0;
     this.knocks = 0; this.knockT = -9; this.doorK = 0; this.plate = { x: 0, y: 0 }; this.offerK = 0; this.bern = { smile: 0, open: 1, blush: 0, reach: 0, leaf: 0, tilt: 0 };
-    this.hero = new Hero({ x: 150, y: FL - 14, s: 1.2, pose: 'hug' }); this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
+    this.hero = new Hero({ x: 150, y: FL - 14, s: 1.2, pose: 'hug' }); delete this.hero.pose; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
     this.motes = new Motes([40, 400, 206, 400, 330, 606, 90, 606], 40, { hue: 38, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'counter' || this.view === 'deco' ? 0.4 + 0.6 * G.color.or : 0) });
     this.aroma = []; this.rise = 0; this.ovenT = 0;
   }
@@ -595,7 +595,7 @@ export class Vinyle {
     this.dir = dir; this.opts = opts; this.view = 'room'; this.step = null; this.drag = null;
     this.out = 0.08; this.dsc = { x: 240, y: 330, held: true, placed: false, a: 1 }; this.armA = REST_A; this.armLift = 1; this.rpm = 0; this.rot = 0; this.playing = false;
     this.vibe = 0; this.moves = 0; this.combo = 0; this.move = null; this.notes = []; this.hop = 0; this.flash = 0; this.step8 = 0; this.peakOn = false;
-    this.hero = new Hero({ x: 96, y: RF - 36, s: 1.22, pose: 'kneel' }); this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
+    this.hero = new Hero({ x: 96, y: RF - 36, s: 1.22, pose: 'kneel' }); delete this.hero.pose; this.hero.poseName = 'kneel'; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
     this.lights = Array.from({ length: 14 }, (_, i) => ({ x: 128 + i * 16, y: 176 + Math.sin(i * 0.9) * 6 + (i % 2) * 3, h: [44, 340, 200, 120, 280][i % 5] }));
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }

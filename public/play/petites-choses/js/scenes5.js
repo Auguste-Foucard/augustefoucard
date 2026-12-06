@@ -63,7 +63,7 @@ export class Porte {
     this.walking = true; G.fadeColor = '#fff1d6'; await sleep(2.4); this.dir.next();
   }
   update(dt) {
-    const h = this.hero; h.update(dt);
+    const h = this.hero; h.update(dt); if (this.open < 0.002 && !this.warm) { const W = doorWorld(); this.warm = W.street.prewarm(W.S, { x0: -150, x1: 550 }); }
     this.key = lerp(this.key, this.drag?.kind === 'key' ? this.key : this.keyT, 1 - Math.exp(-dt * 10));
     if (this.drag?.kind !== 'door') { const T = this.open > 0.3 ? 1 : 0; this.openV += ((T - this.open) * (T ? 18 : 60) - this.openV * (T ? 4.5 : 10)) * dt; this.open = clamp(this.open + this.openV * dt, 0, 1); }
     // la main va sur la poignée quand on la tient
@@ -71,6 +71,10 @@ export class Porte {
     if (this.walking) { this.walk = Math.min(1, this.walk + dt / 2.4); h.gait = 1; h.gph = (h.gph || 0) + dt * 7; h.x = lerp(284, 176, easeInOut(this.walk)); h.s = lerp(1.2, 0.95, this.walk); h.y = 690 - 52 * h.s - this.walk * 30; G.fadeT = smooth(0.35, 1, this.walk); }
     for (const b of this.birds) { b.x += b.v * dt; b.ph += dt * 9; if (b.x > 270) { b.x = 90; b.y = rand(400, 470); } }
     if (this.open > 0.5 && Math.random() < dt * 0.5) audio.bird(rand(-0.5, 0.2), rand(0.9, 1.2));
+    // aide invisible : si l'on hésite, la clé frémit dans la serrure (petit tic métallique), puis la poignée bouge et un fil de lumière passe
+    const n = G.touching || this.drag ? 0 : (G.nudge || 0); this.nudgeK = lerp(this.nudgeK || 0, n, 1 - Math.exp(-dt * (n > (this.nudgeK || 0) ? 2 : 12)));
+    const pulse = Math.max(0, Math.sin(G.t * 2.4)) ** 6; this.jig = this.nudgeK * pulse;
+    if (this.nudgeK > 0.05 && this.open < 0.05) { const on = pulse > 0.5; if (on && !this.jigOn) { if (this.clicks < 2) audio.hiss({ f: 5200, q: 4, a: 0.012 + 0.02 * this.nudgeK, dec: 0.02 }); else audio.creak(0.08 * this.nudgeK); } this.jigOn = on; }
   }
   down(p) {
     const hd = this.handle;
@@ -119,14 +123,15 @@ export class Porte {
     const inset = (u0, v0, u1, v1) => { const a = this.onPanel(u0, v0), b = this.onPanel(u1, v0), c = this.onPanel(u1, v1), d = this.onPanel(u0, v1); return `M${N(a[0])} ${N(a[1])} L${N(b[0])} ${N(b[1])} L${N(c[0])} ${N(c[1])} L${N(d[0])} ${N(d[1])} Z `; };
     if (Math.cos(this.angle) > 0.12) { stroke(ctx, inset(0.14, 0.07, 0.86, 0.44) + inset(0.14, 0.56, 0.86, 0.93), { w: 1, a: 0.55, double: false, seed: 307 });
       // poignée, serrure et clé (avec son porte-clés étoile)
-      const hd = this.handle; stroke(ctx, `M${N(hd.x + 6)} ${N(hd.y)} L${N(hd.x - 12)} ${N(hd.y + 1)}`, { w: 3, seed: 308 }); const [kx, ky] = this.onPanel(0.88, 0.6);
-      ctx.save(); ctx.translate(kx, ky); ctx.rotate(this.key * Math.PI / 2); stroke(ctx, 'M0 -2 L0 8 M-4 10 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', { w: 1.4, double: false, halo: 0.6 }); ctx.restore();
+      const hd = this.handle; const wig = this.clicks >= 2 && this.open < 0.05 ? (this.jig || 0) * Math.sin(G.t * 26) * 3 : 0; stroke(ctx, `M${N(hd.x + 6)} ${N(hd.y)} L${N(hd.x - 12)} ${N(hd.y + 1 + wig)}`, { w: 3, seed: 308 }); const [kx, ky] = this.onPanel(0.88, 0.6);
+      ctx.save(); ctx.translate(kx, ky); ctx.rotate(this.key * Math.PI / 2 + (this.clicks < 2 ? (this.jig || 0) * Math.sin(G.t * 34) * 0.16 : 0)); stroke(ctx, 'M0 -2 L0 8 M-4 10 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', { w: 1.4, double: false, halo: 0.6 }); ctx.restore();
       if (this.open < 0.2) { const sw = Math.sin(G.t * 3 + this.key * 6) * (1 - this.key) * 0.3; stroke(ctx, `M${N(kx)} ${N(ky + 14)} l${N(sw * 8)} 10 l-4 4 l5 1 l1 5 l3 -4 l5 1 l-3 -4 l4 -4 l-5 0 z`, { w: 1, a: 0.85, double: false, color: '#f6d27a' }); } }
     // le personnage
     this.hero.draw(ctx);
   }
   light(ctx) {
     const o = this.open;
+    if (o < 0.02 && this.clicks >= 2 && (this.jig || 0) > 0.01) { const j = this.jig; ctx.fillStyle = `hsla(42,90%,74%,${N(0.55 * j)})`; ctx.fillRect(D.x1 - 2, D.y0, 1.6, D.y1 - D.y0); glow(ctx, D.x1, (D.y0 + D.y1) / 2, 60, 42, 0.12 * j); }
     if (o < 0.02) { // un fil de lumière sous la porte et par le trou de serrure
       ctx.fillStyle = 'hsla(42,90%,72%,0.5)'; ctx.fillRect(D.x0, D.y1 - 1.5, DW, 1.5); glow(ctx, (D.x0 + D.x1) / 2, D.y1, 70, 42, 0.12); const [kx, ky] = this.onPanel(0.88, 0.6); glow(ctx, kx, ky, 8, 44, 0.5); return; }
     const P = this.panel(); const ox = P[1][0];
@@ -158,7 +163,7 @@ export class Flaques {
     this.cloudL = [{ x: 0, y: 150, w: 180, h: 18, v: 6, s: 1 }, { x: 320, y: 230, w: 130, h: 12, v: 9, s: 2 }, { x: 600, y: 110, w: 220, h: 20, v: 4, s: 5 }];
     this.flock = Array.from({ length: 5 }, (_, i) => ({ x: -60 - i * 26, y: 200 + (i % 2) * 14 + i * 4, ph: rand(TAU), s: 0.8 }));
     this.motes = new Motes([180, 60, 400, 60, 400, 700, 60, 700], 40, { hue: 40, a: 0.9 });
-    this.street = STREET_W(); this.sky = new Clouds([{ x: 0, y: 130, w: 200, h: 30, v: 5, seed: 1, a: 0.55 }, { x: 380, y: 220, w: 140, h: 20, v: 8, seed: 2, a: 0.5 }, { x: 700, y: 90, w: 240, h: 34, v: 4, seed: 5, a: 0.45 }]);
+    this.street = STREET_W(); this.sky = new Clouds([{ x: 0, y: 140, w: 210, h: 30, v: 5, seed: 1, a: 0.6 }, { x: 260, y: 230, w: 150, h: 22, v: 8, seed: 2, a: 0.55 }, { x: 520, y: 90, w: 250, h: 36, v: 4, seed: 5, a: 0.5 }, { x: 800, y: 190, w: 120, h: 18, v: 7, seed: 6, a: 0.55 }, { x: 960, y: 60, w: 180, h: 24, v: 3, seed: 8, a: 0.45 }]);
     this.petals = new Petals(26, { area: [-40, 20, 440, 860], wind: 16 }); this.birdsW = new Birds({ y: [80, 240], every: [6, 13] }); this.lastS = 0;
     for (let i = 0; i < 3; i++) this.addPuddle();
   }
@@ -183,7 +188,7 @@ export class Flaques {
     if (bigJump) { this.target = this.big.x; this.from = this.S; }
   }
   update(dt) {
-    const h = this.hero; const walking = this.started && !this.stopped && !(this.big?.done);
+    const h = this.hero; const walking = this.started && !this.stopped && !(this.big?.done); if (!this.warm) this.warm = this.street.prewarm(this.S, { x0: -200, x1: 640 });
     // l'arrêt au bord de la grande flaque
     if (this.big && !this.stopped && this.air < 0 && this.big.x - this.big.w / 2 - (this.S + HX) < 60) this.stopped = true;
     if (this.air >= 0) {
@@ -195,7 +200,11 @@ export class Flaques {
     } else {
       if (walking) this.S += SPEED * dt; this.jy = 0;
       this.landingT = Math.max(0, (this.landingT || 0) - dt); const lk = this.landingT > 0 ? Math.sin((this.landingT / 0.22) * Math.PI) : 0;
-      h.blend('stand', 'crouch', lk * 0.8); h.gait = walking ? 1 - lk : 0; if (walking) h.gph = (h.gph || 0) + dt * 7.4;
+      // anticipation : les genoux plient un peu juste avant une flaque (davantage si l'on hésite, ou au bord de la grande)
+      const nu = G.touching ? 0 : (G.nudge || 0); let ant = 0; for (const p of this.puddles) { if (p.done) continue; const d = p.x - p.w / 2 - (this.S + HX); if (d > -10 && d < 90) ant = Math.max(ant, Math.sin(clamp(1 - d / 90, 0, 1) * Math.PI) * (0.18 + 0.3 * nu)); }
+      if (this.big && this.stopped && !this.big.done) ant = Math.max(ant, nu * 0.35 * (0.5 + 0.5 * Math.sin(G.t * 3)));
+      this.antK = lerp(this.antK || 0, ant, 1 - Math.exp(-dt * 8));
+      h.blend('stand', 'crouch', Math.max(lk * 0.8, this.antK)); h.gait = walking ? 1 - lk : 0; if (walking) h.gph = (h.gph || 0) + dt * 7.4;
     }
     h.y = GROUND - 52 * h.s + this.jy; h.update(dt);
     // décor qui vit
@@ -236,7 +245,7 @@ export class Flaques {
   draw(ctx) {
     const v = view(); const S = this.S;
     const W = this.street; const dt = G.dt || 0.016; const dS = S - this.lastS; this.lastS = S;
-    skyGrad(ctx, v.y0 - 10, 600, 'morning', v); faintStars(ctx, v, 170, G.t, 18, 3, 0.35); this.sky.draw(ctx, G.t, 'morning', v);
+    skyGrad(ctx, v.y0 - 10, 430, 'morning', v); ctx.fillStyle = mixc('#a07c8c', '#f7d59c', lifeK()); ctx.fillRect(v.x0 - 30, 429, v.x1 - v.x0 + 60, GROUND - 429); faintStars(ctx, v, 170, G.t, 18, 3, 0.35); this.sky.draw(ctx, G.t, 'morning', v);
     this.birdsW.update(dt, v); this.birdsW.draw(ctx); for (const f of this.flock) bird(ctx, f.x, f.y + Math.sin(f.ph * 0.3) * 3, f.s, f.ph);
     // loin, puis les façades : toits, cheminées, balcons, volets, jardinières, boutiques, terrasse du café
     W.drawBack(ctx, S, v); W.drawNear(ctx, S, v);
@@ -246,7 +255,7 @@ export class Flaques {
     let tiles = ''; const to = mod(S, 60); for (let x = -to - 60; x < v.x1 + 60; x += 60) tiles += `M${N(x)} ${GROUND - 12} L${N(x - 20)} 722 `; tiles += `M${N(v.x0 - 10)} ${GROUND + 18} L${N(v.x1 + 10)} ${GROUND + 18} M${N(v.x0 - 10)} 690 L${N(v.x1 + 10)} 690 `; stroke(ctx, tiles, { w: 0.8, a: 0.22, double: false });
     stroke(ctx, `M${N(v.x0 - 10)} ${GROUND - 12} L${N(v.x1 + 10)} ${GROUND - 12} M${N(v.x0 - 10)} 722 L${N(v.x1 + 10)} 722 M${N(v.x0 - 10)} 730 L${N(v.x1 + 10)} 730`, { w: 1.4, seed: 405 });
     const rd = ctx.createLinearGradient(0, 730, 0, v.y1); rd.addColorStop(0, mixc('#2c2a5e', '#4a3c6e', lifeK())); rd.addColorStop(0.4, mixc('#22224e', '#2e2a5c', lifeK())); rd.addColorStop(1, '#16163c'); ctx.fillStyle = rd; ctx.fillRect(v.x0 - 10, 730, v.x1 - v.x0 + 20, v.y1 - 730);
-    let dash = ''; const dO = mod(S * 1.0, 90); for (let x = -dO - 90; x < v.x1 + 90; x += 90) dash += `M${N(x)} 800 L${N(x + 44)} 800 `; stroke(ctx, dash, { w: 2, a: 0.4, double: false });
+    W.drawReflection(ctx, S, v, 731, v.y1, 0.15); let dash = ''; const dO = mod(S * 1.0, 90); for (let x = -dO - 90; x < v.x1 + 90; x += 90) dash += `M${N(x)} 800 L${N(x + 44)} 800 `; stroke(ctx, dash, { w: 2, a: 0.4, double: false });
     // arbres, réverbères, bornes et pots au bord du trottoir (au rythme du trottoir)
     W.drawProps(ctx, S, v, GROUND - 8);
     // flaques
@@ -264,7 +273,7 @@ export class Flaques {
   light(ctx) {
     const S = this.S; const j = this.joy;
     // le soleil au bout de la rue : un grand halo, des rayons qui traversent tout
-    glow(ctx, 300, 250, 420, 36, 0.2 + j * 0.1); glow(ctx, 300, 250, 140, 42, 0.4); glow(ctx, 300, 250, 44, 48, 0.95); glow(ctx, 200, 520, 380, 30, 0.12); // soleil, et l'horizon qui rougeoie
+    glow(ctx, 300, 250, 330, 36, 0.14 + j * 0.08); glow(ctx, 300, 250, 140, 42, 0.4); glow(ctx, 300, 250, 44, 48, 0.95); glow(ctx, 200, 520, 380, 30, 0.12); // soleil, et l'horizon qui rougeoie
     shafts(ctx, [240, 230, 380, 230], [-160, 900, 400, 900], 40, 0.05 + j * 0.03, G.t, 9, 21);
     reflect(ctx, 330, 730, 60, 160, 0.22, 40); this.street.light(ctx, S, view(), 0.9);
     // la chaussée mouillée : chaque lumière s'y étire en un long reflet qui tremble

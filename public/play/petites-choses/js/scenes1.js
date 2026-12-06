@@ -159,6 +159,10 @@ export class Wake {
     // étapes du lever : chaque valeur revient doucement si on lâche avant la fin (sauf une fois acquise)
     const relax = (k, key) => { if (this.drag?.key !== key && this[key] < 1) this[key] = Math.max(0, this[key] - dt * (key === 'u' ? 1.6 : 0.9) * (this[key] < 0.85 ? 1 : 0)); if (this[key] >= 0.85 && this.drag?.key !== key) this[key] = Math.min(1, this[key] + dt * 1.5); };
     for (const k of ['off', 'm', 'e', 'u']) relax(this[k], k);
+    // invitations dans le décor : le coin de la couverture se soulève (il a chaud, il remue) ; au bord du lit, il regarde le sol
+    const nu = this.drag ? 0 : (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.7)) ** 2;
+    if (this.step === 'blanket' && nu > 0.001) this.off = Math.max(this.off, nu * 0.07);
+    if (this.step === 'edge') { h.lookX = lerp(h.lookX || 0, (G.nudge || 0) * 0.5, 1 - Math.exp(-dt * 2)); if (nu > 0.6 && !this.edgeSigh) { this.edgeSigh = true; h.sigh?.(); } if (nu < 0.05) this.edgeSigh = false; }
     if (this.u > 0) { h.blend('sitEdge', 'stand', E(this.u)); [h.x, h.y] = [lerp(POS.edge[0], POS.stand[0], E(this.u)), lerp(POS.edge[1], POS.stand[1], E(this.u))]; if (this.u < 1) h.x += Math.sin(G.t * 9) * 2.2 * Math.sin(this.u * Math.PI); }
     else if (this.e > 0) { h.blend('sitBed', 'sitEdge', E(this.e)); [h.x, h.y] = [lerp(POS.sit[0], POS.edge[0], E(this.e)), lerp(POS.sit[1], POS.edge[1], E(this.e))]; }
     else if (!this.yawning) {
@@ -375,7 +379,7 @@ export class Autopilot {
     if (!this.t0) this.t0 = G.t;
     if (this.auto) { this.autoV = Math.min(3400, this.autoV + dt * (40 + this.autoV * 0.22)); this.scroll += this.autoV * dt; }
     else if (!this.touch) { this.scroll += this.v * dt; this.v *= Math.exp(-dt * 2.6); if (this.scroll < 0) { this.scroll = lerp(this.scroll, 0, 1 - Math.exp(-dt * 10)); this.v = 0; }
-      else if (Math.abs(this.v) < 60) { const tgt = Math.round(this.scroll / GAP) * GAP; this.scroll = lerp(this.scroll, tgt, 1 - Math.exp(-dt * 4)); } } // les pages se calent doucement
+      else if (Math.abs(this.v) < 60) { const tgt = Math.round(this.scroll / GAP) * GAP + (this.hint ? (G.nudge || 0) * 26 * Math.max(0, Math.sin(G.t * 1.9)) ** 3 : 0); this.scroll = lerp(this.scroll, tgt, 1 - Math.exp(-dt * 4)); } } // les pages se calent doucement ; si on hésite, la suivante pointe le bout de son nez
     const idx = Math.round(this.scroll / GAP); if (idx > this.idx) { this.idx = idx; this.tick(CARDS[idx % CARDS.length]); }
     const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP); const seen = new Set(); for (let i = Math.max(0, first); i <= last; i++) seen.add(CARDS[i % CARDS.length]);
     for (const k of seen) this.H[k].update(dt);

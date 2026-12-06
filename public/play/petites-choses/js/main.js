@@ -60,13 +60,32 @@ function drawVignette() {
  * propres invitations dans le décor (la sonnerie qui vibre, un coin de papier qui se soulève, une main tendue…).
  */
 export const HINT_STAGES = [5, 10, 15, 25];
+/* Lecture du joueur, par interaction :
+ *  - il contemple (ne touche rien) : on le laisse tranquille ; les paliers avancent lentement et les mots n'arrivent
+ *    qu'après un long moment ;
+ *  - il tâtonne (touche à côté) : chaque essai manqué rapproche l'aide d'un cran ;
+ *  - il a compris (a commencé le bon geste près de l'élément) : l'aide s'efface et ne revient que plus lentement,
+ *    sans jamais de texte.
+ * Plus il a résolu d'interactions, plus l'aide se fait discrète : il connaît le langage du jeu. */
+const HS = { sig: null, age: 0, fumble: 0, tries: 0, solved: 0 }; G.HS = HS;
+function hintPace(h) { if (!h) return 1; const learned = HS.tries > 0 ? 1.6 : 1; const calm = HS.fumble === 0 && HS.tries === 0 ? 1.15 : 1; const xp = 1 + Math.min(0.35, HS.solved * 0.03); return (h.pace ?? 1) * learned * calm * xp; }
 function hintTime(h, dt) {
-  const sig = h ? (h.key ?? h.kind + '|' + (h.label || '')) : null; if (sig !== hintObj) { hintObj = sig; hintAge = 0; G.fumble = 0; }
-  if (!h) return 0; hintAge += dt; return Math.min(hintAge, G.idle) + Math.min(8, (G.fumble || 0) * 2.5);
+  const sig = h ? (h.key ?? h.kind + '|' + (h.label || '')) : null;
+  if (sig !== HS.sig) { if (HS.sig && HS.age > 0.5) HS.solved++; HS.sig = sig; HS.age = 0; HS.fumble = 0; HS.tries = 0; }
+  if (!h) return 0; HS.age += dt; return Math.min(HS.age, G.idle) + Math.min(8, HS.fumble * 2.5);
+}
+/** Appelé à chaque pression : près de l'élément → essai (il a compris) ; ailleurs → tâtonnement. */
+G.hintTouch = (p) => hintTouch(p);
+export function hintTouch(p) {
+  const h = G.scene?.hint; if (!h || !p) return; const z = G.cam?.z || 1;
+  let d; if (h.x2 != null) { const vx = h.x2 - h.x, vy = h.y2 - h.y, L = vx * vx + vy * vy || 1; const u = clamp(((p.x - h.x) * vx + (p.y - h.y) * vy) / L, 0, 1); d = Math.hypot(p.x - (h.x + vx * u), p.y - (h.y + vy * u)); } else d = Math.hypot(p.x - h.x, p.y - h.y);
+  if (d < (h.r ?? 70) / Math.sqrt(z)) HS.tries++; else HS.fumble++;
 }
 function drawHint(h, a, ht) {
-  const z = G.cam.z; const r = 9 / z; const T = (G.t % 2.6) / 2.6; ctx.lineCap = 'round'; const P = h.pace ?? 1; const S = HINT_STAGES.map((v) => v * P);
-  const st = (i) => clamp((ht - S[i]) / 2.5, 0, 1) * a; const s1 = st(0), s2 = st(1), s3 = st(2), s4 = h.label ? st(3) : 0;
+  const z = G.cam.z; const r = 9 / z; const T = (G.t % 2.6) / 2.6; ctx.lineCap = 'round'; const P = hintPace(h); const S = HINT_STAGES.map((v) => v * P);
+  // les mots : seulement si nécessaire (il a tâtonné plusieurs fois, ou il est resté très longtemps sans rien trouver), jamais s'il a déjà compris le geste
+  const needWords = h.label && HS.tries === 0 && (HS.fumble >= 2 || ht > S[3] + 12); const s4 = needWords ? clamp((ht - S[3]) / 2.5, 0, 1) * a : 0;
+  const st = (i) => clamp((ht - S[i]) / 2.5, 0, 1) * a; const s1 = st(0), s2 = st(1), s3 = st(2);
   const tx0 = h.x, ty0 = h.y;
   // 1. scintillement : trois éclats qui tournent lentement autour de l'élément
   if (s1 > 0.01) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, tx0, ty0, 30 / z, 42, s1 * 0.12 * (0.7 + 0.3 * Math.sin(G.t * 1.7)));
@@ -97,7 +116,7 @@ function drawHint(h, a, ht) {
   }
   ctx.globalAlpha = 1;
 }
-let last = performance.now(); let hintA = 0; let hintObj = null; let hintAge = 0;
+let last = performance.now(); let hintA = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1; if (dt <= 0) return;
@@ -117,7 +136,7 @@ function frame(now) {
       G.flash = Math.max(0, f - dt * 0.7); }
     ctx.globalCompositeOperation = 'source-over';
     S.front?.(ctx);
-    const h = S.hint; const ht = hintTime(h, dt); const want = h && !G.touching && !G.overlay ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 2 : 8))); const P0 = HINT_STAGES[0] * (h?.pace ?? 1); G.nudge = h && !G.touching ? clamp((ht - P0) / 3, 0, 1) : Math.max(0, (G.nudge || 0) - dt * 3); G.hintT = ht; if (h && hintA > 0.01) drawHint(h, hintA, ht);
+    const h = S.hint; const ht = hintTime(h, dt); const want = h && !G.touching && !G.overlay ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 1.6 : 3.5))); const P0 = HINT_STAGES[0] * hintPace(h); G.nudge = h && !G.touching ? clamp((ht - P0) / 3, 0, 1) : Math.max(0, (G.nudge || 0) - dt * 1.6); G.hintT = ht; if (h && hintA > 0.01) drawHint(h, hintA, ht);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); paper(ctx, canvas.width, canvas.height, 1);
   drawVignette();

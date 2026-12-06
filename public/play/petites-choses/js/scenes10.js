@@ -26,7 +26,7 @@ Object.assign(POSES, {
   sitReach: { ta: -PI / 2 + 0.42, na: 0.32, ht: 0.08, ha: [34, -4], hb: [44, -2], fa: [40, 4], fb: [50, 6], look: 0.5, legs: 1, arms: 1 },
   run: { ta: -PI / 2 + 0.2, na: -0.08, ht: -0.04, ha: [-6, -16], hb: [16, -20], fa: [-4, 52], fb: [8, 52], look: 0.5, legs: 1, arms: 1 },
   propElbow: { ta: PI + 0.62, na: -0.5, ht: 0.5, ha: [-34, 10], hb: [-22, 12], fa: [38, 6], fb: [48, 4], look: 0.4, legs: 1, arms: 1 },
-  grassLie: { ta: PI + 0.06, na: 0.02, ht: 0.26, ha: [-78, -12], hb: [-14, -6], fa: [36, 6], fb: [46, 3], look: 0.7, legs: 1, arms: 1 },
+  grassLie: { ta: PI + 0.06, na: 0.02, ht: 0.55, ha: [-78, -12], hb: [-14, -6], fa: [36, 6], fb: [46, 3], look: 0.7, legs: 1, arms: 1 },
   bench: { ta: -PI / 2 + 0.12, na: 0.1, ht: 0.04, ha: [16, 8], hb: [26, 6], fa: [16, 44], fb: [26, 45], look: 0.5, legs: 1, arms: 1 },
 });
 
@@ -52,7 +52,7 @@ function tuftPoly(out, x, y, s, sw) { out.push([x - 4 * s, y, x - 4 * s + sw * 0
 function flower(ctx, f, g, t) {
   if (g <= 0.02) return; const s = f.s * g; const sw = Math.sin(t * 1.6 + f.x * 0.05) * 1.6 * g; const tx = f.x + sw, ty = f.y - 10 * s;
   ctx.globalAlpha = 0.75; ctx.strokeStyle = '#8fbf8a'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + sw * 0.3, f.y - 5 * s, tx, ty); ctx.stroke();
-  const n = f.n; const r = 3 * s; ctx.fillStyle = hsl(f.h, f.l, 0.92, f.sat);
+  const n = f.n; const r = 3.6 * s; ctx.fillStyle = hsl(f.h, f.l, 0.92, f.sat);
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU + f.rot + t * 0.1; ctx.beginPath(); ctx.ellipse(tx + Math.cos(a) * r * 0.9, ty + Math.sin(a) * r * 0.9 * 0.8, r * 0.75, r * 0.45, a, 0, TAU); ctx.fill(); }
   ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(tx, ty, r * 0.42, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
 }
@@ -205,7 +205,7 @@ export class Herbe {
     if (Math.random() < dt * 0.25) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.25));
   }
   step(x, y, v) {
-    const R = this.R; const f = mkFlower(R, x + rand(-4, 4), y, 0.9 + v / 300); f.born = G.t; this.flowers.push(f); if (this.flowers.length > 160) this.flowers.shift();
+    const R = this.R; const f = mkFlower(R, x + rand(-4, 4), y, 1.25 + v / 400); f.born = G.t; this.flowers.push(f); if (this.flowers.length > 160) this.flowers.shift();
     if (v > 120 && Math.random() < 0.6) { const g = mkFlower(R, x + rand(-14, 14), y + rand(2, 12), 0.8); g.born = G.t + 0.08; this.flowers.push(g); }
     const SEQ = [0, 2, 4, 7, 9, 7, 4, 2, 4, 7, 9, 12]; const d = SEQ[this.stepN++ % SEQ.length] + (v > 150 ? 5 : 0);
     audio.note(audio.snap(7 + d), { kind: v > 150 ? 'bell' : 'kalimba', vel: 0.1 + Math.min(0.08, v / 2000), pan: clamp((x - G.cam.x) / 300, -0.6, 0.6) }); audio.hiss({ f: 2600, q: 0.8, a: 0.018, dec: 0.06 });
@@ -333,7 +333,7 @@ function obj3(ctx, d, W) { fill(ctx, d, rgb([36, 40, 80], [80, 70, 100], W), 1, 
 const HZ = 560; const GND = 724; const SUN_X = 288;
 const PX = -100, PY = -40, PS = 0.5; // calque de peinture : monde [-100,500]×[-40,560] à demi-résolution
 const SKY_CELLS = [12, 16];
-function paintHue(y) { const u = clamp(y / HZ, 0, 1); const stops = [[0, 266], [0.3, 318], [0.55, 345], [0.75, 18], [1, 42]]; for (let i = 1; i < stops.length; i++) if (u <= stops[i][0]) { const [a, ha] = stops[i - 1], [b, hb] = stops[i]; let d = hb - ha; if (d > 180) d -= 360; if (d < -180) d += 360; return (ha + d * (u - a) / (b - a) + 360) % 360; } return 42; }
+function paintHue(y) { const u = clamp(y / HZ, 0, 1); const stops = [[0, 232], [0.3, 262], [0.55, 335], [0.75, 16], [1, 40]]; /* bleu nuit en haut → lavande → rose pâle → pêche → or */ for (let i = 1; i < stops.length; i++) if (u <= stops[i][0]) { const [a, ha] = stops[i - 1], [b, hb] = stops[i]; let d = hb - ha; if (d > 180) d -= 360; if (d < -180) d += 360; return (ha + d * (u - a) / (b - a) + 360) % 360; } return 42; }
 function voice(n, pitch = 1) { for (let i = 0; i < n; i++) audio.hiss({ f: rand(420, 760) * pitch, q: 5, a: 0.028, atk: 0.02, dec: rand(0.07, 0.15), delay: i * 0.13 + rand(0, 0.04), type: 'bandpass' }); }
 
 export class Couchant {
@@ -399,7 +399,7 @@ export class Couchant {
     let s = 0; for (const c of this.cells) s += c; this.cov = Math.max(this.cov, s / this.cells.length);
   }
   bake(b, R) { const g = this.pg; const x = (b.x - PX) * PS, y = (b.y - PY) * PS, r = R * PS; const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, `hsla(${b.h},78%,64%,${b.a * 0.75})`); gr.addColorStop(0.7, `hsla(${b.h},74%,60%,${b.a * 0.6})`); gr.addColorStop(0.9, `hsla(${b.h - 6},70%,52%,${b.a * 0.85})`); gr.addColorStop(1, `hsla(${b.h},70%,55%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    gr.addColorStop(0, `hsla(${b.h},58%,70%,${b.a * 0.75})`); gr.addColorStop(0.7, `hsla(${b.h},52%,64%,${b.a * 0.6})`); gr.addColorStop(0.9, `hsla(${b.h - 6},50%,56%,${b.a * 0.85})`); gr.addColorStop(1, `hsla(${b.h},50%,58%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
   phonePos() { const h = this.hero; const hd = h.head(); const rest = { x: h.x + 34 * h.s, y: h.y - 10 * h.s }; const ear = { x: hd.x + 24 * h.s, y: hd.y + 6 * h.s }; const k = easeInOut(this.callK || 0); return { x: lerp(rest.x, ear.x, k), y: lerp(rest.y, ear.y, k) }; }
   update(dt) {
     const h = this.hero; this.covK = lerp(this.covK, this.cov, 1 - Math.exp(-dt * 1.2));
@@ -452,7 +452,7 @@ export class Couchant {
     const sy = this.sunY; ctx.fillStyle = rgb([210, 200, 190], [255, 214, 140], k); ctx.globalAlpha = 0.9 * (1 - nt * 0.9); ctx.beginPath(); ctx.arc(SUN_X, sy, 30, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
     // la peinture : sèche (calque) puis humide (vivante)
     ctx.globalAlpha = 1 - nt * 0.55; ctx.drawImage(this.paint, PX, PY, 600, 600); ctx.globalAlpha = 1;
-    for (const b of this.blots) { const u = clamp((t - b.t) / 1.5, 0, 1); const R = b.r * lerp(0.5, 1.55, easeOut(u)); const gr = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, R); gr.addColorStop(0, `hsla(${b.h},80%,66%,${b.a * 0.75})`); gr.addColorStop(0.7, `hsla(${b.h},74%,60%,${b.a * 0.6})`); gr.addColorStop(0.9, `hsla(${b.h - 6},70%,52%,${b.a * 0.85})`); gr.addColorStop(1, `hsla(${b.h},70%,55%,0)`); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, TAU); ctx.fill(); }
+    for (const b of this.blots) { const u = clamp((t - b.t) / 1.5, 0, 1); const R = b.r * lerp(0.5, 1.55, easeOut(u)); const gr = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, R); gr.addColorStop(0, `hsla(${b.h},58%,70%,${b.a * 0.75})`); gr.addColorStop(0.7, `hsla(${b.h},52%,64%,${b.a * 0.6})`); gr.addColorStop(0.9, `hsla(${b.h - 6},50%,56%,${b.a * 0.85})`); gr.addColorStop(1, `hsla(${b.h},50%,58%,0)`); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, TAU); ctx.fill(); }
     // l'indice dans le décor : une traînée dorée qui attend le pinceau
     if (this.phase === 'paint' && (G.nudge || 0) > 0.01 && this.cov < 0.1) { const n = G.nudge; ctx.globalAlpha = n * (0.18 + 0.1 * Math.sin(t * 2)); ctx.strokeStyle = 'hsl(40,80%,70%)'; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(140, 300); ctx.quadraticCurveTo(220, 260, 300, 310); ctx.stroke(); ctx.globalAlpha = 1; }
     // nuages fins

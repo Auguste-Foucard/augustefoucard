@@ -157,17 +157,22 @@ function treeModel(seed, blossomy) {
 }
 /** Arbre : tronc, houppier en masses de feuillage (sauge qui s'allume avec la couleur), fleurs éventuelles. */
 export function drawTree(ctx, x, y, s, seed, t, o = {}) {
-  const m = treeModel(seed, !!o.blossom); const k = lifeK(); const sg = ck('sauge'); const sway = Math.sin(t * 0.8 + seed) * 0.012;
+  // peint une fois dans une toile (feuillage grainé), puis balancé doucement ; le tronc garde son trait vivant
+  const m = treeModel(seed, !!o.blossom); const sp = sprite(`tree${seed}_${o.blossom ? 1 : 0}_${s}`, -130 * s, -(m.h + 70) * s, 260 * s, (m.h + 78) * s, verOf(), (g) => paintTree(g, 0, 0, s, seed, 0, o, true));
+  const sway = Math.sin(t * 0.8 + seed) * 0.012; ctx.save(); ctx.translate(x, y); ctx.rotate(sway); blit(ctx, sp); ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s * (ink.local || 1); stroke(ctx, [m.trunk.slice(0, 4), m.trunk.slice(-4)], { w: 1.5, seed, double: false }); ctx.restore(); ink.local = (ink.local || 1) / s;
+}
+function paintTree(ctx, x, y, s, seed, t, o = {}) {
+  const m = treeModel(seed, !!o.blossom); const k = lifeK(); const sg = ck('sauge'); const sway = 0;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s * (ink.local || 1);
   fill(ctx, [m.trunk], mixc('#1c1a3a', '#3b2a44', k), 1, seed, 0.7); stroke(ctx, [m.trunk], { w: 1.5, seed, double: false });
   ctx.rotate(sway);
   const dark = mixc('#1c2446', '#264a52', k * (0.4 + 0.6 * sg)), mid = mixc('#232c52', '#3c6a62', k * (0.4 + 0.6 * sg)), hi = mixc('#2a3460', '#6c9a7a', k * (0.4 + 0.6 * sg));
-  m.blobs.forEach((b, i) => { const c = b.y < -m.h * 0.86 ? hi : i % 2 ? mid : dark; fill(ctx, [b.poly], c, 1, b.s, 0.55); });
+  m.blobs.forEach((b, i) => { const gr = ctx.createLinearGradient(0, b.y - b.r, 0, b.y + b.r * 0.8); gr.addColorStop(0, b.y < -m.h * 0.8 ? hi : mid); gr.addColorStop(0.55, i % 2 ? mid : dark); gr.addColorStop(1, dark); fill(ctx, [b.poly], gr, 1, b.s, 0.55); });
   // des touches de feuilles (claires dessus, sombres dessous) plutôt que des contours partout
   for (const [lx, ly, la, q] of m.leaves) { ctx.globalAlpha = 0.85; ctx.fillStyle = ly < -m.h * 0.82 ? hi : q < 0.5 ? dark : mid; ctx.beginPath(); ctx.ellipse(lx, ly, 5.5, 2.6, la, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
   m.blobs.forEach((b) => { if (b.y < -m.h * 0.7) { const top = []; for (let i = 0; i < b.poly.length; i += 2) if (b.poly[i + 1] < b.y + b.r * 0.1) top.push(b.poly[i], b.poly[i + 1]); if (top.length > 6) stroke(ctx, [top], { w: 1.1, a: 0.45, seed: b.s, double: false, halo: 0.7 }); } });
   // reflets de lumière sur le haut du feuillage
-  ctx.globalAlpha = 0.12 + 0.18 * k; ctx.fillStyle = '#ffe2b0'; for (const b of m.blobs) { if (b.y > -m.h * 0.8) continue; ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.25, b.y - b.r * 0.35, b.r * 0.45, b.r * 0.22, -0.3, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
   const bl = (o.blossom ?? 0) * (0.3 + 0.7 * k); if (bl > 0.02) { for (const [fx, fy, r] of m.fl) { ctx.globalAlpha = bl * (0.7 + 0.3 * r); ctx.fillStyle = r < 0.5 ? '#f6b6c4' : '#fde2e6'; ctx.beginPath(); ctx.arc(fx, fy, 2.2 + r * 1.6, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   ctx.restore(); ink.local = (ink.local || 1) / s;
 }
@@ -193,6 +198,10 @@ function bezPts(t) { const out = []; for (let i = 0; i <= 8; i++) { const u = i 
 const bushCache = new Map();
 /** Massif de feuillage du premier plan, sombre, bordé de lumière ; quelques fleurs. */
 export function drawBush(ctx, x, y, s = 1, seed = 1, t = G.t, o = {}) {
+  const sp = sprite(`bush${seed}_${s}_${o.flowers === false ? 0 : 1}`, -110 * s, -120 * s, 220 * s, 132 * s, verOf(), (g) => paintBush(g, 0, 0, s, seed, 0, o));
+  const sw = Math.sin(t * 0.9 + seed) * 0.03; ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, sw, 1, 0, 0); blit(ctx, sp); ctx.restore();
+}
+function paintBush(ctx, x, y, s = 1, seed = 1, t = G.t, o = {}) {
   let m = bushCache.get(seed); if (!m) { const R = seeded(seed); m = []; for (let i = 0; i < 7; i++) { const bx = (R() - 0.5) * 120, by = -R() * 50 - 10, r = 24 + R() * 22; m.push({ x: bx, y: by, r, poly: blob(bx, by, r, r * 0.8, i + seed, 0.26, 30), leaves: Array.from({ length: 5 }, () => [bx + (R() - 0.5) * r * 1.6, by - R() * r * 0.8, R() * TAU]) }); } m.sort((a, b) => a.y - b.y); bushCache.set(seed, m); }
   const k = lifeK(); const sg = ck('sauge'); const sway = Math.sin(t * 0.9 + seed) * 2;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s * (ink.local || 1);
@@ -234,7 +243,7 @@ export function drawPuddle(ctx, x, y, rx, ry, o = {}) {
 
 // =====================================================================================================================
 // ---------- La rue ----------
-const FACADES = { dull: ['#2a2a56', '#2c2852', '#2e2b50', '#272f58', '#302c52'], live: ['#4e4278', '#5c4676', '#655070', '#434e86', '#6c5274'] };
+const FACADES = { dull: ['#2a2a56', '#2c2852', '#2e2b50', '#272f58', '#302c52'], live: ['#6a4e80', '#7e4e68', '#86625c', '#46528c', '#56687a'] };
 const SHUTTERS = { dull: '#252a50', live: ['#5d8070', '#4f6c9a', '#8c5a70', '#a8967e', '#6e8a9a'] };
 const SHOPS = {
   café: { c: '#7c3446', awn: ['#8a3a4c', '#f2e2c8'], sign: 'café', terrace: true, lights: true, wash: 'rose' },
@@ -251,7 +260,7 @@ export class Street {
     while (x < this.period - 90) {
       const kind = R() < 0.45 ? 'haussmann' : R() < 0.6 ? 'maison' : 'etroit'; const w = kind === 'haussmann' ? 150 + R() * 50 : kind === 'maison' ? 120 + R() * 40 : 84 + R() * 24;
       const floors = kind === 'haussmann' ? 3 + (R() < 0.4 ? 1 : 0) : kind === 'maison' ? 2 + (R() < 0.5 ? 1 : 0) : 3;
-      const shop = (i % 2 === 0 || kind === 'haussmann') && si < this.shops.length * 2 && R() < 0.85 ? this.shops[si++ % this.shops.length] : null;
+      const shop = (i % 2 === 0 || kind === 'haussmann') && si < this.shops.length && R() < 0.85 ? this.shops[si++ % this.shops.length] : null;
       const b = { x, w: Math.min(w, this.period - 40 - x), kind, floors, shop, hue: (R() * 5) | 0, sh: (R() * 5) | 0, seed: 100 + i * 17, roof: kind === 'haussmann' ? 'mansard' : kind === 'maison' ? (R() < 0.5 ? 'gable' : 'pitched') : R() < 0.5 ? 'pitched' : 'flat', ivy: R() < 0.4 ? (R() < 0.5 ? -1 : 1) : 0, shutters: kind !== 'haussmann' || R() < 0.3, boxes: R() < 0.75 };
       b.top = this.base - this.gh - b.floors * this.fh - 10; this.near.push(b); x += b.w + (R() < 0.3 ? 30 + R() * 40 : 2); i++;
     }
@@ -418,19 +427,34 @@ export class Street {
     g.fillStyle = mixc('#6a5a6a', '#ffd08a', k); for (const b of this.far) for (let i = 0; i < 2; i++) { if (R() < 0.5) continue; g.globalAlpha = 0.5; g.fillRect(b.x + R() * b.w, b.top + 14 + R() * 60, 2.4, 3.4); } g.globalAlpha = 1;
   }
   // ----- dessin -----
-  drawBack(ctx, S, v = view()) {
+  drawBack(ctx, S, v = view(), o = {}) {
     const ver = verOf(); const far = sprite(`far${this.seed}`, -10, 260, 1220, this.base + 6 - 260, ver, (g) => this.paintFar(g)); const mid = sprite(`mid${this.seed}`, -10, 290, 1430, this.base + 6 - 290, ver, (g) => this.paintMid(g));
-    for (const [s, k, P] of [[far, 0.2, 1200], [mid, 0.5, 1400]]) { const off = mod(S * k - v.x0, P); for (let o = v.x0 - off; o < v.x1 + 20; o += P) blit(ctx, s, o); }
+    for (const [s, k, P] of o.mid === false ? [[far, 0.2, 1200]] : [[far, 0.2, 1200], [mid, 0.5, 1400]]) { const off = mod(S * k - v.x0, P); for (let o = v.x0 - off; o < v.x1 + 20; o += P) blit(ctx, s, o); }
   }
   each(list, S, v, k, P, fn, pad = 120) { const off = mod(S * k, P); for (const base of [-P, 0, P]) { const o = base - off; for (const it of list) { const x = it.x + o; if (x > v.x1 + pad || x + (it.w || 0) < v.x0 - pad) continue; fn(it, o); } } }
+  nearSprite(b, ver = verOf()) { const pad = 30; return sprite(`b${this.seed}_${b.seed}`, b.x - pad, b.top - 140, b.w + pad * 2, this.base - b.top + 160, ver, (g) => this.paint(g, b)); }
+  /** À appeler à chaque image pendant un fondu : peint au plus une toile manquante (évite l'à-coup à l'apparition). */
+  prewarm(S = 0, v = { x0: -200, x1: 600 }) {
+    if (!sprites.has(`far${this.seed}`) || !sprites.has(`mid${this.seed}`)) { this.drawBack(document.createElement('canvas').getContext('2d'), S, view()); return false; }
+    let todo = null; this.each(this.near, S, v, 1, this.period, (b) => { if (!todo && !sprites.has(`b${this.seed}_${b.seed}`)) todo = b; }, 40);
+    if (todo) { sprite.lastBuild = -1; this.nearSprite(todo); return false; } return true;
+  }
   drawNear(ctx, S, v = view()) {
     const ver = verOf();
-    this.each(this.near, S, v, 1, this.period, (b, o) => { const pad = 30; const s = sprite(`b${this.seed}_${b.seed}`, b.x - pad, b.top - 140, b.w + pad * 2, this.base - b.top + 160, ver, (g) => this.paint(g, b)); blit(ctx, s, o);
+    this.each(this.near, S, v, 1, this.period, (b, o) => { const s = this.nearSprite(b, ver); blit(ctx, s, o);
       // le contour vibre encore (le reste est figé dans la toile)
       ctx.save(); ctx.translate(o, 0); stroke(ctx, [[b.x, this.base, b.x, b.top, b.x + b.w, b.top, b.x + b.w, this.base]], { w: 1.5, seed: b.seed, double: false, a: 0.8 }); ctx.restore();
       // un filet de fumée, à peine, au-dessus d'une cheminée sur deux
       if (b.seed % 2) { const cx = b.chim[0] + o + 10; const top = b.top - (b.roof === 'flat' ? 44 : 70); const sm = []; for (let i = 0; i <= 10; i++) { const u = i / 10; sm.push(cx + Math.sin(u * 5 - G.t * 0.8 + b.seed) * 5 * u + u * 16, top - u * 46); } stroke(ctx, [sm], { w: 2.2, a: 0.14, color: mixc('#8a8aa8', '#f4e2e6', lifeK()), double: false, halo: 1.4, seed: b.seed }); }
     }, 40);
+  }
+  /** Le reflet des façades sur la chaussée mouillée (y0..y1), écrasé et ondulant, en bandes. */
+  drawReflection(ctx, S, v = view(), y0 = 732, y1 = v.y1, a = 0.2) {
+    const ver = verOf(); const bands = 7; const hB = (y1 - y0) / bands; const t = G.t;
+    for (let i = 0; i < bands; i++) { const by = y0 + i * hB; const dx = Math.sin(t * 1.3 + i * 1.7) * (1 + i * 0.6);
+      ctx.save(); ctx.beginPath(); ctx.rect(v.x0 - 10, by, v.x1 - v.x0 + 20, hB + 0.5); ctx.clip(); ctx.globalAlpha = a * (1 - i / bands * 0.7); ctx.translate(dx, y0 + 4); ctx.scale(1, -0.42); ctx.translate(0, -this.base);
+      this.each(this.near, S, v, 1, this.period, (b, o) => { const sp = sprites.get(`b${this.seed}_${b.seed}`); if (sp) blit(ctx, sp, o); }, 40); ctx.restore(); }
+    ctx.globalAlpha = 1;
   }
   drawProps(ctx, S, v = view(), y = this.base + 12) {
     this.each(this.props, S, v, 1, this.period, (p, o) => { const x = p.x + o;
@@ -471,12 +495,12 @@ export function drawPark(ctx, v = view(), t = G.t, o = {}) {
   const P = park(); const k = lifeK(); const PG = o.ground ?? 700; const HZ = 556; const cx = G.cam.x;
   skyGrad(ctx, v.y0 - 10, HZ + 4, 'noon', v); faintStars(ctx, v, 200, t, 12, 9, 0.35); P.clouds.draw(ctx, t, 'morning', v); P.birds.update(G.dt || 0.016, v); P.birds.draw(ctx);
   // la ville au loin, derrière les arbres (parallaxe)
-  ctx.save(); ctx.translate(cx * 0.55 - 90, -6); P.far.drawBack(ctx, cx * 0.4, { x0: v.x0 - cx * 0.55 + 90, x1: v.x1 - cx * 0.55 + 90, y0: v.y0, y1: v.y1 }); ctx.restore();
+  ctx.save(); ctx.translate(cx * 0.55 - 90, 556); ctx.scale(0.8, 0.8); ctx.translate(0, -560); P.far.drawBack(ctx, cx * 0.4, { x0: (v.x0 - cx * 0.55 + 90) / 0.8, x1: (v.x1 - cx * 0.55 + 90) / 0.8, y0: v.y0, y1: v.y1 }, { mid: false }); ctx.restore();
   // une rangée d'arbres ronds au loin
   ctx.save(); ctx.translate(cx * 0.35 - 60, 0); const R = seeded(5); const fc = mixc('#1c2850', '#2e4c5c', k * (0.5 + 0.5 * ck('sauge'))); for (let x = -400; x < 1500; x += 46) { const r = 30 + seeded(x + 999)() * 22; const bp = blob(x, HZ - r * 0.5, r, r * 0.7, (x / 46) | 0, 0.12, 20); fill(ctx, [bp], fc, 1, 3, 0.4); stroke(ctx, [bp], { w: 0.9, a: 0.35, double: false, halo: 0 }); } ctx.restore();
   // la pelouse, ses bandes de tonte, l'allée
   const g = ctx.createLinearGradient(0, HZ, 0, v.y1); g.addColorStop(0, mixc('#22305a', '#3a6266', k)); g.addColorStop(0.35, mixc('#1c2a52', '#2c4e5a', k)); g.addColorStop(1, mixc('#121a40', '#1a2c48', k)); ctx.fillStyle = g; ctx.fillRect(v.x0 - 20, HZ, v.x1 - v.x0 + 40, v.y1 - HZ);
-  ctx.globalAlpha = 0.06 + 0.04 * k; ctx.fillStyle = '#e8f0d8'; for (let x = -400; x < 1700; x += 120) { ctx.beginPath(); ctx.moveTo(x, HZ); ctx.lineTo(x + 50, HZ); ctx.lineTo(x + 50 + 240, v.y1); ctx.lineTo(x + 240, v.y1); ctx.fill(); } ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.03 + 0.02 * k; ctx.fillStyle = '#e8f0d8'; for (let x = -400; x < 1700; x += 120) { ctx.beginPath(); ctx.moveTo(x, HZ); ctx.lineTo(x + 50, HZ); ctx.lineTo(x + 50 + 240, v.y1); ctx.lineTo(x + 240, v.y1); ctx.fill(); } ctx.globalAlpha = 1;
   stroke(ctx, `M${N(v.x0 - 20)} ${HZ} L${N(v.x1 + 20)} ${HZ}`, { w: 1.1, a: 0.45, double: false });
   const al = 'M-400 790 Q200 700 1700 740 L1700 790 Q200 760 -400 850 Z'; fill(ctx, al, mixc('#2e2a5a', '#8a7a8a', k), 0.55, 502, 0.5); stroke(ctx, 'M-400 790 Q200 700 1700 740 M-400 850 Q200 760 1700 790', { w: 1, a: 0.45, double: false });
   // le kiosque à musique, au fond
@@ -508,33 +532,45 @@ export function parkLight(ctx, v = view(), t = G.t, o = {}) {
 
 // ---------- La ville la nuit, vue du toit ----------
 let cityState = null;
-function city() { if (cityState) return cityState; const R = seeded(23); const L = (n, yb, h0, h1, wmin, wmax) => { const out = []; let x = -300; while (x < 1300) { const w = wmin + R() * (wmax - wmin); out.push({ x, w, h: h0 + R() * (h1 - h0), roof: R() < 0.5 ? 'pitched' : R() < 0.6 ? 'mansard' : 'flat', ch: R() < 0.7, lit: Array.from({ length: 8 }, () => R()), seed: (R() * 1000) | 0 }); x += w + (R() < 0.15 ? 8 : 0); } return out; };
-  cityState = { far: L(0, 600, 30, 110, 24, 50), mid: L(1, 612, 40, 100, 40, 80), tower: { x: 520, h: 210 }, dome: { x: -120, r: 46 } }; return cityState; }
-/** Les toits de la ville sous le toit où l'on est allongé : horizon vers y 600, notre toit commence à 640. */
+function city() {
+  if (cityState) return cityState; const R = seeded(23);
+  const row = (yb, h0, h1, wmin, wmax, x0 = -320, x1 = 1320) => { const out = []; let x = x0; while (x < x1) { const w = wmin + R() * (wmax - wmin); const h = h0 + R() * (h1 - h0); const roof = R() < 0.45 ? 'pitched' : R() < 0.6 ? 'mansard' : 'flat'; out.push({ x, w, h, top: yb - h, roof, ch: R() < 0.7 ? 1 + (R() < 0.4 ? 1 : 0) : 0, seed: (R() * 1000) | 0, yb }); x += w + (R() < 0.15 ? 6 : -2); } return out; };
+  cityState = { far: row(604, 26, 96, 22, 46), mid: row(624, 36, 92, 40, 78), tower: { x: 520, h: 210 }, dome: { x: -120, r: 46 }, wins: [], R };
+  for (const [list, cw, rh] of [[cityState.far, 11, 15], [cityState.mid, 15, 19]]) for (const b of list) { const cols = Math.max(1, Math.floor((b.w - 6) / cw)), rows = Math.max(1, Math.floor((b.h - 10) / rh)); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const q = R(); cityState.wins.push({ x: b.x + 5 + c * cw + (R() - 0.5), y: b.top + 7 + r * rh, w: cw * 0.36, h: rh * 0.42, q, far: list === cityState.far, ph: R() * TAU }); } }
+  return cityState;
+}
+function paintCity(g) {
+  const C = city(); const k = lifeK(); const R = seeded(29);
+  // la tour au loin, un dôme
+  { const x = C.tower.x, y = 606; const d = wob([[x - 18, y], [x - 6, y - C.tower.h * 0.6], [x - 2, y - C.tower.h], [x + 2, y - C.tower.h], [x + 6, y - C.tower.h * 0.6], [x + 18, y]], R, 0.4, 0.4); fill(g, [d], '#0e1036', 1, 31, 0.4); stroke(g, [d], { w: 0.8, a: 0.3, double: false, halo: 0 }); stroke(g, [[x - 14, y - 40, x + 14, y - 40], [x - 9, y - 90, x + 9, y - 90]], { w: 0.6, a: 0.25, double: false, halo: 0 }); }
+  { const x = C.dome.x, y = 592; const d = [x - 50, 612, x - 46, y]; for (let i = 0; i <= 14; i++) { const a = Math.PI + (i / 14) * Math.PI; d.push(x + Math.cos(a) * 46, y + Math.sin(a) * 52); } d.push(x + 50, 612); fill(g, [d], '#10123c', 1, 32, 0.4); stroke(g, [d, [x, y - 52, x, y - 70]], { w: 0.8, a: 0.3, double: false, halo: 0 }); }
+  for (const [row, col, la] of [[C.far, mixc('#0c0e32', '#14143c', k), 0.45], [C.mid, mixc('#11133a', '#1c1a4a', k), 0.7]]) for (const b of row) {
+    const rh = b.roof === 'flat' ? 3 : b.roof === 'mansard' ? 14 : 12; const yb = b.yb + 26;
+    for (let i = 0; i < b.ch; i++) { const cx = b.x + 6 + R() * (b.w - 16); const cp = wobRect(cx, b.top - rh - 12, 7, 14, R, 0.3, 0.2); fill(g, [cp], col, 1, 3, 0.3); stroke(g, [cp, [cx + 1.5, b.top - rh - 12, cx + 1.5, b.top - rh - 16], [cx + 5, b.top - rh - 12, cx + 5, b.top - rh - 15]], { w: 0.7, a: la * 0.7, double: false, halo: 0 }); }
+    const poly = b.roof === 'flat' ? wob([[b.x, yb], [b.x, b.top - rh], [b.x + b.w, b.top - rh], [b.x + b.w, yb]], R, 0.5, 0.4) : wob([[b.x, yb], [b.x, b.top], [b.x + (b.roof === 'mansard' ? 5 : b.w * 0.3), b.top - rh], [b.x + b.w - (b.roof === 'mansard' ? 5 : b.w * 0.3), b.top - rh], [b.x + b.w, b.top], [b.x + b.w, yb]], R, 0.5, 0.4);
+    fill(g, [poly], col, 1, b.seed, 0.45); stroke(g, [poly.slice(2, -2)], { w: 0.9, a: la * 0.6, double: false, halo: 0.4, seed: b.seed });
+    if (b.roof === 'mansard' && b.w > 30) for (let dx = b.x + 8; dx < b.x + b.w - 10; dx += 14) { g.fillStyle = R() < 0.3 ? mixc('#7a6a5a', '#ffcf86', k) : '#0a0c2c'; g.globalAlpha = la; g.fillRect(dx, b.top - rh + 4, 4, 6); } g.globalAlpha = 1;
+  }
+  // les fenêtres éteintes (bleu nuit) et celles qui restent allumées
+  for (const w of C.wins) { if (w.q > 0.42) { g.globalAlpha = w.far ? 0.35 : 0.5; g.fillStyle = '#080a26'; g.fillRect(w.x, w.y, w.w, w.h); } else if (w.q > 0.12) { g.globalAlpha = (w.far ? 0.5 : 0.8) * (0.7 + 0.3 * k); g.fillStyle = w.q < 0.16 ? '#a8c8ff' : w.q < 0.3 ? mixc('#b89a6a', '#ffcf86', k) : mixc('#a08a6a', '#f5b070', k); g.fillRect(w.x, w.y, w.w, w.h); } } g.globalAlpha = 1;
+  // un jardin sur un toit voisin
+  { const x = 420, y = 612; for (let i = 0; i < 5; i++) { const bp = blob(x + 8 + i * 18, y - 6, 9, 8, i, 0.22, 16); fill(g, [bp], mixc('#121838', '#1c3644', k), 1, 4, 0.4); } stroke(g, [[x - 4, y, x + 96, y]], { w: 1, a: 0.5, double: false }); }
+}
+/** Les toits de la ville sous le toit où l'on est allongé : horizon vers y 600, notre toit commence à 640. Peint une fois. */
 export function drawCityNight(ctx, v = view(), t = G.t, o = {}) {
-  const C = city(); const k = lifeK(); const yb = o.edge ?? 640; const R = seeded(3);
-  // une tour lointaine avec son feu rouge, un dôme
-  { const x = C.tower.x, y = 604; const d = `M${x - 18} ${y} L${x - 6} ${y - C.tower.h * 0.6} L${x - 2} ${y - C.tower.h} L${x + 2} ${y - C.tower.h} L${x + 6} ${y - C.tower.h * 0.6} L${x + 18} ${y} Z`; fill(ctx, d, '#10123a', 1, 31, 0.4); stroke(ctx, d, { w: 0.8, a: 0.3, double: false, halo: 0 }); }
-  { const x = C.dome.x, y = 590; const d = `M${x - 50} 610 L${x - 46} ${y} Q${x} ${y - 70} ${x + 46} ${y} L${x + 50} 610 Z M${x} ${y - 52} L${x} ${y - 70}`; fill(ctx, d, '#121440', 1, 32, 0.4); stroke(ctx, d, { w: 0.8, a: 0.3, double: false, halo: 0 }); }
-  // deux rangées de toits (zinc, mansardes, cheminées), des fenêtres qui s'allument
-  for (const [row, yb0, col, la] of [[C.far, 604, mixc('#0e1034', '#16163e', k), 0.5], [C.mid, 622, mixc('#12143a', '#1e1c4c', k), 0.75]]) {
-    for (const b of row) { if (b.x > v.x1 + 20 || b.x + b.w < v.x0 - 20) continue; const top = yb0 - b.h; const rh = b.roof === 'flat' ? 0 : b.roof === 'mansard' ? 16 : 12;
-      const d = b.roof === 'flat' ? `M${N(b.x)} ${yb0 + 20} L${N(b.x)} ${N(top)} L${N(b.x + b.w)} ${N(top)} L${N(b.x + b.w)} ${yb0 + 20} Z` : `M${N(b.x)} ${yb0 + 20} L${N(b.x)} ${N(top)} L${N(b.x + 6)} ${N(top - rh)} L${N(b.x + b.w - 6)} ${N(top - rh)} L${N(b.x + b.w)} ${N(top)} L${N(b.x + b.w)} ${yb0 + 20} Z`;
-      fill(ctx, d, col, 1, b.seed, 0.4); stroke(ctx, d, { w: 0.9, a: la * 0.55, double: false, halo: 0.3, seed: b.seed });
-      if (b.ch) { const cx = b.x + b.w * 0.7; const cd = `M${N(cx)} ${N(top - rh)} L${N(cx)} ${N(top - rh - 14)} L${N(cx + 8)} ${N(top - rh - 14)} L${N(cx + 8)} ${N(top - rh)}`; stroke(ctx, cd, { w: 0.9, a: la * 0.6, double: false, halo: 0 }); }
-      const cols = Math.max(1, Math.floor(b.w / 14)), rows = Math.max(1, Math.floor((b.h - 8) / 18)); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const q = b.lit[(r * cols + c) % 8]; if (q > 0.35 + 0.15 * (1 - k)) continue; const wx = b.x + 5 + c * 14, wy = top + 6 + r * 18; ctx.globalAlpha = (0.45 + 0.3 * Math.sin(t * 0.3 + q * 40)) * la; ctx.fillStyle = q < 0.08 ? '#9ec4ff' : mixc('#b89a6a', '#ffcf86', k); ctx.fillRect(wx, wy, 4.5, 6.5); } ctx.globalAlpha = 1; } }
-  // un jardin sur un toit voisin, avec sa guirlande
-  { const x = 420, y = 612; stroke(ctx, `M${x} ${y} L${x + 90} ${y}`, { w: 1, a: 0.5, double: false }); for (let i = 0; i < 4; i++) { const bp = blob(x + 12 + i * 22, y - 8, 9, 8, i, 0.18, 14); fill(ctx, [bp], mixc('#141a3a', '#1e3a44', k), 1, 4, 0.4); stroke(ctx, [bp], { w: 0.8, a: 0.4, double: false, halo: 0 }); } }
+  const C = city(); const k = lifeK(); const sp = sprite('cityNight', -330, 380, 1660, 280, verOf(), paintCity); ctx.drawImage(sp.cv, sp.x0, sp.y0, sp.w, sp.h);
+  // quelques fenêtres qui s'allument ou s'éteignent doucement
+  for (let i = 0; i < C.wins.length; i += 7) { const w = C.wins[i]; if (w.x < v.x0 - 10 || w.x > v.x1 + 10) continue; const on = Math.sin(t * 0.25 + w.ph) ; if (on < 0.6) continue; ctx.globalAlpha = (on - 0.6) * 2 * (w.far ? 0.5 : 0.85); ctx.fillStyle = mixc('#c0a070', '#ffd28a', k); ctx.fillRect(w.x, w.y, w.w, w.h); } ctx.globalAlpha = 1;
   // brume dorée de la ville
-  const hz = ctx.createLinearGradient(0, 520, 0, yb); hz.addColorStop(0, 'rgba(255,190,120,0)'); hz.addColorStop(1, `rgba(255,190,130,${0.05 + 0.05 * k})`); ctx.fillStyle = hz; ctx.fillRect(v.x0 - 20, 520, v.x1 - v.x0 + 40, yb - 520);
+  const yb = o.edge ?? 640; const hz = ctx.createLinearGradient(0, 520, 0, yb); hz.addColorStop(0, 'rgba(255,190,120,0)'); hz.addColorStop(1, `rgba(255,190,130,${N(0.06 + 0.06 * k)})`); ctx.fillStyle = hz; ctx.fillRect(v.x0 - 20, 520, v.x1 - v.x0 + 40, yb - 520);
 }
 export function cityNightLight(ctx, v = view(), t = G.t, o = {}) {
-  const C = city(); const k = lifeK(); for (let x = Math.floor((v.x0 - 60) / 90) * 90; x < v.x1 + 60; x += 90) glow(ctx, x + 45, 610, 70, 34, 0.05 + 0.03 * k);
-  const bl = Math.sin(t * 2.2) > 0.3 ? 1 : 0.3; glow(ctx, C.tower.x, 604 - C.tower.h - 2, 10, 0, 0.6 * bl); glow(ctx, C.tower.x, 604 - C.tower.h - 2, 3, 6, 0.9 * bl);
-  for (let i = 0; i <= 8; i++) { const x = 424 + i * 10; glow(ctx, x, 600 + Math.sin(i) * 2, 6, [44, 330, 200, 30][i % 4], 0.45 * (0.7 + 0.3 * Math.sin(t * 2 + i))); }
+  const C = city(); const k = lifeK(); for (let x = Math.floor((v.x0 - 60) / 90) * 90; x < v.x1 + 60; x += 90) glow(ctx, x + 45, 614, 80, 34, 0.05 + 0.03 * k);
+  for (let i = 0; i < C.wins.length; i += 5) { const w = C.wins[i]; if (w.q > 0.3 || w.q < 0.16 || w.x < v.x0 || w.x > v.x1) continue; glow(ctx, w.x + w.w / 2, w.y + w.h / 2, 7, 38, 0.18); }
+  const bl = Math.sin(t * 2.2) > 0.3 ? 1 : 0.3; glow(ctx, C.tower.x, 606 - C.tower.h - 2, 10, 0, 0.6 * bl); glow(ctx, C.tower.x, 606 - C.tower.h - 2, 3, 6, 0.9 * bl);
+  for (let i = 0; i <= 8; i++) { const x = 424 + i * 10; glow(ctx, x, 603 + Math.sin(i) * 2, 6, [44, 330, 200, 30][i % 4], 0.45 * (0.7 + 0.3 * Math.sin(t * 2 + i))); }
 }
 
-// ---------- Le couchant vu d'un balcon ----------
 let sunsetState = null;
 function sunset() { if (sunsetState) return sunsetState; const R = seeded(41); const row = []; let x = -260; while (x < 700) { const w = 30 + R() * 60; row.push({ x, w, h: 30 + R() * 80, p: R() < 0.5, ch: R() < 0.6, lit: R() }); x += w; }
   sunsetState = { row, clouds: new Clouds([{ x: 30, y: 200, w: 240, h: 30, v: 3, seed: 12, a: 0.6 }, { x: 380, y: 320, w: 180, h: 22, v: 5, seed: 13, a: 0.55 }, { x: 700, y: 120, w: 260, h: 34, v: 2.5, seed: 14, a: 0.5 }, { x: 980, y: 420, w: 140, h: 16, v: 4, seed: 15, a: 0.6 }]), birds: new Birds({ y: [180, 420], every: [5, 11] }), petals: new Petals(10, { area: [-100, 300, 520, 900], wind: 14 }) }; return sunsetState; }
@@ -545,10 +581,12 @@ export function drawSunsetCity(ctx, v = view(), t = G.t, o = {}) {
   // le disque du soleil, à moitié couché
   const sg = ctx.createRadialGradient(330, 600, 4, 330, 600, 46); sg.addColorStop(0, '#fff2c8'); sg.addColorStop(0.5, mixc('#c89a8a', '#ffd08a', k)); sg.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(330, 600, 46, 0, TAU); ctx.fill();
   S.clouds.draw(ctx, t, 'sunset', v); S.birds.update(G.dt || 0.016, v); S.birds.draw(ctx);
-  // les toits en contre-jour, des fenêtres qui s'allument
-  let d = `M${N(v.x0 - 30)} ${HZ + 10} `; for (const b of S.row) { const top = HZ - 40 - b.h * 0.6; d += `L${N(b.x)} ${N(top + 6)} ` + (b.p ? `L${N(b.x + b.w / 2)} ${N(top - 12)} ` : `L${N(b.x)} ${N(top)} L${N(b.x + b.w)} ${N(top)} `) + `L${N(b.x + b.w)} ${N(top + 6)} `; } d += `L${N(v.x1 + 30)} ${HZ + 10} Z`;
-  fill(ctx, d, mixc('#1c1c46', '#2c2456', k), 1, 610, 0.5); stroke(ctx, d, { w: 1, a: 0.4, double: false, seed: 610 });
-  for (const b of S.row) { const top = HZ - 40 - b.h * 0.6; if (b.ch) stroke(ctx, `M${N(b.x + b.w * 0.3)} ${N(top)} l0 -12 l7 0 l0 12`, { w: 0.9, a: 0.4, double: false, halo: 0 }); if (b.lit < 0.5) { ctx.globalAlpha = 0.6 * (0.5 + 0.5 * k); ctx.fillStyle = '#ffcf86'; ctx.fillRect(b.x + b.w * 0.5, top + 14, 4, 6); if (b.lit < 0.25) ctx.fillRect(b.x + b.w * 0.2, top + 26, 4, 6); ctx.globalAlpha = 1; } }
+  // les toits en contre-jour (mansardes, pignons, cheminées), des fenêtres qui s'allument
+  if (!S.poly || S.hz !== HZ) { const R = seeded(43); const pts = [[-300, HZ + 10]]; for (const b of S.row) { const top = HZ - 40 - b.h * 0.6; pts.push([b.x, top + 6]); if (b.p) pts.push([b.x + b.w * 0.5, top - 14]); else { pts.push([b.x + 3, top - 4]); pts.push([b.x + b.w - 3, top - 4]); } pts.push([b.x + b.w, top + 6]); } pts.push([720, HZ + 10]); S.poly = wob(pts, R, 0.6, 0.5); S.poly.splice(-((S.poly.length - 2) % 2), 0); S.hz = HZ;
+    S.ch = S.row.filter((b) => b.ch).map((b) => { const top = HZ - 40 - b.h * 0.6 - (b.p ? 0 : 4); const cx = b.x + b.w * 0.3; return wobRect(cx, top - 14, 7, 16, R, 0.3, 0.2); }); }
+  fill(ctx, [S.poly], mixc('#1c1c46', '#2c2456', k), 1, 610, 0.5); for (const c of S.ch) fill(ctx, [c], mixc('#1c1c46', '#2c2456', k), 1, 611, 0.3);
+  stroke(ctx, [S.poly.slice(2, -4), ...S.ch], { w: 1, a: 0.42, double: false, seed: 610, color: mixc('#d8b8a0', '#ffd8a8', k) });
+  for (const b of S.row) { const top = HZ - 40 - b.h * 0.6; if (b.lit < 0.5) { ctx.globalAlpha = 0.6 * (0.5 + 0.5 * k); ctx.fillStyle = '#ffcf86'; ctx.fillRect(b.x + b.w * 0.5, top + 14, 4, 6); if (b.lit < 0.25) ctx.fillRect(b.x + b.w * 0.2, top + 26, 4, 6); ctx.globalAlpha = 1; } }
   const gr = ctx.createLinearGradient(0, HZ, 0, v.y1); gr.addColorStop(0, mixc('#1a1c44', '#2a2250', k)); gr.addColorStop(1, '#0e1232'); ctx.fillStyle = gr; ctx.fillRect(v.x0 - 30, HZ, v.x1 - v.x0 + 60, v.y1 - HZ);
   // le balcon : garde-corps en fer forgé, jardinières, un pot de géraniums, une guirlande
   const by = o.balcony ?? 720; stroke(ctx, `M${N(v.x0 - 30)} ${by} L${N(v.x1 + 30)} ${by} M${N(v.x0 - 30)} ${by + 60} L${N(v.x1 + 30)} ${by + 60}`, { w: 1.6, seed: 620 });

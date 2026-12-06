@@ -255,8 +255,11 @@ export class Pluie {
   update(dt) {
     // fenêtre à guillotine : elle colle un peu, puis glisse
     if (!this.drag) { this.sashV *= Math.exp(-dt * 12); this.sash = clamp(this.sash + this.sashV * dt, 0, 300); }
+    // invitations : un courant d'air soulève la vitre d'un rien (elle claque doucement) ; puis la main qui hésite à sortir
+    const nu = G.touching ? 0 : (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 4; const sn = this.step === 'open' && !this.drag ? nu * 7 : 0;
+    this.sash = Math.max(0, this.sash - (this.sashN || 0) + sn); this.sashN = sn; if (sn > 5 && !this.rattled) { this.rattled = true; audio.thock(320, 0.05); audio.thock(300, 0.04, 0.09); } if (sn < 1) this.rattled = false;
     audio.open(this.sash / 300); audio.loop('rain', true, 0.7 + (this.sash / 300) * 0.5, 0.3);
-    const H = this.hand; const want = this.step === 'hand' && G.touching; const tx = want ? H.tx : 200, ty = want ? H.ty : (this.step === 'close' || this.step === 'after' ? H.y + 0 : 980);
+    const H = this.hand; const want = this.step === 'hand' && G.touching; const tx = want ? H.tx : 200, ty = want ? H.ty : (this.step === 'close' || this.step === 'after' ? H.y + 0 : 980 - (this.step === 'hand' ? nu * 150 : 0));
     if (this.step === 'after') { H.y = lerp(H.y, 1000, 1 - Math.exp(-dt * 2)); }
     else { H.vx += ((tx - H.x) * 70 - H.vx * 13) * dt; H.vy += ((ty - H.y) * 70 - H.vy * 13) * dt; H.x += H.vx * dt; H.y += H.vy * dt; }
     this.dip *= Math.exp(-dt * 10);

@@ -64,6 +64,13 @@ export class Carton {
     for (const k of ['L', 'R']) { const f = this.flap[k]; if (f.drag) continue; const a = (f.T - f.th) * 60 - f.v * 7; f.v += a * dt; f.th += f.v * dt; if (f.th > 2.9) { f.th = 2.9; if (f.v > 1) { audio.cardboard(0.12); haptic('tick'); } f.v *= -0.3; } if (f.th < 0) { f.th = 0; if (f.v < -1) audio.thock(110, 0.1); f.v *= -0.25; } }
     if (this.lidPop) { this.lidV.y += 900 * dt; this.lidOff = { x: (this.lidOff?.x || 0) + this.lidV.x * dt, y: (this.lidOff?.y || 0) + this.lidV.y * dt, r: (this.lidOff?.r || 0) + this.lidV.r * dt }; }
     else if (!this.lidDrag) this.lid = lerp(this.lid, 0, 1 - Math.exp(-dt * 12));
+    // invitations : un reflet glisse le long du scotch ; les rabats, gonflés, se soulèvent un peu ; la boîte laisse filtrer sa lumière
+    const nu = G.touching ? 0 : G.nudge || 0;
+    if (nu > 0.02) { this.nT = (this.nT || 0) - dt;
+      if (this.step === 'tape') { const u = (G.t * 0.45) % 1; if (Math.random() < dt * 30 * nu) G.P.add(CX + rand(-2, 2), 500 + u * 92, 0, rand(-4, 4), { h: 44, life: 0.6, s: 1.6, drag: 3, grav: 0, tur: 2, a: 0.7 * nu }); }
+      if (this.step === 'flaps' && this.nT <= 0) { this.nT = 2.6 - nu; for (const k of ['L', 'R']) if (this.flap[k].T < 2 && !this.flap[k].drag) this.flap[k].v += 2.2 * nu; audio.cardboard(0.04 * nu); }
+      if (this.step === 'lid' && !this.lidPop && !this.lidDrag) this.lid = Math.max(this.lid, nu * 5 * Math.max(0, Math.sin(G.t * 1.8)) ** 2);
+    }
   }
   tapeAt(p) { // paramètre le long du scotch (0..1) si le doigt est dessus
     if (Math.abs(p.x - CX) > 22) return -1; if (p.y < 494 || p.y > 598) return -1; return clamp((p.y - 500) / 92, 0, 0.999);
@@ -199,7 +206,8 @@ export class Tresor {
   update(dt) {
     const s = this.sh; s.vx += ((1 - s.sx) * 220 - s.vx * 9) * dt; s.vy += ((1 - s.sy) * 220 - s.vy * 9) * dt; s.sx += s.vx * dt; s.sy += s.vy * dt;
     const e = this.env; if (!e.held && !this.taken) { const wig = Math.max(0, Math.sin(G.t * 1.3)) ** 12 * 0.03 * Math.sin(G.t * 30); // un petit frémissement de temps en temps
-      e.x = lerp(e.x, 200, 1 - Math.exp(-dt * 5)); e.y = lerp(e.y, 500, 1 - Math.exp(-dt * 5)); e.r = lerp(e.r, -0.04 + wig, 1 - Math.exp(-dt * 8)); e.s = lerp(e.s, 1, 1 - Math.exp(-dt * 6)); }
+      e.x = lerp(e.x, 200, 1 - Math.exp(-dt * 5)); const nu = this.hint ? (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.5)) ** 2 : 0; // si on hésite, elle se soulève un peu, comme si elle voulait qu'on la prenne
+      e.y = lerp(e.y, 500 - nu * 14, 1 - Math.exp(-dt * 5)); e.r = lerp(e.r, -0.04 + wig * (1 + (G.nudge || 0) * 2) + nu * 0.03, 1 - Math.exp(-dt * 8)); e.s = lerp(e.s, 1, 1 - Math.exp(-dt * 6)); }
     this.book = Math.max(0, this.book - dt * 2.5); this.glint = Math.max(0, this.glint - dt * 1.5); this.memo = this.memo.filter((m) => G.t - m.t0 < 2.6);
   }
   say(i) { const m = MEMO[i]; this.memo = this.memo.filter((q) => q.i !== i); this.memo.push({ i, t0: G.t }); }

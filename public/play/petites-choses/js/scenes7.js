@@ -219,7 +219,7 @@ export class Retrouvailles {
     if (!R) { this.fidget = 1; h.lookX = 0.55; await sleep(1.6); await say('Elle ne viendra peut-être pas.', { hold: 1.8 }); await sleep(0.3); }
     // la clochette de la porte, quelqu'un entre
     audio.note(19, { kind: 'bell', vel: 0.16 }); audio.note(21, { kind: 'bell', vel: 0.12, delay: 0.14 }); this.fidget = 0; h.lookX = 0.8; h.perkT = 0.5; await sleep(0.3);
-    this.phase = 'arrive'; camTo(200, 556, 1.32, 0.7); await until(() => C.x <= 304);
+    this.phase = 'arrive'; camTo(200, 548, 1.45, 0.7); await until(() => C.x <= 304);
     this.wave = 1; await say('« Salut ! »', { pos: 'high', hold: 1.2 }); this.wave = 0;
     h.smileX = 0.25; await say('« Salut. »', { hold: 1.1 });
     this.phase = 'sit'; await until(() => C.sitK >= 0.99);
@@ -247,7 +247,7 @@ export class Retrouvailles {
     // la troisième : le spectacle de fin d'année. Il était déguisé en carotte.
     await sleep(0.9); h.worryX = 0.4; h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
     C.laugh = 0.35; this.giggleT = G.t; await say('« La carotte ! »', { pos: 'high', hold: 1.2 });
-    this.phase = 'laugh'; h.worryX = 0;
+    this.phase = 'laugh'; h.worryX = 0; this.photo.out = true;
     this.hint = { kind: 'hold', x: 200, y: 520, label: 'Garde le doigt posé', pace: 0.7 };
     await until(() => this.L >= 1); this.hint = null; this.phase = 'after'; this.photo.out = true;
     const first = await gather(this, 'rire', { x: 200, y: 510 });
@@ -294,7 +294,7 @@ export class Retrouvailles {
     h.y = 642 - Lk * Math.abs(Math.sin(G.t * 19)) * 2.2; h.lookX = this.phase === 'photos' && P ? 0.2 : h.lookDown ? -0.2 : 0.5;
     h.update(dt);
     // le rire : il monte tant que le doigt reste posé, et redescend doucement sinon
-    if (this.phase === 'laugh') { if (this.held) { this.L = Math.min(1, this.L + dt / 3.6); G.idle = 0; } else this.L = Math.max(0, this.L - dt / 4); }
+    if (this.phase === 'laugh') { if (this.held) { this.L = Math.min(1, this.L + dt / 4.4); G.idle = 0; } else this.L = Math.max(0, this.L - dt / 4); }
     else if (this.phase === 'after' || this.phase === 'calm') this.L = Math.max(0, this.L - dt / (this.phase === 'after' ? 6 : 2.5));
     if (this.phase === 'laugh' || this.phase === 'after' || this.phase === 'calm') C.laugh = Math.max(0.22 * (this.phase === 'laugh' ? 1 : 0), this.L);
     const lg = Math.max(C.laugh, this.L);
@@ -396,9 +396,17 @@ export class Retrouvailles {
     steam(ctx, this.cupH.x, this.cupH.y - 30, this.sipK > 0.3 ? 0 : this.clinked ? 0.4 : 0.8, G.t, 5);
     for (const q of this.ha) { const u = (G.t - q.t) / 1.8; handText(ctx, 'ha', q.x + q.d * u * 20 + Math.sin(u * 7) * 3, q.y - u * 40, { size: 15 * q.s * (0.7 + u * 0.5), font: 'Caveat', color: INK, a: Math.sin(u * PI) * 0.8, seed: q.t * 10 }); }
     if (this.packet && this.packet.s > 0) this.drawPacket(ctx, this.packet.x, this.packet.y, this.packet.held === 'lui' ? -0.12 : 0.15);
+    this.foreground(ctx);
     // les photos, au premier plan
     if (this.veil > 0.01) { ctx.globalAlpha = 0.38 * this.veil; ctx.fillStyle = '#05071c'; const v = view(); ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20); ctx.globalAlpha = 1; }
     const P = this.photo; if (P && !P.gone) this.drawPhoto(ctx, P);
+  }
+  foreground(ctx) { // au premier plan, flous et sombres : le dossier d'une banquette, une grande feuille, un bout de table voisine
+    const t = G.t; ctx.save(); ctx.globalAlpha = 0.92;
+    for (let i = 0; i < 5; i++) { const a = -PI / 2 - 0.9 + i * 0.32 + Math.sin(t * 0.6 + i) * 0.03; const lp = leafPoly(-6, 860, a, 120 + (i % 2) * 30, 24); fill(ctx, [lp], '#0f1a2a', 1, 780 + i, 0.4); stroke(ctx, [lp], { w: 1.4, a: 0.5, double: false, halo: 0.6 }); }
+    const tb = 'M300 806 L460 806 L460 820 L300 820 Z M318 820 L322 900'; obj(ctx, tb, { w: 1.4, seed: 790, fill: '#141030' });
+    ctx.restore(); cup(ctx, 352, 806, 1, { band: '#c9a0d0', coffee: false });
+    fill(ctx, 'M150 826 Q200 816 250 826 L250 900 L150 900 Z', '#120f2c', 0.9, 791, 0.3); stroke(ctx, 'M150 826 Q200 816 250 826', { w: 1.4, a: 0.6, seed: 792 });
   }
   drawPacket(ctx, x, y, rot) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot); const d = 'M-11 -15 L11 -15 L11 15 L-11 15 Z'; fill(ctx, d, '#e9d8b4', 1, 761, 0.4); stroke(ctx, d + ' M-11 -11 L11 -11', { w: 1.1, double: false, halo: 0.6 });
@@ -639,7 +647,7 @@ export class Plante {
     if (!this.strip) { const sx = -15 + tk * 30; ctx.fillStyle = mix('#b8ad9c', '#ecdcb6', k); ctx.fillRect(sx, -44, 15 - sx, 6); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(sx, -44, 15 - sx, 6);
       if (tk > 0.02) { ctx.beginPath(); ctx.moveTo(-15, -38); for (let x = -15; x <= sx; x += 3) ctx.lineTo(x, -38 - (x % 2 ? 1.2 : 0)); ctx.stroke(); ctx.save(); ctx.translate(sx, -41); ctx.rotate(-tk * 1.2); ctx.fillStyle = mix('#b8ad9c', '#ecdcb6', k); ctx.fillRect(-tk * 30, -3, tk * 30, 6); ctx.strokeRect(-tk * 30, -3, tk * 30, 6); ctx.restore(); } }
     else { ctx.beginPath(); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.moveTo(-15, -38); for (let x = -15; x <= 15; x += 3) ctx.lineTo(x, -38 - (x % 2 ? 1.4 : 0)); ctx.stroke(); }
-    if (this.glint && this.step === 'intro') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, 8, -30, 14, 44, 0.5 * (0.5 + 0.5 * Math.sin(G.t * 3))); ctx.globalCompositeOperation = 'source-over'; }
+    if (this.glint && this.step === 'intro') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 8, -30, 14, 44, 0.5 * (0.5 + 0.5 * Math.sin(G.t * 3))); ctx.restore(); }
     ctx.restore();
     if (this.strip) { const S = this.strip; ctx.save(); ctx.translate(S.x, S.y); ctx.rotate(S.r); ctx.fillStyle = '#ecdcb6'; ctx.fillRect(-15, -3, 30, 6); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(-15, -3, 30, 6); ctx.restore(); }
   }
@@ -662,7 +670,7 @@ export class Plante {
     this.drawCan(ctx); this.drawPot(ctx);
     sprout(ctx, POT.x - 3, SOIL, this.g, G.t, 1 - this.grey, this.open);
     for (const s of [this.seed, ...this.seeds]) { if (!s || (s === this.seed && this.depth >= 1)) continue; if (s !== this.seed && s.landed) continue; ctx.fillStyle = '#c9a46a'; ctx.beginPath(); ctx.ellipse(s.x, s.y + (s === this.seed ? this.depth * 3 : 0), 2.6, 1.7, 0.4, 0, TAU); ctx.fill(); ctx.strokeStyle = '#3b2b2a'; ctx.lineWidth = 0.5; ctx.stroke(); }
-    if (this.seed && this.seed.landed && this.step === 'press') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, this.seed.x, this.seed.y, 10 + (G.nudge || 0) * 8, 44, 0.25 + 0.25 * Math.sin(G.t * 3) + (G.nudge || 0) * 0.3); ctx.globalCompositeOperation = 'source-over'; }
+    if (this.seed && this.seed.landed && this.step === 'press') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, this.seed.x, this.seed.y, 10 + (G.nudge || 0) * 8, 44, 0.25 + 0.25 * Math.sin(G.t * 3) + (G.nudge || 0) * 0.3); ctx.restore(); }
     ctx.fillStyle = '#5a4030'; for (const c of this.crumbs) { ctx.beginPath(); ctx.arc(c.x, c.y, 1.3, 0, TAU); ctx.fill(); }
     this.drawPacket(ctx);
     ctx.fillStyle = 'rgba(205,228,255,0.85)'; for (const d of this.drops) { ctx.beginPath(); ctx.ellipse(d.x, d.y, 1.1, 2.4, 0, 0, TAU); ctx.fill(); }
@@ -672,7 +680,7 @@ export class Plante {
     // la nuit voile toute la pièce
     if (this.night > 0.01) { const v = view(); ctx.globalAlpha = this.night * 0.55; ctx.fillStyle = '#04061a'; ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20); ctx.globalAlpha = 1; }
     if (this.grey > 0.02) { const v = view(); ctx.globalAlpha = this.grey * 0.12; ctx.fillStyle = '#5a6070'; ctx.globalCompositeOperation = 'saturation'; ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-    if (this.step === 'sun' && !this.sunDrag) { const s = SUN(this.u); const nud = G.nudge || 0; if (nud > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + Math.sin(G.t * 2) * 3 * nud, s.y - Math.abs(Math.sin(G.t * 2)) * 4 * nud, 34, 44, 0.2 * nud); ctx.globalCompositeOperation = 'source-over'; } }
+    if (this.step === 'sun' && !this.sunDrag) { const s = SUN(this.u); const nud = G.nudge || 0; if (nud > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + Math.sin(G.t * 2) * 3 * nud, s.y - Math.abs(Math.sin(G.t * 2)) * 4 * nud, 34, 44, 0.2 * nud); ctx.restore(); } }
   }
   light(ctx) {
     const t = G.t; const L = this.dayLight() * (1 - this.cloudK * 0.55); const s = SUN(this.u); const W = WIN;

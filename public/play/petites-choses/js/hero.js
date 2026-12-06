@@ -138,7 +138,7 @@ const N = (v) => +v.toFixed(1);
 
 export class Hero {
   constructor(o = {}) {
-    Object.assign(this, { x: 200, y: 600, s: 1.3, flip: 1 }, o);
+    const { pose: p0, ...rest } = o; Object.assign(this, { x: 200, y: 600, s: 1.3, flip: 1 }, rest); this.poseName = p0 || 'hug'; // « pose » est aussi une méthode : on ne l'écrase pas
     this.cur = clone(POSES[o.pose || 'hug']); this.from = null; this.to = null; this.t0 = 0; this.dur = 1;
     this.ph = rand(TAU); this.rate = 1; this.amp = 1; this.blink = 0; this.nextBlink = rand(1.5, 3.5); this.close = 0; this.closeT = 0;
     this.smileX = 0; this.worryX = 0; this.blushX = 0; this.mouth = 0; this.hunchK = 1; this.reach = { a: null, b: null }; this.rw = { a: 0, b: 0 };
