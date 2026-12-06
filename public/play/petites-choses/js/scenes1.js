@@ -144,6 +144,10 @@ export class Wake {
   light(ctx) {
     if (this.phase === 'phone') { const a = this.off ? 0.06 : 0.16 + (this.vib ? 0.06 : 0); glow(ctx, 200, 420, 260, 215, a); return; }
     glow(ctx, 250, 330, 170, 220, 0.07); glow(ctx, 370, 598, 18, 215, 0.05);
+    // le jour gris de lundi : un rayon froid qui tombe de la fenêtre sur le lit
+    const [wx0, wy0, wx1, wy1] = ROOM.win; const g = ctx.createLinearGradient(wx1, wy0, wx0 - 60, ROOM.floor); g.addColorStop(0, 'hsla(215,70%,72%,0.12)'); g.addColorStop(1, 'hsla(215,60%,60%,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx0, wy1); ctx.lineTo(wx1, wy1); ctx.lineTo(wx1 - 70, ROOM.floor); ctx.lineTo(wx0 - 150, ROOM.floor); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate((wx0 + wx1) / 2 - 80, ROOM.floor); ctx.scale(1, 0.2); glow(ctx, 0, 0, 200, 215, 0.14); ctx.restore();
   }
 }
 

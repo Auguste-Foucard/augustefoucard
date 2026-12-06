@@ -27,6 +27,8 @@ export const HAND_POSES = {
   grip: { f: [[-0.02, 0.2, 0.3, 0.25, 0.42], [0, 0.22, 0.32, 0.26, 0.42], [0.03, 0.24, 0.34, 0.26, 0.4], [0.06, 0.26, 0.36, 0.26, 0.4]], t: [-0.3, 0.5, 0.3, 0.9], front: true },
   hold: { f: [[-0.03, 0.3, 0.42, 0.3, 0.62], [0, 0.32, 0.44, 0.3, 0.62], [0.03, 0.36, 0.46, 0.3, 0.6], [0.06, 0.4, 0.48, 0.3, 0.58]], t: [-0.45, 0.45, 0.3, 0.92], front: true },
   cup: { f: [[-0.1, -0.06, -0.08, -0.05, 0.92], [-0.02, -0.06, -0.1, -0.06, 0.94], [0.05, -0.05, -0.08, -0.05, 0.92], [0.13, -0.03, -0.06, -0.03, 0.88]], t: [-0.95, -0.1, -0.1, 0.92], palm: true },
+  // recueillir : paume vers le ciel, vue de biais ; doigts serrés et raccourcis par la perspective, légèrement creusés
+  bowl: { f: [[-0.05, 0.08, 0.1, 0.06, 0.72], [-0.01, 0.1, 0.12, 0.07, 0.74], [0.03, 0.12, 0.14, 0.08, 0.72], [0.08, 0.16, 0.16, 0.1, 0.68]], t: [-0.62, 0.15, 0.1, 0.85], palm: true },
   pinch: { f: [[-0.14, 0.3, 0.34, 0.2, 0.92], [0.0, 0.3, 0.42, 0.3, 0.6], [0.03, 0.34, 0.46, 0.3, 0.56], [0.06, 0.38, 0.48, 0.3, 0.54]], t: [-0.3, 0.3, 0.3, 1], front: true },
   point: { f: [[-0.04, 0.03, 0.05, 0.03, 1], [0, 0.24, 0.34, 0.26, 0.42], [0.03, 0.26, 0.36, 0.26, 0.4], [0.06, 0.28, 0.38, 0.26, 0.4]], t: [-0.4, 0.5, 0.3, 0.92], front: true },
 };
@@ -72,7 +74,7 @@ function build(pose) {
  */
 export function drawHand(ctx, x, y, ang, size, pose = 'relax', o = {}) {
   const P = typeof pose === 'string' ? HAND_POSES[pose] : pose; const H = build(P); const flip = o.flip ? -1 : 1;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(size, size * flip); const prevLocal = ink.local; ink.local = prevLocal * size;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(size * (o.sq || 1), size * flip); const prevLocal = ink.local; ink.local = prevLocal * size;
   const skin = o.skin || SKIN.base; const lw = o.w ?? 1.7; const seed = o.seed || 0; const line = o.line || '#a8604f';
   const fore = H.fingers.filter((f) => P.front && f.fs < 0.7); const back = H.fingers.filter((f) => !fore.includes(f));
   const order = (arr) => (P.palm ? arr : [...arr].reverse());

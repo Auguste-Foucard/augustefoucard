@@ -52,10 +52,10 @@ export function tube(ctx, joints, w0, w1, seed = 0, o = {}) {
  * Bras complet : manche de pull (épaule → coude → poignet), poignet côtelé et main. Utilisé par le personnage et
  * par les gros plans (verser, recueillir la pluie, caresser). Renvoie la position et l'angle du poignet.
  */
-export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail } = {}) {
+export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1 } = {}) {
   const t = tube(ctx, joints, w0, w1, seed, { color: LOOK.sweater, bag: 0.12, folds: true, flat: true });
   const ang = t.ang + bend; const wx = t.end[0] + Math.cos(t.ang) * w1 * 0.06, wy = t.end[1] + Math.sin(t.ang) * w1 * 0.06;
-  drawHand(ctx, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, { flip, seed: seed + 3, light, hue });
+  drawHand(ctx, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, { flip, seed: seed + 3, light, hue, sq });
   cuff(ctx, wx, wy, t.ang, w1 * 1.08, w1 * 0.55 * cuffK, LOOK.sweater);
   if (trail) fingerTrail(trail.key, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, flip, trail);
   return { x: wx, y: wy, ang };
@@ -198,8 +198,11 @@ export class Hero {
     // buste : un pull ample, côtes au col et en bas
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [+(bx + nx * n + ux * u).toFixed(1), +(by + ny * n + uy * u).toFixed(1)];
     const TB = P(ch[0], ch[1], -21, 2), TF = P(ch[0], ch[1], 18, 2), BB = P(0, 0, -20, -6), BF = P(0, 0, 18, -6); const hunch = (1 - G.warm) * this.hunchK;
-    const c1 = P(TB[0], TB[1], 8, 9), c2 = P(TF[0], TF[1], -7, 9), c3 = P(TF[0], TF[1], 8, -24), c4 = P(BF[0], BF[1], 5, 22), c5 = P(BB[0], BB[1], -6, 22), c6 = P(TB[0], TB[1], -8 - hunch * 4, -16);
-    const d = `M${TB} C${c1} ${c2} ${TF} C${c3} ${c4} ${BF} Q${P(0, 0, 0, -9)} ${BB} C${c5} ${c6} ${TB}`.replace(/(-?\d+\.?\d*),(-?\d+\.?\d*)/g, '$1 $2');
+    // épaules tombantes et arrondies : le haut du pull part du col et descend en pente douce vers l'épaule
+    const NB = P(ch[0], ch[1], -10, 5), NF = P(ch[0], ch[1], 9, 5), SB = P(ch[0], ch[1], -22 - hunch * 2, -9), SF = P(ch[0], ch[1], 19, -9);
+    const s1 = P(ch[0], ch[1], -17, 5), s2 = P(ch[0], ch[1], -23 - hunch * 3, -1), s3 = P(ch[0], ch[1], 20, -1), s4 = P(ch[0], ch[1], 15, 5);
+    const c3 = P(SF[0], SF[1], 5, -18), c4 = P(BF[0], BF[1], 5, 22), c5 = P(BB[0], BB[1], -6, 22), c6 = P(SB[0], SB[1], -4 - hunch * 4, -14);
+    const d = `M${NB} C${s1} ${s2} ${SB} C${c6} ${c5} ${BB} Q${P(0, 0, 0, -9)} ${BF} C${c4} ${c3} ${SF} C${s3} ${s4} ${NF} Q${P(ch[0], ch[1], 0, 8)} ${NB}`.replace(/(-?\d+\.?\d*),(-?\d+\.?\d*)/g, '$1 $2');
     stroke(ctx, d, { w: 3.4, seed: 5, double: false, halo: 1.3 }); const tp = fill(ctx, d, LOOK.sweater, 1, 5, 0.9);
     ctx.save(); ctx.clip(tp); const gx = ch[0] * 0.5, gy = ch[1] * 0.5; const g = ctx.createLinearGradient(gx + nx * 22, gy + ny * 22, gx - nx * 22, gy - ny * 22); g.addColorStop(0, 'rgba(120,110,190,0.14)'); g.addColorStop(1, 'rgba(5,3,20,0.25)'); ctx.fillStyle = g; ctx.fillRect(-60, -110, 120, 140);
     // côtes du bas et plis
