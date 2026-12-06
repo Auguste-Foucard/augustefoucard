@@ -246,15 +246,17 @@ function makeLetter() {
 let LETTER = null;
 export class Letter {
   constructor(dir) {
-    this.dir = dir; this.step = 'flap'; this.flap = 0; this.flapT = 0; this.pull = 0; this.envY = 0; this.LS = 1; this.Ly = 0; this.thA = Math.PI; this.thC = Math.PI; this.drag = null; this.mark = 0; this.tapOk = false; this.noCarnet = true;
+    this.dir = dir; this.step = 'flap'; this.flap = 0; this.flapT = 0; this.flapV = 0; this.pull = 0; this.pullT = 0; this.pullV = 0; this.bend = 0; this.grabbed = false; this.peeled = false; this.flopped = false; this.envY = 0; this.LS = 1; this.Ly = 0; this.thA = Math.PI; this.thC = Math.PI; this.drag = null; this.mark = 0; this.tapOk = false; this.noCarnet = true;
     if (!LETTER) LETTER = makeLetter(); this.L = LETTER;
   }
   async enter() {
     camSet(200, 440, 1); audio.loop('room', true, 0.45);
     this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 360, label: 'ouvrir', delay: 2 };
-    await until(() => this.flap > 2.6); audio.paper(0.15); this.step = 'pull';
-    this.hint = { kind: 'drag', x: 200, y: 448, x2: 200, y2: 250, label: 'sortir la lettre', delay: 2 };
-    await until(() => this.pull > 200); this.step = 'out'; this.hint = null; audio.paper(0.2); haptic('soft');
+    // 1. soulever le rabat ; passé la moitié, il bascule et se replie derrière l'enveloppe
+    await until(() => this.flap > 2.9 && !this.drag); this.step = 'pull';
+    // 2. attraper la lettre, 3. la faire glisser : elle suit le doigt avec un peu de retard, se bombe, puis sort d'elle-même
+    this.hint = { kind: 'drag', x: 200, y: 470, x2: 200, y2: 260, label: 'attraper la lettre', delay: 1.6 };
+    await until(() => this.pull > 214); this.step = 'out'; this.hint = null; audio.paper(0.2); audio.hiss({ f: 2200, f2: 5200, q: 0.8, a: 0.07, atk: 0.02, dec: 0.25 }); haptic('soft');
     const t0 = G.t; const from = { LS: this.LS }; await until(() => { const k = easeInOut((G.t - t0) / 1.1); this.LS = lerp(from.LS, 1.25, k); this.envY = k * 520; return k >= 1; });
     this.step = 'foldA'; this.hint = { kind: 'drag', x: 200, y: this.B1() - 16, x2: 200, y2: this.Ly + 30, label: 'déplier', delay: 2.4 };
     await until(() => this.thA === 0); this.hint = null; audio.paper(0.16); haptic('tick');
@@ -272,10 +274,21 @@ export class Letter {
   B0() { return this.Ly + PH * this.LS; } B1() { return this.Ly + 2 * PH * this.LS; }
   wx(lx) { return 200 - (LW * this.LS) / 2 + lx * this.LS; } wy(ly) { return this.Ly + ly * this.LS; }
   update(dt) {
-    if (this.step === 'flap' || this.step === 'pull') { this.Ly = 520 - 95 - 190 + 12 - this.pull; } // la lettre est encore dans l'enveloppe (pan B visible)
+    if (this.step === 'flap' || this.step === 'pull') {
+      // le rabat : un ressort léger (il hésite, puis bascule) ; la lettre : un ressort plus mou, qui traîne derrière le doigt
+      if (!this.drag || this.drag.step !== 'flap') this.flapT = this.flap > 1.35 ? Math.PI : 0;
+      this.flapV += (70 * (this.flapT - this.flap) - 8 * this.flapV) * dt; this.flap = clamp(this.flap + this.flapV * dt, 0, Math.PI + 0.12);
+      if (!this.peeled && this.flap > 0.1) { this.peeled = true; for (let i = 0; i < 9; i++) audio.hiss({ f: rand(3200, 7000), q: 2, a: 0.035, dec: 0.012, delay: i * 0.028 }); haptic('tick'); } // le rabat se décolle
+      if (!this.flopped && this.flap > 2.95) { this.flopped = true; audio.thock(150, 0.12); audio.paper(0.08); haptic('soft'); } // et se pose derrière
+      if (this.step === 'pull') { if (!this.drag) this.pullT = this.pull > 110 ? 230 : 0;
+        const pv = this.pullV; this.pullV += (90 * (this.pullT - this.pull) - 13 * this.pullV) * dt; this.pull = clamp(this.pull + this.pullV * dt, -6, 236);
+        if (Math.abs(this.pullV) > 40) audio.rustle(Math.abs(this.pullV) / 700); if (pv > 30 && this.pull > 228 && this.pullV < pv) audio.paper(0.06); }
+      this.bend = lerp(this.bend, clamp(this.pullV * 0.016, -7, 9) + (this.grabbed ? 4 : 0), 1 - Math.exp(-dt * 12));
+      this.Ly = 520 - 95 - 190 + 12 - this.pull; } // la lettre est encore dans l'enveloppe (pan B visible)
     else { const target = 430 - 285 * this.LS; this.Ly = lerp(this.Ly, target, 1 - Math.exp(-dt * (this.step === 'out' ? 8 : 3))); }
     if (this.drag && this.drag.step !== this.step) this.drag = null;
-    if (!this.drag) { if (this.step === 'flap') this.flap = lerp(this.flap, this.flapT, 1 - Math.exp(-dt * 8));
+    if (this.step === 'out') this.bend = lerp(this.bend, 0, 1 - Math.exp(-dt * 5));
+    if (!this.drag) {
       if (this.step === 'foldA' && this.thA > 0 && this.thA < Math.PI) { this.thA = this.thA < 1.45 ? Math.max(0, this.thA - dt * 3.2) : Math.min(Math.PI, this.thA + dt * 3.2); }
       if (this.step === 'foldC' && this.thC > 0 && this.thC < Math.PI) { this.thC = this.thC < 1.2 ? Math.max(0, this.thC - dt * 2.6) : Math.min(Math.PI, this.thC + dt * 3.2); } }
   }
@@ -283,30 +296,42 @@ export class Letter {
   down(p) {
     if (this.tapOk) { this.tapped = true; audio.paper(0.06); return; }
     if (this.step === 'flap' && Math.abs(p.x - 200) < 150 && p.y > 400 && p.y < 560) this.drag = { step: 'flap', y0: p.y, f0: this.flap };
-    if (this.step === 'pull' && Math.abs(p.x - 200) < 150 && p.y > 300 && p.y < 560) this.drag = { step: 'pull', y0: p.y, p0: this.pull };
+    if (this.step === 'pull' && Math.abs(p.x - 200) < 150 && p.y > 300 && p.y < 580) { this.drag = { step: 'pull', y0: p.y, p0: this.pullT }; this.grabbed = true; audio.paper(0.05); audio.thock(520, 0.04); haptic('tick'); }
     if (this.step === 'foldA' && Math.abs(p.x - 200) < 175 && p.y > this.Ly - 20 && p.y < this.B1() + 40) this.drag = { step: 'foldA', dy: p.y - (this.B0() - PH * this.LS * Math.cos(this.thA)) };
     if (this.step === 'foldC' && Math.abs(p.x - 200) < 175 && p.y > this.B0()) this.drag = { step: 'foldC', dy: p.y - (this.B1() + PH * this.LS * this.cOpen()) };
   }
   move(p) {
     const d = this.drag; if (!d || d.step !== this.step) return; const sp = Math.abs(p.dy) / Math.max(G.dt, 0.008) / 900;
-    if (this.step === 'flap') { this.flap = clamp(d.f0 + ((d.y0 - p.y) / 150) * Math.PI, 0, Math.PI); audio.rustle(sp); }
-    if (this.step === 'pull') { this.pull = clamp(d.p0 + (d.y0 - p.y) * 0.9, 0, 230); audio.rustle(sp * 0.8); }
+    if (this.step === 'flap') { const raw = ((d.y0 - p.y) / 150) * Math.PI; this.flapT = clamp(d.f0 + raw - (raw > 0 && raw < 0.5 ? raw * 0.4 : 0), 0, Math.PI); audio.rustle(sp); } // un peu de colle au début
+    if (this.step === 'pull') { this.pullT = clamp(d.p0 + (d.y0 - p.y) * 0.95, 0, 236); }
     if (this.step === 'foldA') { const e = p.y - d.dy; this.thA = Math.acos(clamp((this.B0() - e) / (PH * this.LS), -1, 1)); audio.rustle(sp); }
     if (this.step === 'foldC') { const e = p.y - d.dy; const c = clamp((e - this.B1()) / (PH * this.LS), 0, 1); this.thC = Math.acos(c); audio.rustle(sp); }
   }
-  up() { if (this.step === 'flap' && this.drag) { this.flapT = this.flap > 1.6 ? Math.PI : 0; audio.paper(0.08); } this.drag = null; }
+  up() { if (this.step === 'flap' && this.drag) audio.paper(0.06); this.drag = null; this.grabbed = false; }
+  /** Le rabat, en perspective : face extérieure tant qu'il est rabattu, doublure claire une fois basculé derrière. */
+  drawFlap(ctx, ey) {
+    const y0 = ey - 95, c = Math.cos(this.flap), tip = y0 + 110 * c, bow = Math.sin(this.flap) * 7 * Math.sign(c || 1); const my = (y0 + tip) / 2 + bow;
+    const fl = `M50 ${y0} Q122 ${N(my)} 200 ${N(tip)} Q278 ${N(my)} 350 ${y0} Z`;
+    if (c >= 0) { obj(ctx, fl, { w: 1.5, seed: 102, fill: '#0c1432' }); if (this.flap > 0.05) fill(ctx, fl, '#000', 0.25 * Math.sin(this.flap), 103); }
+    else { fill(ctx, fl, '#2a3262', 1, 104, 0.3); fill(ctx, fl, '#000', 0.35 * (1 + c), 105); // la doublure, plus claire, ombrée en se couchant
+      ctx.save(); ctx.clip(new Path2D(`M50 ${y0} L200 ${N(tip)} L350 ${y0} Z`)); let d = ''; for (let i = -12; i < 14; i++) d += `M${110 + i * 16} ${y0} l${-40} ${N(tip - y0)} `; stroke(ctx, d, { w: 0.8, a: 0.18, double: false, halo: 0 }); ctx.restore();
+      stroke(ctx, fl, { w: 1.5, seed: 102 }); }
+  }
   draw(ctx) {
     const ex = 200, ey = 520 + this.envY; const LS = this.LS; const x0 = 200 - (LW * LS) / 2;
     if (this.envY < 500) {
       // enveloppe vue de dos : fond, lettre, poche, rabat
       fill(ctx, `M50 ${ey - 95} L350 ${ey - 95} L350 ${ey + 95} L50 ${ey + 95} Z`, '#060b20'); stroke(ctx, `M50 ${ey - 95} L350 ${ey - 95} L350 ${ey + 95} L50 ${ey + 95} Z`, { w: 1.6, seed: 100 });
+      if (Math.cos(this.flap) < 0) this.drawFlap(ctx, ey); // une fois basculé, le rabat est DERRIÈRE la lettre
     }
     // lettre
     const { c, K } = this.L; const sh = (y0, h, k) => { if (k > 0.005) { ctx.globalAlpha = k; ctx.fillStyle = '#1a1206'; ctx.fillRect(x0, y0, LW * LS, h); ctx.globalAlpha = 1; } };
     const Bt = this.B0(), Bb = this.B1(); ctx.save();
     if (this.step === 'flap' || this.step === 'pull') { ctx.beginPath(); ctx.rect(-200, -400, 800, ey + 95 + 400); ctx.clip(); }
     { const ca = Math.cos(this.thA); const top = Bt - (ca > 0 ? PH * LS * ca : 0), bot = Bb + PH * LS * this.cOpen(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#01030c'; ctx.fillRect(x0 + 6, top + 8, LW * LS, bot - top); ctx.globalAlpha = 1; }
-    ctx.drawImage(c, 0, PH * K, LW * K, PH * K, x0, Bt, LW * LS, PH * LS); // pan B
+    { const n = 24, bend = this.bend; for (let j = 0; j < n; j++) { const u = (j + 0.5) / n, off = bend * (1 - (2 * u - 1) ** 2); // pan B, bombé là où le doigt le tient
+      ctx.drawImage(c, (j * LW * K) / n, PH * K, (LW * K) / n, PH * K, x0 + (j * LW * LS) / n, Bt - off, (LW * LS) / n + 0.6, PH * LS + off * 0.4); }
+      if (Math.abs(bend) > 0.5) { ctx.globalAlpha = Math.min(0.2, Math.abs(bend) * 0.025); ctx.fillStyle = '#1a1206'; ctx.fillRect(x0, Bt - bend * 0.6, LW * LS * 0.18, PH * LS); ctx.fillRect(x0 + LW * LS * 0.82, Bt - bend * 0.6, LW * LS * 0.18, PH * LS); ctx.globalAlpha = 1; } }
     const cC = this.cOpen(); if (cC > 0.002) { ctx.drawImage(c, 0, 2 * PH * K, LW * K, PH * K, x0, Bb, LW * LS, PH * LS * cC); sh(Bb, PH * LS * cC, (1 - cC) * 0.35); }
     const cA = Math.cos(this.thA);
     if (cA >= 0) { ctx.drawImage(c, 0, 0, LW * K, PH * K, x0, Bt - PH * LS * cA, LW * LS, PH * LS * cA); sh(Bt - PH * LS * cA, PH * LS * cA, (1 - cA) * 0.3); }
@@ -317,8 +342,7 @@ export class Letter {
     ctx.restore();
     if (this.envY < 500) {
       const pocket = `M50 ${ey - 82} L200 ${ey + 18} L350 ${ey - 82} L350 ${ey + 95} L50 ${ey + 95} Z`; fill(ctx, pocket); stroke(ctx, `M50 ${ey - 82} L200 ${ey + 18} L350 ${ey - 82} M50 ${ey + 95} L170 ${ey + 8} M350 ${ey + 95} L230 ${ey + 8}`, { w: 1.3, seed: 101 });
-      const tip = ey - 95 + 110 * Math.cos(this.flap); const fl = `M50 ${ey - 95} L200 ${N(tip)} L350 ${ey - 95} Z`; obj(ctx, fl, { w: 1.5, seed: 102 });
-      if (this.flap > Math.PI / 2) hatch(ctx, 140, (ey - 95 + tip) / 2 + 4, 260, (ey - 95 + tip) / 2 + 4, 6, { len: 4, a: 0.3 });
+      if (Math.cos(this.flap) >= 0) this.drawFlap(ctx, ey); // encore rabattu : devant tout
       if (this.flap < 0.2) { const r = blob(200, ey - 6, 11, 10, 3, 0.05); obj(ctx, [r], { w: 1.2 }); stroke(ctx, `M196 ${ey - 8} c-3 -4 -8 -1 -4 3 l4 4 l4 -4 c4 -4 -1 -7 -4 -3 z`, { w: 1, double: false }); }
     }
   }
@@ -328,20 +352,24 @@ export class Letter {
 // ---------- Prise de conscience ----------
 export class Realize {
   constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 110, y: 650, s: 1.3, pose: 'hold' }); this.hero.hunchK = 1.2; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; }
+  /** Ce n'est pas du bonheur : c'est un bouleversement. Du silence, des mains qui tremblent, une larme, un regard
+   *  qui s'en va vers la fenêtre puis revient à la lettre. La première couleur arrive à peine, comme un souvenir. */
   async enter() {
-    const h0 = this.hero; h0.update(0); const hp = h0.hand('b'); camSet(hp.x - 10, hp.y - 10, 2.2); camTo(200, 520, 1.05, 0.35);
-    audio.loop('room', true, 0.15); await sleep(3);
-    await say('Heureux.', { hold: 2.6 }); await sleep(0.8);
-    this.chestT = 0.3; audio.note(9, { kind: 'glass', vel: 0.14 }); await sleep(2.4);
-    this.hero.closeT = 0.6; await say('Je sais plus trop ce que ça fait.', { hold: 3.2 }); this.hero.closeT = 0; await sleep(1.2);
+    const h = this.hero; h.update(0); const hp = h.hand('b'); camSet(hp.x - 10, hp.y - 10, 2.2); camTo(200, 520, 1.05, 0.35);
+    audio.loop('room', true, 0.12); audio.hush(true, 2); h.tremble = 0.35; h.worryX = 0.3; h.lookX = -0.12; h.closeT = 0.25;
+    await sleep(3.4); // le silence
+    await say('Heureux.', { hold: 2.6 }); h.tremble = 0.55; await sleep(1.6);
+    const t0 = G.t; await until(() => { h.tear = clamp((G.t - t0) / 2.4, 0, 1); return h.tear >= 1; }); // une larme monte, puis coule
+    h.closeT = 0.6; await say('Je sais plus trop ce que ça fait.', { hold: 3.2 }); h.sigh(); await sleep(1.2);
+    h.closeT = 0.1; h.lookX = 0.45; h.hunchK = 1; await sleep(2.2); // le regard s'en va, vers la fenêtre, loin
+    audio.note(2, { kind: 'piano', vel: 0.14, dur: 2.4 }); await sleep(1.4); h.lookX = -0.15; h.tremble = 0.3; await sleep(1);
     await say('Je t’ai laissé plein de gommettes. Elles, c’est mes préférées !', { kind: 'child', hold: 4.4 });
-    audio.hush(false, 3); this.hero.lookX = -0.1; await sleep(0.6);
+    h.closeT = 0.5; h.worryX = 0.15; await sleep(1.4); h.closeT = 0; audio.hush(false, 4); await sleep(0.4);
     await this.dir.stick('soleil', { sheet: true });
-    // la première couleur
-    colorOn('or'); warmTo(0.2); this.chestT = 0.55; this.hero.smileX = 0.35; this.hero.blushX = 0.25; audio.swell(0.9, 5); audio.setWarm(0.2);
-    const c = this.hero.chest(); burst(G.P, c.x, c.y, { n: 50, speed: 80, hues: [44, 30, 18], life: 3, k: 3, s: 3, drag: 1.2, grav: -10, tur: 18 }); rainbowBloom(G.P, c.x, c.y - 10, G.t, { r: 60, n: 6, life: 7 });
-    for (let i = 0; i < 4; i++) this.fil.push(new Filament({ x0: c.x, y0: c.y, cx: c.x + 8, cy: c.y - 30, r: 64 + i * 14, ry: 0.55, turns: 0.55, len: 40, h: 40 + i * 6, born: G.t + i * 0.3, life: 7 }));
-    await sleep(3.5); this.hero.smileX = 0.12; await sleep(2.5); this.dir.next();
+    // la première couleur : à peine, comme un souvenir qui revient. Pas encore d'éclat.
+    colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
+    const c = h.chest(); burst(G.P, c.x, c.y, { n: 10, speed: 14, hues: [44, 30], life: 4, k: 3, s: 2.4, drag: 0.8, grav: -8, tur: 6 });
+    await sleep(2.8); h.tear = 0.6; h.lookX = 0.2; await sleep(2.4); this.dir.next();
   }
   update(dt) { this.hero.update(dt); this.chest = lerp(this.chest, this.chestT, 1 - Math.exp(-dt * 0.8)); this.fil = this.fil.filter((f) => f.alive(G.t)); }
   draw(ctx) {
@@ -349,7 +377,7 @@ export class Realize {
     obj(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', { w: 1.5, seed: 72, fill: '#2d2647' }); stroke(ctx, 'M220 560 L196 520 M330 560 L354 524 M232 560 L240 530 L312 530 L318 560', { w: 1.3, seed: 73 });
     wash(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', 'or', 0.12);
     handText(ctx, 'souvenirs', 238, 626, { size: 22, font: 'Caveat', color: INK, a: 0.85, seed: 9 });
-    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 4, my = (a.y + b.y) / 2 - 10; c.save(); c.translate(mx, my); c.rotate(-0.12); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.92; c.fillRect(-20, -28, 40, 54); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-14, -20 + i * 8, 22 + (i % 3) * 4, 1); c.restore(); c.globalAlpha = 1; });
+    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 2, my = (a.y + b.y) / 2 + 4; c.save(); c.translate(mx, my); c.rotate(-0.1 + Math.sin(G.t * 9) * 0.012 * (this.hero.tremble || 0)); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.92; c.fillRect(-19, -8, 38, 50); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-13, -1 + i * 7, 20 + (i % 3) * 4, 1); c.restore(); c.globalAlpha = 1; });
   }
   light(ctx) {
     roomLight(ctx); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, this.chest, G.t, [44, 30], Math.sin(this.hero.ph));
