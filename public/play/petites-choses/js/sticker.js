@@ -14,10 +14,10 @@ export const GOM = {
   chat: { h: 346, label: 'le chat trempé', sky: [0.55, 0.12], hues: [346, 12, 24] },
   flaque: { h: 188, label: 'la piscine des flaques', sky: [0.4, 0.5], hues: [188, 172, 204] },
   chien: { h: 92, label: 'un chien nommé Cookie', sky: [0.0, 0.64], hues: [92, 48, 70] },
-  ami: { h: 278, label: 'écrire à Camille', sky: [-0.48, 0.44], hues: [278, 300, 250] },
+  ami: { h: 278, label: 'écrire à Nélya', sky: [-0.48, 0.44], hues: [278, 300, 250] },
   ciel: { h: 228, label: 'astronaute, finalement', sky: [-0.06, 0.08], hues: [228, 44, 200] },
   // troisième partie : chaque scène peut fournir l'icône (GOM.id.icon = (ctx) => …, coordonnées normalisées, rayon 1)
-  rire: { h: 335, label: 'rire avec Camille', sky: [-0.82, 0.12], hues: [335, 290, 20] },
+  rire: { h: 335, label: 'rire avec Nélya', sky: [-0.82, 0.12], hues: [335, 290, 20] },
   pousse: { h: 118, label: 'une pousse, un jour gris', sky: [0.76, -0.56], hues: [118, 90, 150] },
   bulles: { h: 170, label: 'des bulles pour rien', sky: [0.82, 0.38], hues: [170, 200, 290, 330] },
   oranges: { h: 30, label: 'les oranges de Mme Rose', sky: [-0.76, -0.62], hues: [30, 44, 16] },

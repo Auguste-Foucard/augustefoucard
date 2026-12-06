@@ -209,7 +209,9 @@ export class Hero {
     const dt = Math.min(0.05, G.dt || 0.016); for (const k of ['a', 'b']) { const T = HAND_POSES[this.hpT[k]] || HAND_POSES.relax; this.hp[k] = mixPose(this.hp[k], T, 1 - Math.exp(-dt * 7)); }
     const m = this.moodK(); const C = pal(m); const shake = this.tremble || 0;
     const limb = (sh, el, h, k, seed) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];
-      arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend: relax * Math.sign(Math.cos(fa) || 1), seed, flip: false, mood: m }); };
+      // handAim : orientation voulue de la main dans le monde (pour que les doigts passent dans une anse, se posent à plat…) ; le poignet plie au plus de 1,3 rad
+      let bend = relax * Math.sign(Math.cos(fa) || 1); const aim = this.handAim?.[k]; if (aim != null) { let d = (aim - fa) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; bend = clamp(d, -1.3, 1.3); }
+      arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend, seed, flip: false, mood: m }); };
     const leg = (hip, kn, f, seed) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
       // petit pied rond, comme un chausson
       const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = Math.cos(a) > -0.2 ? 1 : -1;
