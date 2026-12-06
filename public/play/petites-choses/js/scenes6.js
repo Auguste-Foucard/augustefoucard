@@ -306,7 +306,7 @@ export class Toit {
     if (!first) return;
     camTo(200, 400, 0.8, 0.4); await sleep(1.2);
     // la réponse à la lettre, puis ce qu'il comprend (ce n'est pas une fin : une prise de conscience)
-    for (const [line, hold] of [['Coucou moi du passé.', 2.2], ['Je suis pas astronaute.', 2.2], ['J’ai pas de piscine, pas de voiture qui vole.', 2.8], ['J’ai joué avec un chien. Il s’appelait Cookie.', 2.8], ['Et demain, je prends un café avec Camille.', 2.8]]) await say(line, { kind: 'child', hold });
+    for (const [line, hold] of [['Coucou moi du passé.', 2.2], ['Je suis pas astronaute.', 2.2], ['J’ai pas de piscine, pas de voiture qui vole.', 2.8], ['Mais aujourd’hui, j’ai croisé un chien.', 2.4], ['Il s’appelait Cookie.', 2.4], ['Et demain, je prends un café avec Camille.', 2.8], ['Je crois que je suis un peu heureux.', 3.4]]) await say(line, { kind: 'child', hold });
     this.hero.closeT = 0; this.hero.lookX = 0.1; await sleep(1.2);
     for (const [line, hold] of [['Je croyais que le bonheur, c’était les grands rêves.', 3], ['Mais c’est aussi tout ça.', 2.2], ['Les petites choses que je ne regardais plus.', 3]]) await say(line, { hold });
     this.hero.smileX = 0.6; await sleep(0.8); await say('Il faudra que je continue à les remarquer.', { hold: 2.8 });
