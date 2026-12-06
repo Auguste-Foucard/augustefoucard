@@ -1,4 +1,4 @@
-// Troisième partie. Chapitre sept : les retrouvailles avec Camille (trinquer, frotter les vieilles photos pour les
+// Troisième partie. Chapitre sept : les retrouvailles avec Nélya (trinquer, frotter les vieilles photos pour les
 // faire revenir, rire jusqu'à ne plus pouvoir s'arrêter). Chapitre huit : un jour gris, une graine quand même (on
 // déchire le sachet, on enfonce la graine, on la couvre, on l'arrose, puis on pousse le soleil, jour après jour).
 import { G, sleep, until, camTo, camSet, view, warmTo } from './engine.js';
@@ -68,7 +68,7 @@ function cup(ctx, x, y, side = 1, o = {}) {
 }
 function steam(ctx, x, y, k, t, seed = 0) { if (k < 0.02) return; const L = []; for (let i = 0; i < 2; i++) { const pts = []; const ph = t * 0.9 + i * 2.4 + seed; for (let j = 0; j <= 8; j++) { const u = j / 8; pts.push(x - 4 + i * 8 + Math.sin(ph + u * 5) * 3 * u, y - u * 26); } L.push(pts); } stroke(ctx, L, { w: 1, a: 0.4 * k, double: false, halo: 0.6 }); }
 
-/** Camille : même famille que lui (tête ronde, joues roses), mais une vrille et une petite fleur sur la tête, une
+/** Nélya : même famille que lui (tête ronde, joues roses), mais une vrille et une petite fleur sur la tête, une
  *  écharpe moutarde, un gilet bleu canard. Marionnette compacte, mêmes traits de craie, mêmes aplats grainés. */
 const CAM = { sw: '#3f7f8c', swd: '#2e6470', pants: '#2b2a52', scarf: '#e3a84f', scarfD: '#c48a3a', shoe: '#8a5a6a', skin: '#f5c7a4', flower: '#f39ab2' };
 class Friend {
@@ -268,7 +268,7 @@ export class Retrouvailles {
     burst(G.P, P.x, P.y, { n: 26, speed: 90, hues: [44, 30, 335], life: 1.6, k: 4, s: 2.6, grav: -10 }); this.hero.smileX = Math.max(this.hero.smileX, 0.4 + i * 0.1); this.cam.smile = 0.6; }
   update(dt) {
     const h = this.hero, C = this.cam; const P = this.photo;
-    // Camille : elle arrive, fait un signe, s'assoit
+    // Nélya : elle arrive, fait un signe, s'assoit
     if (this.phase === 'arrive' || (this.phase === 'wait' && false)) { C.walk = true; C.x = Math.max(300, C.x - dt * 68); if (C.x <= 300) C.walk = false; }
     if (this.phase === 'sit' || C.sitK > 0) { if (this.phase !== 'arrive') { C.walk = false; C.sitK = Math.min(1, C.sitK + (this.phase === 'sit' || C.sitK > 0 ? dt / 1.3 : 0)); C.x = lerp(300, 282, easeInOut(C.sitK)); C.y = lerp(FL - 62, 642, easeInOut(C.sitK)); } }
     C.flip = -1; C.look = this.phase === 'arrive' ? 0.3 : C.look;
@@ -489,7 +489,7 @@ export class Plante {
     camSet(200, 530, 1.1); audio.loop('rain', true, 1); audio.loop('room', true, 0.5); audio.hush(true, 2);
     if (!R) await card('Chapitre huit', 'Un jour gris', 2.2);
     stamp('quelques jours plus tard');
-    if (!R) { await sleep(1); h.sigh(); await sleep(0.8); await say('Aujourd’hui, c’est plus difficile.', { hold: 2.2 }); await sleep(0.8); h.lookX = 0.7; this.glint = 1; await sleep(1.2); await say('Le sachet de Camille.', { hold: 1.6 }); await say('Pas grave.', { hold: 1.2 }); await say('Je peux au moins faire ça.', { hold: 1.8 }); }
+    if (!R) { await sleep(1); h.sigh(); await sleep(0.8); await say('Aujourd’hui, c’est plus difficile.', { hold: 2.2 }); await sleep(0.8); h.lookX = 0.7; this.glint = 1; await sleep(1.2); await say('Le sachet de Nélya.', { hold: 1.6 }); await say('Pas grave.', { hold: 1.2 }); await say('Je peux au moins faire ça.', { hold: 1.8 }); }
     // plan serré sur le rebord de la fenêtre : sa main entre dans le champ
     this.close = 1; camTo(244, 604, 2.35, 1.1); await sleep(1.2);
     this.step = 'tear'; this.hint = { kind: 'drag', x: PK0 - 14, y: SILL - 41, x2: PK0 + 14, y2: SILL - 41, label: 'Déchire le haut du sachet' };
