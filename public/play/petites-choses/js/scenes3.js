@@ -1,7 +1,7 @@
 // Chapitre trois — Les premiers petits bonheurs. Les rideaux, le café (verser, puis savourer), la pluie dans la main.
 import { G, SAVE, save, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, ink } from './ink.js';
-import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, rainbowArc } from './light.js';
+import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, rainbowArc, FX, Bloom } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
@@ -13,16 +13,21 @@ import { drawCat, catState, catUpdate } from './cat.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
 const N = (v) => +v.toFixed(1);
-/** Fin d'une activité : la lumière se condense. Première fois : une gommette. Moment revécu : une étoile de plus. */
-export async function gather(scene, id, at) {
-  const hues = GOM[id].hues; burst(G.P, at.x, at.y, { n: 70, speed: 110, hues, life: 2.2, k: 1, s: 3, drag: 2, grav: 0, tur: 10, ring: true }); burst(G.P, at.x, at.y, { n: 30, speed: 40, hues, life: 3, k: 0, s: 9, drag: 1, grav: -12 });
-  audio.arp([7, 9, 12, 14], { kind: 'bell', vel: 0.26, gap: 0.1 }); audio.swell(1, 4); haptic('soft'); rainbowBloom(G.P, at.x, at.y, G.t);
+/** Fin d'une activité : un vrai moment de bonheur. Il ferme doucement les yeux, son visage se détend, la lumière
+ *  monte dans sa poitrine, puis tout éclot autour de lui, et les lumières se rassemblent en une gommette. */
+export async function gather(scene, id, at, o = {}) {
+  const h = scene.hero; const sc = o.scale ?? 1; const to = o.to || { x: clamp(at.x, 90, 310), y: at.y - 110 * sc };
+  FX.list.push(new Bloom(G.P, at.x, at.y, G.t, id, { scale: sc, to, audio })); haptic('soft');
+  if (h) { h.closeT = 0.5; h.sigh?.(); } await sleep(0.5); if (h) { h.closeT = 1; h.worryX = 0; } // on inspire, les yeux se ferment
+  await sleep(0.8); if (h) { h.perkT = 1; h.smileX = Math.max(h.smileX, 0.35); h.blushX = Math.max(h.blushX || 0, 0.25); } // les feuilles se redressent
+  await sleep(1.7); haptic('soft'); if (h) h.smileX = Math.max(h.smileX, 0.6); warmTo(G.warmT + 0.04); // l'apogée
+  await sleep(2.2); if (h) { h.closeT = 0.3; } await sleep(0.9); if (h) h.closeT = 0; // il rouvre les yeux sur la gommette
   if (scene.opts?.replay) {
     const [sx, sy] = GOM[id].sky; SAVE.stars.push({ id, x: clamp(sx + rand(-0.3, 0.3), -0.9, 0.9), y: clamp(sy + rand(-0.25, 0.3), -0.85, 0.85), t: Date.now() }); save();
-    G.P.add(at.x, at.y, 0, -320, { h: hues[0], life: 2.2, k: 4, s: 9, drag: 0.3, grav: -60, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.3 });
-    await sleep(2.6); scene.dir.go('night', { hub: true }); return false;
+    await sleep(0.8); G.P.add(to.x, to.y, 0, -320, { h: GOM[id].hues[0], life: 2.2, k: 4, s: 9, drag: 0.3, grav: -60, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.3 });
+    await sleep(2.2); scene.dir.go('night', { hub: true }); return false;
   }
-  await sleep(0.9); await scene.dir.stick(id); return true;
+  await sleep(1.2); if (h) h.perkT = 0.6; await scene.dir.stick(id); return true;
 }
 
 // ---------- Les rideaux ----------
@@ -36,11 +41,16 @@ export class Curtains {
     camSet(200, 500, 1.05); audio.loop('room', true, 0.4); audio.loop('rain', false);
     if (!this.opts.replay) await card('Chapitre trois', 'Les premiers petits bonheurs');
     stamp('le matin');
-    this.hint = { kind: 'drag', x: 244, y: 340, x2: 320, y2: 340, label: 'tirer les rideaux', delay: 2.5 };
+    this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'tirer les rideaux', delay: 2.5 };
+    await until(() => this.k[0] > 0.9 || this.k[1] > 0.9);
+    this.hint = this.k[1] > 0.9 ? { kind: 'drag', x: 242, y: 340, x2: 172, y2: 340, label: 'et l’autre', delay: 1.2 } : { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'et l’autre', delay: 1.2 };
     await until(() => this.k[0] > 0.9 && this.k[1] > 0.9);
     this.hint = null; audio.startMusic(); audio.swell(1, 5); audio.arp([2, 4, 7, 9, 12], { kind: 'harp', vel: 0.24, gap: 0.16 }); warmTo(0.26); audio.setWarm(0.26);
-    this.hero.closeT = 1; this.hero.lookX = 0.3; await sleep(1.4); this.hero.closeT = 0; this.hero.smileX = 0.25; await sleep(1.6);
-    if (this.opts.replay) { await gather(this, 'soleil', { x: 250, y: 330 }); return; }
+    this.hero.lookX = 0.3; await sleep(0.6);
+    if (this.opts.replay) { await gather(this, 'soleil', this.hero.chest()); return; }
+    // le soleil sur le visage : premier vrai petit bonheur (la gommette du soleil, elle, vient de la lettre)
+    FX.list.push(new Bloom(G.P, this.hero.chest().x, this.hero.chest().y, G.t, 'soleil', { scale: 1.1, sticker: false, audio }));
+    this.hero.closeT = 1; await sleep(1.3); this.hero.perkT = 1; this.hero.smileX = 0.45; await sleep(2.2); this.hero.smileX = 0.35; await sleep(1.6); this.hero.closeT = 0; this.hero.perkT = 0.5; await sleep(1.2);
     await say('Bon.', { hold: 1.4 }); await say('Un café, d’abord.', { hold: 2 }); this.dir.next();
   }
   update(dt) {

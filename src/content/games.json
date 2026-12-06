@@ -59,18 +59,19 @@
     "cover": "/media/games/les-petites-choses/cover.webp",
     "video": null,
     "summary": {
-      "fr": "Un adulte qui vit en pilote automatique retrouve, dans un carton jamais ouvert, une lettre écrite enfant à son « moi du futur ». Avec elle, une planche de gommettes.",
-      "en": "An adult living on autopilot finds, in a box he never unpacked, a letter he wrote as a child to his “future self”. With it, a sheet of stickers."
+      "fr": "Une petite créature aux deux feuilles sur la tête vit en pilote automatique. Dans un carton jamais ouvert, elle retrouve une lettre écrite enfant à son « moi du futur ». Avec elle, une planche de gommettes.",
+      "en": "A small creature with two leaves on its head lives on autopilot. In a box it never unpacked, it finds a letter it wrote as a child to its “future self”. With it, a sheet of stickers."
     },
     "concept": {
-      "fr": "La lettre rêvait d’astronaute, de chien qui s’appelle Cookie et de voiture qui vole. Rien de tout ça n’est arrivé, mais le P.S. demande seulement s’il est heureux. Le jeu se joue ensuite par petits gestes : ouvrir les rideaux, verser un café, tendre la main sous la pluie, caresser un chat. Chaque moment fait naître une lumière dans la poitrine du personnage, qui se condense en gommette à décoller et à coller dans un carnet, puis devient une étoile.",
-      "en": "The letter dreamed of being an astronaut, of a dog called Cookie and of a flying car. None of it came true, but the P.S. only asks whether he is happy. The game is then played through small gestures: opening the curtains, pouring a coffee, holding a hand out in the rain, stroking a cat. Each moment kindles a light in the character’s chest, which condenses into a sticker to peel off and stick in a notebook, and then becomes a star."
+      "fr": "La lettre rêvait d’astronaute, de chien qui s’appelle Cookie et de voiture qui vole. Rien de tout ça n’est arrivé, mais le P.S. demande seulement : es-tu heureux ? Le jeu se joue ensuite par petits gestes : ouvrir les rideaux, verser un café, tendre la main sous la pluie, caresser un chat. Chaque moment fait éclore des fleurs de lumière autour du personnage, puis se condense en gommette à décoller et à coller dans un carnet, et devient une étoile. Au fil des bonheurs, la créature, d’abord grise et recroquevillée, retrouve ses couleurs et ses feuilles se redressent.",
+      "en": "The letter dreamed of being an astronaut, of a dog called Cookie and of a flying car. None of it came true, but the P.S. only asks: are you happy? The game is then played through small gestures: opening the curtains, pouring a coffee, holding a hand out in the rain, stroking a cat. Each moment makes flowers of light bloom around the character, then condenses into a sticker to peel off and stick in a notebook, and becomes a star. With each small joy, the creature, grey and hunched at first, regains its colours and its leaves stand up again."
     },
     "mechanics": [
       { "fr": "Tout passe par le geste : couper le scotch d’un carton, déplier une lettre, tirer des rideaux, incliner une bouilloire, maintenir une tasse, caresser dans le sens du poil.", "en": "Everything happens through gesture: cutting the tape on a box, unfolding a letter, drawing curtains, tilting a kettle, holding a mug, stroking with the grain." },
       { "fr": "Des gommettes qu’on décolle vraiment : le papier se plie, résiste, crisse et vibre avant de se détacher.", "en": "Stickers you really peel: the paper folds, resists, crackles and vibrates before it comes off." },
       { "fr": "Un monde qui commence en noir et blanc et se colore une teinte à la fois : or, pêche, bleu ciel, sauge, rose.", "en": "A world that starts in black and white and gains one colour at a time: gold, peach, sky blue, sage, pink." },
-      { "fr": "Une lumière dans la poitrine, des filaments et des particules qui suivent la respiration et la musique.", "en": "A light in the chest, with filaments and particles that follow the breathing and the music." },
+      { "fr": "Chaque bonheur a sa propre éclosion, calée sur la respiration et la musique : on inspire, des tiges poussent, des fleurs s’ouvrent, la couleur se diffuse, puis tout se rassemble en une gommette qui sourit.", "en": "Each joy has its own bloom, timed to the breathing and the music: a breath in, stems grow, flowers open, colour spreads, then everything gathers into a smiling sticker." },
+      { "fr": "Des journées qui défilent comme un fil d’actualité : les mêmes scènes aux mêmes heures, de lundi à vendredi, de plus en plus vite.", "en": "Days scrolling past like a news feed: the same scenes at the same hours, Monday to Friday, faster and faster." },
       { "fr": "Un carnet et une constellation : chaque moment revécu ajoute une étoile.", "en": "A notebook and a constellation: each moment relived adds a star." },
       { "fr": "Musique et bruitages générés en direct ; installable sur iPhone, fonctionne hors connexion.", "en": "Music and foley generated live; installable on iPhone, works offline." }
     ],
@@ -80,15 +81,15 @@
     },
     "work": [
       { "fr": "Écriture, game design et mise en scène.", "en": "Writing, game design and staging." },
-      { "fr": "Rendu pictural au crayon et à la craie : personnage vivant (respiration, regards, sourires), mains articulées à cinq doigts, chat tout doux, lumière, poussières et filaments arc-en-ciel issus du moteur d’AURA.", "en": "Painterly pencil-and-chalk rendering: a living character (breathing, glances, smiles), articulated five-fingered hands, a soft cat, and light, dust and rainbow filaments from the AURA engine." },
+      { "fr": "Rendu pictural au crayon et à la craie : créature non genrée qui se colore au fil du jeu (respiration, regards, sourires, feuilles qui se redressent), mains articulées, chat tout doux, lumière, poussières et filaments arc-en-ciel issus du moteur d’AURA.", "en": "Painterly pencil-and-chalk rendering: a non-gendered creature that gains colour as the game goes on (breathing, glances, smiles, leaves that stand up), articulated hands, a soft cat, and light, dust and rainbow filaments from the AURA engine." },
       { "fr": "Bruitages et musique évolutive en Web Audio.", "en": "Foley and evolving music with Web Audio." },
       { "fr": "Version web jouable, installable sur iPhone.", "en": "Playable web version, installable on iPhone." }
     ],
     "gallery": [
-      { "src": "/media/games/les-petites-choses/shot-1.webp", "alt": { "fr": "L’écran titre, les journées en pilote automatique et la lettre retrouvée dans le carton", "en": "The title screen, days on autopilot and the letter found in the box" } },
-      { "src": "/media/games/les-petites-choses/shot-2.webp", "alt": { "fr": "Le P.S. de la lettre, puis le premier café qu’on verse et qu’on savoure", "en": "The letter’s P.S., then the first coffee, poured and savoured" } },
-      { "src": "/media/games/les-petites-choses/shot-3.webp", "alt": { "fr": "La pluie dans la main, le chat qu’on caresse et le soir sous la constellation", "en": "Rain in the hand, the cat being stroked and the evening under the constellation" } },
-      { "src": "/media/games/les-petites-choses/shot-4.webp", "alt": { "fr": "Le carnet de gommettes et le ciel des petites choses", "en": "The sticker notebook and the sky of small things" } }
+      { "src": "/media/games/les-petites-choses/shot-1.webp", "alt": { "fr": "Le réveil difficile, les journées en pilote automatique et le carton de souvenirs", "en": "The hard wake-up, days on autopilot and the box of memories" } },
+      { "src": "/media/games/les-petites-choses/shot-2.webp", "alt": { "fr": "Le P.S. de la lettre, l’émotion qui submerge, puis l’éclosion du premier café", "en": "The letter’s P.S., the overwhelming emotion, then the bloom of the first coffee" } },
+      { "src": "/media/games/les-petites-choses/shot-3.webp", "alt": { "fr": "La pluie dans la main, le chat qu’on caresse et le soir, la créature enfin colorée", "en": "Rain in the hand, the cat being stroked and the evening, the creature finally in colour" } },
+      { "src": "/media/games/les-petites-choses/shot-4.webp", "alt": { "fr": "Le soleil du matin qui éclot, le carnet de gommettes et le ciel des petites choses", "en": "The morning sun in bloom, the sticker notebook and the sky of small things" } }
     ],
     "play": { "type": "embed", "url": "/play/petites-choses/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [

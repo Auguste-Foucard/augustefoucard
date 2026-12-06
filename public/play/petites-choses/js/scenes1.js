@@ -238,61 +238,158 @@ export class Wake {
 }
 
 // ---------- Pilote automatique : la journée qui défile comme un fil d'actualité ----------
-const CARDS = ['reveil', 'dents', 'ecran', 'micro', 'scroll', 'plafond'];
-const HOURS = ['07:00', '07:12', '09:00 – 18:30', '20:41', '23:58', '01:17'];
+// Sept vignettes par jour, toujours les mêmes, aux mêmes heures, avec les mêmes gestes et les mêmes cadrages :
+// le réveil, le miroir, le café bu machinalement, l'ordinateur, le repas seul, le téléphone, le lit. On fait défiler
+// lundi, puis le fil se met à défiler tout seul, de plus en plus vite, jusqu'à ce que les jours se confondent.
+const CARDS = ['reveil', 'miroir', 'cafe', 'travail', 'repas', 'tel', 'lit'];
+const HOURS = ['09:00', '09:20', '09:30', '10:00 – 18:30', '13:00', '23:58', '01:17'];
 const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-const GAP = 262;
-function flatHead(ctx, x, y, rot, s = 0.8, o = {}) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s; drawHead(ctx, 0, 0, rot, { look: 0.1, open: 0.55, worry: 0.85, smile: -0.2, seed: 7, ...o }); ctx.restore(); ink.local = 1; }
-function drawCard(ctx, type, cx, cy, a) {
-  ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = a;
-  stroke(ctx, 'M-150 -104 L150 -104 L150 104 L-150 104 Z', { w: 1.2, a: a * 0.55, seed: CARDS.indexOf(type) });
-  if (type === 'reveil') { obj(ctx, 'M-26 -64 L26 -64 Q34 -64 34 -56 L34 56 Q34 64 26 64 L-26 64 Q-34 64 -34 56 L-34 -56 Q-34 -64 -26 -64 Z', { w: 1.4, a }); ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.font = '300 20px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('07:00', 0, -8); ctx.textAlign = 'left';
-    const h = blob(40, 48, 13, 12, 4, 0.06); fill(ctx, [h]); stroke(ctx, [h], { w: 1.4, a }); stroke(ctx, 'M30 38 Q22 30 18 22', { w: 1.4, a }); }
-  if (type === 'dents') { obj(ctx, 'M-58 -84 L58 -84 Q66 -84 66 -76 L66 76 Q66 84 58 84 L-58 84 Q-66 84 -66 76 L-66 -76 Q-66 -84 -58 -84 Z', { w: 1.4, a }); flatHead(ctx, 0, 0, 0, 1.1); stroke(ctx, 'M10 18 L52 34 M50 28 L58 40', { w: 1.6, a }); }
-  if (type === 'ecran') { flatHead(ctx, -66, -6, 0.05, 1, { look: 0.6 }); obj(ctx, 'M6 -62 L104 -70 L108 14 L10 20 Z', { w: 1.5, a }); stroke(ctx, 'M2 22 L120 16 L130 30 L-6 36 Z', { w: 1.3, a }); for (let i = 0; i < 4; i++) stroke(ctx, `M${22} ${-48 + i * 14} L${70 + (i % 2) * 18} ${-52 + i * 14}`, { w: 0.8, a: a * 0.4, double: false }); }
-  if (type === 'micro') { obj(ctx, 'M-90 -54 L90 -54 L90 54 L-90 54 Z', { w: 1.5, a }); stroke(ctx, 'M-76 -40 L30 -40 L30 40 L-76 40 Z M48 -40 L76 -40 L76 -20 L48 -20 Z', { w: 1.2, a }); ctx.fillStyle = INK; ctx.globalAlpha = a; ctx.font = '300 11px Jost, sans-serif'; ctx.fillText('0:00', 51, -26); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(62, 0 + i * 14, 3.5, 0, TAU); ctx.stroke(); } handText(ctx, 'bip', 94, -62, { size: 18, font: 'Caveat', color: INK, a: a * 0.7 }); }
-  if (type === 'scroll') { stroke(ctx, 'M-140 58 L140 58', { w: 1.2, a }); flatHead(ctx, -40, 26, -Math.PI / 2, 1, { look: 0 }); obj(ctx, 'M10 -70 L40 -70 Q46 -70 46 -64 L46 -20 Q46 -14 40 -14 L10 -14 Q4 -14 4 -20 L4 -64 Q4 -70 10 -70 Z', { w: 1.3, a }); stroke(ctx, 'M12 -58 L38 -58 M12 -48 L34 -48 M12 -38 L38 -38 M12 -28 L28 -28', { w: 0.8, a: a * 0.5, double: false }); }
-  if (type === 'plafond') { stroke(ctx, 'M-140 58 L140 58', { w: 1.2, a }); flatHead(ctx, 0, 26, -Math.PI / 2, 1, { look: 0, open: 1, worry: 1 }); }
-  ctx.restore(); ctx.globalAlpha = 1;
+const GAP = 262; const CW = 320, CH = 228; const FLOOR = 72;
+const SCN = {
+  reveil: { pose: 'lie', x: -48, y: 30, setup: (h) => { h.closeT = 1; } },
+  miroir: { pose: 'stand', x: -22, y: 40 },
+  cafe: { pose: 'table', x: -54, y: 44 },
+  travail: { pose: 'table', x: -54, y: 44 },
+  repas: { pose: 'table', x: -46, y: 44 },
+  tel: { pose: 'sitEdge', x: -18, y: 36 },
+  lit: { pose: 'lie', x: -48, y: 30 },
+};
+function bedSmall(c, dark) {
+  obj(c, 'M-146 72 L-146 -12 Q-146 -18 -140 -18 L-134 -18 L-134 72', { w: 1.3, seed: 80 });
+  obj(c, 'M-134 42 L72 42 Q78 42 78 48 L78 60 L-134 60 Z', { w: 1.3, seed: 81, fill: dark ? '#14122c' : '#1c1a3a' }); stroke(c, 'M70 60 L70 72 M-120 60 L-120 72', { w: 1.2, seed: 82 });
+  obj(c, 'M-128 42 Q-132 26 -116 23 Q-100 19 -86 25 Q-80 32 -84 42 Z', { w: 1.2, seed: 83 });
 }
+function blanketSmall(c) { obj(c, 'M-78 44 Q-82 26 -66 22 Q-10 16 40 20 Q70 22 76 44 L78 58 Q0 64 -76 58 Z', { w: 1.3, seed: 84, fill: '#2a2848' }); stroke(c, 'M-50 30 Q-10 40 20 52', { w: 0.8, a: 0.35, double: false }); }
+function nightstandSmall(c) { obj(c, 'M92 72 L92 32 L134 32 L134 72 M92 50 L134 50', { w: 1.2, seed: 85 }); }
+function windowSmall(c, x, y, w, h, sky) { const d = `M${x} ${y} L${x + w} ${y} L${x + w} ${y + h} L${x} ${y + h} Z`; fill(c, d, sky, 1, 86, 0.3); stroke(c, d, { w: 1.2, seed: 86 }); stroke(c, `M${x + w / 2} ${y} L${x + w / 2} ${y + h} M${x} ${y + h / 2} L${x + w} ${y + h / 2}`, { w: 0.9, a: 0.7, seed: 87 }); }
+function phoneSmall(c, x, y, rot, lit) { c.save(); c.translate(x, y); c.rotate(rot); const d = 'M-5 -9 L5 -9 Q6 -9 6 -8 L6 8 Q6 9 5 9 L-5 9 Q-6 9 -6 8 L-6 -8 Q-6 -9 -5 -9 Z'; fill(c, d, lit ? '#9ec4ff' : '#14122c', 1, 88, 0); stroke(c, d, { w: 1, double: false }); c.restore(); }
+function mugSmall(c, x, y) { const d = `M${x - 5} ${y - 9} L${x + 5} ${y - 9} L${x + 4.5} ${y} L${x - 4.5} ${y} Z`; fill(c, d, '#a49a9c', 1, 89, 0.3); stroke(c, d, { w: 1, double: false }); stroke(c, `M${x + 5} ${y - 7} q4 1 3 4 q-1 2 -3.5 1.5`, { w: 0.9, double: false }); }
+/** Une vignette, dans son repère (centre de la carte). Le décor (B) est mis en cache ; les gestes (F) suivent l'horloge t,
+ *  la même chaque jour : mêmes heures, mêmes gestes, même cadrage. */
+const BG = 'M-150 -104 L150 -104 L150 104 L-150 104 Z';
+const SCENE = {
+  reveil: {
+    bg(c) { windowSmall(c, -30, -84, 70, 56, '#1a2350'); bedSmall(c); nightstandSmall(c); },
+    fg(c, h, t) { const u = (t % 3.2) / 3.2; const slap = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0; const ring = u > 0.5; const ph = [112 + (ring ? Math.sin(t * 70) * 1.2 : 0), 26];
+      h.cur.arms = 1; h.grab('b', ph[0] - 2, ph[1] + 2, slap); h.closeT = 1; h.draw(c, () => blanketSmall(c)); phoneSmall(c, ph[0], ph[1], Math.PI / 2, ring);
+      if (ring) stroke(c, `M${ph[0] - 14} 14 q-3 4 0 8 M${ph[0] + 14} 14 q3 4 0 8`, { w: 0.9, a: 0.6, double: false }); },
+  },
+  miroir: {
+    bg(c) { let tl = ''; for (let i = 0; i < 6; i++) tl += `M${-150 + i * 50} -104 L${-150 + i * 50} ${FLOOR} `; stroke(c, tl + 'M-150 -30 L150 -30', { w: 0.7, a: 0.15, double: false });
+      const mir = 'M24 -88 L112 -88 L112 -10 L24 -10 Z'; fill(c, mir, '#20295a', 1, 92, 0.2);
+      c.save(); c.beginPath(); c.rect(24, -88, 88, 78); c.clip(); c.save(); c.translate(70, -36); c.scale(-0.62, 0.62); ink.local = 0.62; drawHead(c, 0, 0, 0.04, { look: 0.25, open: 0.55, smile: -0.25, worry: 0.6, mood: 0, seed: 4 }); c.restore(); ink.local = 1;
+      stroke(c, 'M34 -80 L50 -64 M40 -84 L60 -64', { w: 1, a: 0.25, double: false }); c.restore(); stroke(c, mir, { w: 1.4, seed: 92 });
+      obj(c, 'M14 8 L138 8 L138 18 L14 18 Z', { w: 1.3, seed: 93, fill: '#2a2848' }); obj(c, 'M44 8 Q70 26 96 8', { w: 1.1, seed: 94 }); stroke(c, 'M70 8 L70 -4 L78 -4', { w: 1.2, seed: 95 });
+      obj(c, 'M24 18 L128 18 L128 72 L24 72 Z', { w: 1.2, seed: 96 }); },
+    fg(c, h, t) { const u = (t % 0.5) / 0.5; const hp = h.head(); h.grab('b', hp.x + 13 * h.s + Math.sin(u * TAU) * 3, hp.y + 12 * h.s, 1); h.closeT = 0.4;
+      h.draw(c); const hb = h.hand('b'); stroke(c, `M${N(hb.x - 2)} ${N(hb.y + 2)} L${N(hb.x + 10)} ${N(hb.y - 3)}`, { w: 1.6, color: '#9ec4d8', double: false, halo: 0.4 }); },
+  },
+  cafe: {
+    bg(c) { obj(c, 'M84 6 L150 6 L150 72 L84 72 Z M84 30 L150 30', { w: 1.2, seed: 97 }); obj(c, 'M98 -34 L132 -34 L132 6 L98 6 Z', { w: 1.2, seed: 98, fill: '#24223f' }); stroke(c, 'M104 -24 L124 -24 M115 -14 L115 -6', { w: 1, a: 0.6, double: false }); windowSmall(c, -10, -86, 60, 50, '#1e2858');
+      obj(c, 'M-40 18 L70 18 L70 24 L-40 24 Z M-30 24 L-30 72 M60 24 L60 72', { w: 1.3, seed: 99, fill: '#2a2848' }); obj(c, 'M-76 48 L-38 48 L-38 53 L-76 53 Z M-72 53 L-72 72 M-42 53 L-42 72', { w: 1.2, seed: 100 }); },
+    fg(c, h, t) { const u = (t % 5) / 5; const reach = u < 0.1 ? u / 0.1 : u < 0.75 ? 1 : u < 0.85 ? 1 - (u - 0.75) / 0.1 : 0; const lift = u < 0.15 ? 0 : u < 0.3 ? (u - 0.15) / 0.15 : u < 0.55 ? 1 : u < 0.7 ? 1 - (u - 0.55) / 0.15 : 0;
+      const hp = h.head(); const rest = [-14, 18]; const mo = [hp.x + 16 * h.s, hp.y + 14 * h.s]; const mp = [lerp(rest[0], mo[0], easeInOut(lift)), lerp(rest[1], mo[1], easeInOut(lift))];
+      h.grab('b', mp[0] - 4, mp[1] - 4, reach); h.closeT = lift > 0.8 ? 1 : 0; const held = reach >= 0.5 && lift >= 0.02;
+      h.draw(c, () => { if (!held) mugSmall(c, rest[0], rest[1]); }); if (held) mugSmall(c, mp[0], mp[1]); },
+  },
+  travail: {
+    bg(c) { obj(c, 'M-40 18 L140 18 L140 24 L-40 24 Z M-30 24 L-30 72 M130 24 L130 72', { w: 1.3, seed: 102, fill: '#2a2848' });
+      obj(c, 'M-76 48 L-38 48 L-38 53 L-76 53 Z M-72 53 L-72 72 M-42 53 L-42 72 M-76 48 L-80 6', { w: 1.2, seed: 103 }); obj(c, circ(110, -60, 16), { w: 1.3, seed: 101 }); },
+    fg(c, h, t) { windowSmall(c, -120, -86, 70, 54, mixSky((t * 0.12) % 1)); const ca = t * 4;
+      stroke(c, `M110 -60 L${N(110 + Math.cos(ca) * 12)} ${N(-60 + Math.sin(ca) * 12)} M110 -60 L${N(110 + Math.cos(ca / 12) * 8)} ${N(-60 + Math.sin(ca / 12) * 8)}`, { w: 1.2, double: false });
+      obj(c, 'M-24 18 L46 18 L42 13 L-20 13 Z', { w: 1.1, seed: 104, fill: '#24223f' }); const scr = 'M-12 13 L-4 -36 L60 -36 L52 13 Z'; fill(c, scr, '#26326a', 1, 105, 0.2); stroke(c, scr, { w: 1.3, seed: 105 });
+      let ln = ''; for (let i = 0; i < 5; i++) ln += `M${2 + i * 0.9} ${-26 + i * 8} l${30 + ((i * 13 + Math.floor(t * 3)) % 20)} 0 `; stroke(c, ln, { w: 0.8, color: '#bcd2ff', a: 0.6, double: false, halo: 0 });
+      const k1 = Math.sin(t * 22) > 0 ? 1 : 0; h.grab('a', -16, 12 - k1 * 2, 1); h.grab('b', 0, 12 - (1 - k1) * 2, 1); h.lookX = 0.4; h.draw(c); },
+  },
+  repas: {
+    bg(c) { stroke(c, 'M30 -104 L30 -60', { w: 1, a: 0.6, double: false }); obj(c, 'M16 -60 L44 -60 L50 -46 L10 -46 Z', { w: 1.2, seed: 106, fill: '#24223f' });
+      obj(c, 'M-20 22 L84 22 L84 28 L-20 28 Z M30 28 L30 72 M14 72 L46 72', { w: 1.3, seed: 107, fill: '#2a2848' }); obj(c, 'M-68 48 L-30 48 L-30 53 L-68 53 Z M-64 53 L-64 72 M-34 53 L-34 72', { w: 1.2, seed: 108 });
+      obj(c, 'M96 48 L132 48 L132 53 L96 53 Z M100 53 L100 72 M128 53 L128 72 M132 48 L136 2', { w: 1.2, seed: 109, a: 0.85 }); // la chaise vide, en face
+      stroke(c, 'M-10 20 Q4 14 18 20 M-8 20 Q4 23 16 20', { w: 1.1, double: false }); stroke(c, 'M40 22 L40 8 L48 8 L48 22', { w: 1, double: false }); },
+    fg(c, h, t) { const u = (t % 4) / 4; const lift = u < 0.3 ? easeInOut(u / 0.3) : u < 0.5 ? 1 : u < 0.8 ? 1 - easeInOut((u - 0.5) / 0.3) : 0; const hp = h.head();
+      h.grab('b', lerp(-2, hp.x + 15 * h.s, lift), lerp(16, hp.y + 13 * h.s, lift), 1); h.mouth = lift > 0.85 ? 0.25 : 0; h.draw(c); const hb = h.hand('b');
+      stroke(c, `M${N(hb.x)} ${N(hb.y)} L${N(hb.x + 8)} ${N(hb.y - 4)}`, { w: 1.2, color: '#c9c3d4', double: false, halo: 0.3 }); },
+  },
+  tel: {
+    bg(c) { windowSmall(c, 40, -88, 64, 52, '#0b1030'); stroke(c, 'M86 -78 q6 6 0 12 q3 -6 0 -12', { w: 1, a: 0.7, double: false });
+      obj(c, 'M-150 36 L60 36 Q66 36 66 42 L66 56 L-150 56 Z', { w: 1.2, seed: 110, fill: '#14122c' }); stroke(c, 'M58 56 L58 72', { w: 1.2, seed: 111 }); },
+    fg(c, h, t) { const hp = h.head(); const ph = [hp.x + 20 * h.s, hp.y + 20 * h.s]; h.grab('a', ph[0] - 3, ph[1] + 4, 1); h.grab('b', ph[0] + 2, ph[1] + 3 + Math.sin(t * 5) * 1.2, 1); h.closeT = 0.35; h.lookX = 0.3;
+      h.draw(c); phoneSmall(c, ph[0], ph[1], -0.5, true); },
+  },
+  lit: {
+    bg(c) { windowSmall(c, -30, -84, 70, 56, '#0a0e28'); stroke(c, 'M22 -74 q7 7 0 14 q4 -7 0 -14', { w: 1, a: 0.8, double: false }); bedSmall(c, true); nightstandSmall(c); phoneSmall(c, 112, 28, Math.PI / 2, false); },
+    fg(c, h, t) { h.closeT = 0; h.lookX = -0.1; h.draw(c, () => blanketSmall(c)); },
+  },
+};
+function sceneBG(c, type) {
+  fill(c, BG, type === 'tel' || type === 'lit' ? '#0d0f2a' : '#16183e', 1, 90, 0.5); fill(c, `M-150 ${FLOOR} L150 ${FLOOR} L150 104 L-150 104 Z`, '#101232', 1, 91, 0.3); stroke(c, `M-150 ${FLOOR} L150 ${FLOOR}`, { w: 1.1, a: 0.6, double: false });
+  SCENE[type].bg(c);
+}
+function circ(x, y, r, n = 18) { let d = ''; for (let i = 0; i <= n; i++) { const a = (i / n) * TAU; d += (i ? 'L' : 'M') + N(x + Math.cos(a) * r) + ' ' + N(y + Math.sin(a) * r) + ' '; } return d + 'Z'; }
+function mixSky(u) { const k = 0.5 - 0.5 * Math.cos(u * TAU); const r = Math.round(lerp(12, 70, k)), g = Math.round(lerp(16, 90, k)), b = Math.round(lerp(48, 140, k)); return `rgb(${r},${g},${b})`; }
 export class Autopilot {
-  constructor(dir) { this.dir = dir; this.scroll = 0; this.v = 0; this.idx = 0; this.auto = 0; this.autoV = 0; this.touch = false; this.ended = false; }
+  constructor(dir) {
+    this.dir = dir; this.scroll = 0; this.v = 0; this.idx = 0; this.auto = 0; this.autoV = 0; this.touch = false; this.ended = false; this.pool = [];
+    this.H = {}; for (const k of CARDS) { const d = SCN[k]; const h = new Hero({ x: d.x, y: d.y, s: 0.6, pose: d.pose }); Object.assign(h, { hunchK: 1, smileX: -0.2, worryX: 0.4 }); d.setup?.(h); this.H[k] = h; }
+  }
   async enter() {
     camSet(200, 430, 1); audio.loop('rain', false); audio.loop('room', true, 0.4);
-    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'faire défiler', delay: 2 };
-    await until(() => this.idx >= 7 || G.t - this.t0 > 26); this.t0b = G.t;
-    // le jeu se met à jouer tout seul
+    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'faire défiler', delay: 2, ly: 565 };
+    await until(() => this.idx >= CARDS.length || G.t - this.t0 > 26); this.t0b = G.t;
+    // le fil se met à défiler tout seul
     this.auto = 1; this.hint = null;
-    await until(() => this.autoV > 3000 && G.t - this.t0b > 6);
-    this.ended = true; G.fade = 1; G.fadeT = 1; audio.loop('room', false, 0.05); audio.stopMusic(0.1);
+    await until(() => this.autoV > 3000 && G.t - this.t0b > 12);
+    this.ended = true; G.fadeT = 1; audio.loop('room', false, 0.05); audio.stopMusic(0.1);
     await sleep(2.4); this.dir.next();
   }
   update(dt) {
     if (!this.t0) this.t0 = G.t;
-    if (this.auto) { this.autoV = Math.min(3400, this.autoV + dt * (180 + this.autoV * 0.55)); this.scroll += this.autoV * dt; }
-    else if (!this.touch) { this.scroll += this.v * dt; this.v *= Math.exp(-dt * 2.6); if (this.scroll < 0) { this.scroll = lerp(this.scroll, 0, 1 - Math.exp(-dt * 10)); this.v = 0; } }
-    const idx = Math.round(this.scroll / GAP); if (idx > this.idx) { this.idx = idx; this.tick(); }
+    if (this.auto) { this.autoV = Math.min(3400, this.autoV + dt * (40 + this.autoV * 0.22)); this.scroll += this.autoV * dt; }
+    else if (!this.touch) { this.scroll += this.v * dt; this.v *= Math.exp(-dt * 2.6); if (this.scroll < 0) { this.scroll = lerp(this.scroll, 0, 1 - Math.exp(-dt * 10)); this.v = 0; }
+      else if (Math.abs(this.v) < 60) { const tgt = Math.round(this.scroll / GAP) * GAP; this.scroll = lerp(this.scroll, tgt, 1 - Math.exp(-dt * 4)); } } // les pages se calent doucement
+    const idx = Math.round(this.scroll / GAP); if (idx > this.idx) { this.idx = idx; this.tick(CARDS[idx % CARDS.length]); }
+    const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP); const seen = new Set(); for (let i = Math.max(0, first); i <= last; i++) seen.add(CARDS[i % CARDS.length]);
+    for (const k of seen) this.H[k].update(dt);
   }
-  tick() {
-    if (this.ended) return; const fast = this.autoV > 1400;
-    audio.thock(fast ? 260 : 220, fast ? 0.12 : 0.18); if (!fast || this.idx % 2 === 0) audio.note(7, { kind: 'glass', vel: 0.12 }); // toujours la même note
-    if (this.idx % 6 === 0 && this.autoV < 2000) haptic('tick');
+  tick(type) {
+    if (this.ended) return; const v = this.autoV; const fast = v > 1400;
+    audio.thock(fast ? 260 : 220, fast ? 0.1 : 0.16); if (!fast || this.idx % 2 === 0) audio.note(7, { kind: 'glass', vel: 0.1 }); // toujours la même note
+    if (v < 2200) { // le petit bruit de chaque moment, identique tous les jours
+      if (type === 'reveil') audio.buzz(0.35); if (type === 'miroir') audio.hiss({ f: 1400, q: 0.6, a: 0.05, atk: 0.05, dec: 0.4 }); if (type === 'cafe') audio.clink(12);
+      if (type === 'travail') for (let i = 0; i < 5; i++) audio.hiss({ f: 3800, q: 4, a: 0.04, dec: 0.012, delay: i * 0.07 }); if (type === 'repas') audio.thock(420, 0.06);
+      if (type === 'tel') audio.hiss({ f: 6000, q: 3, a: 0.03, dec: 0.01 }); if (type === 'lit') audio.hiss({ f: 500, q: 0.6, a: 0.05, atk: 0.3, dec: 0.8, type: 'lowpass' }); }
+    if (this.idx % 7 === 0 && v < 2000) haptic('tick');
   }
   down(p) { if (this.auto) return; this.touch = true; this.v = 0; }
   move(p) { if (this.auto || !this.touch) return; this.scroll -= p.dy; this.scroll = Math.max(-80, this.scroll); }
   up(p) { if (this.auto) return; this.touch = false; this.v = clamp(-p.vy, -2400, 2400); }
+  /** Chaque type de vignette a sa toile, redessinée au rythme du trait (8 images/s, comme l'encre qui frémit) :
+   *  un petit film image par image. Le décor est mis en cache sur trois variantes de frémissement. */
+  canvasFor(k, key) { const cw = Math.ceil(CW * k), ch = Math.ceil(CH * k); let c = this.pool[key]; if (!c) { c = this.pool[key] = document.createElement('canvas'); c.f = -1; }
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; c.f = -1; } return c; }
+  card(type) {
+    const k = Math.min(G.dpr, 2) * G.scale; const c = this.canvasFor(k, type); if (c.f === ink.frame && c.k === k) return c; c.f = ink.frame; c.k = k;
+    const v = ink.frame % 3; const bk = this.canvasFor(k, type + ':' + v); const prev = ink.scale, pf = ink.frame; ink.scale = G.scale;
+    if (bk.f !== v || bk.k !== k) { bk.f = v; bk.k = k; const g = bk.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bk.width, bk.height); g.setTransform(k, 0, 0, k, (CW / 2) * k, (CH / 2) * k);
+      ink.frame = v * 5; g.save(); g.beginPath(); g.rect(-150, -104, 300, 208); g.clip(); sceneBG(g, type); g.restore(); ink.frame = pf; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(bk, 0, 0); g.setTransform(k, 0, 0, k, (CW / 2) * k, (CH / 2) * k);
+    g.save(); g.beginPath(); g.rect(-150, -104, 300, 208); g.clip(); SCENE[type].fg(g, this.H[type], G.t); g.restore(); stroke(g, BG, { w: 1.3, a: 0.7, seed: CARDS.indexOf(type) });
+    ink.scale = prev; return c;
+  }
   draw(ctx) {
-    const blur = clamp(this.autoV / 3000, 0, 1); const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP);
+    const blur = clamp((this.autoV - 600) / 2400, 0, 1); const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP);
     for (let i = Math.max(0, first); i <= last; i++) {
-      const y = 430 + i * GAP - this.scroll; const type = CARDS[i % 6]; const a = 1 - blur * 0.55;
-      drawCard(ctx, type, 200, y, a); if (blur > 0.2) { drawCard(ctx, type, 200, y - 26 * blur, a * 0.25); drawCard(ctx, type, 200, y + 26 * blur, a * 0.25); }
-      handText(ctx, HOURS[i % 6], 52, y + 128, { size: 16, font: 'Caveat', color: INK, a: a * 0.6, seed: i });
-      if (i % 6 === 0) { const day = DAYS[Math.floor(i / 6) % 7]; handText(ctx, day, 50, y - 120, { size: 26, font: 'Caveat', color: INK, a: 0.9 - blur * 0.4, seed: i * 3 }); }
+      const y = 430 + i * GAP - this.scroll; const a = 1 - blur * 0.45; const img = this.card(CARDS[i % CARDS.length]);
+      if (blur > 0.05) { ctx.globalAlpha = 0.2 * blur; for (const o of [-36, -18, 18, 36]) ctx.drawImage(img, 200 - CW / 2, y - CH / 2 + o * blur, CW, CH); }
+      ctx.globalAlpha = a; ctx.drawImage(img, 200 - CW / 2, y - CH / 2, CW, CH); ctx.globalAlpha = 1;
+      handText(ctx, HOURS[i % CARDS.length], 52, y + 128, { size: 16, font: 'Caveat', color: INK, a: a * 0.6, seed: i });
+      if (i % CARDS.length === 0) { const day = DAYS[Math.floor(i / CARDS.length) % 7]; handText(ctx, day, 50, y - 120, { size: 26, font: 'Caveat', color: INK, a: 0.9 - blur * 0.4, seed: i * 3 }); }
     }
   }
   light(ctx) {
-    const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP);
-    for (let i = Math.max(0, first); i <= last; i++) { const y = 430 + i * GAP - this.scroll; const type = CARDS[i % 6];
-      if (type === 'ecran') glow(ctx, 256, y - 26, 90, 215, 0.16); if (type === 'scroll') glow(ctx, 225, y - 42, 70, 215, 0.18); if (type === 'reveil') glow(ctx, 200, y, 60, 215, 0.12); }
+    const first = Math.floor((this.scroll - 600) / GAP), last = Math.ceil((this.scroll + 600) / GAP); const a = 1 - clamp((this.autoV - 600) / 2400, 0, 1) * 0.5;
+    for (let i = Math.max(0, first); i <= last; i++) { const y = 430 + i * GAP - this.scroll; const type = CARDS[i % CARDS.length];
+      if (type === 'travail') glow(ctx, 248, y - 14, 80, 215, 0.14 * a); if (type === 'tel') { const h = this.H.tel.head(); glow(ctx, 200 + h.x + 12, y + h.y + 12, 50, 210, 0.22 * a); }
+      if (type === 'reveil') glow(ctx, 312, y + 26, 30, 210, 0.12 * a * (Math.sin(G.t * 9) > 0 ? 1 : 0.3)); if (type === 'repas') glow(ctx, 230, y - 40, 70, 40, 0.1 * a); }
   }
 }
