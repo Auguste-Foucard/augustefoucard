@@ -157,31 +157,62 @@ function envelopeFront(ctx, x, y, rot, s = 1) {
   stroke(ctx, 'M64 28 c-6 -9 -16 -2 -9 6 l9 8 l9 -8 c7 -8 -3 -15 -9 -6 z', { w: 1.3 });
   ctx.restore(); ink.local = 1;
 }
+/** Dos de l'enveloppe (rabat fermé, cœur), le même que dans la scène de la lettre. */
+function envelopeBack(ctx, x, y, rot, sx, sy) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sx, sy); ink.local = Math.max(0.3, sy);
+  obj(ctx, 'M-112 -70 L112 -70 L112 70 L-112 70 Z', { w: 1.6, seed: 90 });
+  stroke(ctx, 'M-112 -60 L0 13 L112 -60 M-112 70 L-22 6 M112 70 L22 6', { w: 1.1, seed: 91 }); obj(ctx, 'M-112 -70 L0 12 L112 -70 Z', { w: 1.3, seed: 92, fill: '#0c1432' });
+  const r = blob(0, 2, 9, 8, 3, 0.05); obj(ctx, [r], { w: 1.1 }); stroke(ctx, 'M-3 0 c-2 -3 -6 -1 -3 2 l3 3 l3 -3 c3 -3 -1 -5 -3 -2 z', { w: 0.9, double: false });
+  ctx.restore(); ink.local = 1;
+}
+/** Le carton de souvenirs vu de dessus. Chaque objet répond quand on le touche (un petit mot écrit à la main) ;
+ *  l'enveloppe appelle doucement. On la prend (toucher ou glisser vers le haut) : elle vient vers nous, on lit
+ *  « Pour moi du futur », on la retourne — et la scène suivante commence exactement là. */
+const MEMO = [
+  { x: 122, y: 300, r: 70, t: 'mon mouton', dy: -66 },
+  { x: 280, y: 286, r: 70, t: 'mes gommettes préférées', dy: -64 },
+  { x: 112, y: 640, r: 64, t: 'un carnet tout vide', dy: -58 },
+  { x: 310, y: 640, r: 30, t: 'un caillou tout lisse', dy: 34 },
+  { x: 270, y: 600, r: 22, t: 'ma plus belle bille', dy: -24 },
+];
 export class Tresor {
   constructor(dir) {
-    this.dir = dir; this.env = { x: 200, y: 500, r: -0.04, vx: 0, vy: 0, held: null }; this.sh = { sx: 1, sy: 1, vx: 0, vy: 0 }; this.book = 0; this.glint = 0;
+    this.dir = dir; this.env = { x: 200, y: 500, r: -0.04, s: 1, held: null }; this.sh = { sx: 1, sy: 1, vx: 0, vy: 0 }; this.book = 0; this.glint = 0; this.memo = []; this.take = 0; this.flip = 0; this.focus = 0;
   }
   async enter() {
     camSet(200, 450, 1.05); camTo(200, 440, 1, 0.3); this.noCarnet = true; audio.paper(0.1);
-    await sleep(1.2); this.hint = { kind: 'drag', x: 200, y: 500, x2: 200, y2: 280, label: 'prendre l’enveloppe', delay: 5.5 };
-    await until(() => this.taken); this.hint = null; audio.paper(0.2); await sleep(0.7); this.dir.next();
+    await sleep(1.4); if (!this.taken) await say('Mes affaires d’enfant…', { hold: 2.2 });
+    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 330, label: 'prendre l’enveloppe', delay: 1.8, ly: 594 };
+    await until(() => this.taken); this.hint = null;
+    // elle vient vers nous…
+    const e = this.env; const from = { x: e.x, y: e.y, r: e.r, s: e.s }; audio.paper(0.16); haptic('soft');
+    let t0 = G.t; await until(() => { const k = easeInOut((G.t - t0) / 0.9); this.take = k; this.focus = k; e.x = lerp(from.x, 200, k); e.y = lerp(from.y, 470, k); e.r = lerp(from.r, 0, k); e.s = lerp(from.s, 1.34, k); return k >= 1; });
+    await say('Pour moi du futur.', { hold: 2.2 }); await sleep(0.3);
+    // …on la retourne
+    audio.paper(0.14); audio.hiss({ f: 1600, f2: 4200, q: 0.7, a: 0.05, dec: 0.2 }); t0 = G.t;
+    await until(() => { const k = easeInOut((G.t - t0) / 0.8); this.flip = k; e.y = lerp(470, 520, k); return k >= 1; });
+    audio.thock(170, 0.08); await sleep(0.5); this.dir.next();
   }
   update(dt) {
     const s = this.sh; s.vx += ((1 - s.sx) * 220 - s.vx * 9) * dt; s.vy += ((1 - s.sy) * 220 - s.vy * 9) * dt; s.sx += s.vx * dt; s.sy += s.vy * dt;
-    const e = this.env; if (!e.held && !this.taken) { e.x = lerp(e.x, 200, 1 - Math.exp(-dt * 5)); e.y = lerp(e.y, 500, 1 - Math.exp(-dt * 5)); e.r = lerp(e.r, -0.04, 1 - Math.exp(-dt * 5)); }
-    if (this.taken) { e.y -= 900 * dt; }
-    this.book = Math.max(0, this.book - dt * 2.5); this.glint = Math.max(0, this.glint - dt * 1.5);
+    const e = this.env; if (!e.held && !this.taken) { const wig = Math.max(0, Math.sin(G.t * 1.3)) ** 12 * 0.03 * Math.sin(G.t * 30); // un petit frémissement de temps en temps
+      e.x = lerp(e.x, 200, 1 - Math.exp(-dt * 5)); e.y = lerp(e.y, 500, 1 - Math.exp(-dt * 5)); e.r = lerp(e.r, -0.04 + wig, 1 - Math.exp(-dt * 8)); e.s = lerp(e.s, 1, 1 - Math.exp(-dt * 6)); }
+    this.book = Math.max(0, this.book - dt * 2.5); this.glint = Math.max(0, this.glint - dt * 1.5); this.memo = this.memo.filter((m) => G.t - m.t0 < 2.6);
   }
+  say(i) { const m = MEMO[i]; this.memo = this.memo.filter((q) => q.i !== i); this.memo.push({ i, t0: G.t }); }
   down(p) {
-    const e = this.env; if (Math.abs(p.x - e.x) < 118 && Math.abs(p.y - e.y) < 76) { e.held = { dx: e.x - p.x, dy: e.y - p.y }; audio.paper(0.12); haptic('tick'); return; }
-    if (dist(p.x, p.y, 112, 300) < 70) { this.sh.sx = 1.12; this.sh.sy = 0.86; audio.note(9, { kind: 'keys', vel: 0.2 }); audio.note(7, { kind: 'keys', vel: 0.16, delay: 0.14 }); audio.hiss({ f: 500, q: 1, a: 0.05, dec: 0.1, type: 'lowpass' }); haptic('soft'); return; }
-    if (dist(p.x, p.y, 280, 286) < 70) { this.glint = 1; audio.note(13, { kind: 'glass', vel: 0.22 }); burst(G.P, 236, 282, { n: 8, speed: 30, hues: [44], life: 1.4, k: 4, s: 4, grav: -6 }); return; }
-    if (dist(p.x, p.y, 112, 640) < 70) { this.book = 1; audio.paper(0.14); return; }
+    if (this.taken) return; const e = this.env;
+    if (Math.abs(p.x - e.x) < 118 && Math.abs(p.y - e.y) < 76) { e.held = { dx: e.x - p.x, dy: e.y - p.y, x0: p.x, y0: p.y, t0: G.t }; e.s = 1.05; audio.paper(0.12); haptic('tick'); return; }
+    if (dist(p.x, p.y, 122, 300) < 70) { this.sh.sx = 1.12; this.sh.sy = 0.86; audio.note(9, { kind: 'keys', vel: 0.2 }); audio.note(7, { kind: 'keys', vel: 0.16, delay: 0.14 }); audio.hiss({ f: 500, q: 1, a: 0.05, dec: 0.1, type: 'lowpass' }); haptic('soft'); this.say(0); return; }
+    if (dist(p.x, p.y, 280, 286) < 70) { this.glint = 1; audio.note(13, { kind: 'glass', vel: 0.22 }); burst(G.P, 236, 282, { n: 8, speed: 30, hues: [44], life: 1.4, k: 4, s: 4, grav: -6 }); this.say(1); return; }
+    if (dist(p.x, p.y, 112, 640) < 64) { this.book = 1; audio.paper(0.14); this.say(2); return; }
+    if (dist(p.x, p.y, 310, 640) < 32) { audio.thock(240, 0.12); haptic('tick'); this.say(3); return; }
+    if (dist(p.x, p.y, 270, 600) < 24) { audio.note(16, { kind: 'glass', vel: 0.16 }); haptic('tick'); this.say(4); return; }
   }
-  move(p) { const e = this.env; if (!e.held) return; e.x = p.x + e.held.dx; e.y = p.y + e.held.dy; e.r = lerp(e.r, clamp(p.vx * 0.0004, -0.25, 0.25), 0.3); if (e.y < 330) { this.taken = true; e.held = null; } }
-  up(p) { const e = this.env; if (!e.held) return; e.held = null; if (p.vy < -500 && e.y < 470) this.taken = true; }
+  move(p) { const e = this.env; if (!e.held || this.taken) return; e.x = p.x + e.held.dx; e.y = p.y + e.held.dy; e.r = lerp(e.r, clamp(p.vx * 0.0004, -0.25, 0.25), 0.3); if (e.y < 400) { this.taken = true; e.held = null; } }
+  up(p) { const e = this.env; if (!e.held || this.taken) return; const h = e.held; e.held = null;
+    const tap = dist(p.x, p.y, h.x0, h.y0) < 12 && G.t - h.t0 < 0.5; if (tap || (p.vy < -400 && e.y < 480)) this.taken = true; } // un simple toucher suffit aussi
   draw(ctx) {
-    const v = view();
     obj(ctx, 'M30 148 L370 148 Q378 148 378 156 L378 716 Q378 724 370 724 L30 724 Q22 724 22 716 L22 156 Q22 148 30 148 Z', { w: 1.6, seed: 95 });
     stroke(ctx, 'M40 166 L360 166 L360 706 L40 706 Z', { w: 1, a: 0.5, seed: 96 });
     // carnet
@@ -196,9 +227,20 @@ export class Tresor {
     sheep(ctx, 112 + 10, 300, this.sh.sx, this.sh.sy, G.t);
     // petit caillou et bille
     stroke(ctx, [blob(310, 640, 20, 14, 5, 0.12)], { w: 1.3 }); const b = blob(270, 600, 9, 9, 2, 0.02); stroke(ctx, [b], { w: 1.2 }); stroke(ctx, 'M265 597 q5 6 10 0', { w: 0.9, a: 0.6, double: false });
-    const e = this.env; envelopeFront(ctx, e.x, e.y, e.r, e.held ? 1.04 : 1);
+    // les petits mots écrits à la main
+    for (const m of this.memo) { const M = MEMO[m.i]; const u = (G.t - m.t0) / 2.6; const a = Math.min(1, u * 6) * (1 - clamp((u - 0.7) / 0.3, 0, 1));
+      handText(ctx, M.t, clamp(M.x - M.t.length * 4, 34, 366 - M.t.length * 8), M.y + M.dy - u * 8, { size: 20, font: 'Caveat', color: INK, a, seed: m.i + 3 }); }
+    // on se concentre sur l'enveloppe
+    if (this.focus > 0) { const v = view(); ctx.globalAlpha = 0.55 * this.focus; ctx.fillStyle = '#050818'; ctx.fillRect(v.x0 - 20, v.y0 - 20, v.x1 - v.x0 + 40, v.y1 - v.y0 + 40); ctx.globalAlpha = 1; }
+    const e = this.env; const fx = Math.cos(this.flip * Math.PI); const sy = e.s * (e.held ? 1.04 : 1);
+    if (fx >= 0) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(Math.max(0.02, fx), 1); envelopeFront(ctx, 0, 0, e.r, sy); ctx.restore(); }
+    else envelopeBack(ctx, e.x, e.y, e.r, -fx * e.s, e.s * (1 + Math.sin(this.flip * Math.PI) * 0.04));
   }
-  light(ctx) { glow(ctx, 236, 282, 40, 44, 0.12 + this.glint * 0.3); const e = this.env; if (e.held) glow(ctx, e.x, e.y, 150, 42, 0.08); }
+  light(ctx) {
+    glow(ctx, 236, 282, 40, 44, 0.12 + this.glint * 0.3); const e = this.env;
+    if (!this.taken) glow(ctx, e.x, e.y, 130 + Math.sin(G.t * 1.6) * 10, 42, 0.05 + 0.04 * (0.5 + 0.5 * Math.sin(G.t * 1.6)) + (e.held ? 0.05 : 0)); // l'enveloppe appelle
+    else glow(ctx, e.x, e.y, 180 * e.s, 42, 0.1 * (1 - this.flip * 0.5));
+  }
 }
 
 // ---------- La lettre ----------
