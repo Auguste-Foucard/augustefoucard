@@ -2,7 +2,7 @@
 // pliée en trois, et le moment où tout s'arrête : « j'espère que t'es heureux, parce que moi oui !! ».
 import { G, SAVE, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, PAPER, ink } from './ink.js';
-import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom } from './light.js';
+import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, Motes, reflect } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp, hush } from './ui.js';
@@ -20,9 +20,11 @@ function room(ctx) {
   obj(ctx, `M${N(BULB.x + sw - 4)} ${BULB.y - 15} L${N(BULB.x + sw + 4)} ${BULB.y - 15} L${N(BULB.x + sw + 4)} ${BULB.y - 8} L${N(BULB.x + sw - 4)} ${BULB.y - 8} Z`, { w: 1.1, seed: 68, fill: '#3b3456' });
   const b = blob(BULB.x + sw, BULB.y, 8, 9.5, 3, 0.05); fill(ctx, [b], '#f6dfae', 1, 69, 0.3); stroke(ctx, [b], { w: 1.2, double: false });
 }
+/** La poussière qui danse sous l'ampoule nue. */
+const bulbMotes = () => new Motes([BULB.x - 6, BULB.y + 8, BULB.x + 6, BULB.y + 8, BULB.x + 150, 660, BULB.x - 130, 660], 38, { hue: 40, a: 0.8 });
 function roomLight(ctx) {
   const k = 0.9 + 0.1 * Math.sin(G.t * 2.3) * Math.sin(G.t * 0.7); const x = BULB.x + Math.sin(G.t * 0.5) * 2;
-  glow(ctx, x, BULB.y, 24, 44, 0.55 * k); glow(ctx, x, BULB.y + 30, 230, 38, 0.11 * k);
+  glow(ctx, x, BULB.y, 24, 44, 0.55 * k); glow(ctx, x, BULB.y + 30, 230, 38, 0.11 * k); reflect(ctx, x, 662, 34, 70, 0.16 * k, 40);
   ctx.save(); ctx.translate(x + 30, 664); ctx.scale(1, 0.2); glow(ctx, 0, 0, 240, 36, 0.2 * k); ctx.restore();
 }
 /** Cartons empilés du fond (jamais ouverts). */
@@ -39,6 +41,7 @@ export class Carton {
   constructor(dir) {
     this.dir = dir; this.step = 'look'; this.bins = new Array(12).fill(0); this.flap = { L: { th: 0, v: 0, T: 0 }, R: { th: 0, v: 0, T: 0 } }; this.lid = 0; this.lidPop = 0; this.lidV = { x: 0, y: 0, r: 0 };
     this.hero = new Hero({ x: 66, y: 650, s: 1.2, pose: 'hug' }); this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'relax');
+    this.motes = bulbMotes();
   }
   async enter() {
     camSet(190, 560, 1.3); audio.loop('room', true, 0.5); this.noCarnet = true;
@@ -393,11 +396,11 @@ export class Letter {
 
 // ---------- Prise de conscience ----------
 export class Realize {
-  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 110, y: 650, s: 1.3, pose: 'hold' }); this.hero.hunchK = 1.2; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; }
+  constructor(dir) { this.dir = dir; this.hero = new Hero({ x: 110, y: 650, s: 1.3, pose: 'hold' }); this.hero.hunchK = 1.2; this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.chest = 0; this.chestT = 0; this.noCarnet = true; this.fil = []; this.motes = bulbMotes(); }
   /** Ce n'est pas du bonheur : c'est un bouleversement. Du silence, des mains qui tremblent, une larme, un regard
    *  qui s'en va vers la fenêtre puis revient à la lettre. La première couleur arrive à peine, comme un souvenir. */
   async enter() {
-    const h = this.hero; h.update(0); const hp = h.hand('b'); camSet(hp.x - 10, hp.y - 10, 2.2); camTo(200, 520, 1.05, 0.35);
+    const h = this.hero; h.update(0); const hp = h.hand('b'); camSet(hp.x - 10, hp.y - 10, 2.3); camTo(150, 585, 1.75, 0.3);
     audio.loop('room', true, 0.12); audio.hush(true, 2); h.tremble = 0.35; h.worryX = 0.3; h.lookX = -0.12; h.closeT = 0.25;
     await sleep(3.4); // le silence
     await say('Heureux.', { hold: 2.6 }); h.tremble = 0.55; await sleep(1.6);
@@ -405,11 +408,12 @@ export class Realize {
     h.closeT = 0.6; await say('Je sais plus trop ce que ça fait.', { hold: 3.2 }); h.sigh(); await sleep(1.2);
     h.closeT = 0.1; h.lookX = 0.45; h.hunchK = 1; await sleep(2.2); // le regard s'en va, vers la fenêtre, loin
     audio.note(2, { kind: 'piano', vel: 0.14, dur: 2.4 }); await sleep(1.4); h.lookX = -0.15; h.tremble = 0.3; await sleep(1);
+    camTo(146, 588, 2.05, 0.18); // la caméra s'approche doucement, comme on se penche
     await say('Je t’ai laissé plein de gommettes. Elles, c’est mes préférées !', { kind: 'child', hold: 4.4 });
     h.closeT = 0.5; h.worryX = 0.15; await sleep(1.4); h.closeT = 0; audio.hush(false, 4); await sleep(0.4);
     await this.dir.stick('soleil', { sheet: true });
     // la première couleur : à peine, comme un souvenir qui revient. Pas encore d'éclat.
-    colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
+    camTo(190, 540, 1.2, 0.3); colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
     const c = h.chest(); burst(G.P, c.x, c.y, { n: 10, speed: 14, hues: [44, 30], life: 4, k: 3, s: 2.4, drag: 0.8, grav: -8, tur: 6 });
     await sleep(2.8); h.tear = 0.6; h.lookX = 0.2; await sleep(2.4); this.dir.next();
   }

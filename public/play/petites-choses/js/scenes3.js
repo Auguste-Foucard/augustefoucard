@@ -1,7 +1,7 @@
 // Chapitre trois — Les premiers petits bonheurs. Les rideaux, le café (verser, puis savourer), la pluie dans la main.
 import { G, SAVE, save, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, ink } from './ink.js';
-import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, rainbowArc, FX, Bloom } from './light.js';
+import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, rainbowArc, FX, Bloom, Motes, reflect, shafts } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
@@ -15,12 +15,18 @@ import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from
 const N = (v) => +v.toFixed(1);
 /** Fin d'une activité : un vrai moment de bonheur. Il ferme doucement les yeux, son visage se détend, la lumière
  *  monte dans sa poitrine, puis tout éclot autour de lui, et les lumières se rassemblent en une gommette. */
+/** L'apogée : une vague de lumière traverse l'écran, la caméra respire avec (un léger pas en avant, puis elle revient). */
+export function peak(at, id) {
+  G.flash = 1; G.flashAt = { x: at.x, y: at.y }; G.flashH = { soleil: 44, cafe: 34, pluie: 196, chat: 350 }[id] ?? 42; const z0 = G.camT.z; G.camT = { ...G.camT, z: z0 * 1.05 }; G.camK = 1.6;
+  sleep(1.4).then(() => { if (Math.abs(G.camT.z - z0 * 1.05) < 1e-6) G.camT = { ...G.camT, z: z0 }; G.camK = 0.8; });
+}
 export async function gather(scene, id, at, o = {}) {
   const h = scene.hero; const sc = o.scale ?? 1; const to = o.to || { x: clamp(at.x, 90, 310), y: at.y - 110 * sc };
   FX.list.push(new Bloom(G.P, at.x, at.y, G.t, id, { scale: sc, to, audio })); haptic('soft');
   if (h) { h.closeT = 0.5; h.sigh?.(); } await sleep(0.5); if (h) { h.closeT = 1; h.worryX = 0; } // on inspire, les yeux se ferment
   await sleep(0.8); if (h) { h.perkT = 1; h.smileX = Math.max(h.smileX, 0.35); h.blushX = Math.max(h.blushX || 0, 0.25); } // les feuilles se redressent
   await sleep(1.7); haptic('soft'); if (h) h.smileX = Math.max(h.smileX, 0.6); warmTo(G.warmT + 0.04); // l'apogée
+  peak(at, id);
   await sleep(2.2); if (h) { h.closeT = 0.3; } await sleep(0.9); if (h) h.closeT = 0; // il rouvre les yeux sur la gommette
   if (scene.opts?.replay) {
     const [sx, sy] = GOM[id].sky; SAVE.stars.push({ id, x: clamp(sx + rand(-0.3, 0.3), -0.9, 0.9), y: clamp(sy + rand(-0.25, 0.3), -0.85, 0.85), t: Date.now() }); save();
@@ -35,6 +41,7 @@ export class Curtains {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.k = [0.02, 0.02]; this.v = [0, 0]; this.T = [0.02, 0.02]; this.drag = null; this.sway = 0;
     this.hero = new Hero({ x: 211, y: 604, s: 1.2, pose: 'sitBed' }); this.hero.hunchK = 0.8;
+    this.motes = new Motes([170, 236, 330, 236, 290, 660, 60, 660], 56, { hue: 44, a: 1.1 }); Object.defineProperty(this, 'motesK', { get: () => smooth(0.1, 0.6, this.open || 0) });
   }
   get open() { return (this.k[0] + this.k[1]) / 2; }
   async enter() {
@@ -50,7 +57,7 @@ export class Curtains {
     if (this.opts.replay) { await gather(this, 'soleil', this.hero.chest()); return; }
     // le soleil sur le visage : premier vrai petit bonheur (la gommette du soleil, elle, vient de la lettre)
     FX.list.push(new Bloom(G.P, this.hero.chest().x, this.hero.chest().y, G.t, 'soleil', { scale: 1.1, sticker: false, audio }));
-    this.hero.closeT = 1; await sleep(1.3); this.hero.perkT = 1; this.hero.smileX = 0.45; await sleep(2.2); this.hero.smileX = 0.35; await sleep(1.6); this.hero.closeT = 0; this.hero.perkT = 0.5; await sleep(1.2);
+    this.hero.closeT = 1; await sleep(1.3); this.hero.perkT = 1; this.hero.smileX = 0.45; await sleep(1.7); peak(this.hero.chest(), 'soleil'); haptic('soft'); await sleep(0.5); this.hero.smileX = 0.35; await sleep(1.6); this.hero.closeT = 0; this.hero.perkT = 0.5; await sleep(1.2);
     await say('Bon.', { hold: 1.4 }); await say('Un café, d’abord.', { hold: 2 }); this.dir.next();
   }
   update(dt) {
@@ -75,12 +82,13 @@ export class Curtains {
     // rayons du matin jusqu'au lit
     const g = ctx.createLinearGradient(0, y0, 0, ROOM.floor); g.addColorStop(0, `hsla(44,90%,72%,${0.22 * o})`); g.addColorStop(1, 'hsla(40,90%,60%,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(mx - w / 2, y0); ctx.lineTo(mx + w / 2, y0); ctx.lineTo(mx + w / 2 - 40, ROOM.floor); ctx.lineTo(mx - w / 2 - 110, ROOM.floor); ctx.closePath(); ctx.fill();
-    glow(ctx, 232, 352, 90, 44, 0.4 * o); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.3 + o * 0.15, G.t, [44, 30], Math.sin(this.hero.ph));
+    shafts(ctx, [mx - w / 2, y0, mx + w / 2, y0], [mx - w / 2 - 110, ROOM.floor, mx + w / 2 - 40, ROOM.floor], 44, 0.09 * o, G.t, 8, 5);
+    glow(ctx, 232, 352, 90, 44, 0.4 * o); reflect(ctx, 190, ROOM.floor, 130, 100, 0.13 * o, 44); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.3 + o * 0.15, G.t, [44, 30], Math.sin(this.hero.ph));
   }
 }
 
 // ---------- Le café ----------
-const MUG = { x: 225, rim: 482, base: 520 }; const KH = { x: 321, y: 369 }; const KREST = { x: 321, y: 490 }; const GRIP = [-6, 6];
+const MUG = { x: 225, rim: 482, base: 520 }; const KH = { x: 318, y: 420 }; const KREST = { x: 321, y: 490 }; const GRIP = [-6, 6];
 function kettle(ctx, x, y, a) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(-a); ctx.scale(-1, 1); ctx.translate(-GRIP[0], -GRIP[1]);
   // corps émaillé tout rond, couvercle bombé, petit bouton ; un reflet de fenêtre sur le flanc
@@ -107,9 +115,10 @@ export class Cafe {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.step = 'pour'; this.fill = 0; this.tilt = 0; this.tiltT = 0; this.lift = 0; this.kpos = { ...KREST }; this.drag = null; this.flow = 0; this.heat = 0; this.held = false; this.prog = 0; this.hk = 0; this.fil = []; this.lastSpawn = 0; this.noteI = 0; this.armK = 0; this.chest = 0.3; this.done = false;
     this.hero = new Hero({ x: 128, y: 590, s: 1.35, pose: 'table' }); this.hero.hunchK = 0.7; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.mugP = { x: MUG.x, y: MUG.base };
+    this.motes = new Motes([250, 268, 360, 268, 300, 560, 120, 560], 50, { hue: 40, a: 0.9 }); Object.defineProperty(this, 'motesK', { get: () => 0.45 + 0.55 * G.color.or });
   }
   async enter() {
-    camSet(268, 455, 2.0); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
+    camSet(280, 432, 1.85); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
     this.hint = { kind: 'drag', x: 300, y: 470, x2: 268, y2: 520, label: 'verser', delay: 2.4, ly: 560 };
     await until(() => this.fill >= 0.86); this.hint = null; this.tiltT = 0;
     await sleep(0.8); this.step = 'rest'; audio.thock(150, 0.25); haptic('tick'); await sleep(0.6);
@@ -140,8 +149,10 @@ export class Cafe {
     // savourer
     const holding = this.step === 'savor' && this.held && !this.done; this.hk = lerp(this.hk, holding || (this.done && this.conv < 1) ? 1 : 0, 1 - Math.exp(-dt * (holding ? 2.2 : 3)));
     if (this.step === 'savor' || this.step === 'sit') {
+      // en s'asseyant, il ramène doucement la tasse vers lui (on ne boit pas les bras tendus)
+      this.mugX = lerp(this.mugX ?? MUG.x, 196, 1 - Math.exp(-dt * 1.6));
       h.blend('table', 'sip', easeInOut(this.hk)); const sipP = { x: 186, y: 468 };
-      this.mugP = { x: lerp(MUG.x, sipP.x, easeInOut(this.hk)), y: lerp(MUG.base, sipP.y + 38, easeInOut(this.hk)) };
+      this.mugP = { x: lerp(this.mugX, sipP.x, easeInOut(this.hk)), y: lerp(MUG.base, sipP.y + 38, easeInOut(this.hk)) };
       h.grab('a', this.mugP.x - 20, this.mugP.y - 22, 1); h.grab('b', this.mugP.x + 18, this.mugP.y - 20, 1);
       h.closeT = this.hk > 0.6 ? 1 : 0; h.rate = lerp(1, 0.72, this.hk); h.amp = lerp(1, 1.8, this.hk);
       if (holding && this.hk > 0.6) {
@@ -180,14 +191,16 @@ export class Cafe {
     steam(ctx, this.mugP.x, this.mugP.y - 42, this.heat * (1 - this.hk * 0.8) * (this.done ? 0.4 : 1), G.t);
     // bouilloire et la main qui la tient
     kettle(ctx, this.kpos.x, this.kpos.y, this.tilt);
-    if (this.armK > 0.01) { const gx = this.kpos.x + 6, gy = this.kpos.y + 4; const off = (1 - this.armK) * 160; const ex = gx + 66 + off * 0.8, ey = gy + 100 + off; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy);
-      arm(ctx, [[gx + 150 + off, gy + 220 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 30, w1: 22, pose: 'grip', hand: 19, flip: true, seed: 150, bend: -0.25, trail: { key: 'cafe', k: 0.6 } }); }
+    if (this.armK > 0.01) { const gx = this.kpos.x + 6, gy = this.kpos.y + 4; const off = (1 - this.armK) * 160; const ex = gx + 54 + off * 0.8 - this.tilt * 8, ey = gy + 118 + off - this.tilt * 6; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy);
+      // l'avant-bras monte en biais depuis le bas à droite ; le coude reste dans le cadre, le bras plonge hors champ
+      arm(ctx, [[gx + 150 + off, gy + 290 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 36, w1: 22, pose: 'grip', hand: 19, flip: true, seed: 150, bend: -0.25, trail: { key: 'cafe', k: 0.6 } }); }
     if (this.flow > 0.03) { const tp = kettleTip(this.kpos.x, this.kpos.y, this.tilt); const ly = 482 + (1 - this.fill) * 8; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85; ctx.lineWidth = 0.8 + this.flow * 1.6; ctx.beginPath(); ctx.moveTo(tp.x, tp.y); for (let i = 1; i <= 10; i++) { const u = i / 10; ctx.lineTo(lerp(tp.x, MUG.x + 2, u * u) + Math.sin(G.t * 30 + i) * 0.4, lerp(tp.y, ly, u)); } ctx.stroke(); ctx.globalAlpha = 1; }
   }
   light(ctx) {
     // le rayon de soleil qui tombe de la fenêtre sur la table
     const ok = 0.4 + 0.6 * G.color.or; const g = ctx.createLinearGradient(330, 270, 200, 540); g.addColorStop(0, `hsla(38,90%,70%,${0.13 * ok})`); g.addColorStop(1, 'hsla(30,90%,60%,0)');
     ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(250, 268); ctx.lineTo(360, 268); ctx.lineTo(300, 560); ctx.lineTo(120, 560); ctx.closePath(); ctx.fill();
+    shafts(ctx, [250, 268, 360, 268], [120, 560, 300, 560], 38, 0.07 * ok, G.t, 7, 9);
     glow(ctx, 300, 330, 90, 34, 0.12 * ok);
     if (this.flow > 0.03) glow(ctx, MUG.x, 482, 22 + this.flow * 14, 40, 0.3 * this.flow);
     if (this.step === 'pour') return;
