@@ -56,7 +56,7 @@
     "year": 2026,
     "role": { "fr": "Game Design, Narrative Design, Sound Design", "en": "Game Design, Narrative Design, Sound Design" },
     "status": "prototype",
-    "cover": "/media/games/les-petites-choses/cover.webp",
+    "cover": "/media/games/les-petites-choses/couverture.webp",
     "video": null,
     "summary": {
       "fr": "Une petite créature aux deux feuilles sur la tête vit en pilote automatique. Dans un carton jamais ouvert, elle retrouve une lettre écrite enfant à son « moi du futur ». Avec elle, une planche de gommettes.",
@@ -86,10 +86,12 @@
       { "fr": "Version web jouable, installable sur iPhone.", "en": "Playable web version, installable on iPhone." }
     ],
     "gallery": [
-      { "src": "/media/games/les-petites-choses/shot-1.webp", "alt": { "fr": "Le réveil difficile, les journées en pilote automatique et le carton de souvenirs", "en": "The hard wake-up, days on autopilot and the box of memories" } },
-      { "src": "/media/games/les-petites-choses/shot-2.webp", "alt": { "fr": "Le P.S. de la lettre, l’émotion qui submerge, puis l’éclosion du premier café", "en": "The letter’s P.S., the overwhelming emotion, then the bloom of the first coffee" } },
-      { "src": "/media/games/les-petites-choses/shot-3.webp", "alt": { "fr": "La pluie dans la main, le chat qu’on caresse et le soir, la créature enfin colorée", "en": "Rain in the hand, the cat being stroked and the evening, the creature finally in colour" } },
-      { "src": "/media/games/les-petites-choses/shot-4.webp", "alt": { "fr": "Le soleil du matin qui éclot, le carnet de gommettes et le ciel des petites choses", "en": "The morning sun in bloom, the sticker notebook and the sky of small things" } }
+      { "src": "/media/games/les-petites-choses/soleil.webp", "alt": { "fr": "Le soleil du matin sur son visage : les rideaux s’ouvrent et le bonheur éclot", "en": "Morning sun on its face: the curtains open and happiness blooms" } },
+      { "src": "/media/games/les-petites-choses/reveil.webp", "alt": { "fr": "Lundi, neuf heures : la pluie, le réveil, encore cinq minutes", "en": "Monday, nine o’clock: rain, the alarm, five more minutes" } },
+      { "src": "/media/games/les-petites-choses/lettre.webp", "alt": { "fr": "La lettre de l’enfant d’autrefois, une larme, le carton de souvenirs", "en": "The letter from its younger self, a tear, the box of memories" } },
+      { "src": "/media/games/les-petites-choses/cafe.webp", "alt": { "fr": "Le premier café savouré, la lumière qui éclot dans la poitrine", "en": "The first coffee, savoured, light blooming in the chest" } },
+      { "src": "/media/games/les-petites-choses/pluie.webp", "alt": { "fr": "La main tendue sous la pluie, qui recueille des gouttes de lumière", "en": "A hand held out in the rain, gathering drops of light" } },
+      { "src": "/media/games/les-petites-choses/chat.webp", "alt": { "fr": "Le chat qu’on caresse, et qui ronronne en fleurs roses", "en": "The cat being stroked, purring into pink blossoms" } }
     ],
     "play": { "type": "embed", "url": "/play/petites-choses/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [
