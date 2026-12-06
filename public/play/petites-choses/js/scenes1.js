@@ -96,7 +96,7 @@ export class Wake {
     camSet(200, 430, 1); audio.loop('room', true, 0.6); audio.loop('rain', true, 0.25);
     for (let i = 0; i < ALARMS.length; i++) {
       this.ai = i; this.phase = 'phone'; this.off_ = false; this.knob = 0; this.kv = 0; this.buzzT = 0; this.clock = HM(ALARMS[i]); camSet(200, 430, 1);
-      this.hint = { kind: 'drag', x: TRACK.x0 + 6, y: TRACK.y, x2: TRACK.x1 - 6, y2: TRACK.y, label: 'glisser', delay: i ? 3.5 : 2, ly: 650 };
+      this.hint = { kind: 'drag', x: TRACK.x0 + 6, y: TRACK.y, x2: TRACK.x1 - 6, y2: TRACK.y, label: 'Fais glisser pour l’arrêter', delay: i ? 3.5 : 2, ly: 650 };
       await until(() => this.off_); this.hint = null;
       await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(222, 520, 1.12); G.fadeT = 0; this.ring = 0;
       if (i < ALARMS.length - 1) {
@@ -114,18 +114,18 @@ export class Wake {
     this.dayK = 1; this.zzOn = false; await sleep(1.2); this.hero.closeT = 0.35; await sleep(0.9); this.hero.closeT = 0; this.hero.blink = 1; await sleep(0.8);
     await say('Lundi. Onze heures.', { hold: 1.8 });
     // 1. la couverture
-    this.step = 'blanket'; this.hint = { kind: 'drag', x: 214, y: 600, x2: 320, y2: 618, label: 'repousser la couverture', delay: 1.4, lx: 250, ly: 700 };
+    this.step = 'blanket'; this.hint = { kind: 'drag', x: 214, y: 600, x2: 320, y2: 618, label: 'Fais glisser la couverture', delay: 1.4, lx: 250, ly: 700 };
     await until(() => this.off >= 1); this.hint = null; await sleep(0.5);
     // 2. se redresser
-    this.step = 'sit'; this.hint = { kind: 'drag', x: 190, y: 590, x2: 196, y2: 470, label: 'l’aider à s’asseoir', delay: 1.4, lx: 200, ly: 700 };
+    this.step = 'sit'; this.hint = { kind: 'drag', x: 190, y: 590, x2: 196, y2: 470, label: 'Glisse vers le haut', delay: 1.4, lx: 200, ly: 700 };
     await until(() => this.m >= 1); this.hint = null; this.step = null; await sleep(0.5);
     // 3. bâiller, s'étirer, se frotter les yeux
     await this.yawn(); await sleep(0.3); await this.rub(); await sleep(0.4);
     // 4. les pieds par terre
-    this.step = 'edge'; this.hint = { kind: 'drag', x: 236, y: 600, x2: 318, y2: 648, label: 'poser les pieds par terre', delay: 1.4, lx: 250, ly: 700 };
+    this.step = 'edge'; this.hint = { kind: 'drag', x: 236, y: 600, x2: 318, y2: 648, label: 'Glisse vers le sol', delay: 1.4, lx: 250, ly: 700 };
     await until(() => this.e >= 1); this.hint = null; this.step = null; await sleep(0.4); this.hero.sigh(); await sleep(1.4);
     // 5. se lever (lourd)
-    this.step = 'stand'; this.hint = { kind: 'drag', x: 300, y: 610, x2: 306, y2: 470, label: 'se lever', delay: 1.4, lx: 250, ly: 700 };
+    this.step = 'stand'; this.hint = { kind: 'drag', x: 300, y: 610, x2: 306, y2: 470, label: 'Glisse vers le haut', delay: 1.4, lx: 250, ly: 700 };
     await until(() => this.u >= 1); this.hint = null; this.step = null; await sleep(1.4);
     await say('Encore.', { hold: 1.6 }); await sleep(0.4); this.dir.next();
   }
@@ -338,7 +338,7 @@ export class Autopilot {
   }
   async enter() {
     camSet(200, 430, 1); audio.loop('rain', false); audio.loop('room', true, 0.4);
-    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'faire défiler', delay: 2, ly: 565 };
+    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'Fais défiler', delay: 2, ly: 565 };
     await until(() => this.idx >= CARDS.length || G.t - this.t0 > 26); this.t0b = G.t;
     // le fil se met à défiler tout seul
     this.auto = 1; this.hint = null;

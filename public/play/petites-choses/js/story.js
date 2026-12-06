@@ -10,9 +10,15 @@ import { Curtains, Cafe, Pluie } from './scenes3.js';
 import { Chat, Night } from './scenes4.js';
 import { Porte, Flaques } from './scenes5.js';
 import { Chien, Message, Toit } from './scenes6.js';
+import { Retrouvailles, Plante } from './scenes7.js';
+import { Bulles, Fruits } from './scenes8.js';
+import { Gateau, Vinyle } from './scenes9.js';
+import { Herbe, Couchant } from './scenes10.js';
 
-const SCENES = { title: Title, wake: Wake, autopilot: Autopilot, carton: Carton, tresor: Tresor, letter: Letter, realize: Realize, curtains: Curtains, cafe: Cafe, pluie: Pluie, chat: Chat, night: Night, porte: Porte, flaques: Flaques, chien: Chien, message: Message, toit: Toit };
-export const ORDER = ['wake', 'autopilot', 'carton', 'tresor', 'letter', 'realize', 'curtains', 'cafe', 'pluie', 'chat', 'night', 'porte', 'flaques', 'chien', 'message', 'toit'];
+const SCENES = { title: Title, wake: Wake, autopilot: Autopilot, carton: Carton, tresor: Tresor, letter: Letter, realize: Realize, curtains: Curtains, cafe: Cafe, pluie: Pluie, chat: Chat, night: Night, porte: Porte, flaques: Flaques, chien: Chien, message: Message, toit: Toit,
+  retrouvailles: Retrouvailles, plante: Plante, bulles: Bulles, fruits: Fruits, gateau: Gateau, vinyle: Vinyle, herbe: Herbe, couchant: Couchant };
+export const ORDER = ['wake', 'autopilot', 'carton', 'tresor', 'letter', 'realize', 'curtains', 'cafe', 'pluie', 'chat', 'night', 'porte', 'flaques', 'chien', 'message', 'toit',
+  'retrouvailles', 'plante', 'bulles', 'fruits', 'gateau', 'vinyle', 'herbe', 'couchant'];
 const ALL = { or: 1, peche: 1, ciel: 1, sauge: 1, rose: 1 };
 // État du monde au début de chaque moment (pour reprendre une partie ou sauter à un moment en test).
 const PRE = {
@@ -22,7 +28,11 @@ const PRE = {
   porte: [0.8, ALL, ['soleil', 'cafe', 'pluie', 'chat']], flaques: [0.8, ALL, ['soleil', 'cafe', 'pluie', 'chat']], chien: [0.84, ALL, ['soleil', 'cafe', 'pluie', 'chat', 'flaque']],
   message: [0.88, ALL, ['soleil', 'cafe', 'pluie', 'chat', 'flaque', 'chien']], toit: [0.92, ALL, ['soleil', 'cafe', 'pluie', 'chat', 'flaque', 'chien', 'ami']],
 };
-export const REPLAY = { cafe: 'cafe', pluie: 'pluie', chat: 'chat', soleil: 'curtains', flaque: 'flaques', chien: 'chien', ami: 'message' };
+// troisième partie : chaque moment ajoute sa gommette à la précédente
+{ const P3 = ['retrouvailles', 'plante', 'bulles', 'fruits', 'gateau', 'vinyle', 'herbe', 'couchant']; const G3 = ['rire', 'pousse', 'bulles', 'oranges', 'gateau', 'danse', 'nuages'];
+  let acc = [...PRE.toit[2], 'ciel']; P3.forEach((b, i) => { PRE[b] = [0.93 + i * 0.008, ALL, [...acc]]; if (G3[i]) acc.push(G3[i]); }); }
+export const REPLAY = { cafe: 'cafe', pluie: 'pluie', chat: 'chat', soleil: 'curtains', flaque: 'flaques', chien: 'chien', ami: 'message', ciel: 'toit',
+  rire: 'retrouvailles', pousse: 'plante', bulles: 'bulles', oranges: 'fruits', gateau: 'gateau', danse: 'vinyle', nuages: 'herbe', couchant: 'couchant' };
 
 function applyWorld(warm, colors) { G.warm = G.warmT = warm; for (const k in G.color) { G.color[k] = G.colorT[k] = colors[k] || 0; } }
 
@@ -31,20 +41,22 @@ export const director = {
   boot(q) {
     if (q.has('reset')) { wipe(); location.replace(location.pathname); return; }
     const beat = q.get('beat');
-    if (beat && SCENES[beat]) { const p = PRE[beat] || PRE.night; applyWorld(p[0], p[1]); if (!q.has('keep')) SAVE.gom = p[2].map((id, i) => ({ id, t: Date.now() - (p[2].length - i) * 3600e3 })); this.ended = (beat === 'night' || beat === 'toit') && q.has('hub'); this.show(beat, { hub: q.has('hub') }); G.fade = 0; G.fadeT = 0; return; }
+    if (beat && SCENES[beat]) { const p = PRE[beat] || PRE.night; applyWorld(p[0], p[1]); if (!q.has('keep')) SAVE.gom = p[2].map((id, i) => ({ id, t: Date.now() - (p[2].length - i) * 3600e3 })); this.ended = beat === 'toit' && q.has('hub'); this.show(beat, { hub: q.has('hub') }); G.fade = 0; G.fadeT = 0; return; }
     this.show('title'); G.fade = 1; G.fadeT = 0;
   },
   /** Démarrer (depuis l'écran-titre). */
   start(restart = false) {
     audio.unlock();
-    if (restart) { wipe(); Object.assign(SAVE, { beat: null, warm: 0, colors: {}, gom: [], stars: [], done: false, done2: false }); }
+    if (restart) { wipe(); Object.assign(SAVE, { beat: null, warm: 0, colors: {}, gom: [], stars: [], done: false, done2: false, done3: false }); }
     const beat = SAVE.beat && SCENES[SAVE.beat] ? SAVE.beat : 'wake';
     if (SAVE.beat) { const p = PRE[beat] || PRE.night; // la chaleur ne se garde pas tout à fait d'une fois sur l'autre
       applyWorld(Math.max(p[0], (SAVE.warm || 0) - 0.08), { ...p[1], ...SAVE.colors }); }
     else applyWorld(0.03, {});
-    SAVE.sessions = (SAVE.sessions || 0) + 1; this.ended = !!SAVE.done2; carnetButton(SAVE.gom.length > 0, () => this.openCarnet());
-    // la première partie finie (ancienne sauvegarde arrêtée sur le soir) : on reprend au lendemain
-    if (SAVE.done2) this.go('toit', { hub: true }); else if (SAVE.done && (beat === 'night' || ORDER.indexOf(beat) < ORDER.indexOf('porte'))) this.go('porte'); else this.go(beat);
+    SAVE.sessions = (SAVE.sessions || 0) + 1; this.ended = !!SAVE.done3; carnetButton(SAVE.gom.length > 0, () => this.openCarnet());
+    // anciennes sauvegardes : la première partie finie reprend au lendemain, la deuxième aux retrouvailles
+    if (SAVE.done3) this.go('toit', { hub: true });
+    else if (SAVE.done2 && ORDER.indexOf(beat) <= ORDER.indexOf('toit')) this.go('retrouvailles');
+    else if (SAVE.done && (beat === 'night' || ORDER.indexOf(beat) < ORDER.indexOf('porte'))) this.go('porte'); else this.go(beat);
   },
   show(name, opts = {}) {
     clearTimers(); G.P.n = 0; G.P.attractors.length = 0; G.scene?.leave?.(); hush(); camSet(200, 430, 1);
@@ -56,23 +68,26 @@ export const director = {
   async go(name, opts = {}) {
     if (this.busy) return; this.busy = true; G.fadeT = 1; await until(() => G.fade >= 0.999); this.busy = false; this.show(name, opts); await sleep(0.15); G.fadeT = 0;
   },
-  next(opts) { const i = ORDER.indexOf(G.sceneName); this.go(ORDER[i + 1] || 'night', opts); },
+  next(opts) { const i = ORDER.indexOf(G.sceneName); const n = ORDER[i + 1]; if (n) this.go(n, opts); else this.suite(); },
+  /** Fin provisoire du contenu écrit : la suite s'écrira plus tard. On se repose sur le toit, le carnet à la main. */
+  async suite() { SAVE.done3 = true; this.ended = true; save(); this.go('toit', { hub: true, suite: true }); },
+  /** Après avoir revécu un souvenir, on revient là où on en était. */
+  back() { if (SAVE.done3) this.go('toit', { hub: true }); else this.go(SAVE.beat && SCENES[SAVE.beat] ? SAVE.beat : 'wake'); },
   /** Rituel : la gommette apparaît, on la décolle, on la colle. Résout quand le carnet se referme. */
   stick(type, o = {}) {
     return new Promise((res) => { G.overlay = new Carnet('stick', { type, ...o, onClose: () => { carnetButton(true, () => this.openCarnet()); pulseCarnet(); setTimeout(res, 500); } }); });
   },
   openCarnet() {
     if (G.overlay || this.busy || G.scene?.noCarnet) return; audio.unlock();
-    G.overlay = new Carnet('browse', { onReplay: this.ended ? (id) => { const sc = REPLAY[id]; if (sc) this.go(sc, { replay: true }); } : null, onGear: () => this.settings() });
+    G.overlay = new Carnet('browse', { onReplay: (id) => { const sc = REPLAY[id]; if (sc && sc !== G.sceneName) this.go(sc, { replay: true }); }, canReplay: (id) => !!REPLAY[id] && REPLAY[id] !== G.sceneName && !G.scene?.noReplay, onGear: () => this.settings() });
   },
   settings() {
     settingsSheet(SAVE, { onSon: (v) => { SAVE.son = v; audio.setOn(v); save(); }, onVib: (v) => { SAVE.vib = v; setHaptics(v); save(); }, onRestart: () => { wipe(); location.reload(); } });
   },
   finish() { SAVE.done = true; save(); },
-  finish2() { SAVE.done2 = true; this.ended = true; save(); },
-  hubName() { return SAVE.done2 ? 'toit' : 'night'; },
+  finish2() { SAVE.done2 = true; save(); },
   input(type, p) {
-    if (type === 'down') G.idle = 0;
+    if (type === 'down') { G.idle = 0; if (G.scene?.hint) G.fumble = (G.fumble || 0) + 1; }
     if (G.overlay) { const q = { ...p, x: (p.sx - G.W / 2) / G.scale + 200, y: (p.sy - G.H / 2) / G.scale + 430 }; G.overlay.input(type, q); return; }
     if (this.busy) return; G.scene?.[type]?.(p);
   },

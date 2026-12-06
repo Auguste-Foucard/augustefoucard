@@ -17,7 +17,7 @@ const N = (v) => +v.toFixed(1);
  *  monte dans sa poitrine, puis tout éclot autour de lui, et les lumières se rassemblent en une gommette. */
 /** L'apogée : une vague de lumière traverse l'écran, la caméra respire avec (un léger pas en avant, puis elle revient). */
 export function peak(at, id) {
-  G.flash = 1; G.flashAt = { x: at.x, y: at.y }; G.flashH = { soleil: 44, cafe: 34, pluie: 196, chat: 350, flaque: 188, chien: 70, ami: 290, ciel: 224 }[id] ?? 42; const z0 = G.camT.z; G.camT = { ...G.camT, z: z0 * 1.05 }; G.camK = 1.6;
+  G.flash = 1; G.flashAt = { x: at.x, y: at.y }; G.flashH = { soleil: 44, cafe: 34, pluie: 196, chat: 350, flaque: 188, chien: 70, ami: 290, ciel: 224 }[id] ?? GOM[id]?.h ?? 42; const z0 = G.camT.z; G.camT = { ...G.camT, z: z0 * 1.05 }; G.camK = 1.6;
   sleep(1.4).then(() => { if (Math.abs(G.camT.z - z0 * 1.05) < 1e-6) G.camT = { ...G.camT, z: z0 }; G.camK = 0.8; });
 }
 export async function gather(scene, id, at, o = {}) {
@@ -31,7 +31,7 @@ export async function gather(scene, id, at, o = {}) {
   if (scene.opts?.replay) {
     const [sx, sy] = GOM[id].sky; SAVE.stars.push({ id, x: clamp(sx + rand(-0.3, 0.3), -0.9, 0.9), y: clamp(sy + rand(-0.25, 0.3), -0.85, 0.85), t: Date.now() }); save();
     await sleep(0.8); G.P.add(to.x, to.y, 0, -320, { h: GOM[id].hues[0], life: 2.2, k: 4, s: 9, drag: 0.3, grav: -60, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.3 });
-    await sleep(2.2); scene.dir.go(scene.dir.hubName(), { hub: true }); return false;
+    await sleep(2.2); scene.dir.back(); return false;
   }
   await sleep(1.2); if (h) h.perkT = 0.6; await scene.dir.stick(id); return true;
 }
@@ -48,9 +48,9 @@ export class Curtains {
     camSet(200, 500, 1.05); audio.loop('room', true, 0.4); audio.loop('rain', false);
     if (!this.opts.replay) await card('Chapitre trois', 'Les premiers petits bonheurs');
     stamp('le matin');
-    this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'tirer les rideaux', delay: 2.5 };
+    this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Tire les rideaux', delay: 2.5 };
     await until(() => this.k[0] > 0.9 || this.k[1] > 0.9);
-    this.hint = this.k[1] > 0.9 ? { kind: 'drag', x: 242, y: 340, x2: 172, y2: 340, label: 'et l’autre', delay: 1.2 } : { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'et l’autre', delay: 1.2 };
+    this.hint = this.k[1] > 0.9 ? { kind: 'drag', x: 242, y: 340, x2: 172, y2: 340, label: 'Et l’autre', delay: 1.2 } : { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Et l’autre', delay: 1.2 };
     await until(() => this.k[0] > 0.9 && this.k[1] > 0.9);
     this.hint = null; audio.startMusic(); audio.swell(1, 5); audio.arp([2, 4, 7, 9, 12], { kind: 'harp', vel: 0.24, gap: 0.16 }); warmTo(0.26); audio.setWarm(0.26);
     this.hero.lookX = 0.3; await sleep(0.6);
@@ -119,12 +119,12 @@ export class Cafe {
   }
   async enter() {
     camSet(280, 432, 1.85); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
-    this.hint = { kind: 'drag', x: 300, y: 470, x2: 268, y2: 520, label: 'verser', delay: 2.4, ly: 560 };
+    this.hint = { kind: 'drag', x: 300, y: 470, x2: 268, y2: 520, label: 'Penche la bouilloire', delay: 2.4, ly: 560 };
     await until(() => this.fill >= 0.86); this.hint = null; this.tiltT = 0;
     await sleep(0.8); this.step = 'rest'; audio.thock(150, 0.25); haptic('tick'); await sleep(0.6);
     // la main se retire ; un fondu (on change de point de vue) et on le retrouve assis, la tasse devant lui
     await sleep(0.5); G.fadeT = 1; await until(() => G.fade > 0.97); this.step = 'sit'; this.mugX = MUG.x; camSet(205, 470, 1.32); camTo(190, 470, 1.25, 0.6); G.fadeT = 0; await sleep(1.4);
-    this.step = 'savor'; this.hint = { kind: 'hold', x: MUG.x, y: 500, label: 'maintenir', delay: 1.6, ly: 596 };
+    this.step = 'savor'; this.hint = { kind: 'hold', x: MUG.x, y: 500, label: 'Garde le doigt posé', delay: 1.6, ly: 596 };
     await until(() => this.prog >= 1); this.hint = null; this.done = true; this.held = false;
     // la lumière se resserre dans la poitrine
     const t0 = G.t; this.hero.closeT = 1; await until(() => { this.conv = clamp((G.t - t0) / 1.5, 0, 1); this.chest = 0.45 + this.conv * 0.6; return this.conv >= 1; });
@@ -235,9 +235,9 @@ export class Pluie {
   async enter() {
     camSet(200, 440, 1); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.7); audio.open(0); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('l’après-midi');
-    this.hint = { kind: 'drag', x: 200, y: 740, x2: 200, y2: 520, label: 'ouvrir la fenêtre', delay: 2.5 };
+    this.hint = { kind: 'drag', x: 200, y: 740, x2: 200, y2: 520, label: 'Ouvre la fenêtre', delay: 2.5 };
     await until(() => this.sash > 240); this.hint = null; this.step = 'hand'; audio.thock(130, 0.2); haptic('tick');
-    this.hint = { kind: 'drag', x: 200, y: 780, x2: 200, y2: 620, label: 'tendre la main', delay: 2.2 };
+    this.hint = { kind: 'drag', x: 200, y: 780, x2: 200, y2: 620, label: 'Tends la main dehors', delay: 2.2 };
     await until(() => this.caught >= 24); this.hint = null; this.step = 'close';
     const t0 = G.t; await until(() => { this.close = easeInOut((G.t - t0) / 0.9); return this.close >= 1; });
     audio.note(5, { kind: 'bell', vel: 0.3 }); await sleep(0.4);

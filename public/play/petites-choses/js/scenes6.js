@@ -38,7 +38,7 @@ export class Chien {
     stamp('midi'); await sleep(0.6);
     await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2; await sleep(0.5); audio.bark(1.1); await sleep(0.4);
     if (!this.opts.replay) await say('Salut, toi.', { hold: 1.4 });
-    this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'tirer, puis lâcher', delay: 1.6, ly: 800 };
+    this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 1.6, ly: 800 };
     await until(() => this.throws >= 1); this.hint = null;
     // il rapporte, on relance (l'indice revient si on hésite)
     while (this.returns < 3) { await until(() => this.returns >= 3 || (this.dog.mode === 'wait' && this.ball.state === 'feet')); if (this.returns >= 3) break; const n = this.throws;
@@ -172,9 +172,9 @@ export class Message {
     camSet(200, 430, 1); audio.loop('wind', true, 0.3); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('la fin de l’après-midi');
     await sleep(1.2); if (!this.opts.replay) { await say('Ça fait des années.', { hold: 1.8 }); await say('Elle va trouver ça bizarre.', { hold: 1.8 }); }
-    this.hint = { kind: 'tap', x: 200, y: 640, label: 'écrire', delay: 1.4, ly: 780 };
+    this.hint = { kind: 'tap', x: 200, y: 640, label: 'Touche le clavier', delay: 1.4, ly: 780 };
     await until(() => this.typed >= MSG.length); this.hint = null; await sleep(0.4);
-    this.hint = { kind: 'drag', x: 296, y: 576, x2: 296, y2: 440, label: 'envoyer', delay: 1.2, ly: 780 };
+    this.hint = { kind: 'drag', x: 296, y: 576, x2: 296, y2: 440, label: 'Glisse vers le haut', delay: 1.2, ly: 780 };
     await until(() => this.sent > 0); this.hint = null;
     // le message se plie en avion de papier et s'envole
     await sleep(0.5); this.plane = { t0: G.t, x: 250, y: 520 }; audio.paper(0.2); audio.whoosh(0.12); haptic('soft');
@@ -283,7 +283,7 @@ export class Toit {
     this.dir.finish2(); await card('fin', 'Merci d’avoir pris le temps', 3.4);
     this.hub = true; this.hero.closeT = 0; this.hero.smileX = 0.3; camTo(200, 420, 0.86, 0.6); carnetButton(true); await sleep(1); pulseCarnet(); await sleep(2.5); pulseCarnet();
   }
-  hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'relier les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
+  hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'Relie les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
   update(dt) {
     const h = this.hero; h.update(dt);
     if (Math.random() < dt * (this.done ? 0.5 : 0.15)) this.shoot.push({ x: rand(-200, 600), y: rand(-600, 200), t: G.t, a: rand(0.3, 0.7) });

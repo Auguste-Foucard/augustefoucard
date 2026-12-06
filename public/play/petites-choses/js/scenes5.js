@@ -48,9 +48,9 @@ export class Porte {
     if (!this.opts.replay) await card('Deuxième partie', 'Dehors', 2.6);
     stamp('le lendemain'); await sleep(1.4); this.hero.lookX = -0.1;
     await say('Bon.', { hold: 1.2 });
-    this.hint = { kind: 'drag', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 40, y2: this.handle.y + 26, label: 'tourner la clé', delay: 2, ly: 760 };
+    this.hint = { kind: 'drag', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 40, y2: this.handle.y + 26, label: 'Tourne la clé', delay: 2, ly: 760 };
     await until(() => this.clicks >= 2); this.hint = null; await sleep(0.4);
-    this.hint = { kind: 'drag', x: this.handle.x, y: this.handle.y, x2: this.handle.x - 90, y2: this.handle.y, label: 'ouvrir', delay: 1.6, ly: 760 };
+    this.hint = { kind: 'drag', x: this.handle.x, y: this.handle.y, x2: this.handle.x - 90, y2: this.handle.y, label: 'Tire la poignée', delay: 1.6, ly: 760 };
     await until(() => this.open > 0.96); this.hint = null;
     // la lumière entre d'un coup : on ferme les yeux, on respire
     const h = this.hero; h.grab('b', null); audio.swell(1, 6); audio.arp([4, 7, 9, 11, 14, 16], { kind: 'harp', vel: 0.22, gap: 0.12 }); audio.open(0.9); audio.loop('wind', true, 0.6, 3);
@@ -172,13 +172,13 @@ export class Flaques {
   async enter() {
     camSet(200, 470, 1); audio.loop('room', false); audio.loop('wind', true, 0.5); audio.open(1); if (!audio.musicOn) audio.startMusic();
     await until(() => G.fade < 0.02); G.fadeColor = null; stamp('la rue, après la pluie'); this.started = true;
-    this.hint = { kind: 'tap', x: 200, y: 600, label: 'sauter dans les flaques', delay: 3, ly: 760 };
+    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche pour sauter', delay: 3, ly: 760 };
     await until(() => this.splashes >= 1); this.hint = null;
     await until(() => this.splashes >= 6); await sleep(0.4);
     // la grande flaque : la piscine
     this.big = { x: this.S + 520, w: 210, done: false, wob: 0 }; this.puddles = this.puddles.filter((p) => p.x < this.big.x - 300);
     await until(() => this.stopped); this.hero.lookX = 0.3; await sleep(0.5); await say('Oh.', { hold: 1 }); this.hero.smileX = 0.5;
-    this.hint = { kind: 'tap', x: this.big.x - this.S, y: GROUND + 4, label: 'plonger', delay: 0.8, ly: 760 };
+    this.hint = { kind: 'tap', x: this.big.x - this.S, y: GROUND + 4, label: 'Touche pour plonger', delay: 0.8, ly: 760 };
     await until(() => this.big.done); this.hint = null;
     await sleep(0.6); const first = await gather(this, 'flaque', this.hero.chest());
     if (!first) return;

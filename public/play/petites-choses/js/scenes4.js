@@ -36,7 +36,7 @@ export class Chat {
   async enter() {
     camSet(206, 540, 0.95); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.2); audio.open(0.2); if (!audio.musicOn) audio.startMusic();
     await sleep(0.6); this.shake = 1; audio.hiss({ f: 1800, q: 0.7, a: 0.1, atk: 0.05, dec: 0.5 }); burst(G.P, CAT.x, CAT.y - 40, { n: 40, speed: 160, hues: [200, 190, 210], life: 0.9, k: 1, s: 1.6, grav: 260, tur: 0 }); await sleep(1); audio.meow(false, 1.05);
-    this.hint = { kind: 'stroke', x: 140, y: 505, x2: 300, y2: 530, label: 'caresser', delay: 2.4, ly: 690 };
+    this.hint = { kind: 'stroke', x: 140, y: 505, x2: 300, y2: 530, label: 'Caresse-le', delay: 2.4, ly: 690 };
     await until(() => this.prog >= 1); this.hint = null; this.st.kneadT = 3.2; this.st.happy = 1; audio.swell(1, 4); await sleep(2.6);
     const sp = spineWorld(CAT.x, CAT.y, CAT.s); const first = await gather(this, 'chat', { x: sp[10][0], y: sp[10][1] - 10 });
     if (!first) return;

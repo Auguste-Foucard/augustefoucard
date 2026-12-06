@@ -16,12 +16,30 @@ export const GOM = {
   chien: { h: 92, label: 'il s’appelle Cookie', sky: [0.0, 0.64], hues: [92, 48, 70] },
   ami: { h: 278, label: 'écrire à Camille', sky: [-0.48, 0.44], hues: [278, 300, 250] },
   ciel: { h: 228, label: 'astronaute, finalement', sky: [-0.06, 0.08], hues: [228, 44, 200] },
+  // troisième partie : chaque scène peut fournir l'icône (GOM.id.icon = (ctx) => …, coordonnées normalisées, rayon 1)
+  rire: { h: 335, label: 'rire avec Camille', sky: [-0.82, 0.12], hues: [335, 290, 20] },
+  pousse: { h: 118, label: 'une pousse, un jour gris', sky: [0.76, -0.56], hues: [118, 90, 150] },
+  bulles: { h: 170, label: 'des bulles pour rien', sky: [0.82, 0.38], hues: [170, 200, 290, 330] },
+  oranges: { h: 30, label: 'les oranges de Mme Rose', sky: [-0.76, -0.62], hues: [30, 44, 16] },
+  gateau: { h: 2, label: 'une part pour le voisin', sky: [0.1, -0.84], hues: [2, 340, 44] },
+  danse: { h: 255, label: 'danser tout seul', sky: [-0.3, 0.86], hues: [255, 300, 200] },
+  nuages: { h: 212, label: 'les nuages qui ressemblent', sky: [0.46, 0.86], hues: [212, 190, 240] },
+  couchant: { h: 312, label: 'les couleurs du soir', sky: [0.88, -0.1], hues: [312, 20, 44, 260] },
+};
+/** Ce qu'on retrouve en touchant une gommette dans le carnet : une phrase, comme une légende de photo. */
+export const MEMO = {
+  soleil: 'Le soleil dessiné par l’enfant que j’étais.', cafe: 'Le premier café qu’on boit vraiment.', pluie: 'La pluie froide au creux de la main.',
+  chat: 'Un chat trempé qui ronronnait quand même.', flaque: 'Des bottes jaunes et la plus belle des piscines.', chien: 'Un chien qui n’était pas à moi. Il s’appelait Cookie.',
+  ami: 'Le message qu’on n’osait plus envoyer.', ciel: 'Allongé sur le toit, un peu astronaute.', rire: 'On a ri comme à dix ans.', pousse: 'Un jour gris, une graine quand même.',
+  bulles: 'Des bulles, juste pour les regarder éclater.', oranges: 'Les oranges de Mme Rose, rattrapées une à une.', gateau: 'Une part de gâteau pour le voisin du dessous.',
+  danse: 'Danser dans le salon, sans personne pour regarder.', nuages: 'Une baleine, un dragon, une fusée : les nuages.', couchant: 'Le ciel du soir, colorié du bout du doigt.',
 };
 const LINE = '#2c2542';
 
 /** Petit dessin imprimé sur la gommette (coordonnées normalisées, rayon 1). */
 function icon(ctx, type, R) {
   ctx.save(); ctx.scale(R, R); ctx.strokeStyle = LINE; ctx.fillStyle = LINE; ctx.lineWidth = 0.07; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (GOM[type]?.icon) { GOM[type].icon(ctx); ctx.restore(); return; }
   const P = (fn) => { ctx.beginPath(); fn(ctx); ctx.stroke(); };
   const eye = (x, y, r = 0.055) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
   if (type === 'soleil') {
@@ -154,18 +172,21 @@ export class Peel {
 
 // ---------- Carnet ----------
 export const SLOTS = [[140, 94], [260, 94], [140, 192], [260, 192], [140, 290], [260, 290], [140, 388], [260, 388]]; // relatifs au haut de la page
-export const ORDER = ['soleil', 'cafe', 'pluie', 'chat', 'flaque', 'chien', 'ami', 'ciel'];
-export function slotOf(id) { const i = ORDER.indexOf(id); return SLOTS[i < 0 ? SAVE.gom.length : i]; }
+export const ORDER = ['soleil', 'cafe', 'pluie', 'chat', 'flaque', 'chien', 'ami', 'ciel', 'rire', 'pousse', 'bulles', 'oranges', 'gateau', 'danse', 'nuages', 'couchant'];
+export const PER_PAGE = 8; export const PAGES = Math.ceil(ORDER.length / PER_PAGE);
+export const pageOf = (id) => Math.floor(Math.max(0, ORDER.indexOf(id)) / PER_PAGE);
+export function slotOf(id) { const i = ORDER.indexOf(id); return SLOTS[(i < 0 ? SAVE.gom.length : i) % PER_PAGE]; }
+const PAGE_TITLE = ['mes gommettes', 'et encore'];
 /** Page du carnet : fond nuit un peu plus clair, trait crème, emplacements en pointillés, légendes manuscrites. */
-export function drawPage(ctx, top, { a = 1, writeK = {}, except } = {}) {
+export function drawPage(ctx, top, { a = 1, writeK = {}, except, page = 0 } = {}) {
   ctx.globalAlpha = a; const H = 500;
   const pg = `M44 ${top + 6} Q44 ${top} 50 ${top} L352 ${top} Q358 ${top} 358 ${top + 8} L356 ${top + H - 6} Q356 ${top + H} 350 ${top + H} L48 ${top + H} Q42 ${top + H} 42 ${top + H - 8} Z`;
   fill(ctx, pg, '#0f1a3d', a); stroke(ctx, pg, { w: 1.4, a });
   stroke(ctx, `M62 ${top + 4} L62 ${top + H - 4}`, { w: 1, a: a * 0.4 });
-  handText(ctx, 'mes gommettes', 84, top + 44, { size: 19, font: 'Schoolbell', color: INK, a: a * 0.75, seed: 4, jitter: 1.2 });
+  handText(ctx, PAGE_TITLE[page] || 'mes gommettes', 84, top + 44, { size: 19, font: 'Schoolbell', color: INK, a: a * 0.75, seed: 4, jitter: 1.2 });
   stroke(ctx, `M300 ${top + 26} l4 10 l10 1 l-8 6 l3 10 l-9 -6 l-9 6 l3 -10 l-8 -6 l10 -1 z`, { w: 1, a: a * 0.6 });
-  SLOTS.forEach(([sx, sy], i) => {
-    const id = ORDER[i]; const has = id && SAVE.gom.some((g) => g.id === id) && id !== except;
+  SLOTS.forEach(([sx, sy], j) => {
+    const i = page * PER_PAGE + j; const id = ORDER[i]; const has = id && SAVE.gom.some((g) => g.id === id) && id !== except;
     if (!has) { ctx.globalAlpha = a * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, top + sy, 32, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; return; }
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, sx, top + sy, 70, GOM[id].h, a * 0.22); ctx.globalCompositeOperation = 'source-over';
     drawSticker(ctx, sx, top + sy, 30, id, { a, rot: noise2(i, 2) * 0.2 });

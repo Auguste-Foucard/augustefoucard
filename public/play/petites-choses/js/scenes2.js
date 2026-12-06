@@ -49,13 +49,13 @@ export class Carton {
     await sleep(0.8); this.hero.lookX = 0.2; await say('Trois mois que j’ai emménagé.', { hold: 2.6 });
     await say('Je les ai même pas ouverts.', { hold: 2.4 });
     camTo(220, 560, 2.1, 1.1); await sleep(1.6); this.step = 'tape';
-    this.hint = { kind: 'drag', x: CX, y: 504, x2: CX, y2: 588, label: 'couper le scotch', delay: 2, ly: 482 };
+    this.hint = { kind: 'drag', x: CX, y: 504, x2: CX, y2: 588, label: 'Coupe le scotch', delay: 2, ly: 482 };
     await until(() => this.bins.every((b) => b));
     audio.hiss({ f: 2400, q: 1, a: 0.12, dec: 0.15 }); haptic('soft'); this.step = 'flaps'; await sleep(0.4);
-    this.hint = { kind: 'drag', x: 196, y: 530, x2: 150, y2: 515, label: 'ouvrir', delay: 2.2, ly: 482 };
+    this.hint = { kind: 'drag', x: 196, y: 530, x2: 150, y2: 515, label: 'Ouvre le carton', delay: 2.2, ly: 482 };
     await until(() => this.flap.L.T > 2 && this.flap.R.T > 2 && this.flap.L.th > 2.4 && this.flap.R.th > 2.4);
     this.hint = null; audio.cardboard(0.2); await sleep(0.5); this.step = 'lid'; camTo(220, 540, 2.3, 1.4);
-    this.hint = { kind: 'drag', x: CX, y: 532, x2: CX, y2: 470, label: 'soulever', delay: 2.2, ly: 450 };
+    this.hint = { kind: 'drag', x: CX, y: 532, x2: CX, y2: 470, label: 'Soulève-la', delay: 2.2, ly: 450 };
     await until(() => this.lidPop > 0); this.hint = null;
     await sleep(1.8); this.dir.next();
   }
@@ -185,7 +185,7 @@ export class Tresor {
   async enter() {
     camSet(200, 450, 1.05); camTo(200, 440, 1, 0.3); this.noCarnet = true; audio.paper(0.1);
     await sleep(1.4); if (!this.taken) await say('Mes affaires d’enfant…', { hold: 2.2 });
-    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 330, label: 'prendre l’enveloppe', delay: 1.8, ly: 594 };
+    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 330, label: 'Prends l’enveloppe', delay: 1.8, ly: 594 };
     await until(() => this.taken); this.hint = null;
     // elle vient vers nous…
     const e = this.env; const from = { x: e.x, y: e.y, r: e.r, s: e.s }; audio.paper(0.16); haptic('soft');
@@ -296,16 +296,16 @@ export class Letter {
   }
   async enter() {
     camSet(200, 440, 1); audio.loop('room', true, 0.45);
-    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 360, label: 'ouvrir', delay: 2 };
+    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 360, label: 'Ouvre l’enveloppe', delay: 2 };
     // 1. soulever le rabat ; passé la moitié, il bascule et se replie derrière l'enveloppe
     await until(() => this.flap > 2.9 && !this.drag); this.step = 'pull';
     // 2. attraper la lettre, 3. la faire glisser : elle suit le doigt avec un peu de retard, se bombe, puis sort d'elle-même
-    this.hint = { kind: 'drag', x: 200, y: 470, x2: 200, y2: 260, label: 'attraper la lettre', delay: 1.6 };
+    this.hint = { kind: 'drag', x: 200, y: 470, x2: 200, y2: 260, label: 'Tire la lettre', delay: 1.6 };
     await until(() => this.pull > 214); this.step = 'out'; this.hint = null; audio.paper(0.2); audio.hiss({ f: 2200, f2: 5200, q: 0.8, a: 0.07, atk: 0.02, dec: 0.25 }); haptic('soft');
     const t0 = G.t; const from = { LS: this.LS }; await until(() => { const k = easeInOut((G.t - t0) / 1.1); this.LS = lerp(from.LS, 1.25, k); this.envY = k * 520; return k >= 1; });
-    this.step = 'foldA'; this.hint = { kind: 'drag', x: 200, y: this.B1() - 16, x2: 200, y2: this.Ly + 30, label: 'déplier', delay: 2.4 };
+    this.step = 'foldA'; this.hint = { kind: 'drag', x: 200, y: this.B1() - 16, x2: 200, y2: this.Ly + 30, label: 'Déplie la lettre', delay: 2.4 };
     await until(() => this.thA === 0); this.hint = null; audio.paper(0.16); haptic('tick');
-    await sleep(0.5); this.step = 'foldC'; this.hint = { kind: 'drag', x: 200, y: this.B1() - 10, x2: 200, y2: this.B1() + 170, label: 'déplier le bas', delay: 7 };
+    await sleep(0.5); this.step = 'foldC'; this.hint = { kind: 'drag', x: 200, y: this.B1() - 10, x2: 200, y2: this.B1() + 170, label: 'Déplie le bas', delay: 7 };
     await until(() => this.thC === 0); this.hint = null; audio.paper(0.12); haptic('tick');
     // le moment : silence, on s'approche du post-scriptum
     audio.loop('room', true, 0.12, 4); audio.hush(true, 1);
@@ -313,7 +313,7 @@ export class Letter {
     camTo(this.wx(148), hy, 1.28, 0.7); await sleep(3.6);
     const t1 = G.t; await until(() => { this.mark = clamp((G.t - t1) / 1.1, 0, 1); if (Math.random() < 0.3) audio.hiss({ f: 2600, q: 3, a: 0.025, dec: 0.02 }); return this.mark >= 1; });
     await sleep(1.3); audio.note(4, { kind: 'piano', vel: 0.32, dur: 1.6 }); await sleep(3.2); audio.note(2, { kind: 'piano', vel: 0.22, dur: 1.8 });
-    await sleep(2); this.tapOk = true; this.hint = { kind: 'tap', x: 200, y: hy + 110, label: 'toucher', delay: 2.5 };
+    await sleep(2); this.tapOk = true; this.hint = { kind: 'tap', x: 200, y: hy + 110, label: 'Touche-la', delay: 2.5 };
     await until(() => this.tapped); this.dir.next();
   }
   B0() { return this.Ly + PH * this.LS; } B1() { return this.Ly + 2 * PH * this.LS; }

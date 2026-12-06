@@ -164,6 +164,14 @@ export const BLOOM = {
   chien: { hues: [92, 48, 70, 34], petals: 5, shape: 'round', vines: 7, spread: 1.2, curl: 1.1, notes: [4, 7, 9, 12, 14, 16], kind: 'keys', extra: 'puffs' },
   ami: { hues: [276, 300, 250, 330], petals: 6, shape: 'heart', vines: 7, spread: 1.1, curl: 1.4, notes: [2, 4, 7, 9, 12, 14], kind: 'piano', extra: 'puffs' },
   ciel: { hues: [228, 260, 200, 44, 300], petals: 5, shape: 'star', vines: 10, spread: 1.6, curl: 0.8, notes: [7, 11, 14, 16, 18, 21], kind: 'glass', extra: 'rays' },
+  rire: { hues: [335, 290, 20, 48], petals: 6, shape: 'heart', vines: 8, spread: 1.2, curl: 1.5, notes: [4, 7, 9, 12, 14, 16], kind: 'piano', extra: 'puffs' },
+  pousse: { hues: [118, 90, 150, 60], petals: 5, shape: 'round', vines: 9, spread: 1.0, curl: 1.2, notes: [2, 4, 7, 9, 11, 14], kind: 'kalimba', extra: 'ripples' },
+  bulles: { hues: [170, 200, 290, 330, 48], petals: 4, shape: 'drop', vines: 8, spread: 1.5, curl: 0.7, notes: [9, 12, 14, 16, 19, 21], kind: 'glass', extra: 'ripples' },
+  oranges: { hues: [30, 44, 16, 90], petals: 5, shape: 'round', vines: 7, spread: 1.1, curl: 1.0, notes: [4, 7, 9, 11, 14, 16], kind: 'keys', extra: 'puffs' },
+  gateau: { hues: [2, 340, 44, 22], petals: 6, shape: 'heart', vines: 7, spread: 1.0, curl: 1.4, notes: [2, 4, 7, 9, 12, 14], kind: 'bell', extra: 'steam' },
+  danse: { hues: [255, 300, 200, 44], petals: 6, shape: 'star', vines: 9, spread: 1.4, curl: 1.6, notes: [7, 9, 11, 14, 16, 18], kind: 'keys', extra: 'rays' },
+  nuages: { hues: [212, 190, 240, 44], petals: 5, shape: 'round', vines: 8, spread: 1.5, curl: 0.8, notes: [9, 11, 14, 16, 18, 21], kind: 'glass', extra: 'puffs' },
+  couchant: { hues: [312, 20, 44, 260, 340], petals: 6, shape: 'star', vines: 10, spread: 1.5, curl: 0.9, notes: [2, 7, 9, 11, 14, 18], kind: 'bell', extra: 'rays' },
 };
 const backOut = (u) => { u = clamp(u, 0, 1); const c = 1.9; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
