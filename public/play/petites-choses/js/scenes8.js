@@ -552,7 +552,7 @@ export class Fruits {
     else if (this.step === 'catch') { h.blend('stand', 'catchF', 1); h.setHand('a', 'open'); h.setHand('b', 'open'); h.grab('b', reach > 0 ? this.reachTo.x : null, reach > 0 ? this.reachTo.y : 0, reach); }
     else { h.blend('stand', 'stand', 0); }
     if (this.mine && this.step !== 'peel') { h.grab('b', null); }
-    if (this.step === 'catch') { let near = null, nd = 1e9; for (const o of this.fr) if (o.state === 'roll' || o.state === 'rest') { const d = Math.abs(o.x - h.x); if (d < nd) { nd = d; near = o; } } if (near) h.lookX = lerp(h.lookX, clamp((h.x - near.x) / 90, -0.8, 1), 1 - Math.exp(-dt * 5)); }
+    if (this.step === 'catch') { let near = null, nd = 1e9; for (const o of this.fr) if (o.state === 'roll' || o.state === 'rest') { const d = Math.abs(o.x - h.x); if (d < nd) { nd = d; near = o; } } if (near && this.hint?.key === 'catch') { this.hint.x = near.x; this.hint.y = near.y; } if (near) h.lookX = lerp(h.lookX, clamp((h.x - near.x) / 90, -0.8, 1), 1 - Math.exp(-dt * 5)); }
     h.update(dt);
     // Mme Rose
     r.blink = Math.max(0, r.blink - dt * 7); if (Math.random() < dt * 0.25) r.blink = 1; r.hop = Math.max(0, r.hop - dt * 4); r.ph += dt * 1.2;
@@ -563,7 +563,7 @@ export class Fruits {
     if (r.wave) { const u = G.t - r.wave; r.hb = [16, -64 + Math.sin(u * 10) * 4]; }
     if (Math.random() < dt0 * 0.4) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2));
     // caméra : elle suit ce qui roule, puis se pose sur eux deux
-    let cx = h.x; if (this.step === 'walk') cx = h.x - 120; else if (this.step === 'catch') { const roll = this.fr.filter((o) => o.state === 'roll'); const xs = [h.x, ...roll.map((o) => o.x)]; cx = clamp((Math.min(...xs) + Math.max(...xs)) / 2, 200, 372); } else if (this.step === 'fish') cx = 340; else cx = (h.x + r.x) / 2 + 40;
+    let cx = h.x; if (this.step === 'walk') cx = h.x - 120; else if (this.step === 'catch') { const roll = this.fr.filter((o) => o.state === 'roll'); const xs = [h.x, ...roll.map((o) => o.x), ...(this.rip && G.t - this.rip < 3 ? [r.x + 10] : [])]; cx = clamp((Math.min(...xs) + Math.max(...xs)) / 2, 200, 372); } else if (this.step === 'fish') cx = 340; else cx = (h.x + r.x) / 2 + 40;
     const cz = this.step === 'give' ? 1.3 : 1.2; G.camT = { x: clamp(cx, 160, 372), y: this.step === 'give' ? 500 : 478, z: cz }; G.camK = 1.4;
     const v = view(); this.nextFlock -= dt; if (this.nextFlock < 0 && !this.flock) { this.flock = Array.from({ length: 5 }, (_, i) => ({ x: v.x1 + 30 + i * 22, y: 170 + (i % 2) * 12 + i * 5, ph: rand(TAU) })); this.nextFlock = rand(14, 22); }
     if (this.flock) { for (const f of this.flock) { f.x -= 40 * dt; f.ph += dt * 9; } if (this.flock.every((f) => f.x < v.x0 - 40)) this.flock = null; }
@@ -643,7 +643,7 @@ export class Fruits {
     let d = `M${N(v.x0 - 20)} ${N(gy(v.x0 - 20))}`; for (const [x, y] of ST) if (x > v.x0 - 20 && x < v.x1 + 20) d += ` L${x} ${y}`; d += ` L${N(v.x1 + 20)} ${N(gy(v.x1 + 20))}`;
     const sd = d + ` L${N(v.x1 + 20)} ${N(v.y1 + 10)} L${N(v.x0 - 20)} ${N(v.y1 + 10)} Z`; const gr = ctx.createLinearGradient(0, 560, 0, v.y1); gr.addColorStop(0, '#2e2c62'); gr.addColorStop(1, '#141338'); ctx.fillStyle = gr; fill(ctx, sd, '#24235a', 1, 891, 0.5); wash(ctx, sd, 'peche', 0.12);
     stroke(ctx, d, { w: 1.6, seed: 891 }); stroke(ctx, 'M128 576 L128 590 M158 590 L158 604 M188 604 L188 618 M96 586 L218 630', { w: 1, a: 0.4, double: false, seed: 892 });
-    stroke(ctx, 'M120 540 L120 574 M210 584 L210 618 M118 542 L212 586', { w: 1.3, seed: 893 });
+    stroke(ctx, 'M120 540 L120 574 M143 551 L143 576 M166 562 L166 590 M189 573 L189 604 M210 584 L210 618 M118 542 L212 586 M120 556 L210 600', { w: 1.2, seed: 893 });
     let cb = ''; for (let i = 0; i < 26; i++) { const x = -100 + i * 26 + (i % 3) * 5; const y = gy(x) + 14 + (i % 4) * 9; cb += `M${x} ${N(y)} q8 -2 16 0 `; } stroke(ctx, cb, { w: 0.8, a: 0.2, double: false, halo: 0 });
     if (!this.cob) { let c = ''; let k2 = ''; for (let r = 0; r < 9; r++) for (let x = -200 + (r % 2) * 11; x < 820; x += 22) { const y = gy(x) + 30 + r * 20 + r * r * 1.2; const w = 16 + r * 1.5; c += `M${N(x)} ${N(y)} q${N(w / 2)} ${N(-4 - r * 0.3)} ${N(w)} 0 `; } for (let x = -200; x < 820; x += 40) k2 += `M${x} ${N(gy(x) + 22)} L${x + 40} ${N(gy(x + 40) + 22)} `; this.cob = c; this.curb = k2; }
     stroke(ctx, this.cob, { w: 0.8, a: 0.26, double: false, halo: 0, seed: 899 }); stroke(ctx, this.curb, { w: 1.2, a: 0.55, double: false, seed: 898 });
