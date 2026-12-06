@@ -1,0 +1,471 @@
+// La chambre. Le même cadre à chaque visite, pour que le chemin se voie sans un mot : au début une pièce froide et
+// impersonnelle (des cartons, des plantes fanées, des murs nus, une lumière bleue) ; puis chaque petit bonheur y laisse
+// une trace (la tasse du premier café, la pluie dans un bocal, le coussin du chat, une photo de Cookie, la carte de
+// Camille, la carte du ciel…). Les plantes reprennent, les cartons disparaissent, une guirlande s'allume, la couverture
+// se couvre de pièces de couleur, la lumière se réchauffe, la fenêtre s'anime. Rien de luxueux : juste plus vivant.
+//
+// Rendu : les éléments immobiles sont peints une fois dans une toile hors écran (trois variantes du frémissement du trait,
+// comme le reste du jeu), repeinte seulement quand l'ensemble des traces change. Ce qui vit (ciel, rideaux, plantes,
+// lumières, personnage, chat) est dessiné à chaque image. Une trace nouvelle depuis la dernière visite éclot sous les
+// yeux du joueur, comme une goutte d'aquarelle qui s'étale.
+import { G, SAVE, save, until } from './engine.js';
+import { stroke, fill, blob, INK, NIGHT, BODY, ink } from './ink.js';
+import { glow } from './light.js';
+import { PAL, obj, wash, floor, ROOM, curtains, plant, bed, nightstand, cityBand, glassSheen } from './draw.js';
+import { Hero } from './hero.js';
+import { drawCat, catState, catUpdate } from './cat.js';
+import { GOM, ORDER as GOM_ORDER } from './sticker.js';
+import { audio } from './audio.js';
+import { TAU, clamp, lerp, rand, smooth, easeInOut, easeOut, noise2 } from './util.js';
+
+const N = (v) => +v.toFixed(1);
+const M = ROOM.mat, F = ROOM.floor;
+const circ = (x, y, rx, ry = rx, seed = 0, irr = 0.03, n = 22) => [blob(x, y, rx, ry, seed, irr, n, 0.06)];
+const line = (ctx, d, a = 0.45, w = 0.8, seed = 0, color = INK) => stroke(ctx, d, { w, a, double: false, halo: 0, seed, color });
+const tape = (ctx, x, y, r, w = 9, h = 3.4) => { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.globalAlpha = 0.32; ctx.fillStyle = '#f0e2c4'; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.restore(); ctx.globalAlpha = 1; };
+/** Couleur franche (crayon, fruit, botte) qui ne s'allume qu'avec le monde : sinon, le trait crème. */
+const tint = (key, h, s, l) => ((G.color[key] || 0) > 0.3 ? `hsl(${h},${s}%,${l}%)` : INK);
+
+// ---------- La guirlande d'ampoules (au-dessus de la fenêtre) ----------
+const qpt = (a, c, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * c[1] + u * u * b[1]];
+const WIRE = [[[6, 150], [64, 194], [122, 166]], [[122, 166], [250, 208], [386, 166]]];
+const BULBS = []; WIRE.forEach(([a, c, b], si) => { const n = si ? 9 : 4; for (let i = 1; i <= n; i++) { const u = (i - 0.5) / n; const p = qpt(a, c, b, u); BULBS.push([p[0], p[1] + 3, [44, 22, 346, 200, 120][BULBS.length % 5]]); } });
+// la ficelle des photos (au-dessus du lit)
+const PH = [[22, 468], [86, 490], [150, 470]]; const phAt = (u) => qpt(PH[0], PH[1], PH[2], u);
+const STARMAP = [[44, 256], [58, 268], [76, 252], [92, 272], [106, 258], [70, 290], [52, 300], [96, 300], [84, 284]];
+
+/** Une photo (ou une carte) pendue à la ficelle par une pince. */
+function photo(ctx, u, rot, w, h, key, seed, inside) {
+  const [x, y] = phAt(u); ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  const d = `M${-w / 2} 2 L${w / 2} 2 L${w / 2} ${2 + h} L${-w / 2} ${2 + h} Z`; obj(ctx, d, { w: 1, seed, fill: '#1c1c4a', wash: key, wa: 0.3 });
+  line(ctx, `M${-w / 2 + 2.5} 4.5 L${w / 2 - 2.5} 4.5 L${w / 2 - 2.5} ${h - 3} L${-w / 2 + 2.5} ${h - 3} Z`, 0.4, 0.6, seed + 1);
+  inside(ctx); stroke(ctx, 'M-1 -3 L-1 4 M1 -3 L1 4', { w: 0.9, a: 0.7, double: false, halo: 0 }); ctx.restore();
+}
+function box(ctx, x, y, w, h, dep, seed, o = {}) { // un carton vu de trois quarts (face, dessus, côté)
+  const f = `M${x} ${y} L${x} ${y - h} L${x + w} ${y - h} L${x + w} ${y} Z`, t = `M${x} ${y - h} L${x + dep} ${y - h - dep * 0.75} L${x + w + dep} ${y - h - dep * 0.75} L${x + w} ${y - h} Z`, sd = `M${x + w} ${y} L${x + w} ${y - h} L${x + w + dep} ${y - h - dep * 0.75} L${x + w + dep} ${y - dep * 0.75} Z`;
+  obj(ctx, sd, { w: 1.2, seed: seed + 2, fill: '#191838', wash: 'peche', wa: 0.08 }); obj(ctx, f, { w: 1.3, seed, fill: '#22204a', wash: 'peche', wa: 0.12 }); if (!o.open) obj(ctx, t, { w: 1.2, seed: seed + 1, fill: '#2a2752', wash: 'peche', wa: 0.1 });
+  if (!o.open) line(ctx, `M${x + dep * 0.5} ${y - h - dep * 0.38} L${x + w + dep * 0.5} ${y - h - dep * 0.38} M${x + w / 2} ${y - h} L${x + w / 2} ${y - h + 14}`, 0.4, 1.6, seed + 3);
+}
+
+// ---------- Les traces ----------
+// key · z (ordre de peinture) · when(h, n) · box (pour l'éclosion) · draw · live (dessinée à chaque image, jamais en cache)
+const TR = [
+  // --- le mur ---
+  { key: 'lights', z: 8, when: (h, n) => n >= 5, box: [0, 140, 400, 214], draw(ctx) {
+    for (const [a, c, b] of WIRE) line(ctx, `M${a[0]} ${a[1]} Q${c[0]} ${c[1]} ${b[0]} ${b[1]}`, 0.55, 0.8, 401);
+    BULBS.forEach(([x, y], i) => { obj(ctx, `M${N(x - 2.2)} ${N(y)} Q${N(x - 3.2)} ${N(y + 4.5)} ${N(x)} ${N(y + 6.5)} Q${N(x + 3.2)} ${N(y + 4.5)} ${N(x + 2.2)} ${N(y)} Z`, { w: 0.7, seed: 402 + i, fill: '#2b2950', wash: 'or', wa: 0.45 }); line(ctx, `M${N(x - 1.6)} ${N(y - 1)} L${N(x + 1.6)} ${N(y - 1)}`, 0.7, 1.4, 420 + i); }); } },
+  { key: 'g:nuages', gom: 'nuages', z: 9, live: true, when: (h) => h.has('nuages'), box: [16, 168, 118, 240], draw(ctx) { // trois nuages de papier pendus à la guirlande
+    [[34, 22, 0], [62, 36, 1], [98, 26, 2]].forEach(([x, len, i]) => { const y0 = qpt(...WIRE[0], clamp(x / 122, 0, 1))[1] + 1; const r = Math.sin(G.t * 0.5 + i * 1.9) * 0.09; ctx.save(); ctx.translate(x, y0); ctx.rotate(r);
+      line(ctx, `M0 0 L0 ${len}`, 0.45, 0.6, 430 + i); const c = `M-11 ${len + 9} Q-14 ${len + 2} -7 ${len + 1} Q-5 ${len - 5} 1 ${len - 3} Q6 ${len - 6} 9 ${len} Q15 ${len + 1} 12 ${len + 9} Z`;
+      obj(ctx, c, { w: 0.9, seed: 433 + i, fill: '#1f2254', wash: 'ciel', wa: 0.4 }); ctx.restore(); }); } },
+  { key: 'ghost', z: 12, when: (h) => !h.has('soleil'), box: [56, 390, 110, 448], draw(ctx) { // la trace d'un cadre qui n'est plus là, un clou
+    ctx.fillStyle = 'rgba(150,160,220,0.055)'; ctx.fillRect(60, 402, 46, 42); line(ctx, 'M60 402 L106 402 L106 444 L60 444 Z', 0.1, 0.6, 301); stroke(ctx, 'M83 395 l0.6 5', { w: 1.8, a: 0.75, double: false, halo: 0.5, seed: 302 }); } },
+  { key: 'g:soleil', gom: 'soleil', z: 14, when: (h) => h.has('soleil'), box: [56, 396, 110, 450], draw(ctx) { // le soleil dessiné par l'enfant, scotché au mur
+    ctx.save(); ctx.translate(83, 423); ctx.rotate(-0.05); obj(ctx, 'M-22 -20 L22 -21 L23 20 L-21 21 Z', { w: 1.1, seed: 310, fill: '#26264f', wash: 'or', wa: 0.16 });
+    const col = tint('or', 40, 88, 64); stroke(ctx, circ(-2, -3, 7.5, 7, 311), { w: 1.5, color: col, double: false, halo: 0.6 });
+    let r = ''; for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2; r += `M${N(-2 + Math.cos(a) * 10)} ${N(-3 + Math.sin(a) * 10)} L${N(-2 + Math.cos(a) * 14)} ${N(-3 + Math.sin(a) * 14)} `; } stroke(ctx, r, { w: 1.2, color: col, double: false, halo: 0.4, seed: 312 });
+    line(ctx, 'M-5 -4 l0 0.5 M1 -4 l0 0.5 M-5 -0.5 Q-2 2 1 -0.5', 0.9, 1, 313, col); line(ctx, 'M-18 15 Q-10 11 -2 15 Q6 18 18 13', 0.7, 1.2, 314, tint('sauge', 120, 40, 62));
+    ctx.restore(); tape(ctx, 63, 404, -0.5); tape(ctx, 104, 403, 0.5); } },
+  { key: 'g:ciel', gom: 'ciel', z: 16, when: (h) => h.has('ciel'), box: [22, 228, 128, 322], draw(ctx) { // la carte du ciel (astronaute, finalement)
+    obj(ctx, 'M26 236 L122 234 L123 318 L27 319 Z', { w: 1.2, seed: 320, fill: '#0f1440', wash: 'ciel', wa: 0.14 }); line(ctx, 'M31 241 L117 239 L118 313 L32 314 Z', 0.3, 0.6, 321);
+    line(ctx, 'M44 256 L58 268 L76 252 L92 272 L106 258 M58 268 L70 290 L96 300 M70 290 L52 300 M92 272 L84 284', 0.3, 0.6, 322);
+    for (const [x, y] of STARMAP) line(ctx, `M${x - 2} ${y} L${x + 2} ${y} M${x} ${y - 2} L${x} ${y + 2}`, 0.85, 0.9, 323);
+    stroke(ctx, 'M42 300 Q34 306 42 312 Q38 306 42 300 Z', { w: 0.9, a: 0.7, double: false, halo: 0 }); stroke(ctx, circ(108, 304, 3.2, 3.2, 324), { w: 0.8, a: 0.7, double: false, halo: 0 }); line(ctx, 'M102 306 Q108 300 115 303', 0.6, 0.7, 325);
+    stroke(ctx, 'M74 233 l0 4 M74 233 l0 0', { w: 1.6, a: 0.7, double: false, halo: 0 }); } },
+  { key: 'string', z: 18, when: (h) => ['chien', 'ami', 'rire', 'gateau'].some((k) => h.has(k)), box: [18, 460, 156, 494], draw(ctx) {
+    line(ctx, `M${PH[0][0]} ${PH[0][1]} Q${PH[1][0]} ${PH[1][1]} ${PH[2][0]} ${PH[2][1]}`, 0.55, 0.8, 330); stroke(ctx, 'M22 466 l0 4 M150 468 l0 4', { w: 1.5, a: 0.7, double: false, halo: 0 }); } },
+  { key: 'g:chien', gom: 'chien', z: 19, when: (h) => h.has('chien'), box: [24, 466, 52, 506], draw(ctx) { photo(ctx, 0.14, -0.1, 20, 24, 'or', 340, (c) => { // Cookie, ses grandes oreilles
+    obj(c, circ(0, 14, 5.4, 5, 341), { w: 0.8, fill: '#3a3058', wash: 'peche', wa: 0.6 }); line(c, 'M-4.5 10.5 Q-9 12 -7.5 18.5 M4.5 10.5 Q9 12 7.5 18.5', 0.85, 1.1, 342); line(c, 'M-2 13 l0 0.4 M2 13 l0 0.4 M-0.8 16 L0.8 16', 0.9, 1, 343); }); } },
+  { key: 'g:ami', gom: 'ami', z: 19, when: (h) => h.has('ami'), box: [56, 474, 96, 504], draw(ctx) { photo(ctx, 0.38, 0.06, 26, 18, 'rose', 350, (c) => { // la carte de Camille
+    obj(c, 'M4 5 L10 5 L10 11 L4 11 Z', { w: 0.6, seed: 351, fill: '#2a2450', wash: 'ciel', wa: 0.5 }); line(c, 'M-10 8 L1 8 M-10 11.5 L0 11.5 M-10 15 L-3 15', 0.45, 0.6, 352);
+    fill(c, 'M7 14.5 Q5 12.6 6.2 12 Q7 11.7 7 12.6 Q7 11.7 7.8 12 Q9 12.6 7 14.5 Z', tint('rose', 348, 70, 72), 0.9, 353, 0); }); } },
+  { key: 'g:rire', gom: 'rire', z: 19, when: (h) => h.has('rire'), box: [80, 476, 104, 512], draw(ctx) { photo(ctx, 0.62, -0.05, 22, 24, 'peche', 360, (c) => { // lui et Camille, qui rient
+    for (const [x, k] of [[-4.5, 0], [5, 1]]) { obj(c, circ(x, 15, 4.4, 4.1, 361 + k), { w: 0.7, fill: '#3a3058', wash: 'peche', wa: 0.7 }); line(c, `M${x - 2} 15.5 Q${x} 18 ${x + 2} 15.5`, 0.85, 0.7, 363 + k); }
+    line(c, 'M-4.5 11 L-6.5 8 M-4.5 11 L-2.5 8', 0.8, 0.9, 365, tint('sauge', 120, 40, 62)); stroke(c, circ(6.5, 10.4, 1.6, 1.6, 366), { w: 0.8, color: tint('rose', 348, 70, 76), double: false, halo: 0 }); }); } },
+  { key: 'g:gateau', gom: 'gateau', z: 19, when: (h) => h.has('gateau'), box: [108, 470, 136, 504], draw(ctx) { photo(ctx, 0.86, 0.09, 18, 21, 'rose', 370, (c) => { // le mot du voisin : merci, un cœur, une part de gâteau
+    fill(c, 'M0 12 Q-4.5 8 -2.8 6.5 Q-1 5.4 0 7.2 Q1 5.4 2.8 6.5 Q4.5 8 0 12 Z', tint('rose', 350, 72, 70), 0.9, 371, 0); line(c, 'M-4 16 L4 14 L4 18 L-4 18 Z', 0.7, 0.7, 372); }); } },
+  { key: 'g:danse', gom: 'danse', z: 20, when: (h) => h.has('danse'), box: [358, 270, 398, 322], draw(ctx) { // un vinyle pendu au mur
+    line(ctx, 'M378 276 L370 284 M378 276 L386 284', 0.5, 0.7, 380); stroke(ctx, 'M378 274 l0 3', { w: 1.6, a: 0.7, double: false, halo: 0 });
+    obj(ctx, circ(378, 300, 17, 17, 381, 0.015), { w: 1.2, fill: '#0b0b20' }); for (const r of [13.5, 10.5]) line(ctx, circ(378, 300, r, r, 382 + r, 0.01), 0.22, 0.6, 383);
+    obj(ctx, circ(378, 300, 5.5, 5.5, 384), { w: 0.8, fill: '#2a2450', wash: 'rose', wa: 0.75 }); fill(ctx, circ(378, 300, 0.9, 0.9, 385), NIGHT, 1, 385, 0); line(ctx, 'M368 290 Q372 286 377 285', 0.5, 0.9, 386); } },
+  { key: 'g:couchant', gom: 'couchant', z: 20, when: (h) => h.has('couchant'), box: [352, 462, 400, 516], draw(ctx) { // une petite aquarelle du ciel du soir
+    obj(ctx, 'M356 466 L396 465 L397 512 L357 513 Z', { w: 1.2, seed: 390, fill: '#1a1840' }); ctx.save(); ctx.beginPath(); ctx.rect(360, 469, 33, 40); ctx.clip();
+    const c = G.color.rose || 0; [[312, 60, 62], [340, 66, 68], [16, 78, 70], [40, 85, 74]].forEach(([h, s, l], i) => { ctx.globalAlpha = 0.25 + 0.4 * c; ctx.fillStyle = `hsl(${h},${s}%,${l}%)`; ctx.fillRect(360, 469 + i * 8, 33, 9); });
+    ctx.globalAlpha = 0.5 + 0.4 * c; ctx.fillStyle = '#ffe6a8'; ctx.beginPath(); ctx.arc(376, 501, 6, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; ctx.restore();
+    fill(ctx, 'M360 509 L360 500 Q368 494 376 501 Q384 496 393 502 L393 509 Z', '#1a1840', 1, 391, 0.3); line(ctx, 'M360 500 Q368 494 376 501 Q384 496 393 502', 0.6, 0.8, 392); line(ctx, 'M360 469 L393 469 L393 509 L360 509 Z', 0.4, 0.6, 393); } },
+  // --- la fenêtre (cadre et rebord) ---
+  { key: 'frame', z: 30, when: () => true, box: [150, 230, 350, 446], draw(ctx) {
+    const [x0, y0, x1, y1] = ROOM.win; ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#060a20'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1 - 6, y0 + 6); ctx.lineTo(x0 + 6, y0 + 6); ctx.lineTo(x0 + 6, y1 - 4); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fill(); ctx.restore();
+    const fr = `M${x0} ${y0} L${x1} ${y0} L${x1} ${y1} L${x0} ${y1} Z`; stroke(ctx, fr, { w: 1.6, seed: 31 }); stroke(ctx, `M${x0 + 6} ${y1 - 4} L${x0 + 6} ${y0 + 6} L${x1 - 6} ${y0 + 6}`, { w: 0.8, a: 0.35, double: false, seed: 34 });
+    const mx = (x0 + x1) / 2, my = y0 + (y1 - y0) * 0.45; stroke(ctx, `M${mx} ${y0} L${mx} ${y1} M${x0} ${my} L${x1} ${my}`, { w: 1.2, seed: 32 });
+    obj(ctx, `M${x0 - 12} ${y1 + 4} L${x1 + 12} ${y1 + 4} L${x1 + 8} ${y1 + 12} L${x0 - 8} ${y1 + 12} Z`, { w: 1.2, seed: 33, fill: '#1d1b40' }); } },
+  { key: 'g:pluie', gom: 'pluie', z: 32, when: (h) => h.has('pluie'), box: [174, 398, 204, 436], draw(ctx) { // un bocal de pluie sur le rebord
+    const jar = 'M180 434 L180 415 Q180 411 184 411 L194 411 Q198 411 198 415 L198 434 Z'; fill(ctx, jar, '#1a2a5a', 0.55, 410, 0.3);
+    ctx.save(); ctx.clip(new Path2D(jar)); ctx.fillStyle = `hsla(200,${N(30 + 40 * (G.color.ciel || 0))}%,62%,0.35)`; ctx.fillRect(178, 421, 24, 14); ctx.restore();
+    stroke(ctx, jar, { w: 1, seed: 411, a: 0.9 }); line(ctx, 'M183 424 Q190 422 196 424', 0.5, 0.6, 412, tint('ciel', 200, 60, 80)); line(ctx, 'M187 414 l0 3 M192 416 l0 3 M189 418 l0 2', 0.5, 0.7, 413, tint('ciel', 200, 60, 82));
+    obj(ctx, 'M178 411 L200 411 L199 406 L179 406 Z', { w: 0.9, seed: 414, fill: '#283058', wash: 'ciel', wa: 0.5 }); line(ctx, 'M182 410 L196 410', 0.5, 1.4, 415); line(ctx, 'M183 427 L183 416', 0.35, 1.2, 416, '#e8f0ff'); } },
+  { key: 'g:bulles', gom: 'bulles', z: 33, when: (h) => h.has('bulles'), box: [204, 392, 226, 436], draw(ctx) { // le flacon à bulles et son anneau
+    obj(ctx, 'M209 434 L209 419 Q209 415 212 415 L216 415 Q219 415 219 419 L219 434 Z', { w: 0.9, seed: 420, fill: '#272452', wash: 'rose', wa: 0.45 }); obj(ctx, 'M210 415 L218 415 L218 411 L210 411 Z', { w: 0.8, seed: 421, wash: 'ciel', wa: 0.4 });
+    line(ctx, 'M214 411 L215 401', 0.8, 0.9, 422); stroke(ctx, circ(215.5, 397, 4, 4, 423), { w: 0.9, a: 0.85, double: false, halo: 0.5 }); } },
+  { key: 'g:pousse', gom: 'pousse', z: 34, when: (h) => h.has('pousse'), box: [248, 392, 280, 436], draw(ctx, R) { // la pousse du jour gris, dans son petit pot
+    const g = clamp(((R?.n ?? 10) - 9) / 6, 0.35, 1); obj(ctx, 'M254 434 L252 422 L272 422 L270 434 Z', { w: 1, seed: 430, wash: 'peche', wa: 0.45 }); line(ctx, 'M251 422 L273 422 L273 425 L251 425', 0.6, 0.9, 431);
+    const top = 422 - 14 * g; line(ctx, `M262 422 Q261 ${N(422 - 7 * g)} 262.5 ${N(top)}`, 0.8, 1, 432, tint('sauge', 120, 45, 62));
+    for (const sd of [-1, 1]) obj(ctx, `M262.5 ${N(top + 1)} Q${N(262.5 + sd * 4 * g)} ${N(top - 5 * g)} ${N(262.5 + sd * 9 * g)} ${N(top - 2 * g)} Q${N(262.5 + sd * 5 * g)} ${N(top + 3)} 262.5 ${N(top + 1)} Z`, { w: 0.8, seed: 433 + sd, wash: 'sauge', wa: 0.7 });
+    line(ctx, 'M268 424 L269 413 L275 413 L274 424', 0.55, 0.7, 436); } },
+  // --- le lit, les coussins, la table de nuit ---
+  { key: 'bed', z: 40, when: () => true, box: [30, 520, 346, 662], draw(ctx, R) { bed(ctx, { decor: false, wash: R && R.n >= 4 ? 'peche' : undefined }); } },
+  { key: 'cush1', z: 44, when: (h, n) => n >= 4, box: [44, 540, 104, 606], draw(ctx) { // un coussin contre la tête de lit
+    obj(ctx, 'M52 604 Q47 566 58 553 Q76 545 95 553 Q101 572 97 606 Z', { w: 1.2, seed: 440, fill: '#2a2450', wash: 'peche', wa: 0.32 }); line(ctx, 'M66 572 L82 586 M82 572 L66 586', 0.35, 0.8, 441); } },
+  { key: 'cush2', z: 45, when: (h, n) => n >= 10, box: [70, 556, 120, 610], draw(ctx) {
+    obj(ctx, 'M78 606 Q74 582 84 571 Q99 565 112 574 Q117 590 112 607 Z', { w: 1.1, seed: 445, fill: '#24284e', wash: 'sauge', wa: 0.36 }); for (let i = 0; i < 6; i++) fill(ctx, circ(86 + (i % 3) * 9, 580 + Math.floor(i / 3) * 10, 1.2, 1.2, 446 + i), '#f3d5a9', 0.35, 446 + i, 0); } },
+  { key: 'stand', z: 50, when: () => true, box: [340, 560, 400, 662], draw(ctx) { nightstand(ctx); } },
+  { key: 'lamp', z: 52, when: (h, n) => n >= 2, box: [344, 536, 384, 604], draw(ctx, R) { // la lampe de chevet (l'abat-jour se brode plus tard)
+    stroke(ctx, 'M372 600 L372 568', { w: 1.3, seed: 450 }); obj(ctx, 'M363 602 Q372 597 381 602 Z', { w: 1.1, seed: 451 });
+    obj(ctx, 'M357 568 L387 568 L380 543 L364 543 Z', { w: 1.3, seed: 452, fill: '#2c2850', wash: 'or', wa: 0.38 });
+    if (R && R.n >= 9) for (let i = 0; i < 5; i++) fill(ctx, circ(363 + i * 4.6, 561 - (i % 2) * 6, 1.1, 1.1, 453 + i), '#f3d5a9', 0.4, 453 + i, 0); } },
+  { key: 'g:cafe', gom: 'cafe', z: 53, when: (h) => h.has('cafe'), box: [340, 584, 364, 604], draw(ctx) { // la belle tasse du premier café
+    ctx.save(); ctx.translate(-36, 0); obj(ctx, 'M382 589 L394 589 L393 601 Q388 603.5 383 601 Z', { w: 1, seed: 460, fill: '#2a2450', wash: 'peche', wa: 0.5 }); line(ctx, 'M394 592 Q398.5 593 397.5 597 Q396.5 599.5 393.5 599', 0.8, 1, 461);
+    fill(ctx, 'M388 597.5 Q385.5 595.5 386.4 594.6 Q387.3 594 388 595 Q388.7 594 389.6 594.6 Q390.5 595.5 388 597.5 Z', tint('rose', 348, 70, 72), 0.85, 462, 0); ctx.restore(); } },
+  // --- le sol ---
+  { key: 'rug', z: 60, when: (h, n) => n >= 6, box: [60, 708, 370, 762], draw(ctx) { // un tapis rond, tressé
+    obj(ctx, circ(214, 736, 148, 21, 470, 0.015, 40), { w: 1.2, fill: '#221f48', wash: 'rose', wa: 0.2 }); line(ctx, circ(214, 736, 126, 16, 471, 0.015, 40), 0.3, 0.7, 471); line(ctx, circ(214, 736, 98, 11, 472, 0.02, 36), 0.22, 0.6, 472);
+    let fr = ''; for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) fr += `M${N(214 + s * 148)} ${N(736 + i * 4)} l${s * 6} ${i * 0.8} `; line(ctx, fr, 0.45, 0.7, 473); } },
+  { key: 'box3', z: 61, when: (h, n) => n < 2, box: [160, 674, 250, 754], draw(ctx) { // un carton ouvert, pas encore vidé
+    box(ctx, 176, 752, 46, 34, 12, 480, { open: true }); fill(ctx, 'M176 718 L188 709 L234 709 L222 718 Z', '#0d0c22', 1, 483, 0.5);
+    obj(ctx, 'M176 718 L163 703 L176 697 L188 709', { w: 1, seed: 484, fill: '#2a2752' }); obj(ctx, 'M222 718 L240 707 L246 714 L234 709', { w: 1, seed: 485, fill: '#2a2752' });
+    obj(ctx, 'M196 713 L203 684 L209 685 L204 713 Z', { w: 0.9, seed: 486, fill: '#1c1c44', wash: 'ciel', wa: 0.2 }); line(ctx, 'M203 684 Q206 680 209 685', 0.6, 0.8, 487); } },
+  { key: 'clothes', z: 62, when: (h, n) => n < 3, box: [226, 690, 330, 730], draw(ctx) { // des vêtements en tas, une chaussette
+    obj(ctx, 'M232 722 Q235 704 252 702 Q262 693 277 699 Q295 701 299 718 Q270 727 232 722 Z', { w: 1.2, seed: 490, fill: '#24224a', wash: 'ciel', wa: 0.14 }); line(ctx, 'M244 712 Q258 706 270 712 M262 701 Q268 710 286 708', 0.35, 0.8, 491);
+    obj(ctx, 'M306 722 L306 712 Q306 709 309 709 L313 709 L313 717 Q320 717 321 721 Q320 724 314 724 L308 724 Q306 724 306 722 Z', { w: 0.9, seed: 492, fill: '#28264e' }); } },
+  { key: 'g:chat', gom: 'chat', z: 63, when: (h) => h.has('chat'), box: [220, 692, 322, 734], draw(ctx) { // le coussin du chat, et sa pelote
+    obj(ctx, 'M226 724 Q223 707 244 703 Q262 699 282 703 Q302 707 300 724 Q262 732 226 724 Z', { w: 1.3, seed: 500, fill: '#2a2450', wash: 'peche', wa: 0.4 }); line(ctx, 'M234 716 Q262 709 292 716', 0.35, 0.8, 501);
+    obj(ctx, circ(311, 724, 6.5, 6.2, 502), { w: 0.9, fill: '#2a2450', wash: 'rose', wa: 0.6 }); line(ctx, 'M306 721 Q311 718 316 722 M306 726 Q311 723 316 727 M317 727 Q324 731 330 728', 0.5, 0.6, 503); } },
+  { key: 'g:flaque', gom: 'flaque', z: 63, when: (h) => h.has('flaque'), box: [318, 670, 366, 716], draw(ctx) { // les bottes jaunes
+    for (const [dx, dy, s] of [[12, -3, 504], [0, 0, 506]]) { const x = 324 + dx, y = 712 + dy;
+      obj(ctx, `M${x} ${y} L${x} ${y - 26} Q${x} ${y - 28} ${x + 2} ${y - 28} L${x + 11} ${y - 28} Q${x + 13} ${y - 28} ${x + 13} ${y - 26} L${x + 13} ${y - 10} Q${x + 21} ${y - 10} ${x + 23} ${y - 4} L${x + 23} ${y} Z`, { w: 1.1, seed: s, fill: '#2a2740', wash: 'or', wa: 0.7 });
+      line(ctx, `M${x} ${y - 2.5} L${x + 23} ${y - 2.5} M${x} ${y - 23} L${x + 13} ${y - 23}`, 0.45, 0.8, s + 1); } } },
+  { key: 'box1', z: 64, when: (h, n) => n < 8, box: [56, 676, 176, 752], draw(ctx) { box(ctx, 64, 748, 86, 48, 16, 510); line(ctx, 'M84 732 l0 -10 m-3 3 l3 -3 l3 3 M96 732 l0 -10 m-3 3 l3 -3 l3 3', 0.4, 0.8, 513); } },
+  { key: 'crate', z: 64, when: (h, n) => n >= 8, box: [52, 672, 176, 752], draw(ctx) { // le dernier carton, retourné : une petite table, une nappe
+    box(ctx, 64, 748, 86, 48, 16, 515, { open: true }); obj(ctx, 'M58 708 Q57 692 70 688 L80 684 L170 684 Q174 690 168 708 Q160 714 152 707 Q142 715 130 707 Q118 715 106 707 Q94 715 82 707 Q70 714 58 708 Z', { w: 1.2, seed: 518, fill: '#2a2450', wash: 'rose', wa: 0.3 });
+    for (let i = 0; i < 7; i++) fill(ctx, circ(76 + i * 13, 700 + (i % 2) * 3, 1.3, 1.3, 519 + i), '#f3d5a9', 0.35, 519 + i, 0); } },
+  { key: 'box2', z: 65, when: (h, n) => n < 5, box: [70, 640, 156, 700], draw(ctx) { box(ctx, 78, 698, 56, 34, 12, 525); } },
+  { key: 'g:oranges', gom: 'oranges', z: 67, when: (h) => h.has('oranges'), box: [84, 662, 138, 698], draw(ctx) { // les oranges de Mme Rose, dans un bol
+    for (const [x, y, s] of [[101, 679, 530], [121, 680, 531], [111, 675, 532]]) { obj(ctx, circ(x, y, 6.2, 6, s), { w: 0.9, fill: '#3a2a3e', wash: 'peche', wa: 0.85 }); wash(ctx, circ(x, y, 6.2, 6, s), 'or', 0.3); }
+    line(ctx, 'M111 669 Q115 665 119 667 Q116 670 111 669', 0.8, 0.9, 533, tint('sauge', 120, 45, 60));
+    obj(ctx, 'M90 684 Q92 694 110 696 Q128 694 130 684 Z', { w: 1.1, seed: 534, fill: '#24284e', wash: 'ciel', wa: 0.3 }); } },
+];
+const TRK = {}; for (const t of TR) TRK[t.key] = t;
+/** Les traces présentes pour un ensemble de gommettes (pur : sert aussi à préparer les sauvegardes de test). */
+export function roomKeys(ids) { const h = new Set(ids); const n = h.size; return TR.filter((t) => t.when(h, n)).map((t) => t.key); }
+const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+// ---------- La chambre ----------
+export class Room {
+  /** o.time : 'rain' | 'morning' | 'dusk' | 'night' ; o.upto : figer la chambre telle qu'elle était à ce souvenir (rejouer) */
+  constructor(o = {}) {
+    this.time = o.time || 'night';
+    const ids = o.upto ? GOM_ORDER.slice(0, GOM_ORDER.indexOf(o.upto) + 1) : [...new Set(SAVE.gom.map((g) => g.id))];
+    this.ids = ids; this.h = new Set(ids); this.n = this.h.size; this.frozen = !!(o.upto || o.frozen);
+    const now = roomKeys(ids); this.now = new Set(now);
+    let seen = this.frozen ? null : SAVE.roomSeen; if (!Array.isArray(seen)) seen = now; // première visite : rien à révéler
+    this.a = {}; for (const t of TR) this.a[t.key] = seen.includes(t.key) ? 1 : 0;
+    // ce qui change depuis la dernière visite : d'abord ce qui s'en va (les cartons…), puis ce qui arrive, dans l'ordre des souvenirs
+    const rank = (t) => (t.gom ? GOM_ORDER.indexOf(t.gom) : -1);
+    const leaving = TR.filter((t) => this.a[t.key] === 1 && !this.now.has(t.key)), arriving = TR.filter((t) => this.a[t.key] === 0 && this.now.has(t.key)).sort((p, q) => rank(p) - rank(q) || p.z - q.z);
+    this.todo = [...leaving.map((t) => ({ t, dir: -1 })), ...arriving.map((t) => ({ t, dir: 1 }))]; this.todoSet = new Set(this.todo.map((d) => d.t.key));
+    const n0 = this.frozen || typeof SAVE.roomN !== 'number' ? this.n : Math.min(SAVE.roomN, this.n); this.lv = this.todo.length ? n0 : this.n; this.lv0 = this.lv;
+    this.anim = {}; this.glints = []; this.revealing = false; this.done = !this.todo.length;
+    // pendant la révélation, les traces concernées (et celles qu'elles recouvrent) sont peintes à la volée
+    this.liveSet = TR.filter((t) => t.live || this.todoSet.has(t.key) || (this.todo.some((d) => d.t.z < t.z && overlap(d.t.box, t.box)) && this.a[t.key] === 1 && this.now.has(t.key)));
+    this.cache = { sig: '', cv: [null, null, null], ok: [false, false, false], R: null }; this.off = {}; this.spr = {};
+    this.stars = Array.from({ length: 46 }, (_, i) => ({ x: rand(172, 328), y: rand(238, 392), r: rand(0.4, 1.25), p: rand(TAU), k: i / 46 }));
+    this.shoot = { t: -9, x: 0, y: 0 }; this.sheenT = rand(0, 10);
+    if (this.done && !this.frozen) this.commit();
+  }
+  get L() { return clamp(this.lv / 16, 0, 1); }
+  /** Les rideaux : tirés (une mince fente de jour froid) tant que le soleil n'est pas entré, ouverts ensuite. */
+  get shut() { return !this.h.has('soleil'); }
+  get curtK() { return this.shut ? CLOSED : 1; }
+  /** Faire éclore, une à une, les traces nouvelles depuis la dernière visite (le joueur regarde). onEach(trace) : pour tourner la tête. */
+  async reveal(onEach) {
+    if (this.revealing || this.done) return; this.revealing = true; const n = this.todo.length; const t0 = G.t; let i = 0;
+    for (const d of this.todo) {
+      const at0 = t0 + (d.dir < 0 ? i * 0.7 : i * 1.35); await until(() => G.t >= at0);
+      this.anim[d.t.key] = { t0: G.t, dur: d.dir < 0 ? 2.4 : 3.4, dir: d.dir }; onEach?.(d.t, d.dir);
+      const [x0, y0, x1, y1] = d.t.box; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      if (d.dir > 0) { this.glints.push({ x: cx, y: cy, t: G.t, h: GOM[d.t.gom]?.h ?? 40 }); audio.note(audio.snap(9 + (i % 5) * 2), { kind: 'bell', vel: 0.1, pan: (cx - 200) / 260 }); for (let k = 0; k < 6; k++) G.P.add(cx + rand(-10, 10), cy + rand(-8, 8), rand(-6, 6), rand(-12, -3), { h: GOM[d.t.gom]?.h ?? 42, life: rand(1.6, 2.6), k: 3, s: rand(1, 1.8), drag: 0.8, grav: -2, tur: 4, a: 0.55 }); }
+      else audio.hiss({ f: 900, q: 0.6, a: 0.025, atk: 0.4, dec: 1.2, type: 'lowpass' });
+      i++;
+    }
+    await until(() => Object.values(this.anim).every((a) => G.t - a.t0 >= a.dur));
+    this.commit(); void n;
+  }
+  /** La chambre a été vue telle qu'elle est : on s'en souvient pour la prochaine visite. */
+  commit() {
+    for (const t of TR) this.a[t.key] = this.now.has(t.key) ? 1 : 0; this.anim = {}; this.todo = []; this.todoSet = new Set(); this.liveSet = TR.filter((t) => t.live); this.done = true; this.lv = this.n;
+    if (this.frozen) return; SAVE.roomSeen = [...this.now]; SAVE.roomN = this.n; save();
+  }
+  update(dt) {
+    for (const k in this.anim) { const an = this.anim[k]; const u = clamp((G.t - an.t0) / an.dur, 0, 1); this.a[k] = an.dir > 0 ? u : 1 - u; }
+    if (!this.done && this.revealing) { const tot = Object.keys(this.anim).length; const u = this.todo.length ? Object.values(this.anim).reduce((s, an) => s + clamp((G.t - an.t0) / an.dur, 0, 1), 0) / this.todo.length : 1; this.lv = lerp(this.lv0, this.n, easeInOut(u)); void tot; }
+    this.glints = this.glints.filter((g) => G.t - g.t < 3.5);
+  }
+
+  // ----- dessin -----
+  /** Fond de la chambre : sol, mur, fenêtre (o.sky dessine le dehors), traces, plantes, rideaux. */
+  drawBack(ctx, o = {}) {
+    const L = this.L; floor(ctx, F);
+    // le mur : bleu froid et lourd au début, puis une lumière plus chaude ; un papier peint très discret quand la vie revient
+    const v = { x0: -200, x1: 600 }; const g = ctx.createLinearGradient(0, 100, 0, F); const c0 = [lerp(70, 150, L), lerp(90, 110, L), lerp(150, 120, L)];
+    g.addColorStop(0, `rgba(${c0.map(Math.round)},${N(0.07 - 0.02 * L)})`); g.addColorStop(0.7, `rgba(${c0.map(Math.round)},${N(0.03 + 0.05 * L)})`); g.addColorStop(1, `rgba(10,10,30,${N(0.12 * (1 - L))})`);
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(v.x0, 60, v.x1 - v.x0, F - 60);
+    const wp = smooth(6, 12, this.lv); if (wp > 0.01) { ctx.save(); ctx.globalAlpha = 0.08 * wp; ctx.strokeStyle = INK; ctx.lineWidth = 0.7; ctx.lineCap = 'round'; ctx.stroke(wallpaper()); ctx.restore(); }
+    this.window(ctx, o.sky);
+    this.drawStatic(ctx);
+    // les traces peintes à la volée (éclosion, ou vivantes)
+    for (const t of this.liveSet) { const a = this.a[t.key]; if (a <= 0.001) continue; if (this.anim[t.key] && a < 1) this.bloom(ctx, t, a); else t.draw(ctx, this); }
+    this.plants(ctx);
+    curtains(ctx, o.curtains ?? this.curtK, o.sway ?? (this.shut ? Math.sin(G.t * 0.37) * 0.3 : 0), { wash: 'peche', breeze: o.breeze ?? 0.5 });
+  }
+  drawStatic(ctx) {
+    const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
+    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), 790]; C.keys = sig.split('|')[0].split(','); }
+    const j = ink.frame % 3; if (!C.ok[j]) this.renderCache(j);
+    const R = C.R; ctx.globalAlpha = 1; ctx.drawImage(C.cv[j], R[0], R[1], R[2] - R[0], R[3] - R[1]);
+  }
+  renderCache(j) {
+    const C = this.cache; const R = C.R; const k = Math.min(2.6, G.dpr * G.scale * ROOM.cam[2]); const c = C.cv[j] || (C.cv[j] = document.createElement('canvas'));
+    const w = Math.ceil((R[2] - R[0]) * k), h = Math.ceil((R[3] - R[1]) * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -R[0] * k, -R[1] * k);
+    const f = ink.frame, sc = ink.scale; ink.frame = 977 + j * 13; ink.scale = G.scale * ROOM.cam[2];
+    for (const key of C.keys) TRK[key]?.draw(g, this);
+    ink.frame = f; ink.scale = sc; C.ok[j] = true;
+  }
+  /** Petite toile en cache (3 variantes d'encre qui « bouillent »), repeinte seulement quand sa signature change.
+   *  Elle est posée avec une légère rotation autour de piv (le balancement), et une opacité a. */
+  sprite(ctx, key, box, sig, fn, piv, rot = 0, a = 1) {
+    const S = this.spr[key] || (this.spr[key] = { sig: '', cv: [], ok: [] }); sig += `|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((c) => Math.round((G.color[c] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
+    if (S.sig !== sig) { S.sig = sig; S.ok = []; }
+    const [x0, y0, x1, y1] = box; const j = ink.frame % 3;
+    if (!S.ok[j]) { const k = Math.min(2.6, G.dpr * G.scale * ROOM.cam[2]); const c = S.cv[j] || (S.cv[j] = document.createElement('canvas')); const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+      const f = ink.frame, sc = ink.scale; ink.frame = 977 + j * 13; ink.scale = G.scale * ROOM.cam[2]; fn(g); ink.frame = f; ink.scale = sc; S.ok[j] = true; }
+    ctx.save(); if (rot) { ctx.translate(piv[0], piv[1]); ctx.rotate(rot); ctx.translate(-piv[0], -piv[1]); } ctx.globalAlpha = a; ctx.drawImage(S.cv[j], x0, y0, x1 - x0, y1 - y0); ctx.restore(); ctx.globalAlpha = 1;
+  }
+  /** Éclosion d'une trace : peinte dans une petite toile, puis révélée par une tache qui s'étale depuis son centre. */
+  bloom(ctx, t, a) {
+    const [x0, y0, x1, y1] = t.box; const p = 8; const k = Math.min(2.6, G.dpr * G.scale * G.cam.z); const w = Math.ceil((x1 - x0 + p * 2) * k), h = Math.ceil((y1 - y0 + p * 2) * k);
+    const c = this.off[t.key] || (this.off[t.key] = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -(x0 - p) * k, -(y0 - p) * k);
+    const sc = ink.scale; ink.scale = k / G.dpr; t.draw(g, this); ink.scale = sc;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; const Rm = Math.hypot(x1 - x0, y1 - y0) * 0.6 + 10; const u = easeOut(a); const r = Rm * (0.15 + 0.85 * u);
+    g.globalCompositeOperation = 'destination-in'; const gr = g.createRadialGradient(cx, cy, r * 0.45, cx, cy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr;
+    const sh = new Path2D(); const bl = blob(cx, cy, r * 1.05, r * 1.05, (t.z * 7) % 5 + G.t * 0.02, 0.16, 26, 0); sh.moveTo(bl[0], bl[1]); for (let i = 2; i < bl.length; i += 2) sh.lineTo(bl[i], bl[i + 1]); sh.closePath(); g.fill(sh);
+    g.globalCompositeOperation = 'source-over'; ctx.save(); ctx.globalAlpha = smooth(0, 0.6, a); ctx.drawImage(c, x0 - p, y0 - p, w / k, h / k); ctx.restore();
+  }
+  /** Le dehors : le ciel du moment, la ville d'en face, une branche qui reverdit, des reflets sur les carreaux. */
+  window(ctx, sky) {
+    const [x0, y0, x1, y1] = ROOM.win; const L = this.L, lv = this.lv; ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#081028'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    if (sky) sky(ctx); else this.sky(ctx);
+    cityBand(ctx);
+    // sur les toits d'en face : des balconnières fleuries, puis une guirlande sur une terrasse
+    if (lv > 9) { const k = smooth(9, 12, lv); for (const [x, y, hh] of [[204, 403, 346], [212, 403, 30], [287, 390, 44], [293, 390, 346], [255, 398, 120]]) { ctx.globalAlpha = 0.55 * k; ctx.fillStyle = `hsl(${hh},70%,72%)`; ctx.beginPath(); ctx.arc(x, y, 1.3, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
+    if (lv > 13) { const k = smooth(13, 16, lv); ctx.strokeStyle = INK; ctx.globalAlpha = 0.35 * k; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(232, 392); ctx.quadraticCurveTo(250, 398, 270, 390); ctx.stroke(); for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6; const p = qpt([232, 392], [250, 398], [270, 390], u); ctx.globalAlpha = k * (0.6 + 0.4 * Math.sin(G.t * 2 + i)); ctx.fillStyle = `hsl(${[44, 20, 346, 200][i % 4]},90%,78%)`; ctx.beginPath(); ctx.arc(p[0], p[1] + 1.5, 0.9, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
+    this.branch(ctx);
+    glassSheen(ctx, x0, y0, x1, y1);
+    // un reflet qui glisse lentement sur la vitre
+    const s = ((G.t + this.sheenT) % 14) / 14; if (s < 0.5) { const u = s / 0.5; const xx = lerp(x0 - 60, x1 + 40, u); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.05 * Math.sin(u * Math.PI); ctx.fillStyle = '#e8e4ff'; ctx.beginPath(); ctx.moveTo(xx, y0); ctx.lineTo(xx + 18, y0); ctx.lineTo(xx - 40, y1); ctx.lineTo(xx - 58, y1); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    ctx.restore(); void L;
+  }
+  /** Les ciels de la chambre (le matin et la pluie sont fournis par les scènes). */
+  sky(ctx) {
+    const [x0, y0, x1, y1] = ROOM.win; const lv = this.lv; const T = this.time;
+    if (T === 'dusk') { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#0d1642'); g.addColorStop(0.55, '#2c2a62'); g.addColorStop(0.85, `hsl(${lerp(250, 340, G.color.rose || 0)},45%,${N(40 + 12 * (G.color.rose || 0))}%)`); g.addColorStop(1, `hsl(22,${N(40 + 30 * (G.color.peche || 0))}%,62%)`); ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    else { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#060c26'); g.addColorStop(1, `rgb(${N(14 + 10 * this.L)},${N(20 + 8 * this.L)},${N(54 + 6 * this.L)})`); ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); wash(ctx, `M${x0} ${y0} L${x1} ${y0} L${x1} ${y1} L${x0} ${y1} Z`, 'ciel', 0.08); }
+    // étoiles : de plus en plus nombreuses à mesure que la vie revient ; elles scintillent
+    const nst = Math.round(lerp(10, 46, smooth(0, 14, lv)) * (T === 'dusk' ? 0.4 : 1)); ctx.fillStyle = INK;
+    for (let i = 0; i < nst; i++) { const s = this.stars[i]; if (T === 'dusk' && s.y > 330) continue; ctx.globalAlpha = (0.3 + 0.4 * (0.5 + 0.5 * Math.sin(G.t * (1.1 + s.k) + s.p))) * (s.k < 0.25 ? 1 : 0.8); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (lv >= 3 || T === 'dusk') stroke(ctx, 'M302 252 Q326 270 302 288 Q314 270 302 252 Z', { w: 1.2, a: 0.85 }); // la lune
+    // une étoile filante, de temps en temps, quand il est heureux
+    if (lv >= 11 && T !== 'dusk') { const sh = this.shoot; if (G.t - sh.t > 9 + (sh.x % 5)) { sh.t = G.t; sh.x = rand(200, 320); sh.y = rand(246, 300); } const u = (G.t - sh.t) / 0.9; if (u < 1) { ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 1; ctx.globalAlpha = Math.sin(u * Math.PI) * 0.8; ctx.beginPath(); ctx.moveTo(sh.x - u * 40, sh.y + u * 16); ctx.lineTo(sh.x - u * 40 + 14, sh.y + u * 16 - 6); ctx.stroke(); ctx.globalAlpha = 1; } }
+  }
+  /** Une branche d'arbre entre dans le cadre : nue, puis des feuilles, puis des fleurs. Elle bouge un peu. */
+  branch(ctx) {
+    const lv = this.lv; const k = smooth(2.5, 4, lv); if (k < 0.01) return; const q = (v) => Math.round(v * 20) / 20;
+    const leaves = q(smooth(5, 9, lv)), flowers = q(smooth(11, 14, lv)); const sw = Math.sin(G.t * 0.7) * 0.022 + Math.sin(G.t * 1.9) * 0.006;
+    this.sprite(ctx, 'branch', [248, 264, 348, 340], `${leaves},${flowers}`, (g) => this.branchInk(g, leaves, flowers), [336, 330], -sw, k);
+  }
+  branchInk(ctx, leaves, flowers) {
+    const k = 1, sw = 0;
+    const P = (u) => [lerp(336, 268, u) + 0, lerp(322, 300, u) - Math.sin(u * Math.PI) * 10 + sw * u * u];
+    ctx.save(); ctx.globalAlpha = k; let d = 'M336 330 '; for (let i = 1; i <= 8; i++) { const [x, y] = P(i / 8); d += `L${N(x)} ${N(y)} `; } d += 'M300 304 L296 292 M286 304 L280 314 M316 312 L310 300';
+    stroke(ctx, d, { w: 1.6, a: 0.7 * k, double: false, halo: 0.5, seed: 540 });
+    const spots = [[0.15, -1], [0.3, 1], [0.42, -1], [0.55, 1], [0.66, -1], [0.78, 1], [0.9, -1], [0.97, 1], [0.48, -1.3], [0.72, 1.4]];
+    spots.forEach(([u, sd], i) => { const [x, y] = P(u); const a = sd * (0.9 + 0.3 * Math.sin(i)); const L2 = (6 + (i % 3) * 2) * leaves; if (L2 > 0.5) { const tx = x + Math.cos(-Math.PI / 2 + a) * L2, ty = y + Math.sin(-Math.PI / 2 + a) * L2 * 0.8;
+      obj(ctx, `M${N(x)} ${N(y)} Q${N((x + tx) / 2 - 3)} ${N((y + ty) / 2)} ${N(tx)} ${N(ty)} Q${N((x + tx) / 2 + 3)} ${N((y + ty) / 2 + 1)} ${N(x)} ${N(y)} Z`, { w: 0.8, seed: 541 + i, fill: '#0c1534', wash: 'sauge', wa: 0.5 }); }
+      if (flowers > 0.05 && i % 3 === 0) { ctx.globalAlpha = flowers * 0.9 * k; ctx.fillStyle = `hsl(${340 + i * 3},70%,82%)`; for (let q = 0; q < 5; q++) { const an = (q / 5) * TAU; ctx.beginPath(); ctx.arc(x + Math.cos(an) * 1.9, y - 3 + Math.sin(an) * 1.9, 1.4, 0, TAU); ctx.fill(); } ctx.fillStyle = '#ffe3a0'; ctx.beginPath(); ctx.arc(x, y - 3, 0.9, 0, TAU); ctx.fill(); ctx.globalAlpha = k; } });
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  /** Les plantes : fanées au début ; elles reprennent avec la pluie, poussent, fleurissent. */
+  plants(ctx) {
+    const lv = Math.round(this.lv * 5) / 5; const t = G.t; // le niveau est arrondi : la plante n'est repeinte qu'en grandissant
+    this.sprite(ctx, 'sill', [256, 360, 352, 448], `${lv}`, (g) => plant(g, 304, 422, 0.66 + 0.16 * smooth(2, 12, lv), 0, { wilt: 1 - smooth(1.5, 5, lv), lush: smooth(7, 13, lv), flower: smooth(12, 15, lv) }), [304, 436], Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.7) * 0.008);
+    this.sprite(ctx, 'floor', [-84, 588, 148, 778], `${lv}`, (g) => floorPlant(g, 30, 760, lv), [30, 760], (Math.sin(t * 0.6) * 0.018 + Math.sin(t * 1.5 + 1) * 0.006) * (0.4 + smooth(2, 9, lv)));
+  }
+  /** Lumières propres à la chambre (passe additive) : chaleur d'ambiance, guirlande, carte du ciel, lampe, éclosions. o.lamp : 0..1 */
+  light(ctx, o = {}) {
+    const L = this.L; const lamp = o.lamp ?? 0;
+    // les grandes lueurs d'ambiance, immobiles : réunies dans une seule petite toile (elles sont floues, une basse définition suffit)
+    const A = this.amb || (this.amb = { L: -1, cv: document.createElement('canvas') }); const Lq = Math.round(L * 50) / 50; const B = [-140, 80, 540, 800], ks = 0.5;
+    if (A.L !== Lq) { A.L = Lq; const c = A.cv; c.width = (B[2] - B[0]) * ks; c.height = (B[3] - B[1]) * ks; const g = c.getContext('2d'); g.setTransform(ks, 0, 0, ks, -B[0] * ks, -B[1] * ks); g.globalCompositeOperation = 'lighter';
+      glow(g, 200, 420, 330, lerp(218, 36, Lq), 0.035 + 0.06 * Lq); // l'air de la pièce : bleu froid, puis ambre
+      if (Lq < 0.5) glow(g, 250, 330, this.shut ? 110 : 200, 215, 0.05 * (1 - Lq * 2) * (this.shut ? 0.5 : 1)); // au début, la lumière bleue et lourde de la fenêtre
+      if (Lq > 0.2) { const w = smooth(0.2, 1, Lq); glow(g, 150, 560, 230, 30, 0.06 * w); glow(g, 60, 470, 120, 340, 0.04 * w); } } // la chaleur s'installe : autour du lit, sur les souvenirs
+    ctx.globalAlpha = 1; ctx.drawImage(A.cv, B[0], B[1], B[2] - B[0], B[3] - B[1]);
+    const la = this.a.lights || 0; if (la > 0.01) { const lit = Math.round(lerp(4, BULBS.length, smooth(5, 15, this.lv))); BULBS.forEach(([x, y, hh], i) => { if ((i * 5) % BULBS.length >= lit) return; const tw = 0.7 + 0.3 * Math.sin(G.t * (0.9 + (i % 3) * 0.3) + i * 1.7); glow(ctx, x, y + 4, 26, hh, 0.14 * tw * la); glow(ctx, x, y + 4, 6, hh, 0.6 * tw * la); }); }
+    const sa = this.a['g:ciel'] || 0; if (sa > 0.01) STARMAP.forEach(([x, y], i) => glow(ctx, x, y, 5, 220, sa * 0.4 * Math.max(0, Math.sin(G.t * 1.3 + i * 2.1))));
+    const ja = this.a['g:pluie'] || 0; if (ja > 0.01) glow(ctx, 189, 424, 16, 200, 0.12 * ja);
+    const pa = this.a['g:couchant'] || 0; if (pa > 0.01) glow(ctx, 376, 496, 26, 20, 0.08 * pa);
+    if (lamp > 0.01 && this.now.has('lamp')) { const [lx, ly] = ROOM.lamp; glow(ctx, lx, ly + 4, (150 + 60 * L) * lamp, 38, (0.16 + 0.1 * L) * lamp); glow(ctx, lx, ly, 24, 44, 0.5 * lamp); ctx.save(); ctx.translate(lx, ROOM.floor); ctx.scale(0.5, 1); glow(ctx, 0, 26, 50, 40, 0.12 * lamp); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(ROOM.win[0], ROOM.win[1], ROOM.win[2] - ROOM.win[0], ROOM.win[3] - ROOM.win[1]); ctx.clip(); glow(ctx, 318, 404, 12, 40, 0.18 * lamp); ctx.restore(); } // la lampe se reflète dans la vitre
+    for (const g of this.glints) { const u = (G.t - g.t) / 3.5; glow(ctx, g.x, g.y, 30 + u * 30, g.h, 0.3 * Math.sin(u * Math.PI)); }
+  }
+  /** Style de la couverture et de l'oreiller : couleur de fond, pièces de patchwork (une par souvenir). */
+  quilt() { const L = this.L; return { fill: `rgb(${N(lerp(30, 44, L))},${N(lerp(28, 32, L))},${N(lerp(69, 82, L))})`, wa: lerp(0.14, 0.2, L), wash: L > 0.3 ? 'rose' : 'ciel' }; }
+}
+
+// papier peint : de minuscules brins dorés, en quinconce (un seul chemin, construit une fois)
+let WP = null;
+function wallpaper() { if (WP) return WP; WP = new Path2D(); for (let y = 120; y < 640; y += 34) for (let x = -120; x < 540; x += 30) { const ox = x + ((y / 34) % 2) * 15 + noise2(x, y) * 4; WP.moveTo(ox, y + 4); WP.quadraticCurveTo(ox + 1, y, ox, y - 4); WP.moveTo(ox, y); WP.quadraticCurveTo(ox + 3, y - 3, ox + 4, y - 2); WP.moveTo(ox, y + 1); WP.quadraticCurveTo(ox - 3, y - 2, ox - 4, y - 1); } return WP; }
+
+/** Grande plante au sol (coin gauche) : fanée, penchée ; puis droite et fournie. */
+function floorPlant(ctx, x, y, lv) {
+  const life = smooth(2, 9, lv), lush = smooth(9, 15, lv); const wilt = 1 - life;
+  ctx.save(); ctx.translate(x, y);
+  const stems = [[-0.25, 74], [0.05, 92], [0.32, 70], [-0.5, 56], [0.55, 52], [-0.05, 104 * lush], [0.2, 84 * lush]];
+  stems.forEach(([a0, len], i) => { if (len < 4) return; const sw = (i % 3 - 1) * 0.02; const a = -Math.PI / 2 + a0 * (1 + wilt * 0.6) + sw + wilt * Math.sign(a0 || 0.1) * 0.5; const l = len * (0.62 + 0.38 * life);
+    const bend = wilt * 0.9 * Math.sign(a0 || 0.1); const mx = Math.cos(a) * l * 0.55, my = Math.sin(a) * l * 0.55; const tx = Math.cos(a + bend * 0.8) * l, ty = Math.sin(a + bend * 0.8) * l + wilt * l * 0.35;
+    line(ctx, `M0 -14 Q${N(mx)} ${N(my - 14)} ${N(tx)} ${N(ty - 14)}`, 0.55, 1, 560 + i);
+    const la = a + bend * 0.9 + (i % 2 ? 0.5 : -0.5) * (1 - wilt * 0.6); const lw = (9 + life * 5) * (1 - wilt * 0.35), ll = (20 + life * 10) * (1 - wilt * 0.3);
+    const ex = tx + Math.cos(la) * ll, ey = ty - 14 + Math.sin(la) * ll; const nx = -Math.sin(la), ny = Math.cos(la); const cx = (tx + ex) / 2, cy = (ty - 14 + ey) / 2;
+    obj(ctx, `M${N(tx)} ${N(ty - 14)} Q${N(cx + nx * lw)} ${N(cy + ny * lw)} ${N(ex)} ${N(ey)} Q${N(cx - nx * lw * 0.8)} ${N(cy - ny * lw * 0.8)} ${N(tx)} ${N(ty - 14)} Z`, { w: 1, seed: 570 + i, wash: 'sauge', wa: 0.08 + 0.42 * life });
+    line(ctx, `M${N(tx)} ${N(ty - 14)} L${N(lerp(tx, ex, 0.8))} ${N(lerp(ty - 14, ey, 0.8))}`, 0.35, 0.6, 580 + i);
+    if (wilt > 0.4 && i < 3) line(ctx, `M${N(ex)} ${N(ey)} l1 2`, 0.4 * wilt, 0.8, 590 + i); });
+  obj(ctx, 'M-17 -16 L17 -16 L13 8 L-13 8 Z', { w: 1.3, seed: 595, fill: '#24204a', wash: 'peche', wa: 0.25 }); line(ctx, 'M-18 -16 L18 -16 L18 -11 L-18 -11', 0.7, 1, 596);
+  if (wilt > 0.5) line(ctx, 'M10 10 Q14 12 18 11 M-8 10 l-4 1', 0.4 * wilt, 0.8, 597); // des feuilles tombées
+  ctx.restore();
+}
+
+// ---------- Le lit : dormir (le corps tout entier sous la couverture, la tête sur l'oreiller), et le chat sur lui ----------
+/** Courbe lisse (Catmull-Rom) passant par des points [x, y] rangés par x. */
+function cr(P, x) {
+  if (x <= P[0][0]) return P[0][1]; const n = P.length; if (x >= P[n - 1][0]) return P[n - 1][1];
+  let i = 0; while (x > P[i + 1][0]) i++; const t = (x - P[i][0]) / (P[i + 1][0] - P[i][0]); const p0 = P[Math.max(0, i - 1)][1], p1 = P[i][1], p2 = P[i + 1][1], p3 = P[Math.min(n - 1, i + 2)][1];
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+}
+// le patchwork : où se pose la pièce de chaque souvenir (u le long de la couverture, profondeur sous le dessus, taille, angle)
+const PATCH = [[0.42, 14, 20, 15, 0.05], [0.72, 30, 18, 14, -0.06], [0.2, 34, 19, 15, 0.04], [0.58, 46, 22, 14, 0.03], [0.86, 14, 16, 13, -0.08], [0.1, 14, 17, 14, -0.05], [0.33, 54, 20, 13, 0.06], [0.68, 10, 18, 14, 0.07],
+  [0.5, 30, 17, 15, -0.04], [0.92, 40, 15, 14, 0.05], [0.26, 16, 15, 13, 0.1], [0.8, 54, 20, 12, -0.03], [0.05, 44, 15, 15, 0.02], [0.6, 18, 15, 12, -0.1], [0.38, 34, 15, 14, 0.04], [0.74, 46, 15, 13, 0.08]];
+/** Rideaux tirés : la même position que celle d'où partent les rideaux de la scène « Rideaux ». */
+export const CLOSED = 0.03;
+export const BED = { lie: [184, 597], sit: [214, 604], edge: [300, 606] };
+const KEYS3 = [['lieSide', 'prop', 0, 0.38], ['prop', 'lean', 0.38, 0.72], ['lean', 'sitBed', 0.72, 1]];
+/**
+ * Le dormeur : assis dans son lit (lie = 0), couché sur le côté (lie = 1), la couverture sur les hanches (cover = 0) ou
+ * remontée jusqu'au menton (cover = 1), assis au bord du lit (edge = 1). Même posture, même couverture qu'au réveil :
+ * la couverture épouse le corps (épaule, taille, hanche, genoux repliés) et se soulève à chaque respiration ; le bras
+ * du dessus passe dessous dès que le bord le recouvre (seule la main dépasse, près du menton). Le chat (facultatif) se
+ * couche en rond sur ses jambes et monte et descend avec son souffle, en respirant à son propre rythme.
+ */
+export class Sleeper {
+  constructor(room, o = {}) {
+    this.room = room; const p = o.edge ? BED.edge : BED.sit; this.hero = new Hero({ x: p[0], y: p[1], s: 1.2, pose: o.edge ? 'sitEdge' : 'sitBed' }); this.hero.hunchK = o.hunch ?? 0.3;
+    this.lie = 0; this.cover = 0; this.edge = o.edge ? 1 : 0; this.pull = !!o.pull; this.H = (x) => 0;
+    this.cat = o.cat ? catState() : null; if (this.cat) Object.assign(this.cat, { purr: 0.2, happy: 1, wet: 0, eyes: 0.6 });
+    this.catAt = o.catAt || 'foot'; this.catOn = 0; // 0 : à sa place (pied du lit ou coussin), 1 : en rond sur ses jambes
+  }
+  update(dt) {
+    const h = this.hero; const E = easeInOut;
+    if (this.edge > 0) { h.blend('sitBed', 'sitEdge', E(this.edge)); [h.x, h.y] = [lerp(BED.sit[0], BED.edge[0], E(this.edge)), lerp(BED.sit[1], BED.edge[1], E(this.edge))]; h.grab('b', null); }
+    else {
+      const m = 1 - this.lie; const [a, b, m0, m1] = KEYS3.find((q) => m <= q[3]) || KEYS3[2]; h.blend(a, b, E(clamp((m - m0) / (m1 - m0), 0, 1)));
+      // se coucher : la main du dessus se pose à plat sur le matelas et retient le buste, puis remonte vers le visage
+      const plant = clamp((m - 0.03) / 0.13, 0, 1) * clamp((0.95 - m) / 0.17, 0, 1);
+      const em = E(m); [h.x, h.y] = [lerp(BED.lie[0], BED.sit[0], em), lerp(BED.lie[1], BED.sit[1], em) - Math.sin(m * Math.PI) * 4];
+      if (plant > 0.01) { h.grab('b', lerp(156, 188, clamp((m - 0.1) / 0.66, 0, 1)), M - 6, E(plant)); h.setHand('b', plant > 0.4 ? 'flat' : 'relax'); }
+      else if (this.pull && this.lie >= 1 && this.cover > 0 && this.cover < 1) { const x0 = this.x0(); const w = clamp(this.cover / 0.12, 0, 1) * (1 - smooth(0.82, 1, this.cover)); h.grab('b', x0 + 3, M - this.H(x0 + 6) + 3, w); h.setHand('b', w > 0.3 ? 'grip' : 'relax'); }
+      else { h.grab('b', null); h.setHand('b', 'relax'); }
+      const sleepy = this.lie * this.cover; h.rate = lerp(1, 0.7, sleepy); h.amp = lerp(1, 1.4, sleepy); h.leafBreath = lerp(0.3, 1, sleepy);
+    }
+    h.cur.legs = this.edge > 0 ? 1 : 0;
+    const sk = h.close * this.lie; h.worryX = -0.75 * sk; h.smileX = Math.max(h.smileX * (1 - sk), 0.28 * sk); h.blushX = Math.max(h.blushX * (1 - sk), 0.4 * sk);
+    h.update(dt);
+    this.profile();
+    // le bras du dessus passe sous la couverture dès que le bord de celle-ci l'atteint (avant, il est entièrement dehors : aucun saut)
+    const J = h.J; const armX = Math.max(...[J.shB, J.eB, J.hB].map((q) => h.toWorld(q).x)); h.armBUnder = this.edge <= 0 && this.lie > 0.4 && this.x0() < armX + 16;
+    if (this.cat) { catUpdate(this.cat, dt); this.cat.breath = Math.sin(G.t * 0.95 + 1); } // le chat respire à son rythme, plus lent
+  }
+  /** Bord de la couverture (côté tête). */
+  x0() { const k = easeInOut(1 - this.lie), off = 1 - easeInOut(this.cover), e = easeInOut(this.edge); return lerp(lerp(130, 176, k), lerp(206, 216, k), off) + e * 64; }
+  /** Profil du dessus de la couverture (hauteur au-dessus du matelas, en x). Identique au réveil, plus un souffle à la hanche (le chat y est couché). */
+  profile() {
+    const k = easeInOut(1 - this.lie), off = 1 - easeInOut(this.cover), e = easeInOut(this.edge); const br = Math.sin(this.hero.ph) * this.hero.amp * (1 - k) * (1 - off * 0.5);
+    const g = (x, c, w, hh) => hh * Math.exp(-((x - c) * (x - c)) / (2 * w * w)); const sm = (...v) => Math.pow(v.reduce((s, q) => s + Math.pow(Math.max(0, q), 4), 0), 0.25);
+    const LIE = [[112, 30], [128, 48], [142, 58 + br * 2.2], [158, 53 + br * 1.8], [176, 46 + br * 1.3], [202, 53 + br * 0.8], [228, 46 + br * 0.55], [250, 40 + br * 0.4], [266, 41 + br * 0.2], [286, 31], [306, 24], [320, 15], [336, 12], [350, 12]];
+    const hSit = (x) => sm(g(x, 238, 30, 30), g(x, 284, 28, 22), g(x, 322, 10, 20), 11);
+    this.H = (x) => lerp(cr(LIE, x), hSit(x), k) * (1 - e * 0.55) + (e > 0 ? Math.sin(x * 0.21) * 3 * e : 0);
+  }
+  draw(ctx) {
+    this.drawPillow(ctx); const onBed = this.cat && this.catOn >= 1 || (this.cat && this.catAt === 'foot' && this.catOn <= 0);
+    const cover = () => { this.drawBlanket(ctx); if (onBed) this.drawCat(ctx); };
+    if (this.edge > 0.12) { this.drawBlanket(ctx); this.hero.draw(ctx); if (onBed) this.drawCat(ctx); } else this.hero.draw(ctx, cover);
+    if (this.cat && !onBed) this.drawCat(ctx);
+  }
+  /** Où se pose le chat : sur la couverture (au pied du lit, ou en rond sur ses jambes), ou sur son coussin par terre. */
+  catSpot(which) {
+    if (which === 'floor') return { x: 262, y: 708, r: 0 };
+    const xc = which === 'legs' ? 258 : 304; const yL = M - this.H(xc - 26), yR = M - this.H(xc + 30); const r = Math.atan2(yR - yL, 56) * 0.8; return { x: xc, y: M - this.H(xc) + 1.5, r };
+  }
+  drawCat(ctx) {
+    const A = this.catSpot(this.catAt), B = this.catSpot('legs'); const u = easeInOut(this.catOn); const hop = Math.sin(u * Math.PI) * (this.catAt === 'floor' ? 70 : 24);
+    const x = lerp(A.x, B.x, u), y = lerp(A.y, B.y, u) - hop, r = lerp(A.r, B.r, u); const s = 0.3;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r); drawCat(ctx, 0, -55 * s, s, this.cat, { local: 1 }); ctx.restore();
+  }
+  drawBlanket(ctx) {
+    // (même construction qu'au réveil : un profil lisse échantillonné, l'ourlet du drap, l'ombre sous les rondeurs, les plis)
+    const k = easeInOut(1 - this.lie), off = 1 - easeInOut(this.cover), e = easeInOut(this.edge); const bx1 = ROOM.bed[1]; const H = this.H; const Q = this.room.quilt();
+    const x0 = this.x0(); const end = bx1 + 6;
+    const P = []; for (let x = x0 + 6; x <= end - 6; x += 5) P.push([x, M - H(x)]);
+    let top = ''; for (let i = 1; i < P.length - 1; i++) { const m = [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2]; top += ` Q${N(P[i][0])} ${N(P[i][1])} ${N(m[0])} ${N(m[1])}`; }
+    const pl = P[P.length - 1];
+    let d = `M${N(x0 + 4)} ${M + 30} Q${N(x0 - 9)} ${N(M - H(x0) * 0.45)} ${N(x0 + 1)} ${N(M - H(x0 + 2) + 1)} Q${N(x0 + 3)} ${N(P[0][1] - 1)} ${N((P[0][0] + P[1][0]) / 2)} ${N((P[0][1] + P[1][1]) / 2)}` + top;
+    d += ` L${N(pl[0])} ${N(pl[1])} Q${N(end + 2)} ${N(M - H(end - 6) + 2)} ${N(end + 3)} ${M + 6} L${N(end + 4)} ${M + 40} Q${N((x0 + end) / 2)} ${M + 47} ${N(x0 + 4)} ${M + 30} Z`;
+    obj(ctx, d, { w: 1.5, seed: 54, fill: Q.fill, wash: Q.wash, wa: Q.wa });
+    ctx.save(); const path = new Path2D(d); ctx.clip(path);
+    // le patchwork : une pièce de couleur par petit bonheur (elle éclot avec la trace du souvenir)
+    const R = this.room; GOM_ORDER.forEach((id, i) => { const a = R.a['g:' + id] || 0; if (a < 0.01) return; const [u, dy, w, hh, rot] = PATCH[i]; const px = lerp(x0 + 12, end - 8, u); const py = M - H(px) + dy; const c = Math.cos(rot), sn = Math.sin(rot);
+      const q = [[-w / 2, -hh / 2], [w / 2, -hh / 2 + 0.6], [w / 2 - 0.5, hh / 2], [-w / 2 + 0.4, hh / 2 - 0.5]].map(([x, y]) => `${N(px + x * c - y * sn)} ${N(py + x * sn + y * c)}`); const pd = `M${q.join(' L')} Z`;
+      ctx.save(); ctx.globalCompositeOperation = 'screen'; fill(ctx, pd, `hsl(${GOM[id]?.h ?? 40},50%,64%)`, 0.24 * a * (0.4 + 0.6 * (G.color.rose || 0)), 600 + i, 0); ctx.restore();
+      stroke(ctx, pd, { w: 0.5, a: 0.16 * a, double: false, halo: 0, seed: 620 + i }); });
+    const sh = ctx.createLinearGradient(0, M - 50, 0, M + 44); sh.addColorStop(0, 'rgba(160,170,255,0.07)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(4,4,24,0.3)'); ctx.fillStyle = sh; ctx.fillRect(x0 - 12, M - 80, end - x0 + 30, 130);
+    ctx.restore();
+    const fold = (x, len, bend) => { const y = M - H(x) + 7; return `M${N(x)} ${N(y)} Q${N(x + bend)} ${N(y + len * 0.55)} ${N(x + bend * 1.6)} ${N(Math.min(M + 32, y + len))}`; };
+    stroke(ctx, [fold(Math.max(x0 + 30, 166), 40, 10), fold(Math.max(x0 + 70, 246), 34, 8), fold(Math.max(x0 + 100, 300), 26, 6)].join(' '), { w: 0.9, a: 0.38, double: false, seed: 55 });
+    const hemK = clamp(1 - off * 1.6, 0, 1) * (1 - k);
+    if (hemK > 0.02) { const xs = []; for (let x = x0 + 2; x <= x0 + 74; x += 6) xs.push(x); const up = xs.map((x) => [x, M - H(x) + 1]), dn = xs.map((x) => [x, M - H(x) + 1 + 9 * Math.min(1, (x0 + 78 - x) / 22) + Math.sin(x * 0.3) * 0.8]).reverse();
+      const hem = 'M' + up.map((q) => `${N(q[0])} ${N(q[1])}`).join(' L') + ' L' + dn.map((q) => `${N(q[0])} ${N(q[1])}`).join(' L') + ' Z';
+      ctx.save(); ctx.globalAlpha = hemK; obj(ctx, hem, { w: 1.1, seed: 56, fill: '#232458', wash: Q.wash, wa: 0.22 }); ctx.restore(); }
+    if (off > 0.05) { const hy = M - H(x0 + 6); const hem = `M${N(x0 - 2)} ${N(hy + 4)} Q${N(x0 + 2)} ${N(hy - 8 * off)} ${N(x0 + 16)} ${N(hy - 6 * off)} Q${N(x0 + 26)} ${N(hy - 2)} ${N(x0 + 22)} ${N(hy + 10)} Q${N(x0 + 10)} ${N(hy + 16)} ${N(x0 - 2)} ${N(hy + 4)} Z`; obj(ctx, hem, { w: 1.3, seed: 57, fill: Q.fill, wash: Q.wash, wa: Q.wa + 0.04 }); }
+  }
+  drawPillow(ctx) {
+    const p0 = ROOM.pillow[0] - 4, p1 = ROOM.pillow[1] + 14; const hd = this.hero.head(); const sink = clamp(1 - (M - 30 - hd.y + 30) / 40, 0, 1) * clamp((hd.x - p0) / 20, 0, 1) * clamp((p1 - hd.x) / 20, 0, 1);
+    const cx = clamp(hd.x, p0 + 24, p1 - 20); const dip = 7 * sink; const L = this.room.L;
+    const d = `M${p0 - 2} ${M} Q${p0 - 8} ${M - 22} ${p0 + 8} ${M - 28} Q${N(cx - 30)} ${N(M - 34 - dip * 0.4)} ${N(cx - 18)} ${N(M - 30 + dip * 0.2)} Q${N(cx)} ${N(M - 24 + dip)} ${N(cx + 18)} ${N(M - 30 + dip * 0.2)} Q${N(cx + 30)} ${N(M - 33 - dip * 0.4)} ${p1 - 6} ${M - 27} Q${p1 + 6} ${M - 20} ${p1 + 2} ${M} Z`;
+    obj(ctx, d, { w: 1.4, seed: 53, fill: '#1f2050', wash: L > 0.4 ? 'peche' : 'ciel', wa: lerp(0.1, 0.16, L) });
+    stroke(ctx, `M${p0 + 6} ${M - 6} Q${N((p0 + p1) / 2)} ${M - 3} ${p1 - 4} ${M - 6}`, { w: 0.7, a: 0.3, double: false, halo: 0, seed: 58 });
+    if (sink > 0.05) { ctx.save(); const r = ctx.createRadialGradient(hd.x + 6, M - 22, 2, hd.x + 6, M - 22, 34); r.addColorStop(0, `rgba(6,6,26,${0.4 * sink})`); r.addColorStop(1, 'rgba(6,6,26,0)'); ctx.fillStyle = r; ctx.beginPath(); ctx.ellipse(hd.x + 6, M - 20, 38, 14, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  }
+}
+export { PAL };

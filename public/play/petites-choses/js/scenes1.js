@@ -10,6 +10,7 @@ import { Hero, drawHead } from './hero.js';
 import { Peel, drawSticker, drawBacking } from './sticker.js';
 import { sheep } from './scenes2.js';
 import { obj, label, floor, Rain, ROOM, windowView, bed, pillow, blanket, nightstand, hatch } from './draw.js';
+import { Room } from './room.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2 } from './util.js';
 
 // ---------- Écran-titre ----------
@@ -96,6 +97,7 @@ export class Wake {
     this.off = 0; this.m = 0; this.e = 0; this.u = 0; this.step = null; this.zz = []; this.zzOn = false; this.ring = 0; this.tickN = 0;
     this.hero = new Hero({ x: POS.lie[0], y: POS.lie[1], s: 1.2, pose: 'lieSide' }); Object.assign(this.hero, { closeT: 1, close: 1, hunchK: 0.5, rate: 0.7, amp: 1.4 });
     this.rain = new Rain(ROOM.win[0], ROOM.win[1], ROOM.win[2] + 60, ROOM.win[3], 70, { a: 0.35 });
+    this.room = new Room({ time: 'rain' }); // la chambre du début : froide, des cartons, des plantes fanées (elle changera)
     this.motes = new Motes([170, 430, 330, 430, 260, 660, 20, 660], 40, { hue: 215, a: 0.75 }); Object.defineProperty(this, 'motesK', { get: () => (this.phase === 'room' ? 0.5 + this.dayK * 0.5 : 0) });
   }
   async enter() {
@@ -104,7 +106,7 @@ export class Wake {
       this.ai = i; this.phase = 'phone'; this.off_ = false; this.knob = 0; this.kv = 0; this.buzzT = 0; this.clock = HM(ALARMS[i]); camSet(200, 430, 1);
       this.hint = { kind: 'drag', x: TRACK.x0 + 6, y: TRACK.y, x2: TRACK.x1 - 6, y2: TRACK.y, label: 'Fais glisser pour l’arrêter', delay: i ? 3.5 : 2, ly: 650 };
       await until(() => this.off_); this.hint = null;
-      await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(222, 520, 1.12); G.fadeT = 0; this.ring = 0;
+      await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(...ROOM.cam); G.fadeT = 0; this.ring = 0;
       if (i < ALARMS.length - 1) {
         // il entrouvre un œil… et se rendort
         this.hero.closeT = 0.55; await sleep(1.1); this.hero.sigh(); audio.hiss({ f: 600, q: 0.6, a: 0.05, atk: 0.3, dec: 0.9, type: 'lowpass' }); await sleep(0.6); this.hero.closeT = 1;
@@ -135,7 +137,7 @@ export class Wake {
     await until(() => this.u >= 1); this.hint = null; this.step = null; await sleep(1.4);
     await say('Encore.', { hold: 1.6 }); await sleep(0.4); this.dir.next();
   }
-  leave() { }
+  leave() { this.room.commit(); }
   async yawn() {
     const h = this.hero; const hd = h.head(); h.grab('a', hd.x - 26, hd.y - 44, 0); h.grab('b', hd.x + 22, hd.y - 46, 0);
     audio.hiss({ f: 1100, f2: 320, q: 3, a: 0.09, atk: 0.5, dec: 1.2, dur: 1.9, type: 'bandpass' }); audio.hiss({ f: 380, q: 1, a: 0.05, atk: 0.6, dec: 1.0, type: 'lowpass' });
@@ -158,7 +160,7 @@ export class Wake {
       return;
     }
     // chambre
-    const h = this.hero; const E = easeInOut;
+    this.room.update(dt); const h = this.hero; const E = easeInOut;
     if (this.ff) { const n = Math.floor(this.clock); if (n !== this.tickN) { this.tickN = n; audio.hiss({ f: 4200, q: 6, a: 0.025, dec: 0.012 }); } }
     if (this.zzOn && Math.random() < dt * 0.9) { const hd = h.head(); this.zz.push({ x: hd.x + 18, y: hd.y - 30, t: G.t, s: rand(0.8, 1.2) }); }
     this.zz = this.zz.filter((z) => G.t - z.t < 3);
@@ -243,9 +245,9 @@ export class Wake {
       if (this.vib) { stroke(ctx, `M96 300 Q90 310 96 320 M88 296 Q80 310 88 324 M304 300 Q310 310 304 320 M312 296 Q320 310 312 324`, { w: 1.1, a: 0.5 * Math.abs(Math.sin(G.t * 12)), double: false }); }
       ctx.restore(); return;
     }
-    floor(ctx, ROOM.floor);
-    const dk = this.dayK; windowView(ctx, { sky: (c) => { const g = c.createLinearGradient(0, ROOM.win[1], 0, ROOM.win[3]); g.addColorStop(0, `rgba(${60 + dk * 50},${70 + dk * 60},${110 + dk * 50},${0.25 + dk * 0.25})`); g.addColorStop(1, `rgba(${90 + dk * 60},${90 + dk * 70},${120 + dk * 40},${0.2 + dk * 0.2})`); c.fillStyle = g; c.fillRect(ROOM.win[0], ROOM.win[1], 200, 220); this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
-    bed(ctx); this.drawPillow(ctx); nightstand(ctx); this.drawClock(ctx);
+    // la chambre (même cadre à chaque visite) : un matin gris de pluie, les rideaux tirés (une fente de jour froid), ternes
+    const dk = this.dayK; this.room.drawBack(ctx, { breeze: 0.35, sky: (c) => { const g = c.createLinearGradient(0, ROOM.win[1], 0, ROOM.win[3]); g.addColorStop(0, `rgba(${60 + dk * 50},${70 + dk * 60},${110 + dk * 50},${0.25 + dk * 0.25})`); g.addColorStop(1, `rgba(${90 + dk * 60},${90 + dk * 70},${120 + dk * 40},${0.2 + dk * 0.2})`); c.fillStyle = g; c.fillRect(ROOM.win[0], ROOM.win[1], 200, 220); this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
+    this.drawPillow(ctx); this.drawClock(ctx);
     const pv = this.ring ? Math.sin(G.t * 80) * 1.2 * (G.t % 0.8 < 0.5 ? 1 : 0) : 0; obj(ctx, `M${356 + pv} 580 L${376 + pv} 580 L${376 + pv} 576 L${356 + pv} 576 Z`, { w: 1.1, seed: 59 }); // téléphone posé
     const cover = () => this.drawBlanket(ctx);
     // endormi, le bras du dessus est sous la couverture ; il en ressort quand on la repousse (quand le bord a dépassé le coude)
@@ -301,11 +303,14 @@ export class Wake {
   }
   light(ctx) {
     if (this.phase === 'phone') { const a = this.off_ ? 0.06 : 0.16 + (this.vib ? 0.06 : 0); glow(ctx, 200, 420, 260, 215, a); if (this.knob > 0.02 && !this.off_) glow(ctx, lerp(TRACK.x0, TRACK.x1, this.knob), TRACK.y, 60, 40, 0.15 + this.knob * 0.2); return; }
-    const dk = this.dayK; glow(ctx, 250, 330, 170, 220, 0.05 + dk * 0.07); glow(ctx, 369, 592, 20, 32, 0.25); reflect(ctx, 190, ROOM.floor, 120, 90, 0.07 + dk * 0.06, 215); reflect(ctx, 369, ROOM.floor, 22, 40, 0.1, 32);
+    this.room.light(ctx, { lamp: 0 }); const dk = this.dayK; glow(ctx, 250, 330, 70, 220, 0.04 + dk * 0.05); glow(ctx, 369, 592, 20, 32, 0.25); reflect(ctx, 140, ROOM.floor, 40, 70, 0.06 + dk * 0.05, 215); reflect(ctx, 369, ROOM.floor, 22, 40, 0.1, 32);
     if (this.ring) glow(ctx, 366, 578, 30, 200, 0.25 * Math.abs(Math.sin(G.t * 10)));
-    const [wx0, , wx1, wy1] = ROOM.win; const g = ctx.createLinearGradient(wx1, wy1, wx0 - 60, ROOM.floor); g.addColorStop(0, `hsla(215,70%,72%,${0.06 + dk * 0.08})`); g.addColorStop(1, 'hsla(215,60%,60%,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx0, wy1); ctx.lineTo(wx1, wy1); ctx.lineTo(wx1 - 70, ROOM.floor); ctx.lineTo(wx0 - 150, ROOM.floor); ctx.closePath(); ctx.fill();
-    shafts(ctx, [wx0 + 4, wy1, wx1 - 4, wy1], [wx0 - 150, ROOM.floor, wx1 - 70, ROOM.floor], 215, 0.035 + dk * 0.045, G.t, 6, 2);
+    // les rideaux sont tirés : le jour froid ne passe que par la fente du milieu, une mince lame qui tombe sur le sol
+    const [, wy0, , wy1] = ROOM.win; const sx = 250, F = ROOM.floor; const sg = ctx.createLinearGradient(0, wy0, 0, wy1); sg.addColorStop(0, 'hsla(215,70%,78%,0)'); sg.addColorStop(0.5, `hsla(215,70%,78%,${0.08 + dk * 0.08})`); sg.addColorStop(1, 'hsla(215,70%,78%,0.02)');
+    ctx.globalAlpha = 1; ctx.fillStyle = sg; ctx.fillRect(sx - 5, wy0, 10, wy1 - wy0);
+    const g = ctx.createLinearGradient(sx, wy1, 132, F); g.addColorStop(0, `hsla(215,70%,72%,${0.07 + dk * 0.08})`); g.addColorStop(1, 'hsla(215,60%,60%,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx - 7, wy1); ctx.lineTo(sx + 9, wy1); ctx.lineTo(154, F); ctx.lineTo(118, F); ctx.closePath(); ctx.fill();
+    shafts(ctx, [sx - 6, wy1, sx + 8, wy1], [120, F, 152, F], 215, 0.03 + dk * 0.04, G.t, 2, 2);
   }
 }
 
