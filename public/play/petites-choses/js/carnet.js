@@ -55,7 +55,7 @@ export class Carnet {
       else if (this.peel && ['stuck', 'peeling', 'return'].includes(this.peel.state)) drawBacking(ctx, 200, 200, 104, 104, k);
       drawPage(ctx, this.top, { a: k, writeK: this.writeK, except: this.peel ? this.type : undefined });
       if (this.peel) {
-        if (this.peel.state === 'free' || this.peel.state === 'fly') { const [sx, sy] = slotOf(this.type); const pulse = 0.5 + 0.5 * Math.sin(G.t * 4); ctx.globalAlpha = 0.5 + pulse * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, this.top + sy, 38 + pulse * 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+        if (this.peel.state === 'free' || this.peel.state === 'fly') { const [sx, sy] = slotOf(this.type); const pulse = 0.5 + 0.5 * Math.sin(G.t * 4); ctx.globalAlpha = 0.5 + pulse * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, this.top + sy, 32 + pulse * 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
         this.peel.draw(ctx);
         if (this.peel.state === 'stuck' && G.t - this.t0 > 2.2) { ctx.globalAlpha = 0.6 * Math.min(1, (G.t - this.t0 - 2.2)); ctx.font = '500 10.5px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK; if ('letterSpacing' in ctx) ctx.letterSpacing = '2.2px'; ctx.fillText('DÉCOLLER', this.px, 276); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
         if (this.peel.state === 'free' && !this.peel.held) { ctx.globalAlpha = 0.6; ctx.font = '500 10.5px Jost, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK; if ('letterSpacing' in ctx) ctx.letterSpacing = '2.2px'; ctx.fillText('COLLER DANS LE CARNET', 200, this.top - 14); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
@@ -75,7 +75,7 @@ export class Carnet {
       ctx.font = '500 11px Jost, sans-serif'; ctx.textAlign = 'center'; if ('letterSpacing' in ctx) ctx.letterSpacing = '2.6px';
       for (const [t, x] of [['carnet', 150], ['ciel', 250]]) { ctx.globalAlpha = k * (this.tab === t ? 0.95 : 0.4); ctx.fillStyle = INK; ctx.fillText(t.toUpperCase(), x, this.top + 552); if (this.tab === t) { ctx.fillRect(x - 12, this.top + 560, 24, 1); } }
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
-      if (this.onReplay && this.tab === 'carnet' && SAVE.gom.length) { ctx.font = 'italic 15px "Cormorant Garamond", serif'; ctx.fillStyle = INK; ctx.globalAlpha = k * 0.55; ctx.textAlign = 'center'; ctx.fillText('touche une gommette pour revivre ce moment', 200, this.top + 470); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
+      if (this.onReplay && this.tab === 'carnet' && SAVE.gom.length) { ctx.font = 'italic 14px "Cormorant Garamond", serif'; ctx.fillStyle = INK; ctx.globalAlpha = k * 0.55; ctx.textAlign = 'center'; ctx.fillText('touche une gommette pour revivre ce moment', 200, this.top + 482); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
     }
     ctx.globalCompositeOperation = 'lighter'; this.P.draw(ctx, k); ctx.globalCompositeOperation = 'source-over';
     ctx.restore();

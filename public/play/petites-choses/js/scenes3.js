@@ -17,7 +17,7 @@ const N = (v) => +v.toFixed(1);
  *  monte dans sa poitrine, puis tout éclot autour de lui, et les lumières se rassemblent en une gommette. */
 /** L'apogée : une vague de lumière traverse l'écran, la caméra respire avec (un léger pas en avant, puis elle revient). */
 export function peak(at, id) {
-  G.flash = 1; G.flashAt = { x: at.x, y: at.y }; G.flashH = { soleil: 44, cafe: 34, pluie: 196, chat: 350 }[id] ?? 42; const z0 = G.camT.z; G.camT = { ...G.camT, z: z0 * 1.05 }; G.camK = 1.6;
+  G.flash = 1; G.flashAt = { x: at.x, y: at.y }; G.flashH = { soleil: 44, cafe: 34, pluie: 196, chat: 350, flaque: 188, chien: 70, ami: 290, ciel: 224 }[id] ?? 42; const z0 = G.camT.z; G.camT = { ...G.camT, z: z0 * 1.05 }; G.camK = 1.6;
   sleep(1.4).then(() => { if (Math.abs(G.camT.z - z0 * 1.05) < 1e-6) G.camT = { ...G.camT, z: z0 }; G.camK = 0.8; });
 }
 export async function gather(scene, id, at, o = {}) {
@@ -31,7 +31,7 @@ export async function gather(scene, id, at, o = {}) {
   if (scene.opts?.replay) {
     const [sx, sy] = GOM[id].sky; SAVE.stars.push({ id, x: clamp(sx + rand(-0.3, 0.3), -0.9, 0.9), y: clamp(sy + rand(-0.25, 0.3), -0.85, 0.85), t: Date.now() }); save();
     await sleep(0.8); G.P.add(to.x, to.y, 0, -320, { h: GOM[id].hues[0], life: 2.2, k: 4, s: 9, drag: 0.3, grav: -60, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.3 });
-    await sleep(2.2); scene.dir.go('night', { hub: true }); return false;
+    await sleep(2.2); scene.dir.go(scene.dir.hubName(), { hub: true }); return false;
   }
   await sleep(1.2); if (h) h.perkT = 0.6; await scene.dir.stick(id); return true;
 }
@@ -122,7 +122,8 @@ export class Cafe {
     this.hint = { kind: 'drag', x: 300, y: 470, x2: 268, y2: 520, label: 'verser', delay: 2.4, ly: 560 };
     await until(() => this.fill >= 0.86); this.hint = null; this.tiltT = 0;
     await sleep(0.8); this.step = 'rest'; audio.thock(150, 0.25); haptic('tick'); await sleep(0.6);
-    this.step = 'sit'; camTo(190, 470, 1.25, 1.1); await sleep(1.6);
+    // la main se retire ; un fondu (on change de point de vue) et on le retrouve assis, la tasse devant lui
+    await sleep(0.5); G.fadeT = 1; await until(() => G.fade > 0.97); this.step = 'sit'; this.mugX = MUG.x; camSet(205, 470, 1.32); camTo(190, 470, 1.25, 0.6); G.fadeT = 0; await sleep(1.4);
     this.step = 'savor'; this.hint = { kind: 'hold', x: MUG.x, y: 500, label: 'maintenir', delay: 1.6, ly: 596 };
     await until(() => this.prog >= 1); this.hint = null; this.done = true; this.held = false;
     // la lumière se resserre dans la poitrine
@@ -186,14 +187,14 @@ export class Cafe {
     obj(ctx, 'M226 430 L374 430 L370 439 L230 439 Z', { w: 1.3, seed: 145, fill: '#2b2445' });
     stroke(ctx, 'M40 372 L150 372', { w: 1.5, seed: 146 });
     for (const [jx, jh, c] of [[58, 30, 'or'], [84, 22, 'peche'], [112, 34, 'sauge']]) obj(ctx, `M${jx - 9} 372 L${jx - 10} ${372 - jh + 4} Q${jx} ${372 - jh - 2} ${jx + 10} ${372 - jh + 4} L${jx + 9} 372 Z`, { w: 1.2, seed: jx, wash: c, wa: 0.35 });
-    if (this.step !== 'pour') this.hero.draw(ctx, (c) => mug(c, this.mugP.x, this.mugP.y, this.fill));
+    if (this.step === 'sit' || this.step === 'savor') this.hero.draw(ctx, (c) => mug(c, this.mugP.x, this.mugP.y, this.fill));
     else mug(ctx, MUG.x, MUG.base, this.fill);
     steam(ctx, this.mugP.x, this.mugP.y - 42, this.heat * (1 - this.hk * 0.8) * (this.done ? 0.4 : 1), G.t);
     // bouilloire et la main qui la tient
     kettle(ctx, this.kpos.x, this.kpos.y, this.tilt);
     if (this.armK > 0.01) { const gx = this.kpos.x + 6, gy = this.kpos.y + 4; const off = (1 - this.armK) * 160; const ex = gx + 54 + off * 0.8 - this.tilt * 8, ey = gy + 118 + off - this.tilt * 6; const dx = gx - ex, dy = gy - ey; const l = Math.hypot(dx, dy);
       // l'avant-bras monte en biais depuis le bas à droite ; le coude reste dans le cadre, le bras plonge hors champ
-      arm(ctx, [[gx + 150 + off, gy + 290 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 36, w1: 22, pose: 'grip', hand: 19, flip: true, seed: 150, bend: -0.25, trail: { key: 'cafe', k: 0.6 } }); }
+      arm(ctx, [[gx + 290 + off, gy + 560 + off], [ex, ey], [gx - (dx / l) * 12, gy - (dy / l) * 12 + off * 0.3]], { w0: 36, w1: 22, pose: 'grip', hand: 19, flip: true, seed: 150, bend: -0.25, trail: { key: 'cafe', k: 0.6 } }); }
     if (this.flow > 0.03) { const tp = kettleTip(this.kpos.x, this.kpos.y, this.tilt); const ly = 482 + (1 - this.fill) * 8; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85; ctx.lineWidth = 0.8 + this.flow * 1.6; ctx.beginPath(); ctx.moveTo(tp.x, tp.y); for (let i = 1; i <= 10; i++) { const u = i / 10; ctx.lineTo(lerp(tp.x, MUG.x + 2, u * u) + Math.sin(G.t * 30 + i) * 0.4, lerp(tp.y, ly, u)); } ctx.stroke(); ctx.globalAlpha = 1; }
   }
   light(ctx) {

@@ -52,7 +52,7 @@
     "featured": true,
     "categories": ["impact"],
     "accent": "#f3d79a",
-    "genre": { "fr": "Récit interactif : une lettre d’enfance, des gommettes et une journée", "en": "Interactive story: a childhood letter, stickers and a single day" },
+    "genre": { "fr": "Récit interactif : une lettre d’enfance, des gommettes et deux journées", "en": "Interactive story: a childhood letter, stickers and two days" },
     "year": 2026,
     "role": { "fr": "Game Design, Narrative Design, Sound Design", "en": "Game Design, Narrative Design, Sound Design" },
     "status": "prototype",
@@ -63,8 +63,8 @@
       "en": "A small creature with two leaves on its head lives on autopilot. In a box it never unpacked, it finds a letter it wrote as a child to its “future self”. With it, a sheet of stickers."
     },
     "concept": {
-      "fr": "La lettre rêvait d’astronaute, de chien qui s’appelle Cookie et de voiture qui vole. Rien de tout ça n’est arrivé, mais le P.S. demande seulement : es-tu heureux ? Le jeu se joue ensuite par petits gestes : ouvrir les rideaux, verser un café, tendre la main sous la pluie, caresser un chat. Chaque moment fait éclore des fleurs de lumière autour du personnage, puis se condense en gommette à décoller et à coller dans un carnet, et devient une étoile. Au fil des bonheurs, la créature, d’abord grise et recroquevillée, retrouve ses couleurs et ses feuilles se redressent.",
-      "en": "The letter dreamed of being an astronaut, of a dog called Cookie and of a flying car. None of it came true, but the P.S. only asks: are you happy? The game is then played through small gestures: opening the curtains, pouring a coffee, holding a hand out in the rain, stroking a cat. Each moment makes flowers of light bloom around the character, then condenses into a sticker to peel off and stick in a notebook, and becomes a star. With each small joy, the creature, grey and hunched at first, regains its colours and its leaves stand up again."
+      "fr": "La lettre rêvait d’astronaute, de chien qui s’appelle Cookie et de voiture qui vole. Rien de tout ça n’est arrivé, mais le P.S. demande seulement : es-tu heureux ? Le jeu se joue ensuite par petits gestes : ouvrir les rideaux, verser un café, tendre la main sous la pluie, caresser un chat. Chaque moment fait éclore des fleurs de lumière autour du personnage, puis se condense en gommette à décoller et à coller dans un carnet, et devient une étoile. Au fil des bonheurs, la créature, d’abord grise et recroquevillée, retrouve ses couleurs et ses feuilles se redressent. Dans la deuxième partie, elle sort enfin : elle saute dans les flaques, joue à la balle avec un chien qui s’appelle Cookie, ose écrire à une amie d’enfance, puis relie les étoiles de son carnet sur un toit, la nuit.",
+      "en": "The letter dreamed of being an astronaut, of a dog called Cookie and of a flying car. None of it came true, but the P.S. only asks: are you happy? The game is then played through small gestures: opening the curtains, pouring a coffee, holding a hand out in the rain, stroking a cat. Each moment makes flowers of light bloom around the character, then condenses into a sticker to peel off and stick in a notebook, and becomes a star. With each small joy, the creature, grey and hunched at first, regains its colours and its leaves stand up again. In the second part, it finally goes outside: it jumps in puddles, plays fetch with a dog called Cookie, dares to text a childhood friend, then joins up the stars of its notebook on a rooftop at night."
     },
     "mechanics": [
       { "fr": "Tout passe par le geste : couper le scotch d’un carton, déplier une lettre, tirer des rideaux, incliner une bouilloire, maintenir une tasse, caresser dans le sens du poil.", "en": "Everything happens through gesture: cutting the tape on a box, unfolding a letter, drawing curtains, tilting a kettle, holding a mug, stroking with the grain." },

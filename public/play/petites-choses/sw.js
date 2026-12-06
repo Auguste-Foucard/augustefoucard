@@ -1,7 +1,7 @@
 // Hors connexion : tout le jeu est mis en cache à l'installation. Version inscrite au build (scripts/aura-version.mjs).
 const CACHE = 'pc-__PC_VERSION__';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest', './icons/favicon-64.png', './icons/icon-192.png', './icons/apple-touch-icon.png',
-  './js/audio.js','./js/carnet.js','./js/cat.js','./js/draw.js','./js/engine.js','./js/haptics.js','./js/hero.js','./js/ink.js','./js/light.js','./js/main.js','./js/scenes1.js','./js/scenes2.js','./js/scenes3.js','./js/scenes4.js','./js/sticker.js','./js/story.js','./js/ui.js','./js/util.js',
+  './js/audio.js','./js/carnet.js','./js/cat.js','./js/draw.js','./js/engine.js','./js/haptics.js','./js/hero.js','./js/ink.js','./js/light.js','./js/main.js','./js/scenes1.js','./js/scenes2.js','./js/scenes3.js','./js/scenes4.js','./js/scenes5.js','./js/scenes6.js','./js/dog.js','./js/mood.js','./js/hand.js','./js/sticker.js','./js/story.js','./js/ui.js','./js/util.js',
   './fonts/caveat-latin-400-normal.woff2','./fonts/cormorant-garamond-latin-400-italic.woff2','./fonts/cormorant-garamond-latin-400-normal.woff2','./fonts/cormorant-garamond-latin-500-italic.woff2','./fonts/jost-latin-400-normal.woff2','./fonts/jost-latin-500-normal.woff2','./fonts/schoolbell-latin-400-normal.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('pc-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

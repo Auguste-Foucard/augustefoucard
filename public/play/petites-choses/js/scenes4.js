@@ -21,7 +21,7 @@ function strokingArm(ctx, x, y, soft, press) {
   y += 16; const ex = x + 118, ey = y + 118; /* le coude, posé plus bas, reste dans le cadre */ const dx = x - ex, dy = y - ey; const l = Math.hypot(dx, dy); const ux = dx / l, uy = dy / l; const size = 44;
   const wx = x - ux * size * 0.62, wy = y - uy * size * 0.62 + press * 2;
   const pose = mixPose('flat', 'relax', 0.25 + soft * 0.2);
-  return arm(ctx, [[x + 240, y + 330], [ex, ey], [wx, wy]], { w0: 48, w1: 34, pose, hand: size, flip: true, seed: 195, bend: 0.12, trail: { key: 'chat', rainbow: soft * 0.8, k: 0.7 + soft } });
+  return arm(ctx, [[x + 420, y + 720], [ex, ey], [wx, wy]], { w0: 48, w1: 34, pose, hand: size, flip: true, seed: 195, bend: 0.12, trail: { key: 'chat', rainbow: soft * 0.8, k: 0.7 + soft } });
 }
 
 // ---------- Le chat ----------
@@ -110,12 +110,12 @@ export class Night {
     await say('C’était bien, aujourd’hui.', { hold: 3 }); this.lookUp = 0; await sleep(0.8);
     const t1 = G.t; await until(() => { this.m = easeInOut((G.t - t1) / 2.6); return this.m >= 1; }); this.hero.closeT = 1; await sleep(1.2);
     const t2 = G.t; await until(() => { this.lamp = 1 - clamp((G.t - t2) / 2, 0, 1) * 0.6; return G.t - t2 > 2; }); await sleep(2);
-    this.dir.finish(); await card('à suivre', 'Fin de la première partie', 3);
-    this.hub = true; this.m = 0; this.hero.closeT = 0; this.hero.smileX = 0.25; this.lamp = 1; carnetButton(true);
-    await sleep(1); pulseCarnet(); await sleep(2.5); pulseCarnet();
+    // il dort ; la nuit passe (les étoiles tournent doucement), et c'est déjà demain
+    this.dir.finish(); const t3 = G.t; await until(() => { this.night = clamp((G.t - t3) / 3, 0, 1); return this.night >= 1; });
+    this.dir.next();
   }
   update(dt) {
-    const h = this.hero; h.blend('sitBed', 'lie', this.m); if (this.lookUp) h.lookX = lerp(h.lookX, 0.35, 1 - Math.exp(-dt * 2)); h.update(dt); catUpdate(this.cat, dt);
+    const h = this.hero; h.blend('sitBed', 'lie', this.m); h.x = lerp(211, this.lieX ?? 240, easeInOut(this.m)); /* couché, la tête sur l'oreiller (pas dans le montant du lit) */ if (this.lookUp) h.lookX = lerp(h.lookX, 0.35, 1 - Math.exp(-dt * 2)); h.update(dt); catUpdate(this.cat, dt);
     if (this.hub && Math.random() < dt * 2) G.P.add(rand(172, 328), rand(240, 420), 0, rand(-2, 2), { h: [44, 26, 200, 346][(Math.random() * 4) | 0], life: rand(3, 5), k: 3, s: rand(1, 2.2), drag: 0.5, grav: -1, tur: 3, a: 0.6 });
   }
   down(p) {
@@ -130,7 +130,7 @@ export class Night {
       stroke(c, 'M302 252 Q326 270 302 288 Q314 270 302 252 Z', { w: 1.2, a: 0.85 }); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.45, double: false }); } });
     plant(ctx, 304, 422, 0.8, Math.sin(G.t * 0.7) * 0.03); curtains(ctx, 1, 0, { wash: 'peche' });
     bed(ctx, { wash: 'peche' }); pillow(ctx); nightstand(ctx, { lamp: true });
-    this.hero.draw(ctx, () => { blanket(ctx, lerp(1, 0, this.m), { wash: 'rose' }); drawCat(ctx, 300, 598, 0.3, this.cat, { wash: 'rose', local: 1 }); });
+    this.hero.draw(ctx, () => { blanket(ctx, lerp(1, 0, this.m), { wash: 'rose', x0: lerp(176, 156, this.m) }); drawCat(ctx, 300, 598, 0.3, this.cat, { wash: 'rose', local: 1 }); });
   }
   light(ctx) {
     ctx.save(); ctx.beginPath(); ctx.rect(ROOM.win[0], ROOM.win[1], ROOM.win[2] - ROOM.win[0], ROOM.win[3] - ROOM.win[1]); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; drawSky(ctx, 250, 330, 70, 1, { reveal: this.reveal }); ctx.restore();
