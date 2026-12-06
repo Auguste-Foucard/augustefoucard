@@ -83,7 +83,13 @@ const ALARMS = ['09:00', '10:00', '11:00'];
 const HM = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const fmt = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
 const TRACK = { x0: 132, x1: 268, y: 540 }; // glissière « arrêter » (grande, pour le pouce)
-const POS = { lie: [204, 592], sit: [214, 604], edge: [300, 606], stand: [322, 590] };
+/** Courbe lisse (Catmull-Rom) passant par des points [x, y] rangés par x. */
+function cr(P, x) {
+  if (x <= P[0][0]) return P[0][1]; const n = P.length; if (x >= P[n - 1][0]) return P[n - 1][1];
+  let i = 0; while (x > P[i + 1][0]) i++; const t = (x - P[i][0]) / (P[i + 1][0] - P[i][0]); const p0 = P[Math.max(0, i - 1)][1], p1 = P[i][1], p2 = P[i + 1][1], p3 = P[Math.min(n - 1, i + 2)][1];
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+}
+const POS = { lie: [184, 597], sit: [214, 604], edge: [300, 606], stand: [322, 590] };
 export class Wake {
   constructor(dir) {
     this.dir = dir; this.phase = 'phone'; this.ai = 0; this.knob = 0; this.kv = 0; this.buzzT = 0; this.drag = null; this.clock = HM(ALARMS[0]); this.dayK = 0;
@@ -170,11 +176,15 @@ export class Wake {
       // la tête se redresse un peu avant le buste, comme on le fait vraiment
       const m = this.m; const K = [['lieSide', 'prop', 0, 0.38], ['prop', 'lean', 0.38, 0.72], ['lean', 'sitBed', 0.72, 1]];
       const [a, b, m0, m1] = K.find((k) => m <= k[3]) || K[2]; h.blend(a, b, E(clamp((m - m0) / (m1 - m0), 0, 1)));
-      const M = ROOM.mat; const plant = m > 0.12 && m < 0.9 ? Math.sin(clamp((m - 0.12) / 0.78, 0, 1) * Math.PI) : 0; h.grab('b', plant > 0.01 ? 150 + m * 30 : null, M - 6, Math.min(1, plant * 1.6)); h.setHand('b', plant > 0.3 ? 'flat' : 'relax');
+      // la main du dessus quitte le menton, se pose à plat devant la poitrine et pousse ; elle glisse vers la hanche à mesure que le buste se redresse, puis rejoint les genoux
+      const M = ROOM.mat; const plant = clamp((m - 0.03) / 0.13, 0, 1) * clamp((0.95 - m) / 0.17, 0, 1); h.grab('b', plant > 0.01 ? lerp(156, 188, clamp((m - 0.1) / 0.66, 0, 1)) : null, M - 6, easeInOut(plant)); h.setHand('b', plant > 0.4 ? 'flat' : 'relax');
       const em = E(m); [h.x, h.y] = [lerp(POS.lie[0], POS.sit[0], em), lerp(POS.lie[1], POS.sit[1], em) - Math.sin(m * Math.PI) * 4];
-      h.rate = lerp(0.7, 1, Math.min(1, m * 3 + this.off * 0.5)); h.amp = lerp(1.4, 1, Math.min(1, m * 2 + this.off));
+      h.rate = lerp(0.7, 1, Math.min(1, m * 3 + this.off * 0.5)); h.amp = lerp(1.4, 1, Math.min(1, m * 2 + this.off)); h.leafBreath = lerp(1, 0.3, Math.min(1, m * 2));
     }
     h.cur.legs = this.e > 0 || this.u > 0 ? 1 : 0;
+    // tant qu'il dort, le visage est paisible (sourcils détendus, un soupçon de sourire, les joues roses) ; les soucis
+    // reviennent avec les yeux qui s'ouvrent
+    const sk = h.close * (1 - this.m); h.worryX = -0.75 * sk; h.smileX = 0.28 * sk; h.blushX = 0.4 * sk;
     // invitation : s'il attend qu'on l'aide, il tend doucement la main vers nous
     const ask = this.step === 'sit' || this.step === 'stand' ? (G.nudge || 0) * (this.drag ? 0 : 1) : 0; this.askK = lerp(this.askK || 0, ask, 1 - Math.exp(-dt * 2));
     if (this.askK > 0.02 && !this.drag) { const hd = h.head(); h.grab('a', hd.x + 34, hd.y - 26 + Math.sin(G.t * 1.6) * 3, this.askK * 0.85); h.setHand('a', 'open'); } else if (this.step === 'sit' || this.step === 'stand') { h.grab('a', null); h.setHand('a', 'relax'); }
@@ -235,30 +245,59 @@ export class Wake {
     }
     floor(ctx, ROOM.floor);
     const dk = this.dayK; windowView(ctx, { sky: (c) => { const g = c.createLinearGradient(0, ROOM.win[1], 0, ROOM.win[3]); g.addColorStop(0, `rgba(${60 + dk * 50},${70 + dk * 60},${110 + dk * 50},${0.25 + dk * 0.25})`); g.addColorStop(1, `rgba(${90 + dk * 60},${90 + dk * 70},${120 + dk * 40},${0.2 + dk * 0.2})`); c.fillStyle = g; c.fillRect(ROOM.win[0], ROOM.win[1], 200, 220); this.rain.draw(c); stroke(c, 'M170 410 L196 392 L214 404 L240 380 L262 396 L280 386 L330 400', { w: 1, a: 0.3, double: false }); } });
-    bed(ctx); pillow(ctx); nightstand(ctx); this.drawClock(ctx);
+    bed(ctx); this.drawPillow(ctx); nightstand(ctx); this.drawClock(ctx);
     const pv = this.ring ? Math.sin(G.t * 80) * 1.2 * (G.t % 0.8 < 0.5 ? 1 : 0) : 0; obj(ctx, `M${356 + pv} 580 L${376 + pv} 580 L${376 + pv} 576 L${356 + pv} 576 Z`, { w: 1.1, seed: 59 }); // téléphone posé
     const cover = () => this.drawBlanket(ctx);
+    // endormi, le bras du dessus est sous la couverture ; il en ressort quand on la repousse (quand le bord a dépassé le coude)
+    const J = this.hero.J; const armX = Math.max(...[J.shB, J.eB, J.hB].map((q) => this.hero.toWorld(q).x)); this.hero.armBUnder = this.m < 0.02 && this.blanketX0() < armX + 16;
     if (this.e > 0.12) { cover(); this.hero.draw(ctx); } else this.hero.draw(ctx, cover);
     for (const z of this.zz) { const u = (G.t - z.t) / 3; handText(ctx, 'z', z.x + Math.sin(u * 6) * 6 + u * 18, z.y - u * 46, { size: 14 * z.s * (0.7 + u * 0.6), font: 'Caveat', color: INK, a: Math.sin(u * Math.PI) * 0.7 }); }
   }
+  blanketX0() { const k = easeInOut(this.m), off = easeInOut(this.off), e = easeInOut(this.e); return lerp(lerp(130, 176, k), lerp(206, 216, k), off) + e * 64; }
   drawBlanket(ctx) {
-    // la couverture épouse le corps : épaule, creux de la taille, hanche, genoux un peu repliés, pieds ; elle se soulève
-    // avec la respiration. On la repousse jusqu'aux hanches, puis elle s'aplatit sur les jambes quand il s'assoit, et se
-    // froisse au pied du lit quand les pieds sortent.
+    // La couverture épouse le corps couché sur le côté : l'épaule ronde, le creux de la taille, la hanche (le point le plus
+    // haut), les genoux repliés vers l'avant, les pieds ; elle se soulève avec chaque respiration (surtout à l'épaule et aux
+    // côtes). On la repousse jusqu'aux hanches, puis elle s'aplatit sur les jambes quand il s'assoit, et se froisse au pied
+    // du lit quand les pieds sortent. Le profil est un « max doux » de bosses : aucun angle, que des volumes.
     const k = easeInOut(this.m); const off = easeInOut(this.off); const e = easeInOut(this.e); const M = ROOM.mat; const bx1 = ROOM.bed[1];
-    const br = Math.sin(this.hero.ph) * (1 - k) * (1 - off * 0.6); const g = (x, c, w, h) => h * Math.exp(-((x - c) * (x - c)) / (2 * w * w));
-    const hLie = (x) => Math.max(g(x, 150, 20, 44 + br * 2.4), g(x, 186, 26, 31 + br * 1.4), g(x, 216, 20, 40), g(x, 246, 24, 30), g(x, 276, 16, 34), g(x, 302, 20, 22), g(x, 322, 10, 19), 12);
-    const hSit = (x) => Math.max(g(x, 238, 30, 30), g(x, 284, 28, 22), g(x, 322, 10, 20), 11);
+    const br = Math.sin(this.hero.ph) * this.hero.amp * (1 - k) * (1 - off * 0.5); const g = (x, c, w, h) => h * Math.exp(-((x - c) * (x - c)) / (2 * w * w));
+    const sm = (...v) => Math.pow(v.reduce((s, h) => s + Math.pow(Math.max(0, h), 4), 0), 0.25);
+    // couché : une courbe lisse passant par l'épaule, la taille, la hanche, les genoux repliés et les pieds
+    const LIE = [[112, 30], [128, 48], [142, 58 + br * 2.2], [158, 53 + br * 1.8], [176, 46 + br * 1.3], [202, 53 + br * 0.5], [228, 46], [250, 40], [266, 41], [286, 31], [306, 24], [320, 15], [336, 12], [350, 12]];
+    const hLie = (x) => cr(LIE, x);
+    const hSit = (x) => sm(g(x, 238, 30, 30), g(x, 284, 28, 22), g(x, 322, 10, 20), 11);
     const H = (x) => lerp(hLie(x), hSit(x), k) * (1 - e * 0.55) + (e > 0 ? Math.sin(x * 0.21) * 3 * e : 0);
-    const x0 = lerp(lerp(134, 176, k), lerp(206, 216, k), off) + e * 64; const end = bx1 + 6;
-    let d = `M${N(x0 + 4)} ${M + 30} Q${N(x0 - 8)} ${N(M - H(x0) * 0.5)} ${N(x0 + 2)} ${N(M - H(x0 + 2) - 2)}`;
-    for (let x = x0 + 8; x <= end - 6; x += 7) d += ` L${N(x)} ${N(M - H(x))}`;
-    d += ` Q${N(end + 2)} ${N(M - H(end - 6) + 2)} ${N(end + 3)} ${M + 6} L${N(end + 4)} ${M + 40} Q${N((x0 + end) / 2)} ${M + 47} ${N(x0 + 4)} ${M + 30} Z`;
+    const x0 = this.blanketX0(); const end = bx1 + 6;
+    // le dessus, échantillonné puis lissé (courbes entre les milieux des points)
+    const P = []; for (let x = x0 + 6; x <= end - 6; x += 5) P.push([x, M - H(x)]);
+    let top = ''; for (let i = 1; i < P.length - 1; i++) { const m = [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2]; top += ` Q${N(P[i][0])} ${N(P[i][1])} ${N(m[0])} ${N(m[1])}`; }
+    const pl = P[P.length - 1];
+    let d = `M${N(x0 + 4)} ${M + 30} Q${N(x0 - 9)} ${N(M - H(x0) * 0.45)} ${N(x0 + 1)} ${N(M - H(x0 + 2) + 1)} Q${N(x0 + 3)} ${N(P[0][1] - 1)} ${N((P[0][0] + P[1][0]) / 2)} ${N((P[0][1] + P[1][1]) / 2)}` + top;
+    d += ` L${N(pl[0])} ${N(pl[1])} Q${N(end + 2)} ${N(M - H(end - 6) + 2)} ${N(end + 3)} ${M + 6} L${N(end + 4)} ${M + 40} Q${N((x0 + end) / 2)} ${M + 47} ${N(x0 + 4)} ${M + 30} Z`;
     obj(ctx, d, { w: 1.5, seed: 54, wash: 'ciel', wa: 0.14 });
-    // plis : quelques traits doux qui suivent le relief
-    stroke(ctx, `M${N(x0 + 34)} ${N(M - H(x0 + 34) + 8)} Q${N(x0 + 70)} ${N(M - 6)} ${N(x0 + 92)} ${M + 22} M${N(Math.max(x0 + 60, 250))} ${N(M - H(250) + 9)} Q${N(Math.max(x0 + 80, 272))} ${N(M + 2)} ${N(Math.max(x0 + 92, 288))} ${M + 26}`, { w: 0.9, a: 0.4, double: false, seed: 55 });
+    // un peu de modelé : l'ombre douce sous les rondeurs (côté matelas), un reflet sur le haut de l'épaule et de la hanche
+    ctx.save(); const path = new Path2D(d); ctx.clip(path);
+    const sh = ctx.createLinearGradient(0, M - 50, 0, M + 44); sh.addColorStop(0, 'rgba(160,170,255,0.07)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(4,4,24,0.3)'); ctx.fillStyle = sh; ctx.fillRect(x0 - 12, M - 80, end - x0 + 30, 130);
+    ctx.restore();
+    // plis : ils partent des creux (taille, derrière les genoux) et descendent vers le bord du lit
+    const fold = (x, len, bend) => { const y = M - H(x) + 7; return `M${N(x)} ${N(y)} Q${N(x + bend)} ${N(y + len * 0.55)} ${N(x + bend * 1.6)} ${N(Math.min(M + 32, y + len))}`; };
+    stroke(ctx, [fold(Math.max(x0 + 30, 166), 40, 10), fold(Math.max(x0 + 70, 246), 34, 8), fold(Math.max(x0 + 100, 300), 26, 6)].join(' '), { w: 0.9, a: 0.38, double: false, seed: 55 });
+    // le bord rabattu du drap, tout en haut (comme un col), tant qu'il est bordé jusqu'à l'épaule
+    const hemK = clamp(1 - off * 1.6, 0, 1) * (1 - k);
+    if (hemK > 0.02) { const xs = []; for (let x = x0 + 2; x <= x0 + 74; x += 6) xs.push(x); const up = xs.map((x) => [x, M - H(x) + 1]), dn = xs.map((x) => [x, M - H(x) + 1 + 9 * Math.min(1, (x0 + 78 - x) / 22) + Math.sin(x * 0.3) * 0.8]).reverse();
+      const hem = 'M' + up.map((q) => `${N(q[0])} ${N(q[1])}`).join(' L') + ' L' + dn.map((q) => `${N(q[0])} ${N(q[1])}`).join(' L') + ' Z';
+      ctx.save(); ctx.globalAlpha = hemK; obj(ctx, hem, { w: 1.1, seed: 56, fill: '#232458', wash: 'ciel', wa: 0.22 }); ctx.restore(); }
     // l'ourlet roulé quand elle a été repoussée
     if (off > 0.05) { const hy = M - H(x0 + 6); const hem = `M${N(x0 - 2)} ${N(hy + 4)} Q${N(x0 + 2)} ${N(hy - 8 * off)} ${N(x0 + 16)} ${N(hy - 6 * off)} Q${N(x0 + 26)} ${N(hy - 2)} ${N(x0 + 22)} ${N(hy + 10)} Q${N(x0 + 10)} ${N(hy + 16)} ${N(x0 - 2)} ${N(hy + 4)} Z`; obj(ctx, hem, { w: 1.3, seed: 57, wash: 'ciel', wa: 0.18 }); }
+  }
+  drawPillow(ctx) {
+    // l'oreiller se creuse sous la tête (il bombe de part et d'autre) ; une ombre douce là où la joue s'enfonce
+    const p0 = ROOM.pillow[0] - 4, p1 = ROOM.pillow[1] + 14; const M = ROOM.mat; const hd = this.hero.head(); const sink = clamp(1 - (M - 30 - hd.y + 30) / 40, 0, 1) * clamp((hd.x - p0) / 20, 0, 1) * clamp((p1 - hd.x) / 20, 0, 1);
+    const cx = clamp(hd.x, p0 + 24, p1 - 20); const dip = 7 * sink;
+    const d = `M${p0 - 2} ${M} Q${p0 - 8} ${M - 22} ${p0 + 8} ${M - 28} Q${N(cx - 30)} ${N(M - 34 - dip * 0.4)} ${N(cx - 18)} ${N(M - 30 + dip * 0.2)} Q${N(cx)} ${N(M - 24 + dip)} ${N(cx + 18)} ${N(M - 30 + dip * 0.2)} Q${N(cx + 30)} ${N(M - 33 - dip * 0.4)} ${p1 - 6} ${M - 27} Q${p1 + 6} ${M - 20} ${p1 + 2} ${M} Z`;
+    obj(ctx, d, { w: 1.4, seed: 53, fill: '#1f2050', wash: 'ciel', wa: 0.1 });
+    stroke(ctx, `M${p0 + 6} ${M - 6} Q${N((p0 + p1) / 2)} ${M - 3} ${p1 - 4} ${M - 6}`, { w: 0.7, a: 0.3, double: false, halo: 0, seed: 58 }); // couture de la taie
+    if (sink > 0.05) { ctx.save(); const r = ctx.createRadialGradient(hd.x + 6, M - 22, 2, hd.x + 6, M - 22, 34); r.addColorStop(0, `rgba(6,6,26,${0.4 * sink})`); r.addColorStop(1, 'rgba(6,6,26,0)'); ctx.fillStyle = r; ctx.beginPath(); ctx.ellipse(hd.x + 6, M - 20, 38, 14, 0, 0, TAU); ctx.fill(); ctx.restore(); }
   }
   light(ctx) {
     if (this.phase === 'phone') { const a = this.off_ ? 0.06 : 0.16 + (this.vib ? 0.06 : 0); glow(ctx, 200, 420, 260, 215, a); if (this.knob > 0.02 && !this.off_) glow(ctx, lerp(TRACK.x0, TRACK.x1, this.knob), TRACK.y, 60, 40, 0.15 + this.knob * 0.2); return; }
