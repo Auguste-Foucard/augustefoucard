@@ -12,11 +12,24 @@ import { obj, wash, label, floor, hatch } from './draw.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2 } from './util.js';
 
 const N = (v) => +v.toFixed(1);
+/** La pièce du déménagement : une ampoule nue au bout de son fil, un sol où sa lumière fait une flaque chaude. */
+const BULB = { x: 150, y: 372 };
+function room(ctx) {
+  const fl = ctx.createLinearGradient(0, 654, 0, 820); fl.addColorStop(0, 'rgba(38,34,82,0.6)'); fl.addColorStop(1, 'rgba(38,34,82,0)'); ctx.fillStyle = fl; ctx.fillRect(-100, 654, 600, 170);
+  const sw = Math.sin(G.t * 0.5) * 2; stroke(ctx, `M${BULB.x} 0 Q${BULB.x + sw * 0.5} 200 ${N(BULB.x + sw)} ${BULB.y - 14}`, { w: 1, a: 0.6, double: false, halo: 0.3 });
+  obj(ctx, `M${N(BULB.x + sw - 4)} ${BULB.y - 15} L${N(BULB.x + sw + 4)} ${BULB.y - 15} L${N(BULB.x + sw + 4)} ${BULB.y - 8} L${N(BULB.x + sw - 4)} ${BULB.y - 8} Z`, { w: 1.1, seed: 68, fill: '#3b3456' });
+  const b = blob(BULB.x + sw, BULB.y, 8, 9.5, 3, 0.05); fill(ctx, [b], '#f6dfae', 1, 69, 0.3); stroke(ctx, [b], { w: 1.2, double: false });
+}
+function roomLight(ctx) {
+  const k = 0.9 + 0.1 * Math.sin(G.t * 2.3) * Math.sin(G.t * 0.7); const x = BULB.x + Math.sin(G.t * 0.5) * 2;
+  glow(ctx, x, BULB.y, 24, 44, 0.55 * k); glow(ctx, x, BULB.y + 30, 230, 38, 0.11 * k);
+  ctx.save(); ctx.translate(x + 30, 664); ctx.scale(1, 0.2); glow(ctx, 0, 0, 240, 36, 0.2 * k); ctx.restore();
+}
 /** Cartons empilés du fond (jamais ouverts). */
 function cartons(ctx) {
-  obj(ctx, 'M262 660 L262 548 L384 548 L384 660 Z M262 548 L276 520 L398 520 L384 548 M384 660 L398 632 L398 520', { w: 1.3, seed: 70 });
+  obj(ctx, 'M262 660 L262 548 L384 548 L384 660 Z M262 548 L276 520 L398 520 L384 548 M384 660 L398 632 L398 520', { w: 1.3, seed: 70, fill: '#2d2647' });
   stroke(ctx, 'M318 548 L318 590 M331 520 L318 548', { w: 1, a: 0.5 }); handText(ctx, 'cuisine', 290, 625, { size: 17, font: 'Caveat', color: INK, a: 0.7, seed: 2 });
-  obj(ctx, 'M282 520 L282 440 L372 440 L372 520 Z M282 440 L294 420 L384 420 L372 440 M372 520 L384 500 L384 420', { w: 1.3, seed: 71 });
+  obj(ctx, 'M282 520 L282 440 L372 440 L372 520 Z M282 440 L294 420 L384 420 L372 440 M372 520 L384 500 L384 420', { w: 1.3, seed: 71, fill: '#2b2445' });
   handText(ctx, 'livres', 300, 490, { size: 17, font: 'Caveat', color: INK, a: 0.7, seed: 5 });
 }
 
@@ -77,10 +90,10 @@ export class Carton {
     audio.startMusic(); audio.arp([5, 7, 9], { kind: 'keys', vel: 0.22, gap: 0.2 }); warmTo(0.05);
   }
   draw(ctx) {
-    floor(ctx, 660); cartons(ctx); this.hero.draw(ctx);
+    room(ctx); floor(ctx, 660, 0.5); cartons(ctx); this.hero.draw(ctx);
     const { fl, fr, bl, br } = TOP;
     // corps du carton
-    obj(ctx, `M${fl} L${fr} L300 660 L140 660 Z`.replace(/,/g, ' '), { w: 1.6, seed: 72 });
+    obj(ctx, `M${fl} L${fr} L300 660 L140 660 Z`.replace(/,/g, ' '), { w: 1.6, seed: 72, fill: '#2d2647' });
     handText(ctx, 'souvenirs', 166, 626, { size: 24, font: 'Caveat', color: INK, a: 0.9, seed: 9, jitter: 0.6 });
     const open = this.flap.L.th > 0.05 || this.flap.R.th > 0.05;
     fill(ctx, `M${fl} L${bl} L${br} L${fr} Z`.replace(/,/g, ' '), open ? '#050a1c' : NIGHT); stroke(ctx, `M${fl} L${bl} L${br} L${fr}`.replace(/,/g, ' '), { w: 1.4, seed: 73 });
@@ -114,7 +127,7 @@ export class Carton {
     stroke(ctx, 'M30 -10 l2.5 5 l5.5 .6 l-4 3.6 l1.2 5.4 l-5 -3 l-5 3 l1.2 -5.4 l-4 -3.6 l5.5 -.6 z', { w: 1, a: 0.9 });
     ctx.restore();
   }
-  light(ctx) { if (this.lid > 3 && !this.lidPop) glow(ctx, CX, 548, 30 + this.lid, 42, Math.min(0.5, this.lid / 50)); if (this.lidPop) glow(ctx, CX, 540, 70, 42, 0.3); }
+  light(ctx) { roomLight(ctx); if (this.lid > 3 && !this.lidPop) glow(ctx, CX, 548, 30 + this.lid, 42, Math.min(0.5, this.lid / 50)); if (this.lidPop) glow(ctx, CX, 540, 70, 42, 0.3); }
 }
 
 // ---------- La boîte « trésor », vue de dessus ----------
@@ -332,14 +345,14 @@ export class Realize {
   }
   update(dt) { this.hero.update(dt); this.chest = lerp(this.chest, this.chestT, 1 - Math.exp(-dt * 0.8)); this.fil = this.fil.filter((f) => f.alive(G.t)); }
   draw(ctx) {
-    floor(ctx, 660); cartons(ctx);
-    obj(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', { w: 1.5, seed: 72 }); stroke(ctx, 'M220 560 L196 520 M330 560 L354 524 M232 560 L240 530 L312 530 L318 560', { w: 1.3, seed: 73 });
+    room(ctx); floor(ctx, 660, 0.5); cartons(ctx);
+    obj(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', { w: 1.5, seed: 72, fill: '#2d2647' }); stroke(ctx, 'M220 560 L196 520 M330 560 L354 524 M232 560 L240 530 L312 530 L318 560', { w: 1.3, seed: 73 });
     wash(ctx, 'M220 660 L220 560 L330 560 L330 660 Z', 'or', 0.12);
     handText(ctx, 'souvenirs', 238, 626, { size: 22, font: 'Caveat', color: INK, a: 0.85, seed: 9 });
     this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 4, my = (a.y + b.y) / 2 - 10; c.save(); c.translate(mx, my); c.rotate(-0.12); c.fillStyle = '#e8dbbd'; c.globalAlpha = 0.92; c.fillRect(-20, -28, 40, 54); c.globalAlpha = 0.5; c.fillStyle = '#3b3456'; for (let i = 0; i < 6; i++) c.fillRect(-14, -20 + i * 8, 22 + (i % 3) * 4, 1); c.restore(); c.globalAlpha = 1; });
   }
   light(ctx) {
-    const c = this.hero.chest(); chestLight(ctx, c.x, c.y, this.chest, G.t, [44, 30], Math.sin(this.hero.ph));
+    roomLight(ctx); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, this.chest, G.t, [44, 30], Math.sin(this.hero.ph));
     for (const f of this.fil) { if (G.t < f.born) continue; f.cx = c.x; f.cy = c.y - 30; ribbon(ctx, f.build(G.t, Math.sin(this.hero.ph)), { width: 1.1, alpha: 0.6, strands: 1, t: G.t, hueOf: (u) => f.h + u * 10 }); }
     const a = this.hero.hand('b'); glow(ctx, a.x, a.y - 14, 60, 42, 0.08);
   }

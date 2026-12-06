@@ -177,7 +177,7 @@ export class Cafe {
   light(ctx) {
     // le rayon de soleil qui tombe de la fenêtre sur la table
     const ok = 0.4 + 0.6 * G.color.or; const g = ctx.createLinearGradient(330, 270, 200, 540); g.addColorStop(0, `hsla(38,90%,70%,${0.13 * ok})`); g.addColorStop(1, 'hsla(30,90%,60%,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(250, 268); ctx.lineTo(360, 268); ctx.lineTo(300, 560); ctx.lineTo(120, 560); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(250, 268); ctx.lineTo(360, 268); ctx.lineTo(300, 560); ctx.lineTo(120, 560); ctx.closePath(); ctx.fill();
     glow(ctx, 300, 330, 90, 34, 0.12 * ok);
     if (this.flow > 0.03) glow(ctx, MUG.x, 482, 22 + this.flow * 14, 40, 0.3 * this.flow);
     if (this.step === 'pour') return;
@@ -195,8 +195,11 @@ const WIN = { x0: 40, x1: 360, top: 104, mid: 440, bot: 770 };
 const MEL = [7, 9, 12, 9, 10, 12, 14, 12, 9, 7, 9, 10, 12, 14, 16, 14];
 // La main tendue sous la pluie : paume vers le ciel, doigts légèrement ouverts ; elle se referme sur ce qu'elle a recueilli.
 function rainArm(ctx, x, y, close, dip) {
-  const size = 50; const wy = y + 27 + dip; const pose = mixPose('cup', 'hold', close);
-  return arm(ctx, [[N(x * 0.4 + 150), 1010], [N(x * 0.75 + 50), N((y + 1000) / 2 + 30)], [x, wy]], { w0: 50, w1: 40, pose, hand: size, seed: 180, bend: 0, trail: { key: 'pluie', rainbow: close * 0.6, k: 0.8 } });
+  // l'avant-bras arrive en biais depuis le bas à droite et s'enfonce vers la fenêtre ; la main, vue de biais
+  // (raccourcie dans l'axe), creuse sa paume vers le ciel au lieu de se dresser comme un « stop »
+  const size = 52; y += dip; const ex = x + 96, ey = y + 210; const l = Math.hypot(ex - x, ey - y); const ux = (x - ex) / l, uy = (y - ey) / l;
+  const wx = x - ux * size * 0.36, wy = y - uy * size * 0.36 + 6; const pose = mixPose('bowl', 'hold', close);
+  return arm(ctx, [[N(x + 190), 1040], [N(ex), N(ey)], [N(wx), N(wy)]], { w0: 54, w1: 40, pose, hand: size, seed: 180, bend: -0.12, sq: 0.7, trail: { key: 'pluie', rainbow: close * 0.6, k: 0.8 } });
 }
 export class Pluie {
   constructor(dir, opts = {}) {
