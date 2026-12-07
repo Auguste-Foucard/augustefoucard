@@ -113,7 +113,7 @@ export class Night {
   async enter() {
     camSet(...ROOM.cam); audio.loop('rain', false); audio.loop('room', true, 0.25); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.7, G.warm));
     if (this.hub) { this.hero.smileX = 0.25; carnetButton(true); await sleep(1.2); pulseCarnet(); return; }
-    stamp('le soir'); await sleep(1.2); this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }); await sleep(1); this.hero.lookX = 0.2; this.lookUp = 1;
+    stamp('le soir'); await sleep(1.2); this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }, { cam: true }); await sleep(1); this.hero.lookX = 0.2; this.lookUp = 1;
     const t0 = G.t; let last = -1; await until(() => { this.reveal = clamp((G.t - t0) / 6, 0, 1); const n = Math.floor(this.reveal * Math.max(1, SAVE.gom.length + SAVE.stars.length)); if (n > last) { last = n; audio.note(audio.snap(9 + n * 2), { kind: 'bell', vel: 0.22, pan: (n - 2) * 0.2 }); } return this.reveal >= 1; });
     this.hero.smileX = 0.35; this.hero.blushX = 0.2; await until(() => this.room.done); this.lookAt = null; await sleep(0.6);
     await say('C’était bien, aujourd’hui.', { hold: 3 }); this.lookUp = 0; await sleep(0.8);
@@ -173,7 +173,7 @@ export class Retour {
     const h = this.hero; const sl = this.sl; camSet(...ROOM.cam); audio.loop('rain', false); audio.loop('room', true, 0.22); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.8, G.warm));
     stamp(['tard, à la maison', 'le soir, à la maison', 'le soir, à la maison'][this.v - 1]); await sleep(1.6); h.sigh(); await sleep(1.2);
     // la chambre a changé : chaque nouveauté éclot, il la regarde
-    this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }); await until(() => this.room.done); this.lookAt = null; h.lookX = 0;
+    this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }, { cam: true }); await until(() => this.room.done); this.lookAt = null; h.lookX = 0;
     await sleep(0.5); h.smileX = 0.45; h.blushX = 0.25; await sleep(1.4);
     // il rentre les jambes dans le lit, puis se couche sur le côté
     let t = G.t; audio.creak(0.5); await until(() => { sl.edge = 1 - clamp((G.t - t) / 1.8, 0, 1); return sl.edge <= 0; }); await sleep(0.4);
