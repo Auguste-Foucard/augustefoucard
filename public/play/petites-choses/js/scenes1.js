@@ -11,7 +11,9 @@ import { Peel, drawSticker, drawBacking } from './sticker.js';
 import { sheep } from './scenes2.js';
 import { obj, label, floor, Rain, ROOM, windowView, bed, pillow, blanket, nightstand, hatch } from './draw.js';
 import { Room } from './room.js';
-import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2 } from './util.js';
+import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
+import { sipCurve, heroHold } from './sip.js';
+const rot2 = (a, x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 
 // ---------- Écran-titre ----------
 // Une illustration vivante : assis par terre, il lit la lettre qui éclaire son visage ; à côté, la boîte ouverte,
@@ -354,7 +356,9 @@ function phoneSmall(c, x, y, rot, lit) { c.save(); c.translate(x, y); c.rotate(r
  *  ne voit que le pouce posé sur le bas de l'écran), l'écran allumé tourné vers son visage. th : le pouce qui fait défiler. */
 function heldPhone(c, x, y, rot, lit, th = 0) { phoneSmall(c, x, y, rot, lit); c.save(); c.translate(x, y); c.rotate(rot);
   const ty = 5 - th * 4; const d = `M-7 10 Q-8 ${N(ty + 3)} -2 ${N(ty)} Q2 ${N(ty - 1)} 2 ${N(ty + 2)} Q1 ${N(ty + 6)} -3 11 Z`; fill(c, d, '#cfc6c2', 1, 77, 0.2); stroke(c, d, { w: 0.8, double: false, halo: 0 }); c.restore(); }
-function mugSmall(c, x, y) { const d = `M${x - 5} ${y - 9} L${x + 5} ${y - 9} L${x + 4.5} ${y} L${x - 4.5} ${y} Z`; fill(c, d, '#a49a9c', 1, 89, 0.3); stroke(c, d, { w: 1, double: false }); stroke(c, `M${x + 5} ${y - 7} q4 1 3 4 q-1 2 -3.5 1.5`, { w: 0.9, double: false }); }
+/* la tasse grise du matin, son pied en (x, y), inclinée de rot ; l'anse de trois quarts, tournée vers nous (la main la tient comme ça) */
+function mugSmall(c, x, y, rot = 0) { c.save(); c.translate(x, y); c.rotate(rot); const d = 'M-5 -9 L5 -9 L4.5 0 L-4.5 0 Z'; fill(c, d, '#a49a9c', 1, 89, 0.3); stroke(c, d, { w: 1, double: false }); stroke(c, 'M-0.8 -7.5 Q-4.6 -7.8 -4.3 -4.6 Q-4.1 -1.8 -0.8 -2.2', { w: 0.9, double: false }); c.restore(); }
+const MRIM = [-5, -9], MGRIP = [-4, -4.7], MREST = [-14, 18];
 /** Une vignette, dans son repère (centre de la carte). Le décor (B) est mis en cache ; les gestes (F) suivent l'horloge t,
  *  la même chaque jour : mêmes heures, mêmes gestes, même cadrage. */
 const BG = 'M-150 -104 L150 -104 L150 104 L-150 104 Z';
@@ -382,10 +386,16 @@ const SCENE = {
   cafe: {
     bg(c) { obj(c, 'M84 6 L150 6 L150 72 L84 72 Z M84 30 L150 30', { w: 1.2, seed: 97 }); obj(c, 'M98 -34 L132 -34 L132 6 L98 6 Z', { w: 1.2, seed: 98, fill: '#24223f' }); stroke(c, 'M104 -24 L124 -24 M115 -14 L115 -6', { w: 1, a: 0.6, double: false }); windowSmall(c, -10, -86, 60, 50, '#1e2858');
       obj(c, 'M-40 18 L70 18 L70 24 L-40 24 Z M-30 24 L-30 72 M60 24 L60 72', { w: 1.3, seed: 99, fill: '#2a2848' }); obj(c, 'M-76 48 L-38 48 L-38 53 L-76 53 Z M-72 53 L-72 72 M-42 53 L-42 72', { w: 1.2, seed: 100 }); },
-    fg(c, h, t) { const u = (t % 5) / 5; const reach = u < 0.1 ? u / 0.1 : u < 0.75 ? 1 : u < 0.85 ? 1 - (u - 0.75) / 0.1 : 0; const lift = u < 0.15 ? 0 : u < 0.3 ? (u - 0.15) / 0.15 : u < 0.55 ? 1 : u < 0.7 ? 1 - (u - 0.55) / 0.15 : 0;
-      const hp = h.head(); const rest = [-14, 18]; const mo = [hp.x + 16 * h.s, hp.y + 14 * h.s]; const mp = [lerp(rest[0], mo[0], easeInOut(lift)), lerp(rest[1], mo[1], easeInOut(lift))];
-      h.grab('b', mp[0] - 4, mp[1] - 4, reach); h.closeT = lift > 0.8 ? 1 : 0; const held = reach >= 0.5 && lift >= 0.02;
-      h.draw(c, () => { if (!held) mugSmall(c, rest[0], rest[1]); }); if (held) mugSmall(c, mp[0], mp[1]); },
+    /* le café machinal : la même gorgée que plus tard (sip.js), mais pressée et sans rien goûter : il tend la main, prend
+       l'anse, boit sans fermer les yeux, repose la tasse et la lâche ; et ça recommence, pareil. */
+    fg(c, h, t) { const P = 7.2, u = t % P; const reach = smooth(0, 0.7, u) * (1 - smooth(6.3, 6.95, u)); const v = sipCurve(Math.max(0, (u - 0.7) * 1.2));
+      const J = h.J; if (!J) { h.draw(c, () => mugSmall(c, MREST[0], MREST[1])); return; }
+      const m0 = rot2(J.rot, h.look * 8 * 1.05, 12.5); const m = h.toWorld([J.hd[0] + m0[0], J.hd[1] + m0[1]]); const rest = { x: MREST[0] + MRIM[0], y: MREST[1] + MRIM[1] }; let W = { ...rest, rot: 0 };
+      if (v.up > 0) { const lt = 1 - v.tip, k = h.s / 1.35; const lip = { x: m.x - (2.5 - lt * 7) * k, y: m.y + (5.8 + lt * 9) * k }; const q = { x: lip.x + 15 * k, y: lerp(rest.y, lip.y, 0.62) }; const a = clamp(v.up, 0, 1), w = 1 - a;
+        W = { x: w * w * rest.x + 2 * w * a * q.x + a * a * lip.x, y: w * w * rest.y + 2 * w * a * q.y + a * a * lip.y, rot: -(0.46 * v.tip + 0.07 * Math.sin(a * Math.PI)) }; }
+      const R = heroHold(h, W, { rim: MRIM, grip: MGRIP, a0: -0.85, flex: 0.6, prev: h.wr0, minReach: 16, w: reach }); h.wr0 = R.wr; h.armSplit = 'b';
+      h.closeT = 0.25 + v.eyes * 0.15; /* les yeux mi-clos, jamais fermés : il ne goûte rien */
+      const held = v.up > 0; h.draw(c, () => (held ? mugSmall(c, R.base.x, R.base.y, R.rot) : mugSmall(c, MREST[0], MREST[1]))); },
   },
   travail: {
     bg(c) { obj(c, 'M-40 18 L140 18 L140 24 L-40 24 Z M-30 24 L-30 72 M130 24 L130 72', { w: 1.3, seed: 102, fill: '#2a2848' });

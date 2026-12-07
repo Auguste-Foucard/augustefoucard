@@ -64,18 +64,20 @@ function ikEl(sx, sy, tx, ty, a, b, bend) { const dx = tx - sx, dy = ty - sy; co
  * o : sh (épaule), ua, fa (segments), bend (sens du coude), pin (le point de la tasse qui doit être à un endroit
  * précis : son bord contre les lèvres, ou son pied sur la soucoupe), pinCup (ce point, dans le repère de la tasse),
  * rot (inclinaison voulue de la tasse), grip (l'anse, repère de la tasse), hand (où passe l'anse dans la main, repère
- * de la main), a0 (angle de la main par rapport à la tasse), flex (pli maximal du poignet).
+ * de la main), a0 (angle de la main par rapport à la tasse), flex (pli maximal du poignet), prev (le poignet précédent,
+ * pour partir de là), minReach (distance minimale épaule → poignet).
  * Renvoie { wr (poignet), el (coude), a (angle de la main), rot (inclinaison réelle de la tasse), base (pied de la tasse), flex }.
  */
 export function holdCup(o) {
   const { sh, ua, fa, bend = 1, pin, pinCup, grip, hand, a0, flex = 0.6 } = o; const mx = ua + fa - 1.05;
-  const want = o.rot + a0; let a = want, r = o.rot, wr = null, el, f = 0;
+  const want = o.rot + a0; let a = want, r = o.rot, wr = o.prev ? [...o.prev] : null, el, f = 0; /* prev : le poignet de l'image d'avant (pas de saut d'une image à l'autre) */
   /* on cherche le poignet : la main en découle (avant-bras + petit pli borné), la tasse découle de la main, et son bord
      doit être là où on le veut ; on corrige le poignet peu à peu (amorti), quelques passes suffisent */
   for (let i = 0; i < 14; i++) {
     const pc = rot(r, pinCup[0] - grip[0], pinCup[1] - grip[1]); const g = [pin[0] - pc[0], pin[1] - pc[1]];
     const hg = rot(a, hand[0], hand[1]); let w = [g[0] - hg[0], g[1] - hg[1]];
     const dx = w[0] - sh[0], dy = w[1] - sh[1], d = Math.hypot(dx, dy); if (d > mx) w = [sh[0] + (dx * mx) / d, sh[1] + (dy * mx) / d];
+    else if (o.minReach && d < o.minReach) w = [sh[0] + (dx * o.minReach) / (d || 1), sh[1] + (dy * o.minReach) / (d || 1)]; /* jamais le poignet replié contre l'épaule */
     wr = wr ? [lerp(wr[0], w[0], 0.55), lerp(wr[1], w[1], 0.55)] : w;
     el = ikEl(sh[0], sh[1], wr[0], wr[1], ua, fa, bend); const fArm = Math.atan2(wr[1] - el[1], wr[0] - el[0]);
     let dA = (want - fArm) % (2 * PI); if (dA > PI) dA -= 2 * PI; if (dA < -PI) dA += 2 * PI; f = clamp(dA, -flex, flex); a = fArm + f; r = a - a0;
@@ -83,6 +85,20 @@ export function holdCup(o) {
   el = ikEl(sh[0], sh[1], wr[0], wr[1], ua, fa, bend);
   const hg = rot(a, hand[0], hand[1]); const g = [wr[0] + hg[0], wr[1] + hg[1]]; const gb = rot(r, -grip[0], -grip[1]);
   return { wr, el, a, rot: r, grip: g, base: [g[0] + gb[0], g[1] + gb[1]], flex: f };
+}
+/**
+ * Le personnage (hero.js) tient une tasse par l'anse, de la main du dessus : le bord côté lèvres de la tasse doit être
+ * en W (monde), incliné de W.rot. o : rim (ce bord) et grip (l'anse dans le poing), en unités du monde, repère de la tasse
+ * (origine au milieu du pied) ; a0, flex, prev, minReach (voir holdCup) ; w (poids de la saisie, 0 → 1).
+ * Pose la main (cible, poing, angle) et renvoie { base (pied de la tasse, monde), rot, wr, flex }.
+ */
+export function heroHold(h, W, o) {
+  const s = h.s, fl = h.flip || 1, HS = 11.5;
+  const R = holdCup({ sh: h.J.shB, ua: 22, fa: 21, bend: h.cur.eb ?? 1, pin: h.toLocal(W.x, W.y), pinCup: [o.rim[0] / s, o.rim[1] / s], grip: [o.grip[0] / s, o.grip[1] / s], hand: [(1.0 - 0.12) * HS, 0.02 * HS], rot: fl * W.rot, a0: o.a0, flex: o.flex ?? 0.6, prev: o.prev, minReach: o.minReach });
+  /* le bout du tube de la manche est un peu en retrait du poignet dessiné */
+  const fArm = Math.atan2(R.wr[1] - R.el[1], R.wr[0] - R.el[0]); const end = h.toWorld([R.wr[0] - Math.cos(fArm) * 0.78, R.wr[1] - Math.sin(fArm) * 0.78]);
+  h.grab('b', end.x, end.y, o.w ?? 1); h.setHand('b', 'grip'); h.handAim = { ...(h.handAim || {}), b: R.a };
+  return { base: h.toWorld(R.base), rot: fl * R.rot, wr: R.wr, flex: R.flex };
 }
 export const lerpAng = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 export { lerp };
