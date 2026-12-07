@@ -5,7 +5,7 @@
 // On ne clique pas sur des boutons : on touche une fleur lumineuse (commencer, reprendre), un petit carnet
 // (recommencer l'histoire), une étoile basse (les réglages). Plus on avance dans l'histoire, plus l'île fleurit, plus
 // les souvenirs sont nombreux, plus la lumière de l'horizon se réchauffe.
-import { G, SAVE, save, sleep, until, camTo, camSet, view, toScreen } from './engine.js';
+import { G, SAVE, save, sleep, until, camTo, camSet, view, toScreen, toWorld } from './engine.js';
 import { stroke, fill, blob, INK, ink } from './ink.js';
 import { glow, burst, hsl, Motes } from './light.js';
 import { audio } from './audio.js';
@@ -37,7 +37,8 @@ const poly = (pts) => [pts.flat()];
 const ISLE = 614; // le dessus de l'île
 const HERO = { x: 138, y: ISLE + 2 };
 const CAT = { x: 250, y: ISLE + 1, s: 0.36 };
-const FLOWER = { x: 200, y: 772 }, BOOK = { x: 74, y: 786 }, STAR = { x: 328, y: 772 };
+/* ce que l'illustration doit toujours montrer en entier : l'arbre, le ruban des souvenirs, l'île et sa pointe */
+const FRAME = { x0: 0, x1: 400, y0: 236, y1: 732 };
 const MOON = { x: 334, y: 236 };
 /* les constellations : elles se tracent l'une après l'autre (et restent, de plus en plus nombreuses, avec l'histoire) */
 const CONST = [
@@ -84,18 +85,30 @@ export class Title {
   /* le dessus de l'île n'est pas plat */
   isleDip(x) { return Math.sin(x * 0.03) * 2.2 + Math.sin(x * 0.011 + 1) * 3; }
   enter() {
-    camSet(200, 440, 1); camTo(200, 430, 1, 0.35); G.fade = 1; G.fadeT = 0;
+    G.fade = 1; G.fadeT = 0;
     // le monde du menu se réchauffe avec l'histoire (le reste du jeu réapplique le sien au départ)
     const p = this.p; G.warm = G.warmT = 0.3 + p * 0.62; for (const k in G.color) G.color[k] = G.colorT[k] = 0.2 + p * 0.8;
     this.ui = menuUI({ resume: this.resume, onPress: (k) => this.down1(k), onGo: (k) => this.activate(k) });
+    this.layout(true); this.layT = 0;
   }
+  /** Le cadrage : l'illustration remplit l'espace libre entre le bas du titre et le haut de la zone des boutons
+   *  (mesurés dans la page), quelle que soit la hauteur de l'écran (barres de Safari, encoche, écran d'accueil). */
+  layout(first) {
+    const r = this.ui?.rects(); if (!r || !G.W || !G.H) return; const top = r.top + 10, bot = r.bottom - 8; const fw = FRAME.x1 - FRAME.x0 + 6, fh = FRAME.y1 - FRAME.y0;
+    const k = Math.max(0.3, Math.min(G.W / fw, (bot - top) / fh, G.scale * 1.25)); const z = k / G.scale;
+    const y = (FRAME.y0 + FRAME.y1) / 2 - ((top + bot) / 2 - G.H / 2) / k; const x = (FRAME.x0 + FRAME.x1) / 2;
+    const B = this.base; this.base = { x, y, z };
+    if (first) { camSet(x, y + 14 / k, z); camTo(x, y, z, 0.6); } else if (!this.leaving && (!B || Math.abs(B.y - y) > 0.5 || Math.abs(B.z - z) > 0.002)) camTo(x, y, z, 3);
+  }
+  /** Le centre d'un bouton, dans le monde (pour y faire naître les étincelles). */
+  btnW(k) { const c = this.ui?.center(k); return c ? toWorld(c.x, c.y) : { x: 200, y: 760 }; }
   leave() { this.ui?.close(); }
 
   // ---------- les gestes ----------
   wake() { audio.unlock(); if (!audio.musicOn) { audio.startMusic(); audio.setWarm?.(0.2 + this.p * 0.6); } }
   down1(k) { this.wake(); this.press[k] = 1; haptic('tick'); }
   async activate(k) {
-    if (this.leaving) return; this.wake(); this.act[k] = G.t; const at = k === 'flower' ? FLOWER : k === 'book' ? BOOK : STAR;
+    if (this.leaving) return; this.wake(); this.act[k] = G.t; const at = this.btnW(k);
     if (k === 'flower') { this.launch(false); return; }
     if (k === 'star') {
       [12, 16, 19].forEach((d, i) => audio.note(audio.snap(d), { kind: 'glass', vel: 0.16, delay: i * 0.07 }));
@@ -116,9 +129,9 @@ export class Title {
     const d = document.documentElement; if (matchMedia('(pointer: coarse)').matches && d.requestFullscreen && !navigator.standalone) d.requestFullscreen().catch(() => {});
     [0, 4, 7, 12, 16].forEach((x, i) => audio.note(audio.snap(x), { kind: i < 3 ? 'harp' : 'bell', vel: 0.22 - i * 0.02, delay: i * 0.12, pan: (i - 2) * 0.15 }));
     audio.swell?.(0.6, 3); haptic('soft');
-    burst(G.P, FLOWER.x, FLOWER.y - 4, { n: 26, speed: 90, hues: [340, 30, 270, 48], life: 1.6, k: 4, s: 2.6, grav: 0, ring: true });
-    for (let i = 0; i < 26; i++) setTimeout(() => G.P.add(FLOWER.x + rand(-14, 14), FLOWER.y + rand(-14, 6), rand(-40, 30), rand(-120, -60), { h: [340, 25, 280, 48][i % 4], life: rand(2.4, 3.4), k: 2, s: rand(3, 5), drag: 0.6, grav: -12, tur: 26 }), i * 40);
-    await sleep(0.55); camTo(214, 470, 1.65, 0.9); await sleep(1.7);
+    const F = this.btnW('flower'); burst(G.P, F.x, F.y - 4, { n: 26, speed: 90, hues: [340, 30, 270, 48], life: 1.6, k: 4, s: 2.6, grav: 0, ring: true });
+    for (let i = 0; i < 26; i++) setTimeout(() => G.P.add(F.x + rand(-60, 60), F.y + rand(-14, 6), rand(-40, 30), rand(-120, -60), { h: [340, 25, 280, 48][i % 4], life: rand(2.4, 3.4), k: 2, s: rand(3, 5), drag: 0.6, grav: -12, tur: 26 }), i * 40);
+    await sleep(0.55); const Bz = this.base?.z ?? 1; camTo(HERO.x + 60, HERO.y - 90, Bz * 1.7, 0.9); await sleep(1.7);
     G.fadeT = 1; await until(() => G.fade >= 0.999);
     SAVE.menuSeen = restart ? { flowers: 0, mem: 0 } : this.wantSeen; save();
     this.dir.start(restart);
@@ -166,9 +179,8 @@ export class Title {
     for (const k in this.press) this.press[k] = Math.max(0, this.press[k] - dt * 3);
     // poussières lumineuses qui montent de l'herbe et des lanternes
     if (Math.random() < dt * 3) G.P.add(rand(20, 340), ISLE - rand(0, 20), rand(-4, 4), rand(-12, -4), { h: rand(36, 52), life: rand(3, 6), k: 3, s: rand(1.2, 2.4), drag: 0.6, grav: -2, tur: 6, a: 0.7 });
-    if (Math.random() < dt * 1.5) G.P.add(FLOWER.x + rand(-16, 16), FLOWER.y + rand(-14, 6), rand(-4, 4), rand(-14, -6), { h: rand(30, 50), life: rand(2, 3.5), k: 3, s: rand(1.2, 2), drag: 0.6, grav: -3, tur: 6 });
-    // les légendes sous la fleur, le carnet et l'étoile suivent la caméra
-    const px = -this.off.x * 1.35 * 9, py = -this.off.y * 1.35 * 5; this.ui?.place({ flower: toScreen(FLOWER.x + px, FLOWER.y + py), book: toScreen(BOOK.x + px, BOOK.y + py), star: toScreen(STAR.x + px, STAR.y + py), k: G.scale * G.cam.z });
+    // le cadrage suit la page (polices chargées, barres de Safari qui apparaissent, rotation…)
+    this.layT = (this.layT || 0) - dt; if (this.layT <= 0) { this.layT = 0.4; this.layout(false); }
   }
 
   // ---------- le dessin ----------
@@ -190,7 +202,6 @@ export class Title {
     at(1, () => { this.drawTree(ctx, t); this.drawIsle(ctx, t); });
     at(1, () => this.drawRibbon(ctx, t, 'front'));
     at(1.35, () => this.drawMeadow(ctx, t));
-    at(1.35, () => { this.drawBook(ctx, t); this.drawStar(ctx, t); this.drawFlower(ctx, t); });
     at(1.9, () => this.drawBokeh(ctx, t, v));
   }
   drawSky(ctx, t) {
@@ -330,45 +341,13 @@ export class Title {
     let gd = ''; const R = R0(13); for (let i = 0; i < 90; i++) { const x = v.x0 - 20 + R() * (v.x1 - v.x0 + 40), y = 744 - Math.sin(x * 0.012 + 0.4) * 14 + R() * 90; const hh = 10 + R() * 18; const w = Math.sin(t * 1.2 + x * 0.03 + y * 0.01) * 3 + noise2(t * 0.45, x * 0.03) * 3; gd += `M${N(x)} ${N(y)} q${N(w * 0.3)} ${N(-hh * 0.55)} ${N(w)} ${N(-hh)} `; }
     stroke(ctx, gd, { w: 1, color: '#7fae95', a: 0.55, double: false, halo: 0.3, seed: 910 });
     // petites fleurs dans la prairie, de plus en plus nombreuses
-    const nf = 4 + Math.round(this.p * 14); const R2 = R0(23); for (let i = 0; i < nf; i++) { const x = v.x0 + 10 + R2() * (v.x1 - v.x0 - 20), y = 752 + R2() * 90; if (Math.hypot(x - FLOWER.x, y - FLOWER.y) < 44 || Math.hypot(x - BOOK.x, y - BOOK.y) < 30 || Math.hypot(x - STAR.x, y - STAR.y) < 30) continue;
+    const nf = 4 + Math.round(this.p * 14); const R2 = R0(23); for (let i = 0; i < nf; i++) { const x = v.x0 + 10 + R2() * (v.x1 - v.x0 - 20), y = 752 + R2() * 90; 
       const w = Math.sin(t * 1.1 + i) * 2; const c = PETAL[i % PETAL.length]; stroke(ctx, `M${N(x)} ${N(y + 10)} Q${N(x + w * 0.4)} ${N(y + 4)} ${N(x + w)} ${N(y)}`, { w: 0.8, color: '#8fbf98', double: false, halo: 0 });
       ctx.fillStyle = c; ctx.globalAlpha = 0.9; for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; ctx.beginPath(); ctx.arc(x + w + Math.cos(a) * 2.2, y + Math.sin(a) * 2.2, 1.8, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   }
-  /** La fleur lumineuse : commencer, reprendre. Elle respire, ses pétales bougent ; touchée, elle s'ouvre en grand. */
-  drawFlower(ctx, t) {
-    const pr = this.press.flower, go = this.goT ? clamp((t - this.goT) / 0.9, 0, 1) : 0; const br = 1 + Math.sin(t * 1.4) * 0.03;
-    const open = 0.82 + 0.06 * Math.sin(t * 0.9) + easeOut(go) * 0.4; const S = br * (1 - pr * 0.08) * (1 + easeOut(go) * 0.12);
-    ctx.save(); ctx.translate(FLOWER.x, FLOWER.y); ctx.scale(S, S);
-    stroke(ctx, 'M0 20 Q-3 34 2 48', { w: 2, color: '#8fbf98', double: false, halo: 0.4 }); // la tige
-    ctx.save(); ctx.translate(-2, 34); ctx.rotate(-0.6 + Math.sin(t * 1.1) * 0.06); const lf = 'M0 0 Q-14 -8 -26 -2 Q-14 6 0 0 Z'; fill(ctx, lf, '#5f9c78', 1, 950, 0.3); stroke(ctx, lf, { w: 1, double: false, halo: 0.4, seed: 950 }); ctx.restore();
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU - Math.PI / 2 + Math.sin(t * 0.8 + k) * 0.04 + go * 0.5; const rr = 15 * open;
-      ctx.save(); ctx.rotate(a); ctx.translate(rr, 0); const pt = `M-12 0 Q-4 -13 12 -1 Q12 1 12 1 Q-4 13 -12 0 Z`;
-      const g = ctx.createLinearGradient(-12, 0, 12, 0); g.addColorStop(0, '#ffd9a8'); g.addColorStop(1, '#f6a9b8'); fill(ctx, pt, g, 0.95, 960 + k, 0.25); stroke(ctx, pt, { w: 1.1, a: 0.9, double: false, halo: 0.8, seed: 960 + k }); ctx.restore(); }
-    const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, 12); cg.addColorStop(0, '#fff6d8'); cg.addColorStop(1, '#ffd27a'); ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill(); stroke(ctx, [blob(0, 0, 11, 11, 3, 0.04, 20)], { w: 1, double: false, halo: 0.5 });
-    ctx.fillStyle = '#7a4a3a'; ctx.globalAlpha = 0.85 * (1 - go); ctx.beginPath(); ctx.moveTo(-3, -5.5); ctx.lineTo(5.5, 0); ctx.lineTo(-3, 5.5); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; // le petit triangle « lecture »
-    ctx.restore();
-  }
-  /** Le petit carnet : recommencer l'histoire. Son signet se balance ; touché, sa couverture s'entrouvre. */
-  drawBook(ctx, t) {
-    if (!this.resume) return; const pr = this.press.book; this.bo = lerp(this.bo || 0, this.bookOpen ? 1 : 0, 0.12);
-    ctx.save(); ctx.translate(BOOK.x, BOOK.y); ctx.rotate(-0.12); ctx.scale(1 - pr * 0.08, 1 - pr * 0.08);
-    const pages = 'M-17 -12 L17 -12 L17 12 L-17 12 Z'; fill(ctx, pages, '#f3e6cc', 1, 970, 0.3); stroke(ctx, pages, { w: 1, double: false, halo: 0.5, seed: 970 });
-    stroke(ctx, 'M-14 -6 L-2 -6 M-14 -1 L-4 -1 M-14 4 L-6 4 M3 -6 L14 -6 M3 -1 L12 -1', { w: 0.7, color: '#8a7aa8', a: 0.7 * this.bo, double: false, halo: 0 });
-    const cw = 34 * (1 - this.bo * 0.55); const cover = `M-17 -13 L${N(-17 + cw)} -13 L${N(-17 + cw)} 13 L-17 13 Z`; fill(ctx, cover, '#6a5a9a', 1, 971, 0.4); stroke(ctx, cover, { w: 1.3, seed: 971, halo: 0.8 });
-    if (this.bo < 0.5) { ctx.fillStyle = '#f4b8c8'; for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; ctx.beginPath(); ctx.arc(-1 + Math.cos(a) * 2.6, -2 + Math.sin(a) * 2.6, 2, 0, TAU); ctx.fill(); } ctx.fillStyle = '#ffe9b0'; ctx.beginPath(); ctx.arc(-1, -2, 1.3, 0, TAU); ctx.fill(); }
-    const sw = Math.sin(t * 1.3) * 3; stroke(ctx, `M10 13 Q${N(11 + sw * 0.3)} 19 ${N(9 + sw)} 25`, { w: 1.6, color: '#e98a72', double: false, halo: 0.3 }); // le signet
-    ctx.restore();
-  }
-  /** L'étoile basse : les réglages. Elle scintille et tourne un peu sur elle-même. */
-  drawStar(ctx, t) {
-    const pr = this.press.star, a = this.act.star ? clamp((t - this.act.star) / 0.8, 0, 1) : 1; const spin = (1 - easeOut(a)) * TAU * 0.5 + Math.sin(t * 0.6) * 0.12; const tw = 1 + 0.12 * Math.sin(t * 2.3) + 0.06 * Math.sin(t * 5.1);
-    ctx.save(); ctx.translate(STAR.x, STAR.y + Math.sin(t * 0.9) * 2); ctx.rotate(spin); ctx.scale(tw * (1 - pr * 0.1), tw * (1 - pr * 0.1));
-    const st = 'M0 -14 Q2 -2 14 0 Q2 2 0 14 Q-2 2 -14 0 Q-2 -2 0 -14 Z'; fill(ctx, st, '#ffe7a8', 1, 980, 0.2); stroke(ctx, st, { w: 1.1, double: false, halo: 1, seed: 980 });
-    ctx.rotate(Math.PI / 4); ctx.scale(0.5, 0.5); fill(ctx, st, '#fff4d6', 0.8, 981, 0); ctx.restore();
-  }
-  /** Le tout premier plan : de grandes fleurs et feuilles floues, qui bougent au vent. */
   drawBokeh(ctx, t, v) {
-    const items = [[v.x0 + 8, 842, 34, '#f4b8c8', 0.0], [v.x0 - 6, 720, 26, '#5f9c78', 1], [v.x1 - 10, 852, 38, '#c9b8f0', 0.6], [v.x1 + 4, 708, 24, '#5f9c78', 2.1], [v.x1 - 54, 880, 26, '#f6c9a0', 1.4]];
+    /* seulement sur les côtés, au-dessus de la zone des boutons : rien de flou ne passe derrière eux */
+    const items = [[v.x0 - 6, 700, 26, '#5f9c78', 1], [v.x1 + 4, 690, 24, '#5f9c78', 2.1], [v.x0 + 4, 664, 20, '#f4b8c8', 0.0]];
     for (const [x, y, r, c, ph] of items) { const w = Math.sin(t * 0.7 + ph) * 4; ctx.save(); ctx.translate(x + w, y); ctx.rotate(Math.sin(t * 0.5 + ph) * 0.06);
       ctx.globalAlpha = 0.16; ctx.fillStyle = c; for (const f of [1.2, 1, 0.78]) { ctx.beginPath(); if (c === '#5f9c78') ctx.ellipse(0, 0, r * f, r * 0.42 * f, 0.6, 0, TAU); else for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + ph; ctx.moveTo(Math.cos(a) * r * 0.5 * f + r * 0.45 * f, Math.sin(a) * r * 0.5 * f); ctx.arc(Math.cos(a) * r * 0.5 * f, Math.sin(a) * r * 0.5 * f, r * 0.45 * f, 0, TAU); } ctx.fill(); }
       ctx.restore(); }
@@ -386,10 +365,6 @@ export class Title {
     for (const m of this.memPos || []) { const f = m.flash ? Math.max(0, 1 - (t - m.flash) / 1.5) : 0; if (m.id) glow(ctx, m.x, m.y, 26 + f * 20, GOM[m.id]?.h ?? 44, 0.12 + f * 0.4); }
     // de petites lumières qui voyagent le long du fil
     for (let i = 0; i < 3; i++) { const u = ((t * 0.035 + i / 3) % 1); const [x, y] = ribAt(u); ctx.save(); ctx.translate(o.x * 0.3 * 9, o.y * 0.3 * 5); glow(ctx, x, y, 9, 44, 0.5 * Math.sin(u * Math.PI)); ctx.restore(); }
-    ctx.restore();
-    ctx.save(); ctx.translate(-o.x * 1.35 * 9, -o.y * 1.35 * 5); const go = this.goT ? clamp((t - this.goT) / 1.2, 0, 1) : 0;
-    glow(ctx, FLOWER.x, FLOWER.y, (60 + go * 260) * b, 38, 0.32 + go * 0.4); glow(ctx, FLOWER.x, FLOWER.y, 24, 46, 0.5);
-    glow(ctx, STAR.x, STAR.y, 30 * b, 48, 0.32); if (this.resume) glow(ctx, BOOK.x, BOOK.y, 26, 270, 0.14 + this.press.book * 0.3);
     ctx.restore();
   }
 }

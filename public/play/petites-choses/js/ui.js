@@ -88,18 +88,48 @@ export async function stamp(text, hold = 3.2) { const s = root.querySelector('.s
  *  reprendre), le carnet (recommencer), l'étoile (réglages). Des zones de toucher transparentes, avec leur légende. */
 export function menuUI({ resume, onPress, onGo }) {
   const m = el('div', 'menu'); const T = 'Les petites choses';
-  m.innerHTML = `<h1 aria-label="${T}">${[...T].map((c, i) => `<span style="animation-delay:${0.35 + i * 0.055}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>
-    <svg class="orn" viewBox="0 0 160 16" aria-hidden="true"><path d="M4 8 H62 M98 8 H156" /><path d="M80 13 C72 10 71 3 80 2 C89 3 88 10 80 13 Z M80 13 V6" /></svg>`;
-  const B = {}; const mk = (k, label, aria) => { const b = el('button', 'mb ' + k, `<span class="cap">${label}</span>`); b.setAttribute('aria-label', aria);
-    b.addEventListener('pointerdown', () => onPress(k)); b.addEventListener('click', () => onGo(k)); m.append(b); B[k] = b; };
-  mk('flower', resume ? 'Reprendre' : 'Commencer', resume ? 'Reprendre l’histoire' : 'Commencer l’histoire');
-  if (resume) mk('book', 'recommencer', 'Recommencer l’histoire depuis le début');
-  mk('star', 'réglages', 'Réglages');
-  root.append(m); requestAnimationFrame(() => m.classList.add('on'));
+  const ICON = {
+    flower: '<svg viewBox="0 0 32 32" aria-hidden="true"><g class="pet">' + [0, 72, 144, 216, 288].map((a) => `<ellipse cx="16" cy="9.2" rx="4.6" ry="6.6" transform="rotate(${a} 16 16)"/>`).join('') + '</g><circle class="core" cx="16" cy="16" r="3.6"/></svg>',
+    book: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="cv" d="M8.5 6.5 Q16 5.6 23.6 6.4 L24.2 25.6 Q16 26.4 8.2 25.7 Z"/><path class="ln" d="M11.8 6.6 L11.6 25.6 M14.6 12 Q18.6 11.6 21 12.1 M14.6 15.4 Q18 15.1 20.4 15.5"/><path class="mk" d="M19.6 25.6 L19.8 29.4 L21.2 28 L22.4 29.4 L22.3 25.5"/></svg>',
+    star: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="st" d="M16 4.5 C17 12.5 19.5 15 27.5 16 C19.5 17 17 19.5 16 27.5 C15 19.5 12.5 17 4.5 16 C12.5 15 15 12.5 16 4.5 Z"/></svg>',
+  };
+  m.innerHTML = `<header><h1 aria-label="${T}">${[...T].map((c, i) => `<span style="animation-delay:${0.3 + i * 0.05}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>
+    <svg class="orn" viewBox="0 0 160 16" aria-hidden="true"><path d="M4 8 H62 M98 8 H156" /><path d="M80 13 C72 10 71 3 80 2 C89 3 88 10 80 13 Z M80 13 V6" /></svg></header>
+    <nav class="acts"><div class="row"></div></nav>`;
+  const nav = m.querySelector('.acts'), row = m.querySelector('.row'); const B = {};
+  const mk = (k, label, aria, cls, parent) => {
+    const b = el('button', `mb ${cls} ${k}`, `<svg class="frame" aria-hidden="true"></svg><span class="ic">${ICON[k]}</span><span class="lb">${label}</span>`); b.setAttribute('aria-label', aria);
+    const off = () => b.classList.remove('press');
+    b.addEventListener('pointerdown', () => { b.classList.remove('ping'); void b.offsetWidth; b.classList.add('press', 'ping'); onPress(k); });
+    b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+    b.addEventListener('click', () => onGo(k)); (parent || nav).append(b); B[k] = b; return b;
+  };
+  nav.insertBefore(mk('flower', resume ? 'Reprendre' : 'Commencer', resume ? 'Reprendre l’histoire' : 'Commencer l’histoire', 'go', nav), row);
+  if (resume) mk('book', 'Recommencer', 'Recommencer l’histoire depuis le début', 'sec', row);
+  mk('star', 'Réglages', 'Réglages', 'sec', row);
+  root.append(m);
+  /* le contour de chaque bouton, tracé « à la main » : une pilule dont le trait tremble un peu, repassé deux fois */
+  const frame = (b, seed) => {
+    const w = b.offsetWidth, h = b.offsetHeight; if (!w || !h) return; let r = seed * 9301 + 49297; const R = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    const path = (j, sh) => { const rad = h / 2 - 1.5, pts = []; const L = 2 * (w - 2 * rad - 3) + 2 * Math.PI * rad, n = Math.max(28, Math.round(L / 9));
+      for (let i = 0; i < n; i++) { let u = (i / n) * L; const sx = w - 2 * rad - 3; let x, y;
+        if (u < sx) { x = 1.5 + rad + u; y = 1.5; } else if ((u -= sx) < Math.PI * rad) { const a = -Math.PI / 2 + u / rad; x = w - 1.5 - rad + Math.cos(a) * rad; y = h / 2 + Math.sin(a) * rad; }
+        else if ((u -= Math.PI * rad) < sx) { x = w - 1.5 - rad - u; y = h - 1.5; } else { u -= sx; const a = Math.PI / 2 + u / rad; x = 1.5 + rad + Math.cos(a) * rad; y = h / 2 + Math.sin(a) * rad; }
+        pts.push([x + (R() - 0.5) * j + sh, y + (R() - 0.5) * j]); }
+      let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`; for (let i = 1; i <= n; i++) { const p = pts[i % n], q = pts[(i + 1) % n]; d += ` Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${((p[0] + q[0]) / 2).toFixed(1)} ${((p[1] + q[1]) / 2).toFixed(1)}`; } return d; };
+    const f = b.querySelector('.frame'); f.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    f.innerHTML = `<path class="bg" d="${path(0.6, 0)}"/><path class="ln a" d="${path(1.3, 0)}"/><path class="ln b" d="${path(1.6, 0.6)}"/>`;
+  };
+  const draw = () => Object.values(B).forEach((b, i) => frame(b, 3 + i * 7));
+  requestAnimationFrame(() => { draw(); m.classList.add('on'); }); document.fonts?.ready?.then(draw);
+  let lastW = 0; const ro = () => { if (innerWidth !== lastW) { lastW = innerWidth; draw(); } }; addEventListener('resize', ro);
   return {
-    place(P) { m.style.setProperty('--k', P.k.toFixed(3)); for (const k in B) { const q = P[k]; if (q) B[k].style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`; } },
+    /** Où dessiner l'illustration : entre le bas du titre et le haut de la zone des boutons (pixels écran). */
+    rects() { const h = m.querySelector('header').getBoundingClientRect(), n = nav.getBoundingClientRect(); return { top: h.bottom, bottom: n.top }; },
+    /** Le centre d'un bouton (pixels écran), pour y faire naître les étincelles. */
+    center(k) { const r = B[k]?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; },
     leave() { m.classList.add('away'); for (const k in B) B[k].disabled = true; },
-    close() { m.classList.remove('on'); setTimeout(() => m.remove(), 1400); },
+    close() { removeEventListener('resize', ro); m.classList.remove('on'); setTimeout(() => m.remove(), 1400); },
   };
 }
 /** Une question posée doucement (oui / non), en bas de l'écran. */
