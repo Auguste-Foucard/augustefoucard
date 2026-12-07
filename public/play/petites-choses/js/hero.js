@@ -3,7 +3,7 @@
 // petits changements de posture, mèche qui suit les mouvements de la tête. Sa « chaleur » intérieure (jamais affichée)
 // ouvre peu à peu sa posture, son regard et son sourire.
 import { stroke, fill, blob, grain, NIGHT, INK, BODY, ink } from './ink.js';
-import { drawHand, cuff, mixPose, HAND_POSES, fingerTrail } from './hand.js';
+import { drawHand, cuff, cuffShape, rimUnder, innerLine, clipOut, mixPose, HAND_POSES, fingerTrail } from './hand.js';
 import { moodK, pal } from './mood.js';
 import { TAU, clamp, lerp, rand, noise2, easeInOut } from './util.js';
 import { G, SAVE } from './engine.js';
@@ -59,31 +59,73 @@ function spline(P, n = 8) {
 // Couleurs du personnage (pull indigo prune, pantalon nuit, chaussettes gris chaud, cheveux brun prune).
 export const LOOK = { sweater: '#2a2450', sweaterDark: '#221d43', pants: '#1c1a3c', sock: '#7a6a6c', hair: '#2e2033', hairHi: '#7d5c62', line: '#a8604f', eye: '#2b1b24', lip: '#b85d5d' };
 
-/** Membre en tube (manche, jambe de pantalon, queue) : aplat grainé et contour de craie. */
-export function tube(ctx, joints, w0, w1, seed = 0, o = {}) {
+/** Géométrie d'un tube le long des articulations (sans dessin) : bords gauche/droit, bout arrondi, contour complet. */
+function tubeGeo(joints, w0, w1, o = {}) {
   const S = spline(joints); const n = S.length; const Lft = [], Rgt = [];
   for (let i = 0; i < n; i++) { const a = S[Math.max(0, i - 1)], b = S[Math.min(n - 1, i + 1)]; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const u = i / (n - 1); const w = (lerp(w0, w1, u) * (1 + (o.bag || 0) * Math.sin(u * PI))) / 2;
     Lft.push(S[i][0] + nx * w, S[i][1] + ny * w); Rgt.push(S[i][0] - nx * w, S[i][1] - ny * w); }
   const e = S[n - 1], p = S[n - 2]; const ang = Math.atan2(e[1] - p[1], e[0] - p[0]); const cap = []; const capK = o.flat ? 0.25 : 1; for (let k = 0; k <= 6; k++) { const a = ang + PI / 2 - (k / 6) * PI; cap.push(e[0] + Math.cos(ang) * Math.cos(a - ang) * w1 / 2 * capK + Math.cos(a) * 0, e[1] + Math.sin(ang) * Math.cos(a - ang) * w1 / 2 * capK); cap[cap.length - 2] += -Math.sin(ang) * Math.sin(a - ang) * w1 / 2; cap[cap.length - 1] += Math.cos(ang) * Math.sin(a - ang) * w1 / 2; }
-  const rev = []; for (let i = Rgt.length - 2; i >= 0; i -= 2) rev.push(Rgt[i], Rgt[i + 1]);
-  const outline = [...Lft, ...cap, ...rev]; fill(ctx, [outline], o.color || BODY, 1, seed); stroke(ctx, [outline], { w: o.w ?? 1.8, seed, double: false, a: o.a ?? 1 });
-  if (o.folds) { const d = []; for (const u of [0.3, 0.55, 0.78]) { const i = Math.round(u * (n - 1)); const c = S[i], q = S[Math.min(n - 1, i + 2)]; const ta = Math.atan2(q[1] - c[1], q[0] - c[0]); const w = lerp(w0, w1, u) * 0.32; d.push([c[0] - Math.sin(ta) * w, c[1] + Math.cos(ta) * w, c[0] + Math.cos(ta) * w * 0.8, c[1] + Math.sin(ta) * w * 0.8]); } stroke(ctx, d, { w: 0.9, a: 0.35, double: false, halo: 0, seed: seed + 5 }); }
-  return { end: e, ang };
+  const rev = (from = 0) => { const r = []; for (let i = Rgt.length - 2; i >= from * 2; i -= 2) r.push(Rgt[i], Rgt[i + 1]); return r; };
+  /** Le contour sans sa racine (les premiers u0 de la longueur) : pour le trait intérieur, qui s'efface vers l'épaule. */
+  const from = (u0) => { const i0 = Math.round(clamp(u0, 0, 0.9) * (n - 1)); return [...Lft.slice(i0 * 2), ...cap, ...rev(i0)]; };
+  return { S, n, outline: [...Lft, ...cap, ...rev()], from, end: e, ang };
+}
+/** Membre en tube (manche, jambe de pantalon, queue) : aplat grainé et contour de craie. o.own : régions du même
+ *  personnage derrière ce membre (le liseré n'y est pas lumineux, voir rimUnder) ; le contour passe alors sous l'aplat
+ *  et ne remonte pas jusqu'à la racine (o.root : part de la longueur où le trait intérieur s'efface). */
+export function tube(ctx, joints, w0, w1, seed = 0, o = {}) {
+  const T = tubeGeo(joints, w0, w1, o); let P;
+  if (o.own) { rimUnder(ctx, [T.outline], { own: o.own, inner: [T.from(o.root ?? 0.3)], w: o.w ?? 1.8, seed, m: o.m ?? 1 }); P = fill(ctx, [T.outline], o.color || BODY, 1, seed); }
+  else { P = fill(ctx, [T.outline], o.color || BODY, 1, seed); stroke(ctx, [T.outline], { w: o.w ?? 1.8, seed, double: false, a: o.a ?? 1 }); }
+  if (o.folds) folds(ctx, T, w0, w1, seed);
+  return { end: T.end, ang: T.ang, path: P };
+}
+function folds(ctx, T, w0, w1, seed) { const S = T.S, n = T.n; const d = []; for (const u of [0.3, 0.55, 0.78]) { const i = Math.round(u * (n - 1)); const c = S[i], q = S[Math.min(n - 1, i + 2)]; const ta = Math.atan2(q[1] - c[1], q[0] - c[0]); const w = lerp(w0, w1, u) * 0.32; d.push([c[0] - Math.sin(ta) * w, c[1] + Math.cos(ta) * w, c[0] + Math.cos(ta) * w * 0.8, c[1] + Math.sin(ta) * w * 0.8]); } stroke(ctx, d, { w: 0.9, a: 0.35, double: false, halo: 0, seed: seed + 5 }); }
+/** Modelé d'une manche : un peu de lumière sur un bord, d'ombre sur l'autre (un volume, sans trait). */
+function sleeveShade(ctx, P, a, b, w) {
+  ctx.save(); ctx.clip(P); const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; const nx = -dy / l, ny = dx / l; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  const g = ctx.createLinearGradient(mx + nx * w * 0.6, my + ny * w * 0.6, mx - nx * w * 0.6, my - ny * w * 0.6); g.addColorStop(0, 'rgba(255,236,250,0.1)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(12,6,32,0.22)');
+  ctx.fillStyle = g; ctx.fillRect(Math.min(a[0], b[0]) - w * 2, Math.min(a[1], b[1]) - w * 2, Math.abs(dx) + w * 4, Math.abs(dy) + w * 4); ctx.restore();
+}
+/**
+ * Un bras dessiné d'un seul trait : manche (épaule → coude → poignet), poignet côtelé et main. Tous les liserés passent
+ * d'abord, sous les aplats : il n'y a donc jamais de trait lumineux entre la manche et la main, au poignet, ni au coude
+ * (bras replié). Avec o.own (les régions du même personnage derrière ce bras : buste, tête, jambes), le liseré doré ne
+ * reste que sur la silhouette ; devant le corps, la manche n'a qu'un trait fin et sombre, qui s'efface vers l'épaule :
+ * le bras sort du buste au lieu d'y être collé.
+ * o : pts (épaule, coude, poignet), w0, w1, split, sleeve, cuffC, skin, line, tint(ctx, path), mood, seed, pose, hand
+ * (taille), flip, light, hue, sq, trail, handAt, handAng, cuffAt, cuffW, cuffL.
+ */
+export function limb(ctx, o) {
+  const { pts, w0 = 14, w1 = 12, split = false, seed = 0, pose = 'relax', hand = 10, flip = false, light = 0, hue, sq = 1, trail, own, tint } = o;
+  const m = moodK(o.mood); const C = pal(m); const col = o.sleeve || C.hood, cc = o.cuffC || C.hoodDk;
+  const segs = split && pts.length === 3 ? [tubeGeo([pts[0], pts[1]], w0, (w0 + w1) / 2, {}), tubeGeo([pts[1], pts[2]], (w0 + w1) / 2, w1, { flat: true })] : [tubeGeo(pts, w0, w1, { bag: 0.12, flat: true })];
+  const last = segs[segs.length - 1]; const ang = last.ang;
+  const cx = o.cuffAt ? o.cuffAt[0] : last.end[0] + Math.cos(ang) * w1 * 0.06, cy = o.cuffAt ? o.cuffAt[1] : last.end[1] + Math.sin(ang) * w1 * 0.06;
+  const cw = o.cuffW ?? w1 * 1.08, cl = o.cuffL ?? w1 * 0.55; const K = cuffShape(cx, cy, ang, cw, cl);
+  const ha = o.handAng ?? ang; const hx = o.handAt ? o.handAt[0] : cx - Math.cos(ha) * hand * 0.12, hy = o.handAt ? o.handAt[1] : cy - Math.sin(ha) * hand * 0.12;
+  // 1) les liserés (sous les aplats) : manche (sans sa racine pour le trait intérieur), bords du poignet, main
+  rimUnder(ctx, segs.map((g) => g.outline), { own, inner: segs.map((g, i) => g.from(i === 0 ? 0.32 : 0.2)), seed, m });
+  rimUnder(ctx, K.sides, { own, seed: seed + 41, w: 1.7, m });
+  drawHand(ctx, hx, hy, ha, hand, pose, { flip, seed: seed + 3, light, hue, sq, mood: o.mood, skin: o.skin, line: o.line, layer: 'rim', own });
+  // 2) les aplats : la manche (et son modelé), la main, le poignet par-dessus
+  const paths = segs.map((g, i) => { const P = fill(ctx, [g.outline], col, 1, seed + i); sleeveShade(ctx, P, g.S[0], g.end, i ? w1 : w0); if (tint) tint(ctx, P); return P; });
+  if (split) stroke(ctx, [segs[1].from(0.12)], { w: 1.1, color: innerLine(m), a: 0.5, seed: seed + 7, double: false, halo: 0 }); // l'avant-bras devant le haut du bras : un trait fin, pas un liseré
+  else folds(ctx, segs[0], w0, w1, seed);
+  drawHand(ctx, hx, hy, ha, hand, pose, { flip, seed: seed + 3, light, hue, sq, mood: o.mood, skin: o.skin, line: o.line, layer: 'body' });
+  cuff(ctx, cx, cy, ang, cw, cl, cc, { noRim: true, m, tint });
+  if (trail) fingerTrail(trail.key, hx, hy, ha, hand, pose, flip, trail);
+  return { x: cx, y: cy, ang, paths };
 }
 /**
  * Bras complet : manche de pull (épaule → coude → poignet), poignet côtelé et main. Utilisé par le personnage et
  * par les gros plans (verser, recueillir la pluie, caresser). Renvoie la position et l'angle du poignet.
+ * own, sleeve, cuffC, skin, line, tint : voir limb().
  */
-export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1, mood, split = false } = {}) {
-  const C = pal(moodK(mood)); let t;
-  /* split : bras très replié (porter une tasse à la bouche) : le haut du bras d'abord, coude arrondi, puis l'avant-bras par-dessus (sinon le pli fait une pointe) */
-  if (split && joints.length === 3) { const wm = (w0 + w1) / 2; tube(ctx, [joints[0], joints[1]], w0, wm, seed + 1, { color: C.hood, folds: false }); t = tube(ctx, [joints[1], joints[2]], wm, w1, seed, { color: C.hood, folds: false, flat: true }); }
-  else t = tube(ctx, joints, w0, w1, seed, { color: C.hood, bag: 0.12, folds: true, flat: true });
-  const ang = t.ang + bend; const wx = t.end[0] + Math.cos(t.ang) * w1 * 0.06, wy = t.end[1] + Math.sin(t.ang) * w1 * 0.06;
-  drawHand(ctx, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, { flip, seed: seed + 3, light, hue, sq, mood });
-  cuff(ctx, wx, wy, t.ang, w1 * 1.08, w1 * 0.55 * cuffK, C.hoodDk);
-  if (trail) fingerTrail(trail.key, wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12, ang, hand, pose, flip, trail);
-  return { x: wx, y: wy, ang };
+export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, bend = 0, flip = false, seed = 0, light = 0, hue, cuffK = 1, trail, sq = 1, mood, split = false, own, sleeve, cuffC, skin, line, tint } = {}) {
+  const T = tubeGeo(split && joints.length === 3 ? [joints[1], joints[2]] : joints, w0, w1, { flat: true }); const ang = T.ang + bend; const wx = T.end[0] + Math.cos(T.ang) * w1 * 0.06, wy = T.end[1] + Math.sin(T.ang) * w1 * 0.06;
+  const r = limb(ctx, { pts: joints, w0, w1, split, seed, pose, hand, flip, light, hue, sq, trail, mood, own, sleeve, cuffC, skin, line, tint, cuffAt: [wx, wy], cuffL: w1 * 0.55 * cuffK, handAng: ang, handAt: [wx - Math.cos(ang) * hand * 0.12, wy - Math.sin(ang) * hand * 0.12] });
+  return { x: wx, y: wy, ang, paths: r.paths };
 }
 
 /**
@@ -92,7 +134,7 @@ export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, 
  * revit). o : look, open, smile, worry, blush, mouth, tear, mood, perk (redressement de joie), tuft (inertie), seed.
  */
 export function drawHead(ctx, x, y, rot, o = {}) {
-  const { gaze = 0, look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
+  const { gaze = 0, look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3, leafLean = 0 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
   const R = 30, RY = 27.5; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   const lk = clamp(look, -1, 1); const fx = lk * 8;
   // visage : rond, un peu plus large que haut, le bas légèrement aplati (comme un mochi posé)
@@ -124,7 +166,7 @@ export function drawHead(ctx, x, y, rot, o = {}) {
   for (const sd of [-1, 1]) {
     // à l'inspiration, les deux feuilles se soulèvent et se rapprochent un peu ; elles se reposent à l'expiration
     const spread = lerp(1.5, 0.48, Math.min(1, up)) + Math.sin(t * 1.3 + sd) * 0.05 * (0.4 + up) * (1 - leafBreath * 0.6) - breath * 0.07 * leafBreath - tuft[0] * 0.03 * sd + perk * 0.15 * Math.sin(t * 6 + sd);
-    const len = lerp(22, 26, Math.min(1, up)) * (1 + perk * 0.08); const a = -PI / 2 + sd * spread; const ox = bx + tuft[0] * 0.3, oy = by - 5;
+    const len = lerp(22, 26, Math.min(1, up)) * (1 + perk * 0.08); const a = -PI / 2 + sd * spread + leafLean * (1 + 0.25 * sd); const ox = bx + tuft[0] * 0.3, oy = by - 5; /* leafLean : les feuilles traînent derrière un mouvement (danse) */
     const dn = 1 - Math.min(1, up); const tx = ox + Math.cos(a) * len * (1 - dn * 0.15), ty = oy + Math.sin(a) * len + dn * 11 - breath * 1.6 * leafBreath; const nx = -Math.sin(a), ny = Math.cos(a); const w = 9 * (0.85 + 0.15 * up);
     const mx = (ox + tx) / 2, my = (oy + ty) / 2 - dn * 2; const sag = 0;
     const leaf = [[ox, oy], ...qpts(ox, oy, mx + nx * w + sag, my + ny * w, tx, ty, 7).slice(1), ...qpts(tx, ty, mx - nx * w + sag, my - ny * w, ox, oy, 7).slice(1)].flat();
@@ -233,23 +275,25 @@ export class Hero {
     const J = this.J; const p = this.cur; const enter = () => { ctx.save(); ctx.translate(this.x, this.y + (this.bob || 0) * this.s); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; }; const leave = () => { ctx.restore(); ink.local = 1; };
     const dt = Math.min(0.05, G.dt || 0.016); for (const k of ['a', 'b']) { const T = HAND_POSES[this.hpT[k]] || HAND_POSES.relax; this.hp[k] = mixPose(this.hp[k], T, 1 - Math.exp(-dt * 7)); }
     const m = this.moodK(); const C = pal(m); const shake = this.tremble || 0;
-    const limb = (sh, el, h, k, seed) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];
+    const limb = (sh, el, h, k, seed, own = null) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];
       // handAim : orientation voulue de la main dans le monde (pour que les doigts passent dans une anse, se posent à plat…) ; le poignet plie au plus de 1,3 rad
       let bend = relax * Math.sign(Math.cos(fa) || 1); const aim = this.handAim?.[k]; if (aim != null) { let d = (aim - fa) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; bend = clamp(d, -1.3, 1.3); }
-      arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend, seed, flip: false, mood: m, split: this.armSplit === k || this.armSplit === true }); };
+      return arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend, seed, flip: false, mood: m, split: this.armSplit === k || this.armSplit === true, own }); };
     const walking = (this.gait || 0) > 0.05;
-    const leg = (hip, kn, f, seed, pitch = 0) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
+    const leg = (hip, kn, f, seed, pitch = 0) => { const T = tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
       /* petit pied rond, comme un chausson : toujours tourné vers l'avant quand il marche, et incliné selon le moment du pas */
       const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = this.footDir ?? (walking || Math.cos(a) > -0.2 ? 1 : -1); /* footDir : pieds forcés vers l'avant (genoux pliés : le tibia penche en arrière) */
       ctx.save(); ctx.translate(fx, fy); ctx.rotate(pitch);
       const ft = [-7, -6, 5 * dir, -7.5, 13 * dir, -2.5, 14.5 * dir, 3, 9 * dir, 7.5, -3, 7.5, -8, 2.5, -7, -6];
-      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M-6 -3 Q${N(3 * dir)} -5 ${N(11 * dir)} -1`, { w: 0.9, a: 0.5, double: false, halo: 0 }); ctx.restore(); };
+      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M-6 -3 Q${N(3 * dir)} -5 ${N(11 * dir)} -1`, { w: 0.9, a: 0.5, double: false, halo: 0 }); ctx.restore(); return T.path; };
     enter();
-    if (p.arms > 0.5) limb(J.shA, J.eA, J.hA, 'a', 11);
-    if (p.arms > 0.5 && this.armsBehind) limb(J.shB, J.eB, J.hB, 'b', 13); /* armsBehind : les deux mains derrière la nuque, cachées par la tête */
-    if (p.legs > 0.5) leg(J.hipA, J.kA, J.fa, 21, J.pa);
+    /* armAFront : le bras du dessous passe lui aussi devant le buste (tenir quelque chose à deux mains, devant soi) */
+    const aFront = !!this.armAFront && !this.armsBehind; const back = [...(this.backPaths || [])]; const legs = [];
+    if (p.arms > 0.5 && !aFront) back.push(...limb(J.shA, J.eA, J.hA, 'a', 11).paths);
+    if (p.arms > 0.5 && this.armsBehind) back.push(...limb(J.shB, J.eB, J.hB, 'b', 13).paths); /* armsBehind : les deux mains derrière la nuque, cachées par la tête */
+    if (p.legs > 0.5) legs.push(leg(J.hipA, J.kA, J.fa, 21, J.pa));
     /* assis par terre : les deux jambes sortent de sous le sweat (la cuisse ne passe pas par-dessus le ventre) */
-    if (p.legs > 0.5 && this.legsUnder) leg(J.hipB, J.kB, J.fb, 23, J.pb);
+    if (p.legs > 0.5 && this.legsUnder) legs.push(leg(J.hipB, J.kB, J.fb, 23, J.pb));
     // corps : un sweat à capuche tout simple, rond comme un haricot (épaules étroites, ventre doux)
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [+(bx + nx * n + ux * u).toFixed(1), +(by + ny * n + uy * u).toFixed(1)];
     const hunch = (1 - G.warm) * this.hunchK; const br = J.b * 0.6;
@@ -258,27 +302,33 @@ export class Hero {
     const s1 = P(ch[0], ch[1], -17, 3), s2 = P(ch[0], ch[1], -21 - hunch * 3, -4), s3 = P(ch[0], ch[1], 21, -4), s4 = P(ch[0], ch[1], 16, 3);
     const c3 = P(SF[0], SF[1], 5, -20), c4 = P(BF[0], BF[1], 3, 18), c5 = P(BB[0], BB[1], -3, 18), c6 = P(SB[0], SB[1], -5 - hunch * 4, -20);
     const d = `M${NB} C${s1} ${s2} ${SB} C${c6} ${c5} ${BB} Q${P(0, 0, 0, -10)} ${BF} C${c4} ${c3} ${SF} C${s3} ${s4} ${NF} Q${P(ch[0], ch[1], 0, 6)} ${NB}`.replace(/(-?\d+\.?\d*),(-?\d+\.?\d*)/g, '$1 $2');
-    stroke(ctx, d, { w: 3.4, seed: 5, double: false, halo: 1.3 }); const tp = fill(ctx, d, C.hood, 1, 5, 0.8);
+    /* le liseré du buste : doré sur sa silhouette ; là où le bras du dessous passe derrière, un trait fin et sombre (pas de couture lumineuse à l'épaule) */
+    if (back.length) { stroke(ctx, d, { w: 1.3, color: innerLine(m), a: 0.6, seed: 5, double: false, halo: 0 }); ctx.save(); clipOut(ctx, back); stroke(ctx, d, { w: 3.4, seed: 5, double: false, halo: 1.3 }); ctx.restore(); }
+    else stroke(ctx, d, { w: 3.4, seed: 5, double: false, halo: 1.3 });
+    const tp = fill(ctx, d, C.hood, 1, 5, 0.8);
     ctx.save(); ctx.clip(tp); const gx = ch[0] * 0.5, gy = ch[1] * 0.5; const g = ctx.createLinearGradient(gx + nx * 22, gy + ny * 22, gx - nx * 22, gy - ny * 22); g.addColorStop(0, 'rgba(255,240,255,0.12)'); g.addColorStop(1, 'rgba(10,5,30,0.28)'); ctx.fillStyle = g; ctx.fillRect(-70, -120, 140, 160);
     // poche kangourou et bas côtelé, à peine indiqués
     const k0 = P(ch[0] * 0.28, ch[1] * 0.28, -9, 0), k1 = P(ch[0] * 0.28, ch[1] * 0.28, 11, 0), k2 = P(ch[0] * 0.08, ch[1] * 0.08, 13, 0), k3 = P(ch[0] * 0.08, ch[1] * 0.08, -11, 0);
     stroke(ctx, `M${k3[0]} ${k3[1]} L${k0[0]} ${k0[1]} Q${(k0[0] + k1[0]) / 2 + ux * 2} ${(k0[1] + k1[1]) / 2 + uy * 2} ${k1[0]} ${k1[1]} L${k2[0]} ${k2[1]}`, { w: 0.9, a: 0.35, double: false, halo: 0 });
     let rib = ''; for (let i = -3; i <= 3; i++) { const a0 = P(0, 0, i * 5.4, -9), a1 = P(0, 0, i * 5.4, -4); rib += `M${a0[0]} ${a0[1]} L${a1[0]} ${a1[1]} `; } stroke(ctx, rib, { w: 0.8, a: 0.25, double: false, halo: 0 }); ctx.restore();
     // capuche roulée autour du cou (la tête s'y pose)
-    const hc = P(ch[0], ch[1], -2, 2); const hood = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 17 * (1 + 0.03 * Math.sin(a * 3)), sn = Math.sin(a) * 7.5; hood.push(+(hc[0] + nx * c + ux * sn).toFixed(1), +(hc[1] + ny * c + uy * sn).toFixed(1)); } stroke(ctx, [hood], { w: 2.6, seed: 7, double: false, halo: 1 }); fill(ctx, [hood], C.hoodDk, 1, 7, 0.6);
+    const hc = P(ch[0], ch[1], -2, 2); const hood = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 17 * (1 + 0.03 * Math.sin(a * 3)), sn = Math.sin(a) * 7.5; hood.push(+(hc[0] + nx * c + ux * sn).toFixed(1), +(hc[1] + ny * c + uy * sn).toFixed(1)); } stroke(ctx, [hood], { w: 2.6, seed: 7, double: false, halo: 1 }); const hoodP = fill(ctx, [hood], C.hoodDk, 1, 7, 0.6);
     // les traces des bons moments : de minuscules fleurs brodées sur le pull, une par gommette (les sept premières)
     const marks = this.noTraces ? [] : SAVE.gom.slice(0, 7);
     marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n, 0); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
       for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + i; ctx.fillStyle = `hsla(${hh},70%,72%,0.9)`; ctx.beginPath(); ctx.arc(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, 1.25, 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
-    if (p.legs > 0.5 && !this.legsUnder) leg(J.hipB, J.kB, J.fb, 23, J.pb);
+    if (p.legs > 0.5 && !this.legsUnder) legs.push(leg(J.hipB, J.kB, J.fb, 23, J.pb));
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
-    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath });
+    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath, leafLean: this.leafLean || 0 });
+    // ce qui, du personnage, est derrière ses bras quand ils passent devant lui : le liseré lumineux n'y passe pas
+    const hp = new Path2D(); hp.ellipse(J.hd[0], J.hd[1], 31, 28.5, J.rot, 0, TAU); const own = [tp, hoodP, hp, ...legs]; this.own = own;
     // endormi : le bras du dessus passe sous la couverture (seule la main en dépasse, près du visage)
-    if (this.armBUnder && !this.armsBehind && p.arms > 0.5) limb(J.shB, J.eB, J.hB, 'b', 13);
+    if (this.armBUnder && !this.armsBehind && p.arms > 0.5) limb(J.shB, J.eB, J.hB, 'b', 13, own);
     leave();
     if (between) between(ctx);
-    if (p.arms > 0.5 && !this.armBUnder && !this.armsBehind) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }
+    const bFront = p.arms > 0.5 && !this.armBUnder && !this.armsBehind;
+    if ((p.arms > 0.5 && aFront) || bFront) { enter(); let o2 = own; if (p.arms > 0.5 && aFront) o2 = [...own, ...limb(J.shA, J.eA, J.hA, 'a', 11, own).paths]; if (bFront) limb(J.shB, J.eB, J.hB, 'b', 13, o2); leave(); }
   }
   /** Humeur propre (forçable : vivid = pleinement vivant, moodX = décalage). */
   moodK() { return this.vivid ? 1 : clamp(moodK() + (this.moodX || 0), 0, 1); }

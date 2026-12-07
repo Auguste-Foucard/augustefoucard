@@ -8,8 +8,8 @@ import { audio } from './audio.js';
 import { theme, motif } from './score.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
-import { Hero, arm, tube, POSES } from './hero.js';
-import { drawHand, cuff, mixPose } from './hand.js';
+import { Hero, arm, tube, limb, POSES } from './hero.js';
+import { drawHand, cuff, mixPose, clipOut, innerLine } from './hand.js';
 import { pal } from './mood.js';
 import { obj, wash } from './draw.js';
 import { GOM } from './sticker.js';
@@ -105,11 +105,13 @@ function solveArm(sh, F, tr = [0, 0], bend = 1) {
   if (d > mx) { const k = mx / d; const nx = sh[0] + dx * k, ny = sh[1] + dy * k; ox += nx - wx; oy += ny - wy; wx = nx; wy = ny; }
   return { sh, el: ik(sh[0], sh[1], wx, wy, ARM.ua, ARM.fa, bend), wr: [wx, wy], o: [ox, oy], a: F.a, pose: F.pose };
 }
-/** Un bras (manche, main, poignet de pull), dans le repère local du personnage. Le poignet plie : la main garde son angle. */
-function drawArm(ctx, A, { sleeve, cuffC, skin, mood, seed = 0, flip = false }) {
-  const t = tube(ctx, [A.sh, A.el, A.wr], 16, 13, seed, { color: sleeve, bag: 0.12, folds: true, flat: true });
-  drawHand(ctx, A.o[0], A.o[1], A.a, ARM.S, A.pose, { seed: seed + 3, mood, skin, flip });
-  cuff(ctx, A.wr[0] + Math.cos(t.ang) * 0.8, A.wr[1] + Math.sin(t.ang) * 0.8, t.ang, 14, 7, cuffC);
+/** Un bras (manche, main, poignet de pull), dans le repère local du personnage. Le poignet plie : la main garde son angle.
+ *  own : les régions du personnage (buste, tête…) où le liseré doré ne passe pas — la manche sort du buste d'un seul trait.
+ *  Renvoie les chemins de la manche (pour qu'un buste dessiné ensuite ne trace pas son liseré dessus). */
+function drawArm(ctx, A, { sleeve, cuffC, skin, mood, seed = 0, flip = false, own = null }) {
+  const ang = Math.atan2(A.wr[1] - A.el[1], A.wr[0] - A.el[0]);
+  return limb(ctx, { pts: [A.sh, A.el, A.wr], w0: 16, w1: 13, seed, pose: A.pose, hand: ARM.S, flip, mood, skin, sleeve, cuffC, own,
+    handAt: A.o, handAng: A.a, cuffAt: [A.wr[0] + Math.cos(ang) * 0.8, A.wr[1] + Math.sin(ang) * 0.8], cuffW: 14, cuffL: 7 }).paths;
 }
 
 // ---------- La vaisselle ----------
@@ -275,11 +277,12 @@ class Nelya {
   }
   draw(ctx, layer) {
     const J = this.J; ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; const look = { sleeve: NEL.sw, cuffC: NEL.swd, skin: NEL.skin, mood: 1 };
-    if (layer === 'front') { if (this.arm) drawArm(ctx, this.arm, { ...look, seed: 33 }); ctx.restore(); ink.local = 1; return; }
-    drawArm(ctx, this.armA, { ...look, seed: 31 }); this.leg(ctx, J.hipA, J.kA, J.fa, 41);
+    if (layer === 'front') { if (this.arm) drawArm(ctx, this.arm, { ...look, seed: 33, own: this.own }); ctx.restore(); ink.local = 1; return; }
+    const backP = drawArm(ctx, this.armA, { ...look, seed: 31 }); this.leg(ctx, J.hipA, J.kA, J.fa, 41);
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [bx + nx * n + ux * u, by + ny * n + uy * u];
     const body = closedSpline([P(ch[0], ch[1], -10, 3), P(ch[0], ch[1], -21, -12), P(ch[0] * 0.45, ch[1] * 0.45, -25, 0), P(0, 0, -23, -5), P(0, 0, 0, -10), P(0, 0, 23, -5), P(ch[0] * 0.45, ch[1] * 0.45, 24, 0), P(ch[0], ch[1], 20, -12), P(ch[0], ch[1], 10, 3), P(ch[0], ch[1], 0, 6)], 5);
-    stroke(ctx, [body], { w: 3.4, seed: 51, double: false, halo: 1.3 }); const bp = fill(ctx, [body], NEL.sw, 1, 51, 0.8);
+    /* le contour du buste : doré seulement hors du bras de derrière (là où ils se rejoignent, un trait fin et sombre) */
+    stroke(ctx, [body], { w: 1.3, color: innerLine(1), a: 0.6, seed: 51, double: false, halo: 0 }); ctx.save(); clipOut(ctx, backP); stroke(ctx, [body], { w: 3.4, seed: 51, double: false, halo: 1.3 }); ctx.restore(); const bp = fill(ctx, [body], NEL.sw, 1, 51, 0.8);
     ctx.save(); ctx.clip(bp); const g = ctx.createLinearGradient(ch[0] * 0.5 + nx * 22, ch[1] * 0.5 + ny * 22, ch[0] * 0.5 - nx * 22, ch[1] * 0.5 - ny * 22); g.addColorStop(0, 'rgba(255,240,255,0.14)'); g.addColorStop(1, 'rgba(10,5,30,0.3)'); ctx.fillStyle = g; ctx.fillRect(-70, -120, 140, 160);
     const o0 = P(ch[0], ch[1], 7, -4), o1 = P(0, 0, 8, -8); stroke(ctx, [[o0[0], o0[1], o1[0], o1[1]]], { w: 1, a: 0.45, double: false, halo: 0 }); // le gilet ouvert, trois boutons
     for (let i = 1; i <= 3; i++) { const q = P(ch[0] * (1 - i * 0.24), ch[1] * (1 - i * 0.24), 10.5, 0); ctx.fillStyle = '#f1e2c4'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(q[0], q[1], 1.6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
@@ -287,9 +290,10 @@ class Nelya {
     // l'écharpe : un boudin moelleux autour du cou, un pan qui tombe devant
     const hc = P(ch[0], ch[1], -1, 2); const ring = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 18 * (1 + 0.05 * Math.sin(a * 4)), sn = Math.sin(a) * 8.5; ring.push(hc[0] + nx * c + ux * sn, hc[1] + ny * c + uy * sn); }
     const tail0 = P(ch[0], ch[1], 10, -2), tail1 = P(ch[0], ch[1], 14 + Math.sin(G.t * 1.3) * 1.2, -26); tube(ctx, [tail0, [lerp(tail0[0], tail1[0], 0.5) + 1, lerp(tail0[1], tail1[1], 0.5)], tail1], 10, 9, 57, { color: NEL.scarfD, flat: true });
-    stroke(ctx, [ring], { w: 2.6, seed: 55, double: false, halo: 1 }); fill(ctx, [ring], NEL.scarf, 1, 55, 0.6);
+    stroke(ctx, [ring], { w: 2.6, seed: 55, double: false, halo: 1 }); const ringP = fill(ctx, [ring], NEL.scarf, 1, 55, 0.6);
     stroke(ctx, [[hc[0] + nx * -10 + ux * 5, hc[1] + ny * -10 + uy * 5, hc[0] + nx * -6 + ux * -5, hc[1] + ny * -6 + uy * -5], [hc[0] + nx * 4 + ux * 6, hc[1] + ny * 4 + uy * 6, hc[0] + nx * 8 + ux * -5, hc[1] + ny * 8 + uy * -5]], { w: 0.9, a: 0.4, color: '#6b4a2a', double: false, halo: 0 });
     this.leg(ctx, J.hipB, J.kB, J.fb, 43);
+    { const hp = new Path2D(); hp.ellipse(J.hd[0], J.hd[1], 29, 27, J.rot, 0, TAU); this.own = [bp, ringP, hp]; }
     nelHead(ctx, J.hd[0], J.hd[1], J.rot, { look: this.lookV, open: (1 - this.blink) * (1 - this.close), smile: this.smile + this.mic.smile, worry: this.worry, mouth: Math.max(this.mouth, G.talk?.who === 'other' && G.t < G.talk.until ? 0.2 + 0.35 * Math.abs(Math.sin(G.t * 14.5)) : 0), laugh: this.laugh, breath: J.b });
     ctx.restore(); ink.local = 1;
   }
@@ -383,16 +387,17 @@ function drawPasser(ctx, f, t) {
   const leg = (o, seed) => { const fx = Math.sin(ph + o) * 6.5 * w, lift = Math.max(0, Math.cos(ph + o)) * 3.4 * w; const hx = o ? 2.5 : -1.5;
     tube(ctx, [[hx, hip + 1], [(hx + fx) / 2 + 0.8, hip / 2 - lift * 0.4], [fx, -2.6 - lift]], 7, 6.2, seed, { color: f.pants, flat: true });
     const sb = blob(fx + 1.8, -2.2 - lift, 4.4, 2.9, seed, 0.05, 12); stroke(ctx, [sb], { ...lw, w: 2, seed }); fill(ctx, [sb], f.shoe || '#6a4a5a', 1, seed, 0.4); };
-  const arm = (o, seed, c) => { const sw = -Math.sin(ph + o) * 5.5 * w; const sh = [o ? 5 : -3, shY + 4]; const hd = f.gest && !o ? [9, shY + 6 + Math.sin(t * 5) * 1.5] : [sh[0] + sw, shY + 17 * H];
-    const e = [(sh[0] + hd[0]) / 2 - 1.2, (sh[1] + hd[1]) / 2 + 0.5]; tube(ctx, [sh, e, hd], 6, 5, seed, { color: c, flat: true });
-    const hb = blob(hd[0] + 0.5, hd[1] + 1, 2.8, 2.8, seed + 1, 0.05, 10); stroke(ctx, [hb], { ...lw, w: 1.6, seed }); fill(ctx, [hb], f.skin, 1, seed, 0.3); return hd; };
-  arm(PI, 3, f.coat2); leg(PI, 5);
+  // les bras sortent du manteau d'un seul trait : pas de liseré doré là où la manche rejoint le buste (own)
+  const arm = (o, seed, c, own) => { const sw = -Math.sin(ph + o) * 5.5 * w; const sh = [o ? 5 : -3, shY + 4]; const hd = f.gest && !o ? [9, shY + 6 + Math.sin(t * 5) * 1.5] : [sh[0] + sw, shY + 17 * H];
+    const e = [(sh[0] + hd[0]) / 2 - 1.2, (sh[1] + hd[1]) / 2 + 0.5]; const T = tube(ctx, [sh, e, hd], 6, 5, seed, { color: c, flat: true, own, root: 0.4 });
+    const hb = blob(hd[0] + 0.5, hd[1] + 1, 2.8, 2.8, seed + 1, 0.05, 10); stroke(ctx, [hb], { ...lw, w: 1.6, seed }); fill(ctx, [hb], f.skin, 1, seed, 0.3); return { hd, p: T.path }; };
+  const backArm = arm(PI, 3, f.coat2); leg(PI, 5);
   // le manteau : rond comme un haricot, plus large en bas
   const coat = `M${-6 * H} ${shY} Q${-13} ${(shY + hip) / 2} ${-12.5} ${hip + 3} Q0 ${hip + 6.5} 12.5 ${hip + 3} Q13 ${(shY + hip) / 2} ${6 * H} ${shY} Q0 ${shY - 3} ${-6 * H} ${shY} Z`;
-  leg(0, 7); stroke(ctx, coat, { ...lw, w: 2.6, seed: 9 }); fill(ctx, coat, f.coat, 1, 9, 0.6);
+  leg(0, 7); stroke(ctx, coat, { w: 1.1, color: innerLine(1), a: 0.6, seed: 9, double: false, halo: 0 }); ctx.save(); clipOut(ctx, [backArm.p]); stroke(ctx, coat, { ...lw, w: 2.6, seed: 9 }); ctx.restore(); const coatP = fill(ctx, coat, f.coat, 1, 9, 0.6);
   stroke(ctx, `M1 ${shY + 2} L1.5 ${hip + 4}`, { w: 0.8, a: 0.4, double: false, halo: 0 }); // la fermeture du manteau
   if (f.bag) { stroke(ctx, `M-5 ${shY + 1} L7 ${hip - 3}`, { w: 1.1, a: 0.8, double: false, halo: 0.3 }); const bg = blob(-6.5, hip - 1, 4.6, 4, 11, 0.05, 12); stroke(ctx, [bg], { ...lw, w: 1.8, seed: 11 }); fill(ctx, [bg], f.bag, 1, 11, 0.4); }
-  const hd = arm(0, 13, f.coat);
+  const { hd } = arm(0, 13, f.coat, [coatP]);
   if (f.bouquet) { for (let i = 0; i < 3; i++) { const bx = hd[0] + 2 + i * 2.2, by = hd[1] - 8 - (i % 2) * 2.5; stroke(ctx, `M${N(hd[0] + 1)} ${N(hd[1])} L${N(bx)} ${N(by)}`, { w: 0.9, color: '#5f9a5a', double: false, halo: 0 }); ctx.fillStyle = ['#f6a7bd', '#f3d784', '#c3b0e0'][i]; ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, TAU); ctx.fill(); } }
   // l'écharpe autour du cou, un pan qui flotte un peu
   if (f.scarf) { const sc = blob(0.5, shY + 0.5, 8.5, 3.2, 15, 0.05, 14); stroke(ctx, [sc], { ...lw, w: 1.9, seed: 15 }); fill(ctx, [sc], f.scarf, 1, 15, 0.4); tube(ctx, [[-3, shY + 2], [-5 - w * 1.5, shY + 8 + Math.sin(ph * 2) * 0.8 * w]], 4, 3.6, 16, { color: f.scarf, flat: true }); }
@@ -734,7 +739,7 @@ export class Retrouvailles {
     this.chair(ctx, HX, 1); this.chair(ctx, NX, -1);
     ctx.fillStyle = 'rgba(5,8,30,0.35)'; for (const x of [HX + 14, NX - 14, 200]) { ctx.beginPath(); ctx.ellipse(x, FL + 2, 32, 4, 0, 0, TAU); ctx.fill(); }
     n.draw(ctx, 'back');
-    this.inHero(ctx, () => drawArm(ctx, h.armA, { ...this.heroLook(), seed: 11 })); // son bras de derrière, presque caché
+    this.inHero(ctx, () => { h.backPaths = drawArm(ctx, h.armA, { ...this.heroLook(), seed: 11 }); }); // son bras de derrière, presque caché
     h.draw(ctx, () => {
       this.drawTable(ctx); saucer(ctx, this.cups.hero.sx, TOP + 1); saucer(ctx, this.cups.nel.sx, TOP + 1);
       this.drawCup(ctx, 'nel'); if (!this.cups.hero.held) this.drawCup(ctx, 'hero');
@@ -742,7 +747,7 @@ export class Retrouvailles {
       n.draw(ctx, 'front');
     });
     if (this.cups.hero.held) this.drawCup(ctx, 'hero'); if (this.packet && this.packet.held === 'hero') this.drawPacket(ctx);
-    this.inHero(ctx, () => drawArm(ctx, h.arm, { ...this.heroLook(), seed: 13 }));
+    h.backPaths = null; this.inHero(ctx, () => drawArm(ctx, h.arm, { ...this.heroLook(), seed: 13, own: h.own }));
     for (const q of this.ha) { const u = (G.t - q.t) / 1.8; handText(ctx, 'ha', q.x + q.d * u * 20 + Math.sin(u * 7) * 3, q.y - u * 40, { size: 15 * q.s * (0.7 + u * 0.5), font: 'Caveat', color: INK, a: Math.sin(u * PI) * 0.8, seed: q.t * 10 }); }
     this.foreground(ctx);
     if (this.v.dim > 0.01) { ctx.globalAlpha = 0.38 * this.v.dim; ctx.fillStyle = '#05071c'; const vw = view(); ctx.fillRect(vw.x0 - 10, vw.y0 - 10, vw.x1 - vw.x0 + 20, vw.y1 - vw.y0 + 20); ctx.globalAlpha = 1; }
