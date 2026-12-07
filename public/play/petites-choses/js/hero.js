@@ -190,6 +190,7 @@ export class Hero {
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
     const rot = ta + na + PI / 2 + p.ht + hunch * 0.06 + noise2(G.t * 0.17, 7) * 0.04;
     const shA = [ch[0] - ux * 9 - nx * 11, ch[1] - uy * 9 - ny * 11], shB = [ch[0] - ux * 9 + nx * 10, ch[1] - uy * 9 + ny * 10];
+    if (this.shrug) { const [ra, rb] = this.shrug; shA[0] += ux * ra; shA[1] += uy * ra; shB[0] += ux * rb; shB[1] += uy * rb; } // épaules haussées (danse)
     const gait = this.gait || 0; const gp = this.gph || 0; const sw = Math.sin(gp) * 17 * gait;
     // en marchant, les bras se détachent du corps et se balancent à l'opposé des jambes (les mains ne restent pas jointes devant)
     const hand = (k, sh) => { const side = k === 'ha' ? -1 : 1; const rest = [p[k][0] + (side * 4 - p[k][0]) * 0.75 * gait, p[k][1] + (8 - p[k][1]) * 0.6 * gait]; let t = [rest[0] + b * 0.6 + (k === 'ha' ? -sw : sw), rest[1] - b * 0.8 - Math.abs(sw) * 0.3]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
@@ -205,7 +206,7 @@ export class Hero {
     /* le pas : le pied posé recule à plat, puis le talon se soulève (appui sur la pointe), le pied passe devant en l'air et se repose par le talon.
        sa, sb : où en est chaque pied (+1 devant, −1 derrière) ; pitch : inclinaison de la chaussure (pointe relevée devant, talon levé derrière). */
     const gk = Math.min(1, gait * 1.5); const sa = Math.sin(gp), sb = -sa, ca = Math.cos(gp), cb = -ca; const mid = (p.fa[0] + p.fb[0]) / 2;
-    const pitchOf = (sn) => (sn > 0 ? -0.26 * sn * sn * sn : 0.55 * sn * sn) * gk; const pa = pitchOf(sa), pb = pitchOf(sb);
+    const pitchOf = (sn) => (sn > 0 ? -0.26 * sn * sn * sn : 0.55 * sn * sn) * gk; const hl = this.heel; /* heel : talons levés pilotés par une scène (danse) */ const pa = pitchOf(sa) + (hl ? hl[0] : 0), pb = pitchOf(sb) + (hl ? hl[1] : 0);
     const fa = [lerp(p.fa[0], mid - 1.5, gk) + sa * stride, p.fa[1] - Math.max(0, ca) * 10 * gait - Math.max(0, Math.sin(pa)) * 9 - bob], fb = [lerp(p.fb[0], mid + 1.5, gk) + sb * stride, p.fb[1] - Math.max(0, cb) * 10 * gait - Math.max(0, Math.sin(pb)) * 9 - bob];
     const kb = p.kb ?? -1; const kA = ik(hipA[0], hipA[1], fa[0], fa[1], L.th, L.sh, kb), kB = ik(hipB[0], hipB[1], fb[0], fb[1], L.th, L.sh, kb);
     // mèche : un petit ressort qui traîne derrière les mouvements de la tête
@@ -236,7 +237,7 @@ export class Hero {
     const walking = (this.gait || 0) > 0.05;
     const leg = (hip, kn, f, seed, pitch = 0) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
       /* petit pied rond, comme un chausson : toujours tourné vers l'avant quand il marche, et incliné selon le moment du pas */
-      const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = walking || Math.cos(a) > -0.2 ? 1 : -1;
+      const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = this.footDir ?? (walking || Math.cos(a) > -0.2 ? 1 : -1); /* footDir : pieds forcés vers l'avant (genoux pliés : le tibia penche en arrière) */
       ctx.save(); ctx.translate(fx, fy); ctx.rotate(pitch);
       const ft = [-7, -6, 5 * dir, -7.5, 13 * dir, -2.5, 14.5 * dir, 3, 9 * dir, 7.5, -3, 7.5, -8, 2.5, -7, -6];
       const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M-6 -3 Q${N(3 * dir)} -5 ${N(11 * dir)} -1`, { w: 0.9, a: 0.5, double: false, halo: 0 }); ctx.restore(); };
