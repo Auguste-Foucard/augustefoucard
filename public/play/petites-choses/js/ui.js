@@ -1,6 +1,6 @@
 // Interface éditoriale (DOM) : voix intérieure, cartons de chapitre, écran-titre, carnet, réglages.
 // Peu d'éléments, beaucoup de vide ; aucune jauge, aucun score.
-import { G, sleep } from './engine.js';
+import { G, sleep, toScreen } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -40,6 +40,9 @@ export async function say(text, { kind = 'inner', hold, keep = false, pos = 'low
   const spoken = other || quoted || kind === 'child';
   box.className = `line ${other ? 'other' : kind === 'quiet' ? 'inner' : kind} ${spoken ? 'spoken' : 'thought'}`; box.innerHTML = '';
   box.style.setProperty('--vc', voice ? voice[1] : '#f3d5a9');
+  /* la zone reste dans le tiers bas ; si le personnage y est lui-même (allongé dans l'herbe…), elle se pose juste au-dessus de lui */
+  let lift = 0; try { const H = G.scene?.h || G.scene?.hero; if (H?.J && H.head) { const hd = H.head(); const top = toScreen(hd.x, hd.y - 46 * (H.s || 1)).y; if (top > G.H * 0.66 && top < G.H) lift = Math.max(0, G.H - top + 2); } } catch (e) { lift = 0; }
+  box.style.bottom = lift ? `${lift}px` : '';
   if (voice && voice[0]) box.append(el('div', 'who', `<i></i>${voice[0]}`)); else if (hero) box.append(el('div', 'who me', SPROUT));
   const p = el('div', 'txt'); box.append(p);
   const step = kind === 'child' ? 0.16 : 0.1; const words = text.split(' ');
