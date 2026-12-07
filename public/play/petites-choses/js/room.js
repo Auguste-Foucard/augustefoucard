@@ -13,7 +13,8 @@ import { stroke, fill, blob, INK, NIGHT, BODY, ink } from './ink.js';
 import { glow } from './light.js';
 import { PAL, obj, wash, floor, ROOM, curtains, plant, bed, nightstand, cityBand, glassSheen } from './draw.js';
 import { Hero } from './hero.js';
-import { drawCat, catState, catUpdate } from './cat.js';
+import { Cat, drawCat, catState, catUpdate } from './cat.js';
+import { haptic } from './haptics.js';
 import { GOM, ORDER as GOM_ORDER } from './sticker.js';
 import { audio } from './audio.js';
 import { TAU, clamp, lerp, rand, smooth, easeInOut, easeOut, noise2 } from './util.js';
@@ -180,6 +181,11 @@ const TR = [
   { key: 'clothes', z: 62, when: (h, n) => n < 3, box: [226, 690, 330, 730], draw(ctx) { // des vêtements en tas, une chaussette
     obj(ctx, 'M232 722 Q235 704 252 702 Q262 693 277 699 Q295 701 299 718 Q270 727 232 722 Z', { w: 1.2, seed: 490, fill: '#24224a', wash: 'ciel', wa: 0.14 }); line(ctx, 'M244 712 Q258 706 270 712 M262 701 Q268 710 286 708', 0.35, 0.8, 491);
     obj(ctx, 'M306 722 L306 712 Q306 709 309 709 L313 709 L313 717 Q320 717 321 721 Q320 724 314 724 L308 724 Q306 724 306 722 Z', { w: 0.9, seed: 492, fill: '#28264e' }); } },
+  { key: 'catlive', z: 64, live: true, when: (h) => h.has('chat'), box: [208, 672, 318, 740], draw(ctx, room) { // le chat dans son panier : en miche, il cligne, bâille, remue une oreille ; le devant du rebord repasse par-dessus lui
+    const S = G.scene; if (S && (S.sl?.cat || S.cat)) return; // quand le chat est sur le lit (ou ailleurs), le panier est vide
+    const c = room.bCat || (room.bCat = Object.assign(new Cat('loaf', { dir: -1, purr: 0.15 }), { life: true })); if (room.bT !== G.t) { room.bT = G.t; c.update(Math.min(0.05, G.dt || 0.016)); }
+    c.draw(ctx, 266, 719, 0.3, { local: 1 });
+    obj(ctx, 'M216 716 Q214 734 262 736 Q310 734 308 716 Q306 726 262 727 Q218 726 216 716 Z', { w: 1.3, seed: 502, fill: '#463468', wash: 'peche', wa: 0.65 }); } },
   { key: 'g:chat', gom: 'chat', z: 63, when: (h) => h.has('chat'), box: [194, 680, 344, 744], draw(ctx) { // le panier du chat : un coussin rond à gros rebord, un petit plaid, sa pelote, une souris en tissu
     obj(ctx, 'M220 718 Q216 696 240 691 Q262 686 284 691 Q308 696 304 718 Z', { w: 1.3, seed: 500, fill: '#3a2e60', wash: 'peche', wa: 0.55 }); // le rebord, derrière
     fill(ctx, circ(262, 712, 34, 9, 501, 0.02), '#191434', 0.85, 501, 0.4); // le creux
@@ -456,8 +462,10 @@ export class Sleeper {
   constructor(room, o = {}) {
     this.room = room; const p = o.edge ? BED.edge : BED.sit; this.hero = new Hero({ x: p[0], y: p[1], s: 1.2, pose: o.edge ? 'sitEdge' : 'sitBed' }); this.hero.hunchK = o.hunch ?? 0.3;
     this.lie = 0; this.cover = 0; this.edge = o.edge ? 1 : 0; this.pull = !!o.pull; this.H = (x) => 0;
-    this.cat = o.cat ? catState() : null; if (this.cat) Object.assign(this.cat, { purr: 0.2, happy: 1, wet: 0, eyes: 0.6 });
-    this.catAt = o.catAt || 'foot'; this.catOn = 0; // 0 : à sa place (pied du lit ou coussin), 1 : en rond sur ses jambes
+    // le chat (facultatif) : caché tant qu'on ne l'a pas posé (catPlace) ou fait entrer (catJourney). cx, cy : le sol sous son ventre ;
+    // cBed : 1 = il marche sur la couverture (il suit son profil), cLift : hauteur du saut, cDir : −1 regarde à gauche, +1 à droite (fractionnaire pendant un demi-tour)
+    this.cat = o.cat ? new Cat('sleep', { dir: -1, eyes: 0, happy: 1, purr: 0.25 }) : null; this.catAt = o.catAt || 'foot';
+    Object.assign(this, { catShow: false, cx: 262, cy: 704, cLift: 0, cTilt: 0, cDir: -1, cBed: 0, cS: 0.34, cWig: 0, catW: 0, dent: 0, dentV: 0, watch: false });
   }
   update(dt) {
     const h = this.hero; const E = easeInOut;
@@ -478,7 +486,9 @@ export class Sleeper {
     this.profile();
     // le bras du dessus passe sous la couverture dès que le bord de celle-ci l'atteint (avant, il est entièrement dehors : aucun saut)
     const J = h.J; const armX = Math.max(...[J.shB, J.eB, J.hB].map((q) => h.toWorld(q).x)); h.armBUnder = this.edge <= 0 && this.lie > 0.4 && this.x0() < armX + 16;
-    if (this.cat) { catUpdate(this.cat, dt); this.cat.breath = Math.sin(G.t * 0.95 + 1); } // le chat respire à son rythme, plus lent
+    if (this.watch) h.lookX = lerp(h.lookX, 0.9, 1 - Math.exp(-dt * 3)); // il suit le chat des yeux
+    if (this.cat) { const c = this.cat; c.update(dt); c.breath = Math.sin(G.t * 1.85 + 1.3) * 3.2; // le chat respire plus vite que lui (et plus visiblement)
+      this.dentV += (-this.dent * 90 - this.dentV * 7) * dt; this.dent += this.dentV * dt; this.catW = lerp(this.catW, this.cBed > 0.5 ? 1 : 0, 1 - Math.exp(-dt * 4)); }
   }
   /** Bord de la couverture (côté tête). */
   x0() { const k = easeInOut(1 - this.lie), off = 1 - easeInOut(this.cover), e = easeInOut(this.edge); return lerp(lerp(130, 176, k), lerp(206, 216, k), off) + e * 64; }
@@ -488,10 +498,13 @@ export class Sleeper {
     const g = (x, c, w, hh) => hh * Math.exp(-((x - c) * (x - c)) / (2 * w * w)); const sm = (...v) => Math.pow(v.reduce((s, q) => s + Math.pow(Math.max(0, q), 4), 0), 0.25);
     const LIE = [[112, 30], [128, 48], [142, 58 + br * 2.2], [158, 53 + br * 1.8], [176, 46 + br * 1.3], [202, 53 + br * 0.8], [228, 46 + br * 0.55], [250, 40 + br * 0.4], [266, 41 + br * 0.2], [286, 31], [306, 24], [320, 15], [336, 12], [350, 12]];
     const hSit = (x) => sm(g(x, 238, 30, 30), g(x, 284, 28, 22), g(x, 322, 10, 20), 11);
-    this.H = (x) => lerp(cr(LIE, x), hSit(x), k) * (1 - e * 0.55) + (e > 0 ? Math.sin(x * 0.21) * 3 * e : 0);
+    const base = (x) => lerp(cr(LIE, x), hSit(x), k) * (1 - e * 0.55) + (e > 0 ? Math.sin(x * 0.21) * 3 * e : 0);
+    // la couverture s'enfonce sous le chat (son poids, plus une ondulation amortie à l'atterrissage)
+    const sink = this.cat && this.catShow && this.cBed > 0 ? this.dent + 2.6 * this.catW : 0; const cx = this.cx;
+    this.H = sink ? (x) => base(x) - sink * Math.exp(-((x - cx) * (x - cx)) / 1352) : base;
   }
   draw(ctx) {
-    this.drawPillow(ctx); const onBed = this.cat && this.catOn >= 1 || (this.cat && this.catAt === 'foot' && this.catOn <= 0);
+    this.drawPillow(ctx); const onBed = !!this.cat && this.catShow && this.cBed > 0.5;
     const cover = () => { this.drawBlanket(ctx); if (onBed) this.drawCat(ctx); };
     if (this.edge > 0.12) { this.drawBlanket(ctx); this.hero.draw(ctx); if (onBed) this.drawCat(ctx); } else this.hero.draw(ctx, cover);
     if (this.cat && !onBed) this.drawCat(ctx);
@@ -501,10 +514,52 @@ export class Sleeper {
     if (which === 'floor') return { x: 262, y: 708, r: 0 };
     const xc = which === 'legs' ? 258 : 304; const yL = M - this.H(xc - 26), yR = M - this.H(xc + 30); const r = Math.atan2(yR - yL, 56) * 0.8; return { x: xc, y: M - this.H(xc) + 1.5, r };
   }
+  /** Le chat, à sa place du moment : sur le sol (ombre douce), en l'air pendant un saut, ou sur la couverture, dont il suit le profil. */
   drawCat(ctx) {
-    const A = this.catSpot(this.catAt), B = this.catSpot('legs'); const u = easeInOut(this.catOn); const hop = Math.sin(u * Math.PI) * (this.catAt === 'floor' ? 70 : 24);
-    const x = lerp(A.x, B.x, u), y = lerp(A.y, B.y, u) - hop, r = lerp(A.r, B.r, u); const s = 0.3;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(r); drawCat(ctx, 0, -55 * s, s, this.cat, { local: 1 }); ctx.restore();
+    if (!this.cat || !this.catShow) return; const c = this.cat, s = this.cS; let y = this.cy, r = 0;
+    if (this.cBed > 0) { const x = this.cx; y = M - this.H(x) - 2.2; r = Math.atan2(M - this.H(x + 24) - (M - this.H(x - 24)), 48) * 0.8; }
+    const dirS = Math.sign(this.cDir) || -1; r += -dirS * this.cTilt + Math.sin(G.t * 24) * 0.05 * this.cWig; const lift = this.cLift; const b = c.breath;
+    if (this.cBed <= 0) { ctx.save(); ctx.fillStyle = 'rgba(4,4,24,0.34)'; ctx.beginPath(); ctx.ellipse(this.cx, y + 1, 30 * s * 1.3 * (1 - Math.min(0.5, lift / 160)), 4.4, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+    ctx.save(); ctx.translate(this.cx, y - lift); ctx.rotate(r); ctx.scale(1 + b * 0.004, 1 + b * 0.012); c.draw(ctx, 0, 0, s, { dir: this.cDir }); ctx.restore();
+  }
+  /** Pose le chat tout de suite : 'foot' (pelotonné au pied du lit), 'legs' (blotti contre ses jambes), 'basket' (endormi dans son panier, par terre). Il se met à vivre (étirements, oreilles…). */
+  catPlace(where) {
+    const c = this.cat; if (!c) return; this.catShow = true; this.cDir = -1; this.cLift = 0; this.cTilt = 0; this.cWig = 0;
+    if (where === 'basket') { this.cx = 262; this.cy = 705; this.cBed = 0; c.pose('loaf', 0.01); Object.assign(c, { eyes: 0.15, happy: 0, purr: 0.2, home: 'loaf' }); }
+    else { this.cx = where === 'legs' ? 258 : 304; this.cBed = 1; this.catW = 1; c.pose(where === 'legs' ? 'sleep' : 'loaf', 0.01); Object.assign(c, { eyes: 0, happy: 1, purr: 0.3, home: where === 'legs' ? 'sleep' : 'loaf' }); }
+    c.life = true;
+  }
+  /**
+   * La soirée du chat : il rejoint le lit. from = 'door' (il arrive par la droite en marchant) ou 'basket' (il se réveille dans son panier, s'étire, vient au pied du lit).
+   * Il regarde le personnage, se ramasse, saute (le matelas s'enfonce), marche sur la couverture, tourne sur lui-même, pétrit, se blottit et s'endort.
+   */
+  async catJourney(from = 'door') {
+    const c = this.cat, h = this.hero; if (!c) return; const FY = 704; this.catShow = true; this.cBed = 0; this.cLift = 0; this.cTilt = 0; this.cWig = 0; c.life = false; c.gait = 0; c.eyes = 1; c.happy = 0; c.sleepy = 0; c.purr = 0.1;
+    const dtf = () => Math.min(0.05, G.dt || 0.016); const surf = (x) => M - this.H(x) - 2.2;
+    const walk = async (x1, speed = 54, gait = 1) => { const d = x1 < this.cx ? -1 : 1; this.cDir = d; c.gait = gait; await until(() => { this.cx += d * speed * dtf(); return d < 0 ? this.cx <= x1 : this.cx >= x1; }); c.gait = 0; };
+    const turnTo = async (d, secs = 0.7) => { const d0 = Math.sign(this.cDir) || -1; if (d0 === d) { this.cDir = d; return; } const t0 = G.t; await until(() => { const u = clamp((G.t - t0) / secs, 0, 1); const k = Math.cos(u * Math.PI); this.cDir = d0 * Math.sign(k || 1) * Math.max(0.2, Math.abs(k)); return u >= 1; }); this.cDir = d; };
+    // 1. il arrive (ou se réveille dans son panier)
+    if (from === 'basket') {
+      this.cx = this.cx || 262; this.cy = 705; this.cBed = 0; c.eyes = 0.3; c.pose('loaf', 0.01); await sleep(0.4); c.eyes = 1; c.earL = 1; await sleep(0.5);
+      c.pose('sit', 0.9); await sleep(1.0); c.yawn(); await sleep(1.8); c.pose('stretch', 1.0); audio.meow(true, 1.1); await sleep(2.0); c.pose('stand', 0.7); await sleep(0.7);
+      await walk(352, 50); await turnTo(-1, 0.8);
+    } else { this.cx = 432; this.cy = FY; this.cDir = -1; c.pose('stand', 0.01); await sleep(0.2); audio.meow(true, 1.3); await walk(360, 54); }
+    // 2. il regarde le personnage ; lui sourit
+    c.pose('sit', 0.6); c.turn = 1; c.look = -0.8; this.watch = true; h.smileX = Math.max(h.smileX, 0.55); h.blushX = Math.max(h.blushX || 0, 0.3); c.earL = 1; await sleep(1.1); c.earR = 1; await sleep(0.9);
+    // 3. il se ramasse, la croupe qui frétille
+    c.pose('crouch', 0.5); c.look = 0; await sleep(0.4); this.cWig = 1; c.lash = 1; await sleep(0.9);
+    // 4. le saut : une courbe, puis l'atterrissage qui fait onduler le matelas
+    const x0 = this.cx, x1 = 312, y0 = this.cy; const T = 0.8; const t0 = G.t; c.pose('air', 0.15); this.cWig = 0; let landed = false;
+    await until(() => { const u = clamp((G.t - t0) / T, 0, 1); const yE = surf(x1); this.cx = lerp(x0, x1, u); this.cy = lerp(y0, yE, u); this.cLift = Math.sin(u * Math.PI) * 52; this.cTilt = lerp(0.55, -0.32, u); if (u > 0.72 && !landed) { landed = true; c.pose('crouch', 0.12); } return u >= 1; });
+    this.cBed = 1; this.cLift = 0; this.cTilt = 0; this.dentV = 46; audio.thock(120, 0.1); haptic('soft'); c.pose('crouch', 0.1); await sleep(0.16); c.pose('stand', 0.35); await sleep(0.5);
+    // 5. il marche sur la couverture, jusqu'à côté des jambes du personnage
+    await walk(262, 44, 0.85);
+    // 6. il tourne sur lui-même pour trouver sa place
+    c.pose('knead', 0.5); c.gait = 0.5; await sleep(0.3); const tc = G.t; await until(() => { const u = clamp((G.t - tc) / 2.6, 0, 1); const k = -Math.cos(u * TAU); this.cDir = (k < 0 ? -1 : 1) * Math.max(0.2, Math.abs(k)); this.cx = 262 - Math.sin(u * Math.PI) * 4; return u >= 1; }); this.cDir = -1; c.gait = 0; await sleep(0.3);
+    // 7. il pétrit la couverture
+    c.eyes = 0.7; c.purr = 0.7; audio.loop('purr', true, 0.35, 1); c.doKnead(3.6); c.sleepy = 0.3; let lastS = 0; await until(() => { const sn = Math.sin(c.knead); if (sn > 0 && lastS <= 0) { haptic('tick'); this.dentV += 6; } lastS = sn; return c.kneadT <= 0; });
+    // 8. il se blottit contre lui et ferme les yeux
+    c.pose('loaf', 1.0); c.sleepy = 0.6; await sleep(1.1); c.pose('sleep', 1.6); c.eyes = 0; c.happy = 1; c.purr = 0.4; await sleep(1.4); this.watch = false; c.home = 'sleep'; c.life = true;
   }
   drawBlanket(ctx) {
     // (même construction qu'au réveil : un profil lisse échantillonné, l'ourlet du drap, l'ombre sous les rondeurs, les plis)

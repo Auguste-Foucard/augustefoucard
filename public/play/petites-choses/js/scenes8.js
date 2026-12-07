@@ -12,6 +12,7 @@ import { drawHand } from './hand.js';
 import { obj, wash } from './draw.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
+import { Cat } from './cat.js';
 import { seeded, bird, clouds } from './scenes5.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, smooth, noise2, wrapAngle } from './util.js';
 
@@ -1108,12 +1109,8 @@ export class Fruits {
   }
   /** Un chat roulé en boule sur la marche du haut : la queue bat doucement, une oreille frémit. */
   drawCat(ctx, t) {
-    const x = 146, y = 590; const br = Math.sin(t * 1.6) * 0.8; const tw = Math.sin(t * 0.9) * 0.4 + (Math.sin(t * 3.1) > 0.97 ? 0.4 : 0);
-    obj(ctx, [blob(x, y - 7 - br * 0.3, 13, 7 + br * 0.4, 61, 0.05, 20)], { w: 1.4, seed: 961, fill: '#3a2e44', wash: 'peche', wa: 0.25 });
-    obj(ctx, [blob(x - 11, y - 9, 6.5, 5.5, 62, 0.04, 16)], { w: 1.3, seed: 962, fill: '#3a2e44' });
-    stroke(ctx, `M${N(x - 15)} ${N(y - 13)} l-1 -5 l4 3 M${N(x - 9)} ${N(y - 14)} l${N(1 + tw)} -5 l2 5`, { w: 1.1, double: false, halo: 0.4 });
-    stroke(ctx, `M${N(x - 14)} ${N(y - 9)} q2 1 3 0 M${N(x - 10)} ${N(y - 9)} q2 1 3 0`, { w: 0.9, a: 0.8, double: false, halo: 0 });
-    const ts = Math.sin(t * 1.3) * 5; stroke(ctx, `M${N(x + 11)} ${N(y - 4)} Q${N(x + 20)} ${N(y - 2)} ${N(x + 16 + ts * 0.3)} ${N(y - 12 - ts * 0.2)} Q${N(x + 13 + ts)} ${N(y - 18)} ${N(x + 8 + ts)} ${N(y - 16)}`, { w: 2.2, double: false, halo: 0.6, color: INK });
+    const x = 146, y = 591; const c = this.napCat || (this.napCat = new Cat('sleep', { dir: -1, eyes: 0, happy: 1, purr: 0.3 })); if (c.life === false) { c.life = true; c.sleepy = 1; } c.update(Math.min(0.05, G.dt || 0.016));
+    c.draw(ctx, x, y, 0.125, { local: 1 });
     if (Math.sin(t * 0.5) > 0.6) handText(ctx, 'z', x - 22, y - 24 - (t % 2) * 4, { size: 9, font: 'Caveat', color: INK, a: 0.5 * Math.sin((t % 2) * PI / 2) });
   }
   drawBuilding(ctx, b, t) {

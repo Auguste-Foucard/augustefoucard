@@ -10,7 +10,7 @@ import { mixPose } from './hand.js';
 import { Sip, heroHold } from './sip.js';
 import { GOM } from './sticker.js';
 import { obj, wash, label, floor, hatch, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
-import { drawCat, catState, catUpdate } from './cat.js';
+import { Cat } from './cat.js';
 import { Room, Sleeper } from './room.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
@@ -413,7 +413,9 @@ export class Pluie {
     if (!first) return;
     colorOn('ciel'); colorOn('sauge'); warmTo(0.6); audio.setWarm(0.6); this.step = 'after'; await sleep(1.6);
     // un chat trempé, sur le rebord
-    this.cat = { st: catState(), x: 460, y: WIN.bot - 22, t0: G.t }; this.cat.st.eyes = 1; await sleep(0.3); audio.meow(true); await sleep(1.8);
+    // il arrive en marchant sur le rebord, tout trempé, s'arrête devant la fenêtre, s'ébroue, s'assoit et miaule
+    const wc = new Cat('stand', { dir: -1, wet: 1, eyes: 1 }); wc.gait = 1; this.cat = { st: wc, x: 470, y: WIN.bot - 2, s: 0.55, walk: true }; await sleep(0.4); audio.meow(true, 1.15);
+    await until(() => !this.cat.walk); await sleep(0.5); wc.pose('sit', 0.9); await sleep(1); this.cat.shake = 1.1; audio.thock(90, 0.12); haptic('soft'); await sleep(1.4); wc.turn = -0.6; wc.earL = 1; audio.meow(true, 0.95); await sleep(1.2);
     await say('Toi aussi, t’es trempé.', { hold: 2.2, pos: 'high' }); await sleep(0.4); this.dir.next();
   }
   update(dt) {
@@ -431,7 +433,9 @@ export class Pluie {
     this.rain.update(dt, this.step === 'hand' ? (p) => { if (p.y < this.openTop) return false; const dx = (p.x - H.x) / 36, dy = (p.y - (H.y - 4)) / 20; if (dx * dx + dy * dy < 1) { this.hit(p.x, p.y); return true; } if (p.y > WIN.bot - 6 && Math.random() < 0.3) { burst(G.P, p.x, WIN.bot - 4, { n: 2, speed: 40, hues: [200], life: 0.4, k: 1, s: 1, grav: 200, tur: 0 }); } return false; } : null);
     this.ripples = this.ripples.filter((r) => G.t - r.t < 0.9);
     for (const d of this.drops) if (d.run) { d.v = d.v || rand(8, 30); d.y += d.v * dt; if (d.y > WIN.bot) { d.y = rand(WIN.top, WIN.mid); d.x = rand(WIN.x0 + 10, WIN.x1 - 10); } }
-    if (this.cat) { const c = this.cat; const k = clamp((G.t - c.t0) / 0.9, 0, 1); c.x = lerp(460, 270, easeOut(k)); c.y = WIN.bot - 22 - Math.sin(k * Math.PI) * 70; catUpdate(c.st, dt); if (k >= 1 && !c.landed) { c.landed = true; audio.thock(90, 0.2); burst(G.P, c.x, c.y - 10, { n: 16, speed: 70, hues: [200, 190], life: 0.8, k: 1, s: 1.4, grav: 180, tur: 0 }); c.st.earL = 1; } }
+    if (this.cat) { const c = this.cat; const st = c.st; if (c.walk) { const sp = Math.min(1, (c.x - 292) / 40 + 0.15); c.x -= 78 * dt * clamp(sp, 0.2, 1); st.gait = clamp(sp + 0.2, 0.3, 1); if (c.x <= 292) { c.walk = false; st.gait = 0; st.pose('stand', 0.5); } }
+      if (c.shake > 0) { c.shake -= dt; st.hx = Math.sin(G.t * 42) * 5 * Math.min(1, c.shake * 3); st.wet = Math.max(0.55, st.wet - dt * 0.5); if (Math.random() < dt * 40) burst(G.P, c.x + rand(-40, 40) * c.s * 1.6, c.y - rand(30, 80) * c.s, { n: 2, speed: 60, hues: [200, 190], life: 0.6, k: 1, s: 1.2, grav: 180, tur: 0 }); }
+      st.update(dt); }
   }
   hit(x, y) {
     this.caught++; const H = this.hand; this.dip = 2.4; const pan = (x - 200) / 200; const k = this.caught / 24; G.colorT.ciel = Math.max(G.colorT.ciel, k * 0.6); G.colorT.sauge = Math.max(G.colorT.sauge, k * 0.4);
@@ -464,7 +468,7 @@ export class Pluie {
     ctx.save(); ctx.beginPath(); ctx.rect(x0, top, x1 - x0, ot - top); ctx.clip(); ctx.fillStyle = 'rgba(150,180,230,0.05)'; ctx.fillRect(x0, top, x1 - x0, ot - top);
     ctx.strokeStyle = INK; for (const d of this.drops) { ctx.globalAlpha = 0.45; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.stroke(); if (d.run) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(d.x, d.y - d.r); ctx.lineTo(d.x + Math.sin(d.y * 0.05), d.y - d.run); ctx.stroke(); } } ctx.restore(); ctx.globalAlpha = 1;
     // chat sur le rebord (après)
-    if (this.cat) drawCat(ctx, this.cat.x, this.cat.y, 0.42, this.cat.st, { wash: 'rose' });
+    if (this.cat) this.cat.st.draw(ctx, this.cat.x, this.cat.y, this.cat.s);
     // châssis
     stroke(ctx, `M${x0 - 10} ${top - 10} L${x1 + 10} ${top - 10} L${x1 + 10} ${bot + 6} L${x0 - 10} ${bot + 6} Z`, { w: 1.8, seed: 170 });
     stroke(ctx, `M${x0} ${top} L${x1} ${top} L${x1} ${mid} L${x0} ${mid} Z M200 ${top} L200 ${mid}`, { w: 1.4, seed: 171 });
