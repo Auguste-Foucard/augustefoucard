@@ -192,7 +192,7 @@ export class Tresor {
   async enter() {
     camSet(200, 450, 1.05); camTo(200, 440, 1, 0.3); this.noCarnet = true; audio.paper(0.1);
     await sleep(1.4); if (!this.taken) await say('Mes affaires d’enfant…', { hold: 2.2 });
-    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 330, label: 'Prends l’enveloppe', delay: 1.8, ly: 594 };
+    this.hint = { kind: 'drag', x: 200, y: 520, x2: 200, y2: 330, label: 'Prends l’enveloppe', delay: 1.8, ly: 594, explore: true };
     await until(() => this.taken); this.hint = null;
     // elle vient vers nous…
     const e = this.env; const from = { x: e.x, y: e.y, r: e.r, s: e.s }; audio.paper(0.16); haptic('soft');

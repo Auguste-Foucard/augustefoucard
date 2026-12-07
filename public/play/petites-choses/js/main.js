@@ -1,5 +1,5 @@
 // Démarrage : écran, boucle, gestes, rendu en couches (encre, lumière, interface), mises à jour de l'app installée.
-import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save, SAVE } from './engine.js';
+import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save, SAVE, view } from './engine.js';
 import { drawFX, glow } from './light.js';
 import { ink, tickInk, NIGHT, INK, paper } from './ink.js';
 import { audio } from './audio.js';
@@ -59,7 +59,10 @@ function drawVignette() {
  * Paliers (secondes, multipliés par h.pace) : 5 · 10 · 15 · 25. G.nudge (0..1) permet aux scènes d'ajouter leurs
  * propres invitations dans le décor (la sonnerie qui vibre, un coin de papier qui se soulève, une main tendue…).
  */
-export const HINT_STAGES = [5, 10, 15, 25];
+/* Le joueur ne doit jamais rester sans savoir quoi faire : au bout de quelques secondes sans toucher, l'élément
+ * scintille (3 s), un halo respire (5 s), un doigt fantôme mime le geste (6,5 s), puis quelques mots manuscrits
+ * apparaissent tout près (8 s). S'il touche au mauvais endroit, l'aide complète arrive dès qu'il relève le doigt. */
+export const HINT_STAGES = [3, 5, 6.5, 8];
 /* Lecture du joueur, par interaction :
  *  - il contemple (ne touche rien) : on le laisse tranquille ; les paliers avancent lentement et les mots n'arrivent
  *    qu'après un long moment ;
@@ -67,11 +70,11 @@ export const HINT_STAGES = [5, 10, 15, 25];
  *  - il a compris (a commencé le bon geste près de l'élément) : l'aide s'efface et ne revient que plus lentement,
  *    sans jamais de texte.
  * Plus il a résolu d'interactions, plus l'aide se fait discrète : il connaît le langage du jeu. */
-const HS = { sig: null, age: 0, fumble: 0, tries: 0, solved: 0 }; G.HS = HS;
-function hintPace(h) { if (!h) return 1; const learned = HS.tries > 0 ? 1.6 : 1; const calm = HS.fumble === 0 && HS.tries === 0 ? 1.15 : 1; const xp = 1 + Math.min(0.35, HS.solved * 0.03); return (h.pace ?? 1) * learned * calm * xp; }
+const HS = { sig: null, age: 0, fumble: 0, tries: 0, solved: 0, fumbleAt: -99 }; G.HS = HS;
+function hintPace(h) { if (!h) return 1; const learned = HS.tries > 0 ? 1.15 : 1; const calm = 1; const xp = 1 + Math.min(0.2, HS.solved * 0.02); return (h.pace ?? 1) * learned * calm * xp; }
 function hintTime(h, dt) {
   const sig = h ? (h.key ?? h.kind + '|' + (h.label || '')) : null;
-  if (sig !== HS.sig) { if (HS.sig && HS.age > 0.5) HS.solved++; HS.sig = sig; HS.age = 0; HS.fumble = 0; HS.tries = 0; }
+  if (sig !== HS.sig) { if (HS.sig && HS.age > 0.5) HS.solved++; HS.sig = sig; HS.age = 0; HS.fumble = 0; HS.tries = 0; HS.fumbleAt = -99; }
   if (!h) return 0; HS.age += dt; return Math.min(HS.age, G.idle) + Math.min(8, HS.fumble * 2.5);
 }
 /** Appelé à chaque pression : près de l'élément → essai (il a compris) ; ailleurs → tâtonnement. */
@@ -79,13 +82,15 @@ G.hintTouch = (p) => hintTouch(p);
 export function hintTouch(p) {
   const h = G.scene?.hint; if (!h || !p) return; const z = G.cam?.z || 1;
   let d; if (h.x2 != null) { const vx = h.x2 - h.x, vy = h.y2 - h.y, L = vx * vx + vy * vy || 1; const u = clamp(((p.x - h.x) * vx + (p.y - h.y) * vy) / L, 0, 1); d = Math.hypot(p.x - (h.x + vx * u), p.y - (h.y + vy * u)); } else d = Math.hypot(p.x - h.x, p.y - h.y);
-  if (d < (h.r ?? 70) / Math.sqrt(z)) HS.tries++; else HS.fumble++;
+  /* any : le geste se fait n'importe où (sauter, peindre le ciel…) ; explore : toucher ailleurs fait partie du jeu */
+  if (h.any || d < (h.r ?? 70) / Math.sqrt(z)) { HS.tries++; HS.fumble = 0; HS.fumbleAt = -99; } else if (!h.explore) { HS.fumble++; HS.fumbleAt = G.t; }
 }
 function drawHint(h, a, ht) {
   const z = G.cam.z; const r = 9 / z; const T = (G.t % 2.6) / 2.6; ctx.lineCap = 'round'; const P = hintPace(h); const S = HINT_STAGES.map((v) => v * P);
   // les mots : seulement si nécessaire (il a tâtonné plusieurs fois, ou il est resté très longtemps sans rien trouver), jamais s'il a déjà compris le geste
-  const needWords = h.label && HS.tries === 0 && (HS.fumble >= 2 || ht > S[3] + 12); const s4 = needWords ? clamp((ht - S[3]) / 2.5, 0, 1) * a : 0;
-  const st = (i) => clamp((ht - S[i]) / 2.5, 0, 1) * a; const s1 = st(0), s2 = st(1), s3 = st(2);
+  const wrong = HS.fumble >= 1 ? clamp((G.t - HS.fumbleAt - 0.2) / 0.7, 0, 1) : 0; /* il a touché à côté : on lui montre tout de suite */
+  const s4 = h.label ? Math.max(clamp((ht - S[3]) / 1.5, 0, 1), wrong) * a : 0;
+  const st = (i) => Math.max(clamp((ht - S[i]) / 2, 0, 1), wrong) * a; const s1 = st(0), s2 = st(1), s3 = st(2);
   const tx0 = h.x, ty0 = h.y;
   // 1. scintillement : trois éclats qui tournent lentement autour de l'élément
   if (s1 > 0.01) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, tx0, ty0, 30 / z, 42, s1 * 0.12 * (0.7 + 0.3 * Math.sin(G.t * 1.7)));
@@ -108,11 +113,19 @@ function drawHint(h, a, ht) {
     const k = h.kind === 'hold' ? T : (G.t % 1.6) / 1.6; dot(h.x, h.y, g * (h.kind === 'hold' ? 1 : 0.6 + 0.4 * Math.cos(k * TAU)));
     if (h.kind === 'hold') { ctx.globalAlpha = g * 0.7; ctx.lineWidth = 1.6 / z; ctx.beginPath(); ctx.arc(h.x, h.y, r + 5 / z, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
   }
-  // 4. quelques mots, en tout dernier recours : écrits à la main, sans cadre
+  // 4. quelques mots, écrits à la main, sans cadre, tout près de l'élément (jamais hors de l'écran)
   if (s4 > 0.01) {
-    const tx = h.lx ?? (h.kind === 'drag' || h.kind === 'stroke' ? (h.x + h.x2) / 2 : h.x), ty = h.ly ?? ly + 36 / z; const txt = h.label; ctx.font = `${21 / z}px Caveat, cursive`; ctx.textAlign = 'center';
-    ctx.globalAlpha = s4 * 0.55; ctx.fillStyle = '#060a20'; for (const [ox, oy] of [[1, 1], [-1, 1], [0, 2]]) ctx.fillText(txt, tx + ox / z, ty + oy / z);
-    ctx.globalAlpha = s4 * 0.88; ctx.fillStyle = INK; ctx.fillText(txt, tx, ty); ctx.textAlign = 'left';
+    const txt = h.label; ctx.font = `${22 / z}px Caveat, cursive`; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width; const V = view(); const m = 14 / z;
+    const ex = h.kind === 'drag' || h.kind === 'stroke' ? (h.x + h.x2) / 2 : h.x; const near = ly + 38 / z;
+    let tx = h.lx ?? ex, ty = h.ly != null && Math.abs(h.ly - near) < 130 / z ? h.ly : near; /* un ly réglé à la main n'est gardé que s'il reste près de l'élément */
+    if (ty > V.y1 - 96 / z) ty = Math.min(h.y, h.y2 ?? h.y) - 30 / z; /* pas de place dessous : on écrit au-dessus */
+    tx = clamp(tx, V.x0 + tw / 2 + m, V.x1 - tw / 2 - m); ty = clamp(ty, V.y0 + 70 / z, V.y1 - 30 / z);
+    const bob = Math.sin(G.t * 1.6) * 1.2 / z;
+    /* un peu de nuit derrière les mots, en ovale doux (pas de cadre), pour qu'ils se lisent sur tout */
+    ctx.save(); ctx.translate(tx, ty - 6 / z); ctx.scale(1, 0.3); const R = tw * 0.78; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, `rgba(6,10,32,${0.6 * s4})`); g.addColorStop(0.6, `rgba(6,10,32,${0.34 * s4})`); g.addColorStop(1, 'rgba(6,10,32,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.globalAlpha = s4 * 0.6; ctx.fillStyle = '#060a20'; for (const [ox, oy] of [[1, 1], [-1, 1], [0, 2]]) ctx.fillText(txt, tx + ox / z, ty + bob + oy / z);
+    ctx.globalAlpha = s4 * 0.95; ctx.fillStyle = INK; ctx.fillText(txt, tx, ty + bob); ctx.textAlign = 'left';
   }
   ctx.globalAlpha = 1;
 }

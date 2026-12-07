@@ -39,11 +39,11 @@ export class Chien {
     stamp('midi'); await sleep(0.6);
     await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2; await sleep(0.5); audio.bark(1.1); await sleep(0.4);
     if (!this.opts.replay) await say('Salut, toi.', { hold: 1.4 });
-    this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 1.6, ly: 800 };
+    this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 1.6 };
     await until(() => this.throws >= 1); this.hint = null;
     // il rapporte, on relance (l'indice revient si on hésite)
     while (this.returns < 3) { await until(() => this.returns >= 3 || (this.dog.mode === 'wait' && this.ball.state === 'feet')); if (this.returns >= 3) break; const n = this.throws;
-      this.hint = { kind: 'drag', x: this.ball.x, y: PG - 6, x2: this.ball.x - 70, y2: PG + 50, label: '', delay: 3, ly: 800 }; await until(() => this.throws > n); this.hint = null; }
+      this.hint = { kind: 'drag', x: this.ball.x, y: PG - 6, x2: this.ball.x - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 3 }; await until(() => this.throws > n); this.hint = null; }
     await sleep(0.4);
     // il se baisse pour le caresser ; c'est là que ça éclot
     this.pet = 1; this.dog.st.happy = 1; this.hero.closeT = 0.5; await sleep(0.8);

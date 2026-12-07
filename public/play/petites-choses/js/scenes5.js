@@ -49,9 +49,9 @@ export class Porte {
     if (!this.opts.replay) await card('Deuxième partie', 'Dehors', 2.6);
     stamp('le lendemain'); await sleep(1.4); this.hero.lookX = -0.1;
     await say('Bon.', { hold: 1.2 });
-    this.hint = { kind: 'drag', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 40, y2: this.handle.y + 26, label: 'Tourne la clé', delay: 2, ly: 760 };
+    this.hint = { kind: 'drag', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 40, y2: this.handle.y + 26, label: 'Tourne la clé', delay: 2, lx: this.handle.x - 44, ly: this.handle.y + 34 };
     await until(() => this.clicks >= 2); this.hint = null; await sleep(0.4);
-    this.hint = { kind: 'drag', x: this.handle.x, y: this.handle.y, x2: this.handle.x - 90, y2: this.handle.y, label: 'Tire la poignée', delay: 1.6, ly: 760 };
+    this.hint = { kind: 'drag', x: this.handle.x, y: this.handle.y, x2: this.handle.x - 90, y2: this.handle.y, label: 'Tire la poignée', delay: 1.6, lx: this.handle.x - 50, ly: this.handle.y + 34 };
     await until(() => this.open > 0.96); this.hint = null;
     // la lumière entre d'un coup : on ferme les yeux, on respire
     const h = this.hero; h.grab('b', null); audio.swell(1, 6); audio.arp([4, 7, 9, 11, 14, 16], { kind: 'harp', vel: 0.22, gap: 0.12 }); audio.open(0.9); audio.loop('wind', true, 0.6, 3);
@@ -110,8 +110,7 @@ export class Porte {
     obj(ctx, 'M56 428 Q48 470 54 520 L66 520 Q62 470 64 428 Z', { w: 1.3, seed: 302, wash: 'rose', wa: 0.5 }); stroke(ctx, 'M54 506 l12 0 M55 512 l11 0', { w: 0.8, a: 0.5, double: false });
     obj(ctx, 'M74 430 Q86 470 80 560 L72 560 Q74 480 70 430 Z', { w: 1.3, seed: 303, wash: 'ciel', wa: 0.4 });
     plant(ctx, 330, 690, 0.9, Math.sin(G.t * 0.8) * 0.03);
-    obj(ctx, `M${D.x0 - 6} ${D.y1 + 2} L${D.x1 + 6} ${D.y1 + 2} L${D.x1 + 26} ${D.y1 + 22} L${D.x0 - 26} ${D.y1 + 22} Z`, { w: 1.2, seed: 304, wash: 'peche', wa: 0.35 });
-    handText(ctx, 'bonjour', D.x0 + 38, D.y1 + 17, { size: 13, font: 'Caveat', color: INK, a: 0.6, seed: 3 });
+    doormat(ctx);
     // l'ouverture : dehors quand le battant s'écarte
     if (this.open > 0.002) { ctx.save(); ctx.beginPath(); ctx.rect(D.x0, D.y0, DW, D.y1 - D.y0); ctx.clip(); this.outside(ctx); ctx.restore(); }
     else fill(ctx, `M${D.x0} ${D.y0} L${D.x1} ${D.y0} L${D.x1} ${D.y1} L${D.x0} ${D.y1} Z`, '#1a1840');
@@ -149,6 +148,35 @@ export class Porte {
 const GROUND = 652; const HX = 128; const SPEED = 92; const AIR = 0.72;
 /** Le monde du dehors (world.js) : une rue pour la porte, une autre pour la promenade. */
 let DOOR = null;
+/** Le paillasson : un vrai petit tapis tissé, vu à plat sur le sol. « bonjour » fait partie du tissage (imprimé dans
+ *  la fibre, la trame passe par-dessus), avec une bordure cousue, deux petites feuilles et des franges aux deux bouts. */
+function doormat(ctx) {
+  const yt = D.y1 + 4, yb = D.y1 + 34, cx = (D.x0 + D.x1) / 2, wt = DW / 2 + 2, wb = DW / 2 + 30; const hw = (y) => lerp(wt, wb, (y - yt) / (yb - yt));
+  const trap = (c, y0, y1, m) => { c.beginPath(); c.moveTo(cx - hw(y0) + m, y0); c.lineTo(cx + hw(y0) - m, y0); c.lineTo(cx + hw(y1) - m * 1.25, y1); c.lineTo(cx - hw(y1) + m * 1.25, y1); c.closePath(); };
+  /* franges : de petits brins aux deux bouts */
+  let fr = ''; for (let i = 0; i <= 7; i++) { const y = lerp(yt + 1.5, yb - 1.5, i / 7), w = hw(y); const l = 4 + (i % 2); fr += `M${N(cx - w)} ${N(y)} l${-l} ${N(0.6 + i * 0.25)} M${N(cx + w)} ${N(y)} l${l} ${N(0.6 + i * 0.25)} `; }
+  stroke(ctx, fr, { w: 0.9, a: 0.55, double: false, halo: 0, seed: 311 });
+  /* l'ombre portée, puis le tapis */
+  ctx.save(); ctx.fillStyle = 'rgba(6,6,24,0.35)'; trap(ctx, yt + 2.5, yb + 3, -1); ctx.fill(); ctx.restore();
+  obj(ctx, `M${N(cx - wt)} ${yt} L${N(cx + wt)} ${yt} L${N(cx + wb)} ${yb} L${N(cx - wb)} ${yb} Z`, { w: 1.3, seed: 304, fill: '#4a3a58', wash: 'peche', wa: 0.42 });
+  ctx.save(); trap(ctx, yt, yb, 0); ctx.clip();
+  /* un peu de volume : plus sombre contre la porte, plus clair vers nous */
+  const g = ctx.createLinearGradient(0, yt, 0, yb); g.addColorStop(0, 'rgba(10,8,30,0.28)'); g.addColorStop(1, 'rgba(255,230,200,0.08)'); ctx.fillStyle = g; ctx.fillRect(cx - wb, yt, wb * 2, yb - yt);
+  /* la bordure tissée : une bande plus foncée, bordée d'un liseré clair cousu */
+  ctx.fillStyle = 'rgba(30,22,58,0.42)'; trap(ctx, yt, yb, 0); trap2(); ctx.fill('evenodd');
+  function trap2() { const y0 = yt + 4.5, y1 = yb - 6, m = 9; ctx.moveTo(cx - hw(y0) + m, y0); ctx.lineTo(cx + hw(y0) - m, y0); ctx.lineTo(cx + hw(y1) - m * 1.25, y1); ctx.lineTo(cx - hw(y1) + m * 1.25, y1); ctx.closePath(); }
+  ctx.strokeStyle = 'rgba(246,222,170,0.5)'; ctx.lineWidth = 0.8; ctx.setLineDash([2.4, 1.8]); trap(ctx, yt + 4.5, yb - 6, 9); ctx.stroke(); ctx.setLineDash([]);
+  /* « bonjour », imprimé dans la fibre, couché sur le sol comme le tapis ; deux petites feuilles de part et d'autre */
+  ctx.save(); ctx.translate(cx, (yt + yb) / 2 + 0.5); ctx.scale(1, 0.58); ctx.font = '600 26px Caveat, cursive'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const word = 'bonjour'; const sp = 2.4; let tw = -sp; const ws = [...word].map((ch) => { const w = ctx.measureText(ch).width; tw += w + sp; return w; });
+  const print = (dx, dy, col) => { ctx.fillStyle = col; let x = -tw / 2 + dx; [...word].forEach((ch, i) => { ctx.fillText(ch, x, dy); x += ws[i] + sp; });
+    for (const sd of [-1, 1]) { const lx = sd * (tw / 2 + 17) + dx; for (const an of [-0.55, 0.5]) { ctx.save(); ctx.translate(lx, dy + 3); ctx.rotate(an * sd - Math.PI / 2 + sd * 0.25); ctx.beginPath(); ctx.ellipse(7, 0, 7, 2.6, 0, 0, TAU); ctx.fill(); ctx.restore(); } } };
+  print(0, 1.4, 'rgba(255,232,196,0.16)'); print(0, 0, 'rgba(28,20,56,0.86)'); ctx.restore();
+  /* la trame par-dessus tout (le mot est dans le tissu, pas posé dessus) : des rangs serrés, et quelques fils de chaîne */
+  ctx.lineWidth = 0.6; for (let y = yt + 1.2, i = 0; y < yb; y += lerp(1.5, 2.5, (y - yt) / (yb - yt)), i++) { ctx.strokeStyle = i % 2 ? 'rgba(255,236,206,0.10)' : 'rgba(16,10,40,0.16)'; ctx.beginPath(); ctx.moveTo(cx - hw(y), y); ctx.lineTo(cx + hw(y), y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(16,10,40,0.10)'; for (let i = -14; i <= 14; i++) { ctx.beginPath(); ctx.moveTo(cx + (i / 14) * wt, yt); ctx.lineTo(cx + (i / 14) * wb, yb); ctx.stroke(); }
+  ctx.restore();
+}
 function doorWorld() {
   if (DOOR) return DOOR; const street = new Street({ seed: 19, base: 640, shops: ['café', 'fleurs', 'boulangerie'] }); const cafe = street.near.find((b) => b.shop === 'café') || street.near[0];
   DOOR = { street, S: cafe.x + cafe.w / 2 - 200, clouds: new Clouds([{ x: 60, y: 420, w: 120, h: 16, v: 4, seed: 3, a: 0.6, par: 0 }, { x: 380, y: 460, w: 90, h: 12, v: 6, seed: 4, a: 0.55, par: 0 }]), petals: new Petals(9, { area: [90, 360, 260, 700], wind: 10 }) };
@@ -171,13 +199,12 @@ export class Flaques {
   async enter() {
     camSet(200, 470, 1); audio.loop('room', false); audio.loop('wind', true, 0.5); audio.open(1); if (!audio.musicOn) audio.startMusic();
     await until(() => G.fade < 0.02); G.fadeColor = null; stamp('la rue, après la pluie'); this.started = true;
-    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche pour sauter', delay: 3, ly: 760 };
-    await until(() => this.splashes >= 1); this.hint = null;
-    await until(() => this.splashes >= 6); await sleep(0.4);
+    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche pour sauter', delay: 3, any: true };
+    await until(() => this.splashes >= 6); this.hint = null; await sleep(0.4); /* l'indice revient s'il s'arrête de sauter */
     // la grande flaque : la piscine
     this.big = { x: this.S + 520, w: 210, done: false, wob: 0 }; this.puddles = this.puddles.filter((p) => p.x < this.big.x - 300);
     await until(() => this.stopped); this.hero.lookX = 0.3; await sleep(0.5); await say('Oh.', { hold: 1 }); this.hero.smileX = 0.5;
-    this.hint = { kind: 'tap', x: this.big.x - this.S, y: GROUND + 4, label: 'Touche pour plonger', delay: 0.8, ly: 760 };
+    this.hint = { kind: 'tap', x: this.big.x - this.S, y: GROUND + 4, label: 'Touche pour plonger', delay: 0.8, any: true };
     await until(() => this.big.done); this.hint = null;
     await sleep(0.6); const first = await gather(this, 'flaque', this.hero.chest());
     if (!first) return;

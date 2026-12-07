@@ -120,7 +120,7 @@ export class Herbe {
     while (h.x < START + WALK - 20) {
       await until(() => h.x >= START + WALK - 20 || (this.speed < 8 && !G.touching && G.t - this.lastMove > 1.2));
       if (h.x >= START + WALK - 20) break;
-      const gy = GY(h.x); this.hint = { kind: 'stroke', x: h.x + 30, y: gy + 50, x2: h.x + 170, y2: gy + 46, label: 'Caresse l’herbe pour avancer', key: 'walk', pace: h.x > START + 40 ? 0.8 : 1 };
+      const gy = GY(h.x); this.hint = { kind: 'stroke', x: h.x + 30, y: gy + 50, x2: h.x + 170, y2: gy + 46, label: 'Caresse l’herbe pour avancer', key: 'walk', any: true, pace: h.x > START + 40 ? 0.8 : 1 };
       await until(() => this.speed > 30 || h.x >= START + WALK - 20); this.hint = null;
     }
     this.hint = null; this.phase = 'stop'; await until(() => this.speed < 3); h.gait = 0;
@@ -357,7 +357,7 @@ export class Couchant {
     stamp('le même jour, plus tard'); await sleep(0.6);
     await say('Le ciel est tout gris.', { hold: 1.6 }); h.lookX = 0.7; await sleep(0.3); await say('Il manque quelque chose.', { hold: 1.6 });
     // 1. peindre le coucher de soleil
-    this.phase = 'paint'; this.hint = { kind: 'stroke', x: 120, y: 250, x2: 320, y2: 300, label: 'Peins le ciel du bout du doigt', key: 'paint' };
+    this.phase = 'paint'; this.hint = { kind: 'stroke', x: 120, y: 250, x2: 320, y2: 300, label: 'Peins le ciel du bout du doigt', key: 'paint', any: true };
     await until(() => { if (this.cov > 0.08) this.hint = null; if (this.cov > 0.22 && !this.saidA) { this.saidA = 1; say('Un peu de rose, là.', { hold: 1.4 }); } return this.cov >= 0.5 || (this.cov > 0.3 && G.idle > 6); });
     this.hint = null; this.phase = 'bleed'; await this.bleed(); h.smileX = 0.4; await say('Voilà.', { hold: 1.2 }); await sleep(0.4);
     // 2. la photo : le vieil appareil instantané
