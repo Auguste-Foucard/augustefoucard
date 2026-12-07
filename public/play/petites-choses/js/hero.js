@@ -33,15 +33,14 @@ export const POSES = {
   lean: { ta: PI + 1.15, na: 0.12, ht: 0.22, eb: 0, ha: [10, 8], hb: [-12, 12], fa: [48, 6], fb: [52, 6], look: 0.2, legs: 0, arms: 1, kb: 1 },
   /* assis par terre, jambes allongées devant lui (l'une un peu plus repliée), les mains posées sur les cuisses : il lit ce qu'il tient */
   floorRead: { ta: -PI / 2 + 0.14, na: 0.3, ht: 0.22, ha: [35, -30], hb: [43, -17], fa: [44, 0], fb: [58, 6], look: 0.4, legs: 1, arms: 1 },
-  /* allongé sur le dos à regarder le ciel : la tête calée sur un coussin, un peu relevée (le bras du fond glissé
-   * dessous), l'autre main posée sur le ventre, une jambe pliée pied à plat, l'autre allongée, détendue */
-  lieBack: { ta: PI + 0.12, na: 0.3, ht: 0.4, eb: 1, ha: [-62, -14], hb: [-6, -17], fa: [58, 13], fb: [12, 12], look: 0.25, legs: 1, arms: 1, kb: -1 },
+  /* allongé sur le dos à regarder le ciel (voir lieJoints dans scenes6.js : mains derrière la nuque, une jambe pliée) */
+  lieBack: { ta: PI + 0.12, na: 0.15, ht: 0.2, eb: 1, ea: -1, ha: [-66, 4], hb: [-72, -26], fa: [55, 12], fb: [24, 12], look: 0.1, legs: 1, arms: 1, kb: -1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
-const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb', 'eb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
+const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb', 'eb', 'ea']; const PTS = ['ha', 'hb', 'fa', 'fb'];
 const angLerp = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const lerpK = (k, a, b, t) => (k === 'ta' ? angLerp(a, b, t) : lerp(a, b, t));
-const clone = (p) => ({ kb: -1, eb: 1, ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
+const clone = (p) => ({ kb: -1, eb: 1, ea: 1, ...p, ha: [...p.ha], hb: [...p.hb], fa: [...p.fa], fb: [...p.fb] });
 
 /** Articulation à deux segments : renvoie le coude (ou le genou). */
 function ik(rx, ry, tx, ty, a, b, bend) {
@@ -93,7 +92,7 @@ export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, 
  * revit). o : look, open, smile, worry, blush, mouth, tear, mood, perk (redressement de joie), tuft (inertie), seed.
  */
 export function drawHead(ctx, x, y, rot, o = {}) {
-  const { look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
+  const { gaze = 0, look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
   const R = 30, RY = 27.5; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   const lk = clamp(look, -1, 1); const fx = lk * 8;
   // visage : rond, un peu plus large que haut, le bas légèrement aplati (comme un mochi posé)
@@ -105,12 +104,12 @@ export function drawHead(ctx, x, y, rot, o = {}) {
   // joues
   const bl = 0.3 + clamp(blush, 0, 1) * 0.7; for (const [bx2, by2] of [[-14 + fx * 1.1, 9.5], [14 + fx * 0.9, 9.5]]) { const gr = ctx.createRadialGradient(bx2, by2, 0, bx2, by2, 6.5); gr.addColorStop(0, C.blush.replace('rgb', 'rgba').replace(')', `,${0.55 * bl})`)); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.save(); ctx.translate(bx2, by2); ctx.scale(1, 0.62); ctx.translate(-bx2, -by2); ctx.fillRect(bx2 - 7, by2 - 7, 14, 14); ctx.restore(); }
   // yeux : deux petits ovales ; fermés en arc (doux, ou heureux)
-  const ey = 2.5;
+  const ey = 2.5; const gdx = gaze ? -Math.sin(rot) * gaze * 1.9 : 0, gdy = gaze ? -Math.cos(rot) * gaze * 1.9 : 0; /* gaze : regard tourné vers le haut de l'écran, quelle que soit l'inclinaison de la tête */
   for (const [i, ex] of [[0, -9 + fx * 1.15], [1, 9 + fx * 0.9]]) {
     const sc = (i === 0 ? 1 - Math.max(0, lk) * 0.18 : 1 - Math.max(0, -lk) * 0.18);
     if (open < 0.25) { const happy = smile > 0.25; stroke(ctx, happy ? `M${N(ex - 3.4 * sc)} ${ey + 1.4} Q${N(ex)} ${ey - 2.4} ${N(ex + 3.4 * sc)} ${ey + 1.4}` : `M${N(ex - 3.4 * sc)} ${ey} Q${N(ex)} ${ey + 2.6} ${N(ex + 3.4 * sc)} ${ey}`, { w: 1.6, color: '#2b1b2e', double: false, halo: 0 }); }
-    else { const h = 4 * open; ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex + lk * 0.6, ey, 2.7 * sc, h, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,248,236,0.95)'; ctx.beginPath(); ctx.arc(ex + lk * 0.6 + 0.9, ey - h * 0.4, 0.95, 0, TAU); ctx.fill(); }
+    else { const h = 4 * open; ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex + lk * 0.6 + gdx, ey + gdy, 2.7 * sc, h, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,248,236,0.95)'; ctx.beginPath(); ctx.arc(ex + lk * 0.6 + 0.9 + gdx, ey - h * 0.4 + gdy, 0.95, 0, TAU); ctx.fill(); }
     if (worry > 0.2) { const inner = ex < fx ? 1 : -1; stroke(ctx, `M${N(ex - 3 * inner)} ${N(ey - 7.5)} Q${N(ex)} ${N(ey - 8.5 - worry)} ${N(ex + 2.6 * inner)} ${N(ey - 9.5 - worry * 2.2)}`, { w: 1.1, color: '#3b2a3e', a: 0.55 * worry, double: false, halo: 0 }); }
   }
   if (tear > 0.02) { const tx2 = 9 + fx * 0.9 + 2, ty2 = ey + 5 + tear * 7; ctx.fillStyle = `rgba(190,225,255,${0.85 * Math.min(1, tear * 3)})`; ctx.beginPath(); ctx.moveTo(tx2, ty2 - 3.2); ctx.quadraticCurveTo(tx2 + 2, ty2, tx2, ty2 + 1.6); ctx.quadraticCurveTo(tx2 - 2, ty2, tx2, ty2 - 3.2); ctx.fill(); }
@@ -198,7 +197,7 @@ export class Hero {
     // en marchant, les bras se détachent du corps et se balancent à l'opposé des jambes (les mains ne restent pas jointes devant)
     const hand = (k, sh) => { const side = k === 'ha' ? -1 : 1; const rest = [p[k][0] + (side * 4 - p[k][0]) * 0.75 * gait, p[k][1] + (8 - p[k][1]) * 0.6 * gait]; let t = [rest[0] + b * 0.6 + (k === 'ha' ? -sw : sw), rest[1] - b * 0.8 - Math.abs(sw) * 0.3]; const R = this.reach[k === 'ha' ? 'a' : 'b']; const key = k === 'ha' ? 'a' : 'b';
       this.rw[key] = lerp(this.rw[key], R ? R.w : 0, 1 - Math.exp(-dt * 6)); if (R || this.rw[key] > 0.01) { const tl = R ? this.toLocal(R.x, R.y) : t; this._last = tl; t = [lerp(t[0], tl[0], this.rw[key]), lerp(t[1], tl[1], this.rw[key])]; }
-      return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, k === 'hb' ? (p.eb ?? 1) : 1)]; }; // eb : coude du bras du dessus (−1 = vers le bas)
+      return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, k === 'hb' ? (p.eb ?? 1) : (p.ea ?? 1))]; }; // eb / ea : sens du coude (du bras du dessus / du dessous ; −1 = vers le bas)
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
     /* de profil, en marchant, les deux hanches sont presque au même endroit : les jambes passent l'une devant l'autre sans se croiser en X */
     const hsep = lerp(8, 2.5, Math.min(1, (this.gait || 0) * 1.5)); const hipA = [-nx * hsep + ux * 4, -ny * hsep + uy * 4], hipB = [nx * hsep + ux * 4, ny * hsep + uy * 4];
@@ -217,12 +216,13 @@ export class Hero {
       for (let i = 0; i < 2; i++) { const target = -(i ? vy : vx) * 0.05; this.tv[i] += ((target - this.tuft[i]) * 90 - this.tv[i] * 7) * dt; this.tuft[i] = clamp(this.tuft[i] + this.tv[i] * dt, -7, 7); } }
     this.prevHd = hw;
     this.J = { fa, fb, pa, pb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
+    if (this.fixJ) this.fixJ(this.J, b); /* fixJ : une scène redessine elle-même certaines articulations (bras repliés derrière la nuque…) */
   }
   get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX + (this.glance || 0), -1, 1); }
   face() {
     const w = G.warm; const J = this.J;
     return { look: this.look, open: clamp(lerp(0.6, 1, Math.min(1, w * 1.6)) * (1 - this.blink) * (1 - this.close), 0, 1), smile: clamp(lerp(-0.25, 0.5, w) + this.smileX, -1, 1),
-      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * (this.sighMouth ?? 0.7), talkMouth(this)), tear: this.tear || 0 };
+      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, gaze: this.gazeUp || 0, mouth: Math.max(this.mouth, J.sighK * (this.sighMouth ?? 0.7), talkMouth(this)), tear: this.tear || 0 };
   }
   chest() { const J = this.J; return this.toWorld([J.ch[0] * 0.66 + J.nx * 4, J.ch[1] * 0.66 + J.ny * 4]); }
   head() { return this.toWorld(this.J.hd); }
@@ -246,6 +246,7 @@ export class Hero {
       const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M-6 -3 Q${N(3 * dir)} -5 ${N(11 * dir)} -1`, { w: 0.9, a: 0.5, double: false, halo: 0 }); ctx.restore(); };
     enter();
     if (p.arms > 0.5) limb(J.shA, J.eA, J.hA, 'a', 11);
+    if (p.arms > 0.5 && this.armsBehind) limb(J.shB, J.eB, J.hB, 'b', 13); /* armsBehind : les deux mains derrière la nuque, cachées par la tête */
     if (p.legs > 0.5) leg(J.hipA, J.kA, J.fa, 21, J.pa);
     /* assis par terre : les deux jambes sortent de sous le sweat (la cuisse ne passe pas par-dessus le ventre) */
     if (p.legs > 0.5 && this.legsUnder) leg(J.hipB, J.kB, J.fb, 23, J.pb);
@@ -274,10 +275,10 @@ export class Hero {
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
     const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath });
     // endormi : le bras du dessus passe sous la couverture (seule la main en dépasse, près du visage)
-    if (this.armBUnder && p.arms > 0.5) limb(J.shB, J.eB, J.hB, 'b', 13);
+    if (this.armBUnder && !this.armsBehind && p.arms > 0.5) limb(J.shB, J.eB, J.hB, 'b', 13);
     leave();
     if (between) between(ctx);
-    if (p.arms > 0.5 && !this.armBUnder) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }
+    if (p.arms > 0.5 && !this.armBUnder && !this.armsBehind) { enter(); limb(J.shB, J.eB, J.hB, 'b', 13); leave(); }
   }
   /** Humeur propre (forçable : vivid = pleinement vivant, moodX = décalage). */
   moodK() { return this.vivid ? 1 : clamp(moodK() + (this.moodX || 0), 0, 1); }
