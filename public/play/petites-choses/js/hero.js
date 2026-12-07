@@ -218,7 +218,7 @@ export class Hero {
   face() {
     const w = G.warm; const J = this.J;
     return { look: this.look, open: clamp(lerp(0.6, 1, Math.min(1, w * 1.6)) * (1 - this.blink) * (1 - this.close), 0, 1), smile: clamp(lerp(-0.25, 0.5, w) + this.smileX, -1, 1),
-      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * 0.7), tear: this.tear || 0 };
+      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * (this.sighMouth ?? 0.7)), tear: this.tear || 0 };
   }
   chest() { const J = this.J; return this.toWorld([J.ch[0] * 0.66 + J.nx * 4, J.ch[1] * 0.66 + J.ny * 4]); }
   head() { return this.toWorld(this.J.hd); }

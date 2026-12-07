@@ -13,6 +13,7 @@ import { pal } from './mood.js';
 import { obj, wash } from './draw.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
+import { Sip, holdCup } from './sip.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
 const PI = Math.PI; const N = (v) => +v.toFixed(1);
@@ -80,6 +81,12 @@ class Tw {
 const ARM = { ua: 22, fa: 21, S: 11.5 };
 const GRIP = [1.02, -0.27]; // entre le pouce et l'index (repère main : poignet à l'origine, doigts vers +x)
 const HANDLE = [13.5, -10]; // centre de l'anse, depuis le pied de la tasse (anse à droite)
+/* Tenir sa tasse : le poing se referme autour de l'anse, tournée vers nous (de trois quarts), les doigts passés dedans.
+   Repère « tourné vers l'avant » (l'anse du côté du personnage, en −x), unités du monde, depuis le pied de la tasse. */
+const A0 = -0.7; // la main, par rapport à la tasse : le poing remonte en biais, dans le prolongement de l'avant-bras
+const HGRIP = [1.0, 0.02]; // où passe l'anse dans le poing (repère de la main dessinée, en paumes)
+const RIM = [-11, -20]; // le bord de la tasse côté lèvres
+const gripMug = (turn) => [-lerp(17.3, 4.2, turn), -lerp(10, 11, turn)];
 /** Une main pilotée : elle glisse de là où elle est vers une cible vivante (fonction → { x, y, a, pose } en repère
  *  local), en se soulevant un peu en chemin (on ne frotte pas la table). */
 class Steer {
@@ -112,8 +119,10 @@ function mug(ctx, x, y, rot = 0, side = 1, o = {}) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(side, 1); ink.local = o.s || 1;
   const b = 'M-11 -20 L11 -20 Q10.5 -4 6 0 L-6 0 Q-10.5 -4 -11 -20 Z'; fill(ctx, b, '#f1e4cd', 1, 4, 0.35);
   ctx.save(); ctx.globalAlpha = 0.5; fill(ctx, 'M-10.6 -12 L10.6 -12 L10.2 -9 L-10.2 -9 Z', o.band || '#e98a72', 1, 5, 0); ctx.restore();
-  stroke(ctx, b, { w: 1.3, double: false, halo: 0.8 }); stroke(ctx, 'M10.5 -16 Q18 -16 17 -9 Q16 -4 8 -4', { w: 1.4, double: false, halo: 0.6 });
-  if (o.coffee !== false) { ctx.fillStyle = '#5a3a2e'; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.ellipse(0, -19, 10, 1.8, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+  stroke(ctx, b, { w: 1.3, double: false, halo: 0.8 });
+  /* l'anse : de profil sur la table ; tournée vers nous (trois quarts) dans la main, les doigts passés dedans */
+  const u = o.turn || 0, H = (a, b2) => N(lerp(a, b2, u)); stroke(ctx, `M${H(10.5, 0.5)} ${H(-16, -18)} Q${H(18, 8.6)} ${H(-16, -22.6)} ${H(17, 8.4)} ${H(-9, -11)} Q${H(16, 8.2)} ${H(-4, -0.6)} ${H(8, 0.5)} ${H(-4, -3.6)}`, { w: 1.4, double: false, halo: 0.6 });
+  if (o.coffee !== false) { ctx.fillStyle = '#5a3a2e'; ctx.globalAlpha = 0.95; ctx.save(); ctx.translate(Math.abs(rot) * 5, -19 + Math.abs(rot) * 0.6); /* inclinée, le café glisse vers le bord des lèvres */ ctx.beginPath(); ctx.ellipse(0, 0, 10 - Math.abs(rot) * 6, 1.8 - Math.abs(rot) * 0.6, 0, 0, TAU); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1; }
   ctx.restore(); ink.local = 1;
 }
 /** Une tasse sur sa soucoupe (x, y : bas de la soucoupe). side : côté de l'anse (-1 à gauche, 1 à droite). */
@@ -248,8 +257,8 @@ class Nelya {
     this.nm -= dt; if (this.nm <= 0) { this.micT = { look: rand(-0.12, 0.12), smile: rand(-0.06, 0.08), tilt: rand(-0.05, 0.05) }; this.nm = rand(1.6, 3.6); }
     for (const k in this.mic) this.mic[k] = lerp(this.mic[k], this.micT[k], 1 - Math.exp(-dt * 2));
     const b = Math.sin(this.ph), Lg = this.laugh; const sh = Lg * Math.abs(Math.sin(G.t * 21)) * 2.4;
-    const ta = -PI / 2 + 0.1 + this.lean + b * 0.01 - Lg * 0.14 * (0.6 + 0.4 * Math.sin(G.t * 5)); const ux = Math.cos(ta), uy = Math.sin(ta), nx = -uy, ny = ux;
-    const ch = [ux * (46 + b * 1.1), uy * (46 + b * 1.1) - sh]; const na = 0.08 + this.nod - Lg * 0.22 + noise2(G.t * 0.2, 11) * 0.04;
+    const ta = -PI / 2 + 0.1 + this.lean + (this.sipLean || 0) + b * 0.01 - Lg * 0.14 * (0.6 + 0.4 * Math.sin(G.t * 5)); const ux = Math.cos(ta), uy = Math.sin(ta), nx = -uy, ny = ux;
+    const ch = [ux * (46 + b * 1.1), uy * (46 + b * 1.1) - sh]; const na = 0.08 + this.nod + (this.sipNod || 0) - Lg * 0.22 + noise2(G.t * 0.2, 11) * 0.04;
     const hd = [ch[0] + Math.cos(ta + na) * 33, ch[1] + Math.sin(ta + na) * 33 + b * 0.4 - sh * 0.4]; const rot = ta + na + PI / 2 + this.tilt + this.mic.tilt;
     const shA = [ch[0] - ux * 9 - nx * 11, ch[1] - uy * 9 - ny * 11], shB = [ch[0] - ux * 9 + nx * 10, ch[1] - uy * 9 + ny * 10];
     const fy = (FL - this.y) / this.s - 9.5; const fa = [19, fy], fb = [33, fy];
@@ -349,23 +358,97 @@ const insH = (k = 0) => [INS.cx + INS.dx * (INS.her - k), INS.cy + INS.dy * (INS
 const insA = Math.atan2(INS.dy, INS.dx); // l'angle de sa main (et celui de Nélya, retourné)
 const SAY = 'Ça peut aller…';
 
+// ---------- Les passants, derrière la vitrine ----------
+// De petits habitants du même monde que lui : une tête ronde de mochi, des feuilles ou une fleur sur le dessus, un
+// manteau pastel, une écharpe, un sac… Ils marchent (le pas, le balancement des bras, le corps qui monte un peu), seuls
+// ou à deux en bavardant, s'arrêtent devant une vitrine, ou prennent un café en terrasse. Loin, ils restent discrets.
+const FOLKS = [
+  // à deux, qui bavardent en marchant
+  { x: 300, v: -10.5, s: 0.62, z: 1, coat: '#9cc9b4', coat2: '#7fae99', pants: '#4a4a78', skin: '#f2cfae', top: 'leaf', leaf: '#8cc07e', scarf: '#ec9aa8', h: 1.05, talk: 'b' },
+  { x: 326, v: -10.5, s: 0.56, z: 1, coat: '#c3b0e0', coat2: '#a592c8', pants: '#3f3b6a', skin: '#f5d2b4', top: 'flower', flower: '#f6a7bd', bag: '#e9c48a', h: 0.95, talk: 'a', pair: 0 },
+  // seul, au loin, sac en bandoulière ; il s'arrête un moment devant la boutique à l'auvent
+  { x: 60, v: 13, s: 0.46, z: 0, coat: '#f1b9a0', coat2: '#d89a82', pants: '#4b3f63', skin: '#efc9a8', top: 'beret', hat: '#7d6aa6', bag: '#c98f74', h: 1.1, stopAt: 196 },
+  // un petit, en ciré jaune, une grande feuille sur la tête : il trottine
+  { x: 150, v: 17, s: 0.46, z: 1, coat: '#f3d784', coat2: '#d9bb62', pants: '#5a5a8a', skin: '#f6d3b5', top: 'sprout', leaf: '#9ccf86', h: 0.82, hop: 1 },
+  // loin, avec un bouquet
+  { x: 210, v: -8, s: 0.42, z: 0, coat: '#a9c7e6', coat2: '#8aaacb', pants: '#3e4670', skin: '#f0caa9', top: 'leaf', leaf: '#86b87a', scarf: '#f0c26a', bouquet: 1, h: 1 },
+];
+/** Un passant (x, y : ses pieds ; f.dir : sens de marche). Repère local tourné vers +x, unité ≈ pixel à l'échelle 1. */
+function drawPasser(ctx, f, t) {
+  const s = f.s, w = f.walk ?? 1, ph = f.ph; const bob = -Math.abs(Math.sin(ph)) * 1.6 * w - (f.hop ? Math.abs(Math.sin(ph)) * 1.4 * w : 0); const sway = Math.sin(ph) * 0.035 * w;
+  ctx.save(); ctx.translate(f.x, f.y); ctx.scale(s * f.dir, s); const il = ink.local; ink.local = il * s; ctx.globalAlpha = f.a ?? 1;
+  const H = f.h || 1; const hip = -13 * H, shY = hip - 21 * H; const lw = { w: 2.4, double: false, halo: 0.9 };
+  ctx.translate(0, bob); ctx.rotate(sway);
+  const leg = (o, seed) => { const fx = Math.sin(ph + o) * 6.5 * w, lift = Math.max(0, Math.cos(ph + o)) * 3.4 * w; const hx = o ? 2.5 : -1.5;
+    tube(ctx, [[hx, hip + 1], [(hx + fx) / 2 + 0.8, hip / 2 - lift * 0.4], [fx, -2.6 - lift]], 7, 6.2, seed, { color: f.pants, flat: true });
+    const sb = blob(fx + 1.8, -2.2 - lift, 4.4, 2.9, seed, 0.05, 12); stroke(ctx, [sb], { ...lw, w: 2, seed }); fill(ctx, [sb], f.shoe || '#6a4a5a', 1, seed, 0.4); };
+  const arm = (o, seed, c) => { const sw = -Math.sin(ph + o) * 5.5 * w; const sh = [o ? 5 : -3, shY + 4]; const hd = f.gest && !o ? [9, shY + 6 + Math.sin(t * 5) * 1.5] : [sh[0] + sw, shY + 17 * H];
+    const e = [(sh[0] + hd[0]) / 2 - 1.2, (sh[1] + hd[1]) / 2 + 0.5]; tube(ctx, [sh, e, hd], 6, 5, seed, { color: c, flat: true });
+    const hb = blob(hd[0] + 0.5, hd[1] + 1, 2.8, 2.8, seed + 1, 0.05, 10); stroke(ctx, [hb], { ...lw, w: 1.6, seed }); fill(ctx, [hb], f.skin, 1, seed, 0.3); return hd; };
+  arm(PI, 3, f.coat2); leg(PI, 5);
+  // le manteau : rond comme un haricot, plus large en bas
+  const coat = `M${-6 * H} ${shY} Q${-13} ${(shY + hip) / 2} ${-12.5} ${hip + 3} Q0 ${hip + 6.5} 12.5 ${hip + 3} Q13 ${(shY + hip) / 2} ${6 * H} ${shY} Q0 ${shY - 3} ${-6 * H} ${shY} Z`;
+  leg(0, 7); stroke(ctx, coat, { ...lw, w: 2.6, seed: 9 }); fill(ctx, coat, f.coat, 1, 9, 0.6);
+  stroke(ctx, `M1 ${shY + 2} L1.5 ${hip + 4}`, { w: 0.8, a: 0.4, double: false, halo: 0 }); // la fermeture du manteau
+  if (f.bag) { stroke(ctx, `M-5 ${shY + 1} L7 ${hip - 3}`, { w: 1.1, a: 0.8, double: false, halo: 0.3 }); const bg = blob(-6.5, hip - 1, 4.6, 4, 11, 0.05, 12); stroke(ctx, [bg], { ...lw, w: 1.8, seed: 11 }); fill(ctx, [bg], f.bag, 1, 11, 0.4); }
+  const hd = arm(0, 13, f.coat);
+  if (f.bouquet) { for (let i = 0; i < 3; i++) { const bx = hd[0] + 2 + i * 2.2, by = hd[1] - 8 - (i % 2) * 2.5; stroke(ctx, `M${N(hd[0] + 1)} ${N(hd[1])} L${N(bx)} ${N(by)}`, { w: 0.9, color: '#5f9a5a', double: false, halo: 0 }); ctx.fillStyle = ['#f6a7bd', '#f3d784', '#c3b0e0'][i]; ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, TAU); ctx.fill(); } }
+  // l'écharpe autour du cou, un pan qui flotte un peu
+  if (f.scarf) { const sc = blob(0.5, shY + 0.5, 8.5, 3.2, 15, 0.05, 14); stroke(ctx, [sc], { ...lw, w: 1.9, seed: 15 }); fill(ctx, [sc], f.scarf, 1, 15, 0.4); tube(ctx, [[-3, shY + 2], [-5 - w * 1.5, shY + 8 + Math.sin(ph * 2) * 0.8 * w]], 4, 3.6, 16, { color: f.scarf, flat: true }); }
+  // la tête : un mochi, deux petits yeux, des joues roses ; elle regarde où elle va (ou son voisin, en bavardant)
+  const r = 13.5 * (0.92 + H * 0.08), hx = 1, hy = shY - r * 0.86 + 1.5; const lk = clamp(f.look ?? 0.55, -1, 1); const nod = f.nod || 0;
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(nod * 0.12 + sway * 0.5);
+  const face = blob(0, 0, r, r * 0.92, 21 + (f.seed || 0), 0.025, 26); stroke(ctx, [face], { ...lw, w: 2.8, seed: 21, halo: 1.2 }); fill(ctx, [face], f.skin, 1, 21, 0.4);
+  for (const sd of [-1, 1]) { const ex = sd * r * 0.33 + lk * r * 0.3, ey = r * 0.06; const bl = ctx.createRadialGradient(ex + sd * 1.2, ey + r * 0.32, 0, ex + sd * 1.2, ey + r * 0.32, r * 0.3); bl.addColorStop(0, 'rgba(240,130,140,0.5)'); bl.addColorStop(1, 'rgba(240,130,140,0)'); ctx.fillStyle = bl; ctx.fillRect(ex - r * 0.35, ey, r * 0.75, r * 0.6);
+    if ((f.blink || 0) > 0.5 || f.happy) stroke(ctx, `M${N(ex - 2)} ${N(ey + 0.6)} Q${N(ex)} ${N(ey - 1.6)} ${N(ex + 2)} ${N(ey + 0.6)}`, { w: 1.2, color: '#2b1b2e', double: false, halo: 0 });
+    else { ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex, ey, 1.5, 2.1, 0, 0, TAU); ctx.fill(); } }
+  const mx = lk * r * 0.32, my = r * 0.46; if ((f.mouth || 0) > 0.15) { ctx.fillStyle = '#6a2a3a'; ctx.beginPath(); ctx.ellipse(mx, my + 0.6, 1.4, 0.8 + f.mouth * 1.6, 0, 0, TAU); ctx.fill(); } else stroke(ctx, `M${N(mx - 2)} ${N(my - 0.4)} Q${N(mx)} ${N(my + 1.5)} ${N(mx + 2)} ${N(my - 0.4)}`, { w: 1, color: '#5a2a3a', double: false, halo: 0 });
+  // sur le dessus : deux feuilles, une pousse, une fleur ou un béret
+  const top = -r * 0.9, sw2 = Math.sin(t * 1.6 + (f.seed || 0)) * 0.08 - f.dir * 0.05 * w;
+  if (f.top === 'leaf' || f.top === 'sprout') { const L = f.top === 'sprout' ? 15 : 10; for (const sd of [-1, 1]) { const lp = leafPoly(0, top, -PI / 2 + sd * (f.top === 'sprout' ? 0.55 : 0.8) + sw2, L * (sd > 0 ? 1 : 0.85), L * 0.42); stroke(ctx, [lp], { ...lw, w: 2, seed: 23 + sd }); fill(ctx, [lp], f.leaf, 1, 23 + sd, 0.4); } }
+  else if (f.top === 'flower') { stroke(ctx, `M0 ${N(top + 2)} Q1 ${N(top - 4)} ${N(sw2 * 20)} ${N(top - 8)}`, { w: 1.3, color: '#5f9a5a', double: false, halo: 0.4 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; const pp = blob(sw2 * 20 + Math.cos(a) * 3, top - 8 + Math.sin(a) * 3, 2.4, 2.4, i, 0.05, 10); fill(ctx, [pp], f.flower, 1, i, 0.3); } ctx.fillStyle = '#ffd56a'; ctx.beginPath(); ctx.arc(sw2 * 20, top - 8, 1.6, 0, TAU); ctx.fill(); }
+  else if (f.top === 'beret') { const bt = blob(-1, top + 2.5, r * 0.82, r * 0.32, 27, 0.04, 16); stroke(ctx, [bt], { ...lw, w: 2, seed: 27 }); fill(ctx, [bt], f.hat, 1, 27, 0.4); stroke(ctx, `M0 ${N(top - 1)} l0.6 -2.4`, { w: 1.2, double: false, halo: 0 }); }
+  ctx.restore();
+  ctx.restore(); ink.local = il; ctx.globalAlpha = 1;
+}
+/** Deux habitués attablés en terrasse, en face : ils bavardent ; l'un boit son café, de temps en temps. */
+function drawSitter(ctx, x, y, dir, f, t) {
+  const s = 0.44; ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s); const il = ink.local; ink.local = il * s; const lw = { w: 2.4, double: false, halo: 0.9 };
+  tube(ctx, [[0, -16], [12, -16], [13, 0]], 7, 6, 31, { color: f.pants, flat: true }); const sb = blob(15, -2, 4.4, 2.9, 31, 0.05, 12); stroke(ctx, [sb], { ...lw, w: 2 }); fill(ctx, [sb], '#6a4a5a', 1, 31, 0.4);
+  const shY = -38, coat = `M-6 ${shY} Q-12 -26 -11 -13 Q2 -10 11 -14 Q12 -26 6 ${shY} Q0 ${shY - 3} -6 ${shY} Z`; stroke(ctx, coat, { ...lw, w: 2.6, seed: 33 }); fill(ctx, coat, f.coat, 1, 33, 0.6);
+  if (f.scarf) { const sc = blob(0.5, shY + 0.5, 8, 3, 35, 0.05, 14); stroke(ctx, [sc], { ...lw, w: 1.9 }); fill(ctx, [sc], f.scarf, 1, 35, 0.4); }
+  const sip = f.sips ? Math.max(0, Math.sin(t * 0.45 + f.seed)) ** 6 : 0; const hd = [lerp(12, 7, sip), lerp(-22, shY - 2, sip)]; tube(ctx, [[4, shY + 4], [8, -24], hd], 6, 5, 37, { color: f.coat2, flat: true });
+  if (f.sips) { ctx.save(); ctx.translate(hd[0] + 3, hd[1] + 1); ctx.rotate(-sip * 0.5); const cp = 'M-3 -6 L3 -6 L2.4 0 L-2.4 0 Z'; fill(ctx, cp, '#f1e4cd', 1, 39, 0.3); stroke(ctx, cp, { ...lw, w: 1.6 }); ctx.restore(); }
+  const hb = blob(hd[0], hd[1] + 1, 2.8, 2.8, 41, 0.05, 10); stroke(ctx, [hb], { ...lw, w: 1.6 }); fill(ctx, [hb], f.skin, 1, 41, 0.3);
+  const r = 13.5, talk = f.talk ? Math.max(0, Math.sin(t * 7 + f.seed)) * (Math.sin(t * 0.7 + f.seed) > 0 ? 1 : 0) : 0;
+  ctx.save(); ctx.translate(1, shY - r * 0.86 + 1.5 + sip * 1.5); ctx.rotate(Math.sin(t * 0.9 + f.seed) * 0.04 + sip * 0.12);
+  const face = blob(0, 0, r, r * 0.92, 43 + f.seed, 0.025, 26); stroke(ctx, [face], { ...lw, w: 2.8, halo: 1.2 }); fill(ctx, [face], f.skin, 1, 43, 0.4);
+  for (const sd of [-1, 1]) { const ex = sd * r * 0.33 + r * 0.2, ey = r * 0.06; if (sip > 0.3 || (t + f.seed) % 4.3 < 0.12) stroke(ctx, `M${N(ex - 2)} ${N(ey + 0.6)} Q${N(ex)} ${N(ey - 1.6)} ${N(ex + 2)} ${N(ey + 0.6)}`, { w: 1.2, color: '#2b1b2e', double: false, halo: 0 }); else { ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex, ey, 1.5, 2.1, 0, 0, TAU); ctx.fill(); }
+    const bl = ctx.createRadialGradient(ex, ey + r * 0.32, 0, ex, ey + r * 0.32, r * 0.3); bl.addColorStop(0, 'rgba(240,130,140,0.5)'); bl.addColorStop(1, 'rgba(240,130,140,0)'); ctx.fillStyle = bl; ctx.fillRect(ex - r * 0.35, ey, r * 0.75, r * 0.6); }
+  if (talk > 0.3) { ctx.fillStyle = '#6a2a3a'; ctx.beginPath(); ctx.ellipse(r * 0.22, r * 0.47, 1.3, 0.8 + talk * 1.4, 0, 0, TAU); ctx.fill(); } else stroke(ctx, `M${N(r * 0.22 - 2)} ${N(r * 0.44)} Q${N(r * 0.22)} ${N(r * 0.44 + 1.6)} ${N(r * 0.22 + 2)} ${N(r * 0.44)}`, { w: 1, color: '#5a2a3a', double: false, halo: 0 });
+  const top = -r * 0.9; if (f.top === 'flower') { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; fill(ctx, [blob(Math.cos(a) * 3, top - 5 + Math.sin(a) * 3, 2.4, 2.4, i, 0.05, 10)], f.flower, 1, i, 0.3); } ctx.fillStyle = '#ffd56a'; ctx.beginPath(); ctx.arc(0, top - 5, 1.6, 0, TAU); ctx.fill(); }
+  else for (const sd of [-1, 1]) { const lp = leafPoly(0, top, -PI / 2 + sd * 0.8 + Math.sin(t * 1.3 + f.seed) * 0.06, 10, 4.2); stroke(ctx, [lp], { ...lw, w: 2 }); fill(ctx, [lp], f.leaf || '#8cc07e', 1, 47 + sd, 0.4); }
+  ctx.restore(); ctx.restore(); ink.local = il;
+}
+
 export class Retrouvailles {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.INS = INS; this.phase = 'intro'; this.shot = 'cafe'; this.tw = new Tw();
     // le café est encore éteint : on baisse les couleurs affichées du monde, sans toucher à leurs cibles (ce sont elles
     // qu'on sauvegarde) ; au contact, on lâche prise et le monde remonte de lui-même vers ses vraies couleurs
     this.keep = { warm: G.warmT }; this.lit = false; this.dull = true; this.dullW();
-    const h = (this.hero = new Hero({ x: HX, y: SEAT, s: 1.2, pose: 'cafe' })); h.hunchK = 0.9; h.boots = '#e7bf4c';
+    const h = (this.hero = new Hero({ x: HX, y: SEAT, s: 1.2, pose: 'cafe' })); h.hunchK = 0.9; h.boots = '#e7bf4c'; h.sighMouth = 0.28; /* après la gorgée : un petit « ah », pas un « oh » */
     this.hv = { lean: 0, bow: 0, tilt: 0, look: 0.35, tr: 0 }; // sa posture (pilotée), et le tremblement de sa main
     const n = (this.nel = new Nelya({})); n.lookX = 0.1;
     // les tasses : la sienne (anse vers lui), celle de Nélya (anse vers elle) ; p : 0 posée, 1 tenue devant soi, 2 aux lèvres
-    this.cups = { hero: { who: 'hero', sx: 178, x: 178, y: CUPY, rot: 0, p: 0, held: true, band: '#e98a72' }, nel: { who: 'nel', sx: 222, x: 222, y: CUPY, rot: 0, p: 1, held: true, band: '#7fb2c4' } };
+    this.cups = { hero: { who: 'hero', sx: 178, x: 178, y: CUPY, rot: 0, p: 0, held: true, turn: 1, band: '#e98a72' }, nel: { who: 'nel', sx: 222, x: 222, y: CUPY, rot: 0, p: 1, held: true, turn: 1, band: '#7fb2c4' } };
+    this.sips = { hero: new Sip(), nel: new Sip() }; this.sipBase = { hero: {}, nel: {} }; // une gorgée chacun, jamais en même temps
     this.steer = { hero: new Steer(() => this.cupSpot('hero')), nel: new Steer(() => this.cupSpot('nel')) };
     this.v = { sat: 0.86, dark: 0.68, lit: 0.22, veil: 0, dim: 0, glow: 0 }; // voile du café éteint, lumière, fondus de coupe
     this.grade = new Grade(); this.lav = new Lavis(7); this.lavI = new Lavis(13); lavisSprites();
     this.ans = { p: 0, n: 0, a: 1, on: false }; this.holding = false; this.ins = { u: 0, ut: 0, drag: null, push: 0, touch: false, tr: 0, her: 0 };
     this.photo = null; this.L = 0; this.held = false; this.ha = []; this.packet = null; this.gig = 0; this.bulbs = new Array(16).fill(0);
-    this.pass = [{ x: 30, v: 12, s: 0.42, ph: 0, c: '#5b6aa0' }, { x: 330, v: -9, s: 0.38, ph: 2, c: '#9a6a7a' }, { x: 180, v: 16, s: 0.34, ph: 4, c: '#6a8a7a', bike: true }];
+    this.pass = FOLKS.map((f, i) => ({ ...f, dir: Math.sign(f.v), ph: rand(TAU), seed: i * 1.7, blink: 0, nb: rand(1, 4), stop: 0, look: 0.55 }));
     this.grain = Array.from({ length: 14 }, (_, i) => ({ y: 330 + i * 38 + rand(-10, 10), a: rand(-0.03, 0.03), w: rand(0.2, 0.5) }));
     this.motes = new Motes([90, 300, 250, 300, 380, 700, 150, 700], 46, { hue: 44, a: 0.75 }); Object.defineProperty(this, 'motesK', { get: () => (this.shot === 'cafe' ? this.v.lit : 0) });
     this.update(0);
@@ -374,22 +457,33 @@ export class Retrouvailles {
   // ---------- les personnages ----------
   ch(who) { return who === 'hero' ? this.hero : this.nel; }
   mouth(who) { if (who === 'nel') return this.nel.mouthW(); const h = this.hero, J = h.J; const m = rot2(J.rot, h.look * 8 * 1.05, 12.5); return h.toWorld([J.hd[0] + m[0], J.hd[1] + m[1]]); }
-  /** Où doit être une tasse (monde) : posée sur sa soucoupe, tenue devant soi, ou aux lèvres (inclinée vers la bouche). */
+  /** Le bord d'une tasse côté lèvres (monde), pour une tasse droite dont le pied est en (x, y). */
+  rimAt(who, x, y) { const f = this.ch(who).flip; return { x: x + f * RIM[0], y: y + RIM[1] }; }
+  /** Où doit être le bord de la tasse côté lèvres (monde), et son inclinaison : posée, tenue devant soi, ou en
+   *  train de boire (elle monte en arc doux depuis là où elle était, vient contre la lèvre, s'incline). */
   cupWant(who) {
-    const C = this.cups[who], P = this.ch(who), f = P.flip; const rest = { x: C.sx, y: CUPY, rot: 0 }; const hw = P.toWorld([40, -27]); const hold = { x: hw.x, y: hw.y, rot: 0 };
-    if (C.p <= 1) { const u = C.p; return { x: lerp(rest.x, hold.x, smooth(0.15, 1, u)), y: lerp(rest.y, hold.y, smooth(0, 0.85, u)), rot: 0 }; }
-    const m = this.mouth(who); const u = easeInOut(C.p - 1); const sip = { x: m.x + f * 12, y: m.y + 21, rot: -f * 0.3 };
-    return { x: lerp(hold.x, sip.x, u), y: lerp(hold.y, sip.y, u), rot: lerp(0, sip.rot, u) };
+    const C = this.cups[who], P = this.ch(who), f = P.flip; const hw = P.toWorld([40, -27]);
+    const rest = this.rimAt(who, C.sx, CUPY), hold = this.rimAt(who, hw.x, hw.y);
+    const pAt = (p) => { const u = clamp(p, 0, 1); return { x: lerp(rest.x, hold.x, smooth(0.15, 1, u)), y: lerp(rest.y, hold.y, smooth(0, 0.85, u)) }; };
+    const S = this.sips[who];
+    if (S.on || S.ab) { const v = S.v; const m = this.mouth(who); const lip = { x: m.x - f * 2.2, y: m.y + 5.2 }; /* le bord de la tasse contre la lèvre du bas */ const a = C.sip0 || pAt(C.p);
+      /* l'arc : la tasse passe un peu devant, puis vient vers la bouche (elle ne monte pas en ligne droite) */
+      const c = { x: lip.x + f * 13, y: lerp(a.y, lip.y, 0.62) }; const u = clamp(v.up, -0.05, 1), w = 1 - u;
+      return { x: w * w * a.x + 2 * w * u * c.x + u * u * lip.x, y: w * w * a.y + 2 * w * u * c.y + u * u * lip.y, rot: -f * (0.46 * v.tip + 0.07 * Math.sin(clamp(u, 0, 1) * PI)) };
+    }
+    return { ...pAt(C.p), rot: 0 };
   }
-  /** Le cadre de la main (repère local) qui tient cette tasse par l'anse. */
+  /** Le cadre de la main (repère local) qui tient cette tasse : le poing autour de l'anse, dans le prolongement de
+   *  l'avant-bras (le poignet plie peu) ; c'est la tasse qui suit la main, jamais l'inverse. */
   cupSpot(who) {
-    const W = this.cupWant(who), P = this.ch(who); const side = -P.flip; const hc = rot2(W.rot, HANDLE[0] * side, HANDLE[1]); const g = P.toLocal(W.x + hc[0], W.y + hc[1]);
-    const a = P.flip * W.rot; const gg = rot2(a, GRIP[0] * ARM.S, GRIP[1] * ARM.S); return { x: g[0] - gg[0], y: g[1] - gg[1], a, pose: 'pinch' };
+    const W = this.cupWant(who), C = this.cups[who], P = this.ch(who), s = P.s; const gm = gripMug(C.turn ?? 1); const pin = P.toLocal(W.x, W.y); const S = ARM.S;
+    const R = holdCup({ sh: P.J.shB, ua: ARM.ua, fa: ARM.fa, bend: 1, pin, pinCup: [RIM[0] / s, RIM[1] / s], grip: [gm[0] / s, gm[1] / s], hand: [(HGRIP[0] - 0.12) * S, HGRIP[1] * S], rot: P.flip * W.rot, a0: A0, flex: 0.62 });
+    return { x: R.wr[0] - Math.cos(R.a) * S * 0.12, y: R.wr[1] - Math.sin(R.a) * S * 0.12, a: R.a, pose: 'grip' };
   }
-  /** La tasse tenue suit la main, rigidement : on la recale sur l'anse, là où la main est vraiment. */
+  /** La tasse tenue suit la main, rigidement : son anse est dans le poing, là où la main est vraiment. */
   cupFromHand(who, A) {
-    const C = this.cups[who], P = this.ch(who); const side = -P.flip; const g = rot2(A.a, GRIP[0] * ARM.S, GRIP[1] * ARM.S); const gw = P.toWorld([A.o[0] + g[0], A.o[1] + g[1]]);
-    C.rot = P.flip * A.a; const hc = rot2(C.rot, HANDLE[0] * side, HANDLE[1]); C.x = gw.x - hc[0]; C.y = gw.y - hc[1];
+    const C = this.cups[who], P = this.ch(who), s = P.s; const gm = gripMug(C.turn ?? 1); const g = rot2(A.a, HGRIP[0] * ARM.S, HGRIP[1] * ARM.S); const gl = [A.o[0] + g[0], A.o[1] + g[1]];
+    const r = A.a - A0; const b = rot2(r, -gm[0] / s, -gm[1] / s); const w = P.toWorld([gl[0] + b[0], gl[1] + b[1]]); C.x = w.x; C.y = w.y; C.rot = P.flip * r;
   }
   /** Une main posée sur la table (monde), à plat ou détendue. */
   spot(who, wx, wy, a = 0, pose = 'relax') { const P = this.ch(who); const l = P.toLocal(wx, wy); return () => ({ x: l[0], y: l[1], a, pose }); }
@@ -405,16 +499,16 @@ export class Retrouvailles {
     if (!R) await card('Chapitre sept', 'Retrouvailles', 2.2);
     stamp('le lendemain, 10 h');
     // ---- 1. le café encore éteint : ils parlent à mi-voix ----
-    await sleep(1.4); T.to(this.cups.nel, 'p', 2, 1.3); T.to(n, 'nod', 0.08, 1.3); await sleep(2.1); T.to(this.cups.nel, 'p', 1, 1.2); T.to(n, 'nod', 0, 1.2); await sleep(1.3);
+    await sleep(1.2); await this.drink('nel'); await sleep(0.4);
     T.to(n, 'smile', 0.5, 0.8); await say('« Tu n’as pas changé. »', { pos: 'high', hold: 1.6 });
     T.to(h, 'smileX', 0.15, 0.8); await say('« Toi non plus. »', { hold: 1.3 });
     if (!R) { n.laugh = 0.22; this.giggle = 1; await say('« Menteur. »', { pos: 'high', hold: 1.2 }); n.laugh = 0; this.giggle = 0; T.to(n, 'smile', 0.35, 1); }
-    // une gorgée, pour se donner une contenance : il soulève sa tasse par l'anse, la tête vient à sa rencontre
-    await sleep(0.5); T.to(this.cups.hero, 'p', 2, 1.5); T.to(hv, 'lean', 0.07, 1.5); T.to(hv, 'bow', 0.1, 1.5); T.to(hv, 'look', 0.85, 1.2); await sleep(1.6);
-    T.to(h, 'closeT', 0.6, 0.4); await sleep(1.1); T.to(h, 'closeT', 0, 0.4);
-    T.to(this.cups.hero, 'p', 0, 1.5); T.to(hv, 'lean', 0, 1.5); T.to(hv, 'bow', 0, 1.5); T.to(hv, 'look', 0.3, 1.5); await sleep(1.5); this.clinkDown('hero');
-    await sleep(0.4); this.cups.hero.held = false; await this.steer.hero.go(this.restSpot('hero'), 0.9, 2);
-    await sleep(1.3); // un silence ; la vapeur des tasses
+    // une gorgée, pour se donner une contenance : il soulève sa tasse par l'anse, la tête vient à sa rencontre ; elle,
+    // un peu après lui (jamais en même temps), en boit une aussi
+    await sleep(0.5); T.to(hv, 'look', 0.85, 1.2); const mine = this.drink('hero');
+    await until(() => this.sips.hero.t > 4.6 || !this.sips.hero.on); const hers = this.drink('nel'); await mine; T.to(hv, 'look', 0.3, 1.2);
+    await sleep(0.3); this.cups.hero.held = false; await this.steer.hero.go(this.restSpot('hero'), 0.9, 2);
+    await hers; await sleep(0.9); // un silence ; la vapeur des tasses
     // ---- 2. la question (gros plan sur elle, elle le regarde, un temps) ----
     this.cutTo('nel', 4.1, 0.18); T.to(n, 'lookX', 0.35, 0.6); T.to(n, 'smile', 0.22, 1.2); audio.hush(true, 3); await sleep(1.2);
     T.to(n, 'tilt', 0.06, 1); await say('« Et toi… comment tu vas, vraiment ? »', { pos: 'high', hold: 2.7 });
@@ -478,6 +572,12 @@ export class Retrouvailles {
     await say('« Des graines de quoi ? »', { hold: 1.3 }); T.to(n, 'smile', 0.95, 0.5); await say('« Surprise. »', { pos: 'high', hold: 1.4 });
     await sleep(0.8); this.dir.next();
   }
+  /** Une gorgée (voir sip.js) : la tasse part d'où elle est, vient aux lèvres, puis revient à sa place. */
+  async drink(who) {
+    const C = this.cups[who], P = this.ch(who), S = this.sips[who]; const b = this.sipBase[who];
+    b.p = C.p; b.smile = who === 'hero' ? P.smileX : P.smile; C.sip0 = this.cupWant(who); S.start(); await until(() => !S.on);
+    C.sip0 = null; if (who === 'hero') this.tw.to(P, 'smileX', b.smile + 0.12, 1.4); else this.tw.to(P, 'smile', b.smile + 0.1, 1.4);
+  }
   /** Coupe franche (veil : un fondu au noir très bref, comme un raccord). */
   cut(x, y, z, veil = 0) { camSet(x, y, z); if (veil) this.v.veil = veil; }
   /** Gros plan sur un visage, avec une très lente avancée de la caméra. */
@@ -532,8 +632,14 @@ export class Retrouvailles {
     this.tw.tick(); const h = this.hero, n = this.nel, v = this.v, hv = this.hv; const P0 = POSES.cafe; const Lk = this.L;
     v.veil = Math.max(0, v.veil - dt * 2.6);
     // lui : posture assise (penché, tête baissée, fou rire qui secoue les épaules — jamais le bassin ni les pieds)
-    const shake = Lk > 0.1 ? Lk * Math.sin(G.t * 19) * 0.05 : 0; const sipK = clamp(this.cups.hero.held ? this.cups.hero.p - 1 : 0, 0, 1);
-    const c = h.cur; c.ta = P0.ta + hv.lean + shake - Lk * 0.12; c.na = P0.na + hv.bow + sipK * 0.06 - Lk * 0.22; c.ht = P0.ht + hv.tilt - sipK * 0.05; c.look = P0.look;
+    const shake = Lk > 0.1 ? Lk * Math.sin(G.t * 19) * 0.05 : 0;
+    // les gorgées : la tasse, les yeux, la tête qui va à sa rencontre, les épaules qui respirent (voir sip.js)
+    for (const who of ['hero', 'nel']) { const S = this.sips[who], C = this.cups[who], P = this.ch(who); const busy = S.on || S.ab; const ev = S.update(dt); if (!busy && !S.on) continue; const v = S.v;
+      for (const e of ev) { if (e === 'lip') audio.thock(900, 0.012); if (e === 'gulp') { audio.note(-9, { kind: 'drop', vel: 0.07, dur: 0.3, pan: who === 'hero' ? -0.3 : 0.3 }); haptic('tick'); } if (e === 'down' && this.sipBase[who].p < 0.5) this.clinkDown(who); if (e === 'sigh' && who === 'hero') h.sigh(); }
+      if (who === 'hero') { P.closeT = v.eyes; P.close = Math.max(P.close * 0.9, v.eyes * 0.97); P.smileX = this.sipBase.hero.smile + v.savor * 0.22; }
+      else { P.closeT = v.eyes; P.sipNod = v.head * 0.16 + v.gulp * 0.025; P.sipLean = v.head * 0.045; P.smile = this.sipBase.nel.smile + v.savor * 0.2; } }
+    const sv = this.sips.hero.v;
+    const c = h.cur; c.ta = P0.ta + hv.lean + shake - Lk * 0.12 + sv.head * 0.045; c.na = P0.na + hv.bow + sv.head * 0.17 + sv.gulp * 0.025 - Lk * 0.22; c.ht = P0.ht + hv.tilt - sv.head * 0.05; c.look = P0.look;
     h.lookX = hv.look - P0.look + noise2(G.t * 0.23, 5) * 0.08;
     if (this.phase === 'laugh' || this.phase === 'after' || this.phase === 'calm') { h.closeT = Lk > 0.3 ? 1 : 0; h.mouth = Lk > 0.15 ? 0.3 + 0.7 * Lk * Math.abs(Math.sin(G.t * 16)) : 0; h.smileX = Math.max(h.smileX, 0.5 + Lk * 0.5); h.blushX = Math.max(h.blushX, Lk * 0.6); h.perkT = Math.max(h.perkT || 0, Lk); }
     // il parle (le joueur fait venir les mots) : les lèvres bougent un peu
@@ -545,6 +651,8 @@ export class Retrouvailles {
     if (this.phase === 'laugh' || this.phase === 'after' || this.phase === 'calm') n.laugh = Math.max(0.22 * (this.phase === 'laugh' ? 1 : 0), Lk);
     else if (this.giggle) n.laugh = 0.2 + 0.1 * Math.sin(G.t * 9);
     n.update(dt);
+    /* on inspire avant de boire (les épaules montent à peine), on expire après (elles retombent) */
+    for (const [P, v] of [[h, this.sips.hero.v], [n, this.sips.nel.v]]) { const r = v.sh * 1.6, J = P.J; J.shB[1] -= r; J.shA[1] -= r * 0.8; J.ch[1] -= r * 0.55; J.hd[1] -= r * 0.5; }
     // les mains : la sienne (devant) et celle de Nélya ; les tasses et le sachet suivent les mains qui les tiennent
     const nud = this.phase === 'reach' ? G.nudge || 0 : 0; hv.tr = this.phase === 'reach' || this.phase === 'answer' || this.phase === 'said' ? 1 : Math.max(0, hv.tr - dt);
     const tr = [noise2(G.t * 7, 1) * 0.35 * hv.tr, noise2(3, G.t * 7) * 0.3 * hv.tr];
@@ -571,7 +679,14 @@ export class Retrouvailles {
     const P = this.photo; if (P && !P.gone) { const out = P.out; P.k = Math.min(1, P.k + dt / 0.9); const e = easeOut(P.k);
       P.x = out ? lerp(P.x, 330, 1 - Math.exp(-dt * 5)) : lerp(380, 200, e); P.y = out ? lerp(P.y, 600, 1 - Math.exp(-dt * 5)) : lerp(470, 470, e); P.rot = lerp(P.rot, out ? 0.6 : -0.05 + Math.sin(G.t * 0.7) * 0.01, 1 - Math.exp(-dt * 6)); P.sc = lerp(P.sc, out ? 0.2 : 1, 1 - Math.exp(-dt * 6)); if (out && P.sc < 0.24) P.gone = true; }
     v.dim = lerp(v.dim, P && !P.gone && !P.out ? 1 : 0, 1 - Math.exp(-dt * 3));
-    for (const q of this.pass) { q.x += q.v * dt; q.ph += dt * 7; if (q.x > 380) q.x = 20; if (q.x < 20) q.x = 380; }
+    // les passants : le pas suit la vitesse (les pieds ne glissent pas) ; à deux, ils se regardent et bavardent
+    for (const q of this.pass) { const pace = q.stopAt != null && Math.abs(q.x - q.stopAt) < 2 && !q.stopped ? ((q.stopped = true), (q.stopT = G.t + 3.2), 0) : 1; const stop = q.stopT && G.t < q.stopT;
+      q.walk = lerp(q.walk ?? 1, stop ? 0 : 1, 1 - Math.exp(-dt * 4)); q.x += q.v * dt * q.walk; q.ph += dt * Math.abs(q.v) * q.walk / (q.s * 6.5) + (stop ? 0 : 0) * pace;
+      q.look = lerp(q.look, stop ? -0.5 : q.talk ? (q.pair === 0 ? 0.6 : -0.45) : 0.55, 1 - Math.exp(-dt * 3)); /* à deux, celui de devant se retourne vers son ami ; devant la vitrine, on la regarde */ /* devant la vitrine, il se tourne vers elle */
+      if (q.x > 400 || q.x < 0) { q.x = q.v > 0 ? 4 : 396; q.stopped = false; q.stopT = 0; }
+      q.nb -= dt; if (q.nb <= 0) { q.blink = 1; q.nb = rand(2, 5); } q.blink = Math.max(0, q.blink - dt * 7);
+      if (q.talk) { const speaking = (Math.floor(G.t / 2.4) % 2 === 0) === (q.talk === 'a'); q.mouth = speaking ? Math.abs(Math.sin(G.t * 8 + q.seed)) * 0.7 : 0; q.gest = speaking && Math.sin(G.t * 0.8) > 0; q.nod = speaking ? 0 : Math.sin(G.t * 3) * 0.6; q.happy = !speaking && Math.sin(G.t * 0.5 + q.seed) > 0.6; } }
+    { const a = this.pass[0], b = this.pass[1]; b.x = a.x + 24; b.ph = a.ph + 1.3; } /* les deux amis marchent côte à côte, pas tout à fait du même pas */
     // les petits bruits du café (plus vivants, une fois la couleur revenue : une tasse qu'on pose quelque part, des voix)
     const life = this.lit ? 1 : 0.3; if (Math.random() < dt * 0.25 * life * 2) audio.hiss({ f: rand(2500, 4000), q: 8, a: 0.006, dec: 0.05, pan: rand(-0.6, 0.6) });
     if (this.lit && Math.random() < dt * 0.08) audio.note(audio.snap((rand(14, 20) | 0)), { kind: 'glass', vel: 0.025, pan: rand(-0.8, 0.8) });
@@ -608,7 +723,7 @@ export class Retrouvailles {
   // ---------- dessin ----------
   inHero(ctx, fn) { const h = this.hero; ctx.save(); ctx.translate(h.x, h.y); ctx.scale(h.s * h.flip, h.s); ink.local = h.s; fn(); ctx.restore(); ink.local = 1; }
   heroLook() { const m = this.hero.moodK(); const C = pal(m); return { sleeve: C.hood, cuffC: C.hoodDk, mood: m }; }
-  drawCup(ctx, who) { const C = this.cups[who]; const side = who === 'hero' ? -1 : 1; mug(ctx, C.x, C.y, C.rot, side, { band: C.band }); const lifted = C.p > 0.05 && C.held; steam(ctx, C.x + Math.sin(C.rot) * 20, C.y - 22, lifted ? 0.25 : 0.7, G.t, who === 'hero' ? 5 : 2); }
+  drawCup(ctx, who) { const C = this.cups[who]; const side = who === 'hero' ? -1 : 1; mug(ctx, C.x, C.y, C.rot, side, { band: C.band, turn: C.turn }); const lifted = C.p > 0.05 && C.held; steam(ctx, C.x + Math.sin(C.rot) * 20, C.y - 22, lifted ? 0.25 : 0.7, G.t, who === 'hero' ? 5 : 2); }
   draw(ctx) {
     if (this.shot === 'insert') return this.drawInsert(ctx);
     const h = this.hero, n = this.nel; this.drawBack(ctx);
@@ -667,12 +782,20 @@ export class Retrouvailles {
     obj(ctx, 'M150 566 L150 352 Q205 322 262 352 L262 566 Z', { fill: '#c99a86', w: 1.1, seed: 712, a: 0.6, wash: 'rose', wa: 0.25 });
     obj(ctx, 'M262 566 L262 372 L340 372 L352 390 L352 566 Z', { fill: '#d6ba90', w: 1.1, seed: 713, a: 0.6, wash: 'or', wa: 0.3 });
     for (const [x, y] of [[62, 400], [96, 400], [62, 450], [96, 450], [170, 380], [216, 380], [170, 430], [216, 430], [280, 400], [314, 400], [280, 450], [314, 450]]) { fill(ctx, `M${x} ${y} L${x + 22} ${y} L${x + 22} ${y + 30} L${x} ${y + 30} Z`, '#40456e', 0.55, x + y, 0.2); stroke(ctx, `M${x} ${y} L${x + 22} ${y} L${x + 22} ${y + 30} L${x} ${y + 30} Z M${x + 11} ${y} L${x + 11} ${y + 30}`, { w: 0.8, a: 0.35, double: false, halo: 0 }); }
-    for (let i = 0; i < 7; i++) { const x0 = 164 + i * 13; fill(ctx, `M${x0} 486 L${x0 + 13} 486 L${x0 + 15} 504 L${x0 - 2} 504 Z`, i % 2 ? '#f1e2c4' : '#d96a5a', 0.7, 720 + i, 0.1); } stroke(ctx, 'M160 486 L256 486 M160 504 Q208 512 258 504', { w: 0.9, a: 0.5, double: false });
+    for (let i = 0; i < 7; i++) { const x0 = 164 + i * 13; fill(ctx, `M${x0} 466 L${x0 + 13} 466 L${x0 + 15} 484 L${x0 - 2} 484 Z`, i % 2 ? '#f1e2c4' : '#d96a5a', 0.7, 720 + i, 0.1); } stroke(ctx, 'M160 466 L256 466 M160 484 Q208 492 258 484', { w: 0.9, a: 0.5, double: false });
+    fill(ctx, 'M178 527 L178 494 L238 494 L238 527 Z', '#40456e', 0.45, 729, 0.2); stroke(ctx, 'M178 527 L178 494 L238 494 L238 527 M208 494 L208 527', { w: 0.8, a: 0.35, double: false, halo: 0 }); /* la vitrine de la boutique */
+    // le trottoir d'en face, la rue, le trottoir de devant
+    fill(ctx, 'M40 527 L360 527 L360 566 L40 566 Z', '#cdb79e', 0.7, 728, 0.35); stroke(ctx, 'M40 527 L360 527', { w: 0.9, a: 0.45, double: false }); stroke(ctx, 'M40 536 L360 536 M40 551 L360 551', { w: 0.7, a: 0.22, double: false, halo: 0 });
     // la terrasse d'en face, deux silhouettes attablées, et des passants
-    for (const [x, c] of [[118, '#6a5a8a'], [292, '#7a6a6a']]) { ctx.globalAlpha = 0.55; fill(ctx, [blob(x, 520, 9, 8, x, 0.05, 14)], '#e2bfa6', 1, x, 0.2); fill(ctx, [blob(x, 541, 11, 13, x + 1, 0.06, 14)], c, 1, x + 1, 0.2); ctx.globalAlpha = 1; }
-    stroke(ctx, 'M100 556 L136 556 M118 556 L118 566 M276 556 L310 556 M293 556 L293 566', { w: 0.9, a: 0.4, double: false });
-    for (const q of this.pass) { const y = 562; const bob = Math.abs(Math.sin(q.ph)) * 2; ctx.globalAlpha = 0.5; fill(ctx, [blob(q.x, y - 62 * q.s * 2 - bob, 8 * q.s * 2, 7.5 * q.s * 2, q.ph, 0.04, 14)], '#e8c3a8', 1, 3, 0.2); fill(ctx, [blob(q.x, y - 36 * q.s * 2 - bob, 9 * q.s * 2, 15 * q.s * 2, 2, 0.05, 14)], q.c, 1, 4, 0.2);
-      if (q.bike) { ctx.strokeStyle = '#2e2a4a'; ctx.lineWidth = 1; for (const d of [-9, 9]) { ctx.beginPath(); ctx.arc(q.x + d, y - 6, 6, 0, TAU); ctx.stroke(); } } ctx.globalAlpha = 1; }
+    // le trottoir d'en face (loin), la terrasse et ses deux habitués, puis le trottoir de devant
+    for (const q of this.pass) if (q.z === 0) drawPasser(ctx, { ...q, y: 531, a: 0.8 }, t);
+    ctx.fillStyle = 'rgba(233,207,170,0.14)'; ctx.fillRect(W[0], 470, W[2] - W[0], 66); /* un peu de brume : ils sont loin */
+    drawSitter(ctx, 102, 538, 1, { coat: '#e6a3b0', coat2: '#c98794', pants: '#4a4470', skin: '#f2cfae', top: 'leaf', leaf: '#8cc07e', scarf: '#f3d784', talk: 1, sips: 1, seed: 0 }, t);
+    drawSitter(ctx, 128, 538, -1, { coat: '#9fb8de', coat2: '#8099c2', pants: '#3e3b68', skin: '#f5d2b4', top: 'flower', flower: '#f6a7bd', talk: 1, seed: 2.2 }, t);
+    obj(ctx, 'M106 522 L124 522 L123 525 L107 525 Z M115 525 L115 538 M110 538 L120 538', { w: 1, seed: 726, fill: '#5a4a6a', a: 0.8 }); /* le guéridon de la terrasse */
+    drawSitter(ctx, 290, 538, 1, { coat: '#b9d8a8', coat2: '#9cbd8c', pants: '#45406a', skin: '#efc9a8', top: 'flower', flower: '#f3d784', talk: 0, sips: 1, seed: 4.1 }, t);
+    obj(ctx, 'M300 522 L318 522 L317 525 L301 525 Z M309 525 L309 538 M304 538 L314 538', { w: 1, seed: 727, fill: '#5a4a6a', a: 0.8 });
+    for (const q of this.pass) if (q.z === 1) drawPasser(ctx, { ...q, y: 549, a: 0.92 }, t);
     const sh = ctx.createLinearGradient(W[0], W[1], W[0] + 120, W[3]); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,248,230,0.1)'); sh.addColorStop(0.6, 'rgba(255,255,255,0)'); ctx.fillStyle = sh; ctx.fillRect(W[0], W[1], W[2] - W[0], W[3] - W[1]);
     ctx.restore();
     stroke(ctx, wd, { w: 1.8, seed: 714 }); stroke(ctx, 'M151 300 L151 566 M249 300 L249 566', { w: 1.4, seed: 715 }); handText(ctx, 'café', 168, 330, { size: 22, font: 'Caveat', color: '#f3d5a9', a: 0.35, seed: 3 });
