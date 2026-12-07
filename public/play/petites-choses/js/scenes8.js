@@ -454,6 +454,104 @@ function foreArm(ctx, tx, ty, FA, o) {
   return end;
 }
 
+// ---------- L'orange, en gros plan ----------
+// Une vraie sphère vue un peu de dessus : la peau (pores, modelé, reflet) tourne avec le fruit quand le doigt le fait
+// tourner ; l'écorce part en spirale depuis le pôle et découvre l'albédo, les membranes et les vrais quartiers.
+const OT = 0.34, OC = Math.cos(OT), OS = Math.sin(OT); /* inclinaison : on voit un peu le dessus du fruit */
+const TURNS = 6; /* tours de la spirale d'écorce */
+const PSI_C = 1.0; /* longitude (à l'écran) où le pouce soulève l'écorce : à droite, un peu de face */
+/** Point de la sphère (lat : −π/2 en haut ; ψ : longitude à l'écran, 0 face à nous) → écran ; z > 0 : visible. */
+function oProj(O, lat, psi) { const cl = Math.cos(lat), cx = cl * Math.sin(psi), cy = Math.sin(lat), cz = cl * Math.cos(psi); return { x: O.x + O.R * cx, y: O.y + O.R * (cy * OC + cz * OS), z: -cy * OS + cz * OC }; }
+/** Latitude du bord de l'écorce à la longitude écran ψ, pour une rotation Th du fruit (k : avancement 0..1). */
+function oEdge(Th, k, psi) { const d = (((PSI_C - psi) % TAU) + TAU) % TAU; const s = clamp(((Th - d + TAU) / ((TURNS + 1) * TAU)) * clamp(Th / (TAU * 0.7), 0, 1) + smooth(0.86, 1, k) * 0.2, 0, 1); return -PI / 2 + PI * s; }
+/** Latitude la plus basse encore visible sur le méridien ψ (au-delà, la sphère passe derrière). */
+function oVis(psi) { return Math.atan2(Math.cos(psi) * OC, OS); }
+/** Ajoute un polygone au chemin courant, toujours dans le même sens (pour que l'union se fasse sans trou). */
+function addPoly(ctx, P) { let A = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) A += (P[j].x - P[i].x) * (P[j].y + P[i].y); if (A < 0) P.reverse(); polyPath(ctx, P); }
+/** Détails du fruit, fixés dans son repère (ils tournent avec lui). */
+function orangeData() {
+  const R = seeded(7123); const sph = () => ({ lat: Math.asin(R() * 2 - 1), phi: R() * TAU });
+  return { pores: Array.from({ length: 240 }, () => ({ ...sph(), r: 0.8 + R() * 1.1, hi: R() < 0.28 })),
+    ves: Array.from({ length: 150 }, () => ({ ...sph(), r: 1 + R() * 1.4 })),
+    wisps: Array.from({ length: 40 }, () => ({ ...sph(), dl: (R() - 0.5) * 0.5, dp: (R() - 0.5) * 0.5, w: 0.8 + R() * 1.6 })),
+    pith: Array.from({ length: 34 }, () => ({ ...sph(), r: 3 + R() * 7, e: 0.25 + R() * 0.4, rot: R() * PI })), Th: 0, k: 0 };
+}
+function polyPath(ctx, P) { ctx.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) ctx.lineTo(P[i].x, P[i].y); ctx.closePath(); }
+/** Dessine l'orange : peau, puis la chair découverte par la spirale (clip), le bord de l'entaille et le contour doré. */
+function drawBigOrange(ctx, O, st) {
+  const { Th, k } = st; const b = blob(O.x, O.y, O.R, O.R * 0.99, 9, 0.01, 48);
+  stroke(ctx, [b], { w: 3, double: false, halo: 1.4, seed: 9 }); const P = fill(ctx, [b], '#f59a3a', 1, 9, 0.45);
+  ctx.save(); ctx.clip(P);
+  // modelé : lumière chaude en haut à gauche, ombre en bas à droite, rebond de lumière sur le bord gauche
+  const g = ctx.createRadialGradient(O.x - O.R * 0.36, O.y - O.R * 0.44, O.R * 0.06, O.x + O.R * 0.05, O.y + O.R * 0.08, O.R * 1.12);
+  g.addColorStop(0, 'rgba(255,222,150,0.75)'); g.addColorStop(0.3, 'rgba(255,170,70,0.25)'); g.addColorStop(0.68, 'rgba(232,110,40,0.05)'); g.addColorStop(1, 'rgba(120,32,40,0.55)');
+  ctx.fillStyle = g; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
+  // les pores (glandes à essence) : de petits creux, et des points brillants ; ils tournent avec le fruit
+  for (const q of st.pores) { const p = oProj(O, q.lat, q.phi - Th + PSI_C); if (p.z < 0.06) continue; const a = Math.atan2(p.y - O.y, p.x - O.x); const r = q.r * (0.55 + 0.45 * p.z);
+    ctx.fillStyle = q.hi ? `rgba(255,232,180,${(0.55 * p.z).toFixed(3)})` : `rgba(150,52,16,${(0.34 * p.z).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, r * (0.35 + 0.65 * p.z), r, a, 0, TAU); ctx.fill(); }
+  // reflet : la peau est un peu cireuse
+  const sg = ctx.createRadialGradient(O.x - O.R * 0.42, O.y - O.R * 0.5, 1, O.x - O.R * 0.42, O.y - O.R * 0.5, O.R * 0.34); sg.addColorStop(0, 'rgba(255,250,236,0.55)'); sg.addColorStop(1, 'rgba(255,250,236,0)'); ctx.fillStyle = sg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R, O.R);
+  // le pédoncule et sa feuille, tant que l'écorce du haut est là
+  if (k < 0.03) { const tp = oProj(O, -PI / 2, 0); ctx.restore(); ctx.save(); const al = 1 - k / 0.03; ctx.globalAlpha = al;
+    fill(ctx, [blob(tp.x, tp.y, 7, 4, 5, 0.3, 10)], '#5c7a3a', 1, 5, 0.3); stroke(ctx, `M${N(tp.x)} ${N(tp.y)} q2 -6 1 -10`, { w: 3, color: '#4c5a2a', double: false, halo: 0 });
+    const lf = `M${N(tp.x + 1)} ${N(tp.y - 8)} Q${N(tp.x + 18)} ${N(tp.y - 26)} ${N(tp.x + 36)} ${N(tp.y - 16)} Q${N(tp.x + 18)} ${N(tp.y - 4)} ${N(tp.x + 1)} ${N(tp.y - 8)} Z`; fill(ctx, lf, '#6f9a4a', 1, 6, 0.4); stroke(ctx, lf, { w: 1.4, double: false, halo: 0.6, seed: 6 }); stroke(ctx, `M${N(tp.x + 3)} ${N(tp.y - 9)} Q${N(tp.x + 18)} ${N(tp.y - 16)} ${N(tp.x + 32)} ${N(tp.y - 16)}`, { w: 0.8, a: 0.5, double: false, halo: 0 });
+    ctx.globalAlpha = 1; ctx.restore(); ctx.save(); ctx.clip(P); }
+  // la chair découverte
+  if (Th > 0.02) {
+    /* la partie pelée visible : une bande par méridien, du pôle jusqu'au bord de l'écorce (ou jusqu'au bord visible) */
+    const M = 96; ctx.save(); ctx.beginPath(); const E = [];
+    for (let i = 0; i < M; i++) { const d0 = (i / M) * TAU, d1 = Math.min(TAU - 1e-4, ((i + 1) / M) * TAU); const q0 = PSI_C - d0 + 0.004, q1 = PSI_C - d1 - 0.004;
+      const b0 = oEdge(Th, k, PSI_C - d0 - 1e-5), b1 = oEdge(Th, k, PSI_C - d1 + 1e-5); E.push({ b: b0, v: oVis(PSI_C - d0), psi: PSI_C - d0 });
+      const e0 = Math.min(b0, oVis(q0)), e1 = Math.min(b1, oVis(q1)); if (e0 < -PI / 2 + 0.002 && e1 < -PI / 2 + 0.002) continue;
+      const P = []; for (let j = 0; j <= 5; j++) P.push(oProj(O, lerp(-PI / 2, e0, j / 5), q0)); for (let j = 5; j >= 0; j--) P.push(oProj(O, lerp(-PI / 2, e1, j / 5), q1)); addPoly(ctx, P); }
+    E.push({ b: oEdge(Th, k, PSI_C + 1e-5), v: oVis(PSI_C), psi: PSI_C });
+    ctx.clip(); drawFlesh(ctx, O, st); ctx.restore();
+    // le bord de l'entaille : l'épaisseur blanche de l'écorce, puis la peau
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [col, w, dy] of [['rgba(176,70,24,0.55)', 1.2, 2.6], ['rgba(255,246,230,0.95)', 2.6, 0.9]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); let on = false;
+      for (const q of E) { if (q.b > q.v - 0.01 || q.b < -PI / 2 + 0.01) { on = false; continue; } const p = oProj(O, q.b, q.psi); if (!on) { ctx.moveTo(p.x, p.y + dy); on = true; } else ctx.lineTo(p.x, p.y + dy); } ctx.stroke(); }
+  }
+  // ombre propre de la sphère (par-dessus peau et chair) et lumière de la rue qui rebondit sur le bord gauche
+  const sh = ctx.createRadialGradient(O.x - O.R * 0.3, O.y - O.R * 0.35, O.R * 0.5, O.x - O.R * 0.1, O.y - O.R * 0.1, O.R * 1.25); sh.addColorStop(0, 'rgba(60,20,50,0)'); sh.addColorStop(1, 'rgba(60,20,60,0.42)'); ctx.fillStyle = sh; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
+  const rim = ctx.createLinearGradient(O.x - O.R, 0, O.x - O.R * 0.7, 0); rim.addColorStop(0, 'rgba(255,190,150,0.35)'); rim.addColorStop(1, 'rgba(255,190,150,0)'); ctx.fillStyle = rim; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 0.4, O.R * 2);
+  ctx.restore();
+}
+/** La chair sous l'écorce : albédo nacré, quartiers translucides séparés par des membranes, vésicules, fils blancs. */
+function drawFlesh(ctx, O, st) {
+  const { Th } = st; ctx.fillStyle = '#f6d2a2'; ctx.fillRect(O.x - O.R - 2, O.y - O.R - 2, O.R * 2 + 4, O.R * 2 + 4);
+  const n = 11; const segs = [];
+  for (let i = 0; i < n; i++) { const a0 = (i / n) * TAU - Th + PSI_C, a1 = ((i + 1) / n) * TAU - Th + PSI_C; const zc = Math.cos(wrapAngle((a0 + a1) / 2)); segs.push({ i, a0, a1, zc }); }
+  segs.sort((u, v) => u.zc - v.zc);
+  for (const s of segs) { ctx.beginPath(); const P = []; const q0 = s.a0 + 0.012, q1 = s.a1 - 0.012; const v0 = oVis(q0), v1 = oVis(q1); for (let j = 0; j <= 10; j++) P.push(oProj(O, lerp(-PI / 2, v0, j / 10), q0)); for (let j = 1; j < 6; j++) { const q = lerp(q0, q1, j / 6); P.push(oProj(O, oVis(q), q)); } for (let j = 10; j >= 0; j--) P.push(oProj(O, lerp(-PI / 2, v1, j / 10), q1)); polyPath(ctx, P);
+    const f = Math.max(0, s.zc); ctx.fillStyle = `hsla(${33 + (s.i % 3) * 2},96%,${(58 + 12 * f).toFixed(1)}%,0.88)`; ctx.fill(); }
+  // vésicules : de petites gouttes de jus, plus claires
+  for (const q of st.ves) { const p = oProj(O, q.lat, q.phi - Th + PSI_C); if (p.z < 0.1) continue; ctx.fillStyle = `rgba(255,214,150,${(0.5 * p.z).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, q.r * 0.6 * (0.4 + 0.6 * p.z), q.r * 1.5, Math.atan2(p.y - O.y, p.x - O.x) + PI / 2, 0, TAU); ctx.fill(); }
+  // membranes entre les quartiers
+  ctx.lineCap = 'round'; for (let i = 0; i < n; i++) { const a = (i / n) * TAU - Th + PSI_C; ctx.beginPath(); let on = false;
+    for (let j = 0; j <= 18; j++) { const p = oProj(O, -PI / 2 + (j / 18) * PI, a); if (p.z < 0) { on = false; continue; } if (!on) { ctx.moveTo(p.x, p.y); on = true; } else ctx.lineTo(p.x, p.y); }
+    ctx.strokeStyle = 'rgba(255,240,222,0.7)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.strokeStyle = 'rgba(200,110,60,0.3)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+  // l'albédo qui reste par plaques, laiteux
+  for (const q of st.pith) { const p = oProj(O, q.lat, q.phi - Th + PSI_C); if (p.z < 0.1) continue; const a = Math.atan2(p.y - O.y, p.x - O.x); ctx.fillStyle = `rgba(255,244,228,${(0.22 * p.z).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, q.r * (0.3 + 0.7 * p.z), q.r * q.e, a + q.rot, 0, TAU); ctx.fill(); }
+  // fils blancs d'albédo restés accrochés
+  for (const q of st.wisps) { const p0 = oProj(O, q.lat, q.phi - Th + PSI_C), p1 = oProj(O, q.lat + q.dl, q.phi + q.dp - Th + PSI_C); if (p0.z < 0.15 || p1.z < 0.15) continue;
+    ctx.strokeStyle = `rgba(255,250,240,${(0.6 * Math.min(p0.z, p1.z)).toFixed(3)})`; ctx.lineWidth = q.w; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo((p0.x + p1.x) / 2 + 3, (p0.y + p1.y) / 2 - 2, p1.x, p1.y); ctx.stroke(); }
+  // le pôle, où les quartiers se rejoignent
+  const tp = oProj(O, -PI / 2, 0); fill(ctx, [blob(tp.x, tp.y, 5, 3.5, 11, 0.3, 10)], '#fff4e2', 0.95, 11, 0.2);
+  // reflet humide
+  const sg = ctx.createRadialGradient(O.x - O.R * 0.35, O.y - O.R * 0.45, 1, O.x - O.R * 0.35, O.y - O.R * 0.45, O.R * 0.5); sg.addColorStop(0, 'rgba(255,252,240,0.42)'); sg.addColorStop(1, 'rgba(255,252,240,0)'); ctx.fillStyle = sg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 1.2, O.R * 1.2);
+}
+/** Un quartier vu de dessus (repère : le cœur à l'origine, le dos arrondi vers −y) : translucide, vésicules, membrane. */
+function drawSeg(ctx, L, W, seed) {
+  const d = `M0 ${N(-L * 0.06)} C${N(-W * 0.55)} ${N(-L * 0.3)} ${N(-W * 1.02)} ${N(-L * 0.72)} ${N(-W * 0.55)} ${N(-L * 0.94)} Q0 ${N(-L * 1.06)} ${N(W * 0.55)} ${N(-L * 0.94)} C${N(W * 1.02)} ${N(-L * 0.72)} ${N(W * 0.55)} ${N(-L * 0.3)} 0 ${N(-L * 0.06)} Z`;
+  stroke(ctx, d, { w: 2, double: false, halo: 1, seed }); const P = fill(ctx, d, '#f7a446', 1, seed, 0.3);
+  ctx.save(); ctx.clip(P); const g = ctx.createLinearGradient(0, 0, 0, -L); g.addColorStop(0, 'rgba(255,214,140,0.6)'); g.addColorStop(0.55, 'rgba(250,150,50,0)'); g.addColorStop(1, 'rgba(214,96,30,0.45)'); ctx.fillStyle = g; ctx.fillRect(-W * 1.1, -L * 1.1, W * 2.2, L * 1.1);
+  const R = seeded(seed); ctx.fillStyle = 'rgba(255,222,165,0.55)'; for (let i = 0; i < 16; i++) { const u = 0.2 + R() * 0.72, x = (R() - 0.5) * W * 1.3 * Math.sin(u * PI * 0.9); ctx.beginPath(); ctx.ellipse(x, -L * u, 1.3, 3.6, x * 0.02, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(255,248,236,0.8)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-W * 0.55, -L * 0.94); ctx.quadraticCurveTo(0, -L * 1.06, W * 0.55, -L * 0.94); ctx.stroke();
+  ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,246,230,0.6)'; ctx.beginPath(); ctx.moveTo(0, -L * 0.1); ctx.quadraticCurveTo(-W * 0.12, -L * 0.5, 0, -L * 0.92); ctx.stroke();
+  const sg = ctx.createRadialGradient(-W * 0.3, -L * 0.62, 1, -W * 0.3, -L * 0.62, W * 0.7); sg.addColorStop(0, 'rgba(255,252,240,0.5)'); sg.addColorStop(1, 'rgba(255,252,240,0)'); ctx.fillStyle = sg; ctx.fillRect(-W, -L, W * 1.4, L);
+  ctx.restore();
+}
+
 export class Fruits {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.ts = 1; this.tsT = 1;
@@ -538,6 +636,8 @@ export class Fruits {
   update(dt0) {
     this.ts = lerp(this.ts, this.tsT, 1 - Math.exp(-dt0 * 6)); const dt = dt0 * this.ts; const h = this.hero; const r = this.rose;
     this.petals.update(dt0, 0.8);
+    /* elle parle : sa bouche bouge, elle s'anime un peu (voir say() : G.talk) */
+    this.talkM = lerp(this.talkM || 0, G.talk?.who === 'other' ? 1 : 0, 1 - Math.exp(-dt0 * 8));
     if (this.close) { this.updatePeel(dt0); return; }
     // les oranges qui roulent
     for (const o of this.fr) {
@@ -589,57 +689,117 @@ export class Fruits {
     if (this.flock) { for (const f of this.flock) { f.x -= 40 * dt; f.ph += dt * 9; } if (this.flock.every((f) => f.x < v.x0 - 40)) this.flock = null; }
   }
   // ---------- gros plan : éplucher ----------
-  get O() { return { x: 200, y: 452, R: 84 }; }
-  get CAM() { return { x: 200, y: 446, z: 1.38 }; }
-  peelPoint() { const O = this.O; const p = this.peelK; const yl = O.y - O.R + 2 * O.R * Math.min(0.97, 0.06 + p * 0.91); const ph = p * TAU * 4 + 0.6; const w = Math.sqrt(Math.max(0, 1 - ((yl - O.y) / O.R) ** 2)) * O.R; return { x: O.x + Math.sin(ph) * w, y: yl + Math.cos(ph) * 4, front: Math.cos(ph) > -0.15, yl }; }
+  get O() { return { x: 200, y: 448, R: 84 }; }
+  get CAM() { return { x: 200, y: 452, z: 1.38 }; }
+  /** Rotation du fruit (radians) : le doigt fait tourner l'orange, le pouce reste au même endroit et soulève l'écorce. */
+  get Th() { return this.peelK * TURNS * TAU; }
+  /** Là où l'écorce quitte le fruit : les deux bords de la bande, son milieu, et le point pincé par le pouce. */
+  peelRoot() {
+    const O = this.O; const Th = this.Th + (this.rock || 0); const k = this.peelK;
+    const lo = oEdge(Th, k, PSI_C), hi = oEdge(Th, k, PSI_C + 0.0001); const L = oProj(O, lo, PSI_C), H = oProj(O, Math.min(hi, lo - 0.02), PSI_C);
+    const mx = (L.x + H.x) / 2, my = (L.y + H.y) / 2; const nx = mx - O.x, ny = my - O.y, nl = Math.hypot(nx, ny) || 1;
+    /* le pouce tire la bande vers l'extérieur et un peu vers le bas */
+    const tug = this.tug || 0; const lc = (lo + Math.min(hi, lo - 0.02)) / 2; const pin = { x: Math.max(mx + (nx / nl) * (20 + tug * 6) + 8, O.x + O.R * (lc < 0 ? 0.94 : 0.94 * Math.cos(lc)) + tug * 5), y: Math.max(my + (ny / nl) * (14 + tug * 4) + 12, O.y - O.R * 0.5) };
+    return { lo: L, hi: H, m: { x: mx, y: my }, pin, n: { x: nx / nl, y: ny / nl } };
+  }
   updatePeel(dt) {
-    const O = this.O; const A = this.peelPoint();
-    // la spirale d'écorce qui pend : une chaîne souple accrochée au point d'épluchage
-    const want = this.peelDone ? this.chain.length : 2 + Math.floor(this.peelK * 46); while (this.chain.length < want) { const last = this.chain[this.chain.length - 1]; this.chain.push({ x: last ? last.x : A.x, y: last ? last.y : A.y, px: last ? last.x : A.x, py: last ? last.y : A.y }); }
-    const C = this.chain; if (C.length) { if (!this.peelDone) { const e = C[C.length - 1]; e.x = A.x; e.y = A.y; }
-      for (let i = 0; i < C.length - (this.peelDone ? 0 : 1); i++) { const p = C[i]; const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985; p.px = p.x; p.py = p.y; p.x += vx + Math.sin(G.t * 1.3 + i * 0.3) * 0.04; p.y += vy + 900 * dt * dt; }
-      for (let it = 0; it < 6; it++) { for (let i = 0; i < C.length - 1; i++) { const a = C[i], b = C[i + 1]; const dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1; const df = (d - 6) / d; const fixB = !this.peelDone && i + 1 === C.length - 1; if (fixB) { a.x += dx * df; a.y += dy * df; } else { a.x += dx * df * 0.5; a.y += dy * df * 0.5; b.x -= dx * df * 0.5; b.y -= dy * df * 0.5; } }
-        if (!this.peelDone) for (const p of C) { const d = dist(p.x, p.y, O.x, O.y); if (d < O.R + 3) { p.x = O.x + ((p.x - O.x) / d) * (O.R + 3); p.y = O.y + ((p.y - O.y) / d) * (O.R + 3); } } } }
-    if (this.split > 0 && this.split < 1) this.split = Math.min(1, this.split + dt * 1.4);
+    const O = this.O; const t = G.t;
+    this.tug = Math.max(0, (this.tug || 0) - dt * 3);
+    /* invitation : le fruit oscille à peine dans la main, comme s'il demandait qu'on le tourne */
+    const nud = this.peelK < 0.02 && !this.peelDone ? Math.max(G.nudge || 0, clamp((G.idle - 1.2) / 2, 0, 1) * 0.5) : 0; this.nudK = lerp(this.nudK || 0, nud, 1 - Math.exp(-dt * 3));
+    this.rock = Math.sin(t * 2.2) * 0.07 * this.nudK;
+    const R0 = this.peelRoot(); const A = R0.pin; const FLOOR = O.y + O.R + 420; /* sous le cadre : elle tombe hors champ */
+    // la spirale d'écorce : une chaîne souple pincée entre le pouce et l'index
+    const want = this.peelDone ? this.chain.length : 2 + Math.floor(this.peelK * 44);
+    while (this.chain.length < want) { const last = this.chain[this.chain.length - 1]; this.chain.push({ x: last ? last.x : A.x, y: last ? last.y : A.y, px: last ? last.x : A.x, py: last ? last.y : A.y }); }
+    const C = this.chain; if (!C.length) return;
+    if (!this.peelDone) { const e = C[C.length - 1]; e.x = A.x; e.y = A.y; e.px = A.x; e.py = A.y; }
+    const free = this.peelDone ? C.length : C.length - 1; const g = 900 * dt * dt;
+    for (let i = 0; i < free; i++) { const p = C[i]; const damp = this.peelDone ? 0.992 : 0.975; const vx = (p.x - p.px) * damp, vy = (p.y - p.py) * damp; p.px = p.x; p.py = p.y; p.x += vx + Math.sin(t * 1.3 + i * 0.3) * 0.03; p.y += vy + g; }
+    for (let it = 0; it < 6; it++) {
+      for (let i = 0; i < C.length - 1; i++) { const a = C[i], b = C[i + 1]; const dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1; const df = (d - 6) / d; const fixB = !this.peelDone && i + 1 === C.length - 1;
+        if (fixB) { a.x += dx * df; a.y += dy * df; } else { a.x += dx * df * 0.5; a.y += dy * df * 0.5; b.x -= dx * df * 0.5; b.y -= dy * df * 0.5; } }
+      for (const p of C) { if (this.split <= 0) { const d = dist(p.x, p.y, O.x, O.y); if (d < O.R + 4) { p.x = O.x + ((p.x - O.x) / d) * (O.R + 4); p.y = O.y + ((p.y - O.y) / d) * (O.R + 4); } }
+        /* tombée : elle se pose en petit tas au creux des genoux, avec un léger rebond */
+        if (p.y > FLOOR) { const vy = p.y - p.py; p.y = FLOOR; p.py = FLOOR + vy * 0.35; p.px = p.x - (p.x - p.px) * 0.6; } } }
+    if (this.peelDone) { this.spin = (this.spin || 0) + dt * 2.4 * clamp(1 - (G.t - this.doneT) / 1.6, 0, 1);
+      const low = C.reduce((m, p) => Math.max(m, p.y), 0); if (!this.landed && low >= view().y1 + 10) { this.landed = true; audio.thock(110, 0.08); audio.hiss({ f: 900, q: 0.8, a: 0.04, dec: 0.12 }); haptic('tick'); } }
+    if (this.split > 0 && this.split < 1) this.split = Math.min(1, this.split + dt * 1.2);
+    this.handK = lerp(this.handK || 0, this.peelDone ? 1 : 0, 1 - Math.exp(-dt * 3.2));
   }
   drawClose(ctx) {
     const v = view(); const t = G.t; const O = this.O;
     const g = ctx.createLinearGradient(0, v.y0, 0, v.y1); g.addColorStop(0, '#262862'); g.addColorStop(0.5, '#5a4a88'); g.addColorStop(0.75, '#8a5a7e'); g.addColorStop(1, '#2a2048'); ctx.fillStyle = g; ctx.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20);
     this.bokeh(ctx, t);
-    const A = this.peelPoint();
-    if (!A.front && !this.peelDone && this.split <= 0) this.drawStrip(ctx);
+    const st = this.ost || (this.ost = orangeData()); st.Th = this.Th + (this.rock || 0); st.k = this.peelK; st.done = this.peelDone;
+    const R0 = this.peelRoot(); const hk = easeInOut(this.handK || 0); const sp = this.split > 0 ? easeOut(this.split) : 0;
+    // l'avant-bras qui épluche passe derrière ; la main gauche porte le fruit dans sa paume
+    const lw = { x: O.x - O.R * (0.98 + 0.08 * (this.handK || 0)) - sp * 6, y: O.y + O.R * 0.86 + sp * 4 };
+    const pinchW = this.pinchWrist(R0.pin); const bowlW = { x: O.x + O.R * 1.06 + sp * 6, y: O.y + O.R * 0.86 + sp * 4 };
+    const rw = { x: lerp(pinchW.x, bowlW.x, hk), y: lerp(pinchW.y, bowlW.y, hk) };
+    /* ruban d'écorce : la partie qui pend derrière la main droite */
+    if (this.split <= 0 || this.chain.length) this.drawStrip(ctx, R0, true);
     if (this.split <= 0) {
-      // l'orange : la peau en bas, le fruit pelé (blanc nacré, quartiers) en haut
-      const b = blob(O.x, O.y, O.R, O.R * 0.97, 9, 0.02, 40); stroke(ctx, [b], { w: 3, double: false, halo: 1.4, seed: 9 }); const P = fill(ctx, [b], '#f08a32', 1, 9, 0.35);
-      ctx.save(); ctx.clip(P);
-      const gg = ctx.createRadialGradient(O.x - O.R * 0.35, O.y - O.R * 0.4, O.R * 0.1, O.x, O.y, O.R * 1.1); gg.addColorStop(0, 'rgba(255,214,150,0.6)'); gg.addColorStop(0.55, 'rgba(255,255,255,0)'); gg.addColorStop(1, 'rgba(110,30,30,0.35)'); ctx.fillStyle = gg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
-      ctx.fillStyle = 'rgba(130,50,20,0.28)'; for (const [dx, dy] of this.dimples) { ctx.beginPath(); ctx.arc(O.x + dx * O.R * 0.95, O.y + dy * O.R * 0.95, 1.1, 0, TAU); ctx.fill(); }
-      if (this.peelK > 0.001) { const yl = A.yl; ctx.beginPath(); ctx.moveTo(O.x - O.R - 2, O.y - O.R - 2); ctx.lineTo(O.x + O.R + 2, O.y - O.R - 2); ctx.lineTo(O.x + O.R + 2, yl); for (let i = 0; i <= 20; i++) { const x = O.x + O.R - (i / 20) * O.R * 2; ctx.lineTo(x, yl + Math.sin(i * 1.7 + 0.4) * 2.2 + Math.cos(i * 0.9) * 1.5); } ctx.closePath(); ctx.save(); ctx.clip();
-        ctx.fillStyle = '#efb070'; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2); const pg = ctx.createRadialGradient(O.x - O.R * 0.3, O.y - O.R * 0.4, 4, O.x, O.y, O.R); pg.addColorStop(0, 'rgba(255,244,222,0.55)'); pg.addColorStop(1, 'rgba(230,140,80,0.2)'); ctx.fillStyle = pg; ctx.fillRect(O.x - O.R, O.y - O.R, O.R * 2, O.R * 2);
-        ctx.strokeStyle = 'rgba(255,250,240,0.85)'; ctx.lineWidth = 1.1; for (let k = 0; k < 9; k++) { const ph = (k / 9) * TAU + 0.3; const s = Math.sin(ph); if (Math.cos(ph) < 0) continue; ctx.beginPath(); ctx.moveTo(O.x, O.y - O.R * 0.98); ctx.quadraticCurveTo(O.x + s * O.R * 1.25, O.y, O.x, O.y + O.R * 0.98); ctx.stroke(); }
-        ctx.globalAlpha = 0.5; ctx.lineWidth = 0.7; for (let k = 0; k < 6; k++) { const y0 = O.y - O.R * 0.7 + k * 14; ctx.beginPath(); ctx.moveTo(O.x - 30 + k * 4, y0); ctx.bezierCurveTo(O.x - 10, y0 + 6, O.x + 10, y0 - 6, O.x + 30 - k * 3, y0 + 3); ctx.stroke(); } ctx.globalAlpha = 1;
-        ctx.restore(); ctx.strokeStyle = '#fff4e0'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const x = O.x + O.R - (i / 20) * O.R * 2; const y = yl + Math.sin(i * 1.7 + 0.4) * 2.2 + Math.cos(i * 0.9) * 1.5; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
-      else { stroke(ctx, `M${O.x - 3} ${O.y - O.R + 6} l6 0 M${O.x} ${O.y - O.R + 3} l0 6`, { w: 1.4, color: '#6a3a1a', double: false, halo: 0 }); }
-      ctx.restore();
-      if (A.front || this.peelDone) this.drawStrip(ctx);
-    }
-    // ses mains à lui, en coupe sous le fruit : le bout des doigts contre l'écorce
-    const hy = O.y + O.R * 1.02 + (this.split > 0 ? 18 : 0);
-    foreArm(ctx, O.x - O.R * 0.4, hy, [-92, 150], { w0: 66, w1: 42, pose: 'cup', hand: 46, seed: 882, bend: 0.4, out: -40 });
-    foreArm(ctx, O.x + O.R * 0.4, hy, [92, 150], { w0: 66, w1: 42, pose: 'cup', hand: 46, seed: 883, bend: -0.4, flip: true, out: 40 });
-    if (this.split > 0) {
-      // ouverte : les quartiers s'écartent comme une fleur
-      const s = easeOut(this.split); const n = 9; for (let i = 0; i < n; i++) { if (i === 0 && this.share > 0.5) continue; const a = (i / n) * TAU - PI / 2; const off = s * 26; let cx = O.x + Math.cos(a) * off, cy = O.y + Math.sin(a) * off;
-        if (i === 0) this.seg0 = { x: cx, y: cy, a };
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + PI / 2); const L = O.R * 0.95, W = O.R * 0.36; const d = `M0 ${N(-L * 0.08)} Q${N(-W)} ${N(-L * 0.5)} 0 ${N(-L)} Q${N(W * 0.55)} ${N(-L * 0.5)} 0 ${N(-L * 0.08)} Z`;
-        stroke(ctx, d, { w: 2.2, double: false, halo: 1.1, seed: 40 + i }); fill(ctx, d, '#f6a64c', 1, 40 + i, 0.3); ctx.globalAlpha = 0.6; ctx.strokeStyle = '#fff1d6'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -L * 0.15); ctx.quadraticCurveTo(-W * 0.4, -L * 0.5, 0, -L * 0.9); ctx.stroke(); ctx.globalAlpha = 1; ctx.restore(); }
-      // la main de Mme Rose vient prendre son quartier
-      // la main de Mme Rose entre par la gauche, prend le quartier du haut et repart avec
-      if (this.share > 0 && this.seg0) { const v2 = view(); const S0 = this.seg0; const u = this.share < 0.5 ? easeInOut(this.share * 2) : 1 - easeInOut((this.share - 0.5) * 2);
-        const Lm = O.R * 0.95 * 0.5; const mxs = S0.x + Math.cos(S0.a) * Lm, mys = S0.y + Math.sin(S0.a) * Lm; const ox = v2.x0 - 40, oy = mys + 90; const hx = lerp(ox, mxs - 16, u), hy2 = lerp(oy, mys + 8, u);
-        if (this.share > 0.5) { ctx.save(); ctx.translate(hx + 16, hy2 - 8); ctx.rotate(S0.a + PI / 2 - (1 - u) * 0.8); const L = O.R * 0.95, W = O.R * 0.36; const d = `M0 ${N(-L * 0.08)} Q${N(-W)} ${N(-L * 0.5)} 0 ${N(-L)} Q${N(W * 0.55)} ${N(-L * 0.5)} 0 ${N(-L * 0.08)} Z`; ctx.translate(0, L * 0.5); stroke(ctx, d, { w: 2.2, double: false, halo: 1.1, seed: 40 }); fill(ctx, d, '#f6a64c', 1, 40, 0.3); ctx.restore(); }
-        foreArm(ctx, hx, hy2, [-118, 86], { rose: true, w0: 58, w1: 34, pose: 'pinch', hand: 34, seed: 880, bend: -0.1, sag: 10 }); }
-    }
+      drawBigOrange(ctx, O, st);
+      if (!this.peelDone) this.drawRootBand(ctx, R0);
+    } else this.drawSegments(ctx, sp);
+    // main gauche : paume vers le haut, le fruit posé dedans, les doigts remontent devant
+    /* les doigts repliés contre l'écorce tiennent le fruit par en dessous ; une fois ouvert, la paume se tend en coupe */
+    foreArm(ctx, lw.x - 4 * (1 - hk), lw.y + 6 * (1 - hk), [-96, 150], { w0: 66, w1: 44, pose: hk > 0.5 ? 'bowl' : 'hold', hand: lerp(60, 52, hk), seed: 882, bend: lerp(0.5, 0.42, hk) - sp * 0.1, out: -36 });
+    // main droite : pince l'écorce entre pouce et index, puis vient en coupe sous le fruit ouvert
+    const ang = lerp(-0.15, -0.42 + sp * 0.1, hk); const pose = hk > 0.5 ? 'bowl' : 'pinch';
+    foreArm(ctx, rw.x, rw.y, [lerp(70, 96, hk), 150], { w0: 66, w1: 44, pose, hand: 52, seed: 883, bend: ang, flip: true, out: 36 });
+    if (this.split <= 0 && !this.peelDone) this.drawStrip(ctx, R0, false);
+    if (this.peelDone && this.split <= 0) this.drawStrip(ctx, R0, false);
+    // invitation : un petit éclat qui fait le tour du fruit dans le sens du geste
+    if (this.nudK > 0.02) { for (let i = 0; i < 3; i++) { const a = -t * 2.4 - i * 0.22; const x = O.x + Math.cos(a) * (O.R + 16), y = O.y + Math.sin(a) * (O.R + 16) * 0.92; ctx.globalAlpha = this.nudK * (1 - i * 0.3) * 0.9; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(x, y, 2.6 - i * 0.6, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
+    // la main de Mme Rose entre par la gauche, prend le quartier du haut et repart avec
+    if (this.share > 0 && this.seg0) { const v2 = view(); const S0 = this.seg0; const u = this.share < 0.5 ? easeInOut(this.share * 2) : 1 - easeInOut((this.share - 0.5) * 2);
+      const mxs = S0.x, mys = S0.y; const ox = v2.x0 - 40, oy = mys + 90; const hx = lerp(ox, mxs - 18, u), hy2 = lerp(oy, mys + 12, u);
+      if (this.share > 0.5) { ctx.save(); ctx.translate(hx + 18, hy2 - 10); ctx.rotate(S0.a + PI / 2 - (1 - u) * 0.8); drawSeg(ctx, O.R * 0.8, O.R * 0.34, 40); ctx.restore(); }
+      foreArm(ctx, hx, hy2, [-118, 86], { rose: true, w0: 58, w1: 34, pose: 'pinch', hand: 34, seed: 880, bend: -0.1, sag: 10 }); }
+  }
+  /** Poignet de la main droite pour que la pince (pouce et index) tombe sur le point d'épluchage. */
+  pinchWrist(pin) { const a = -2.2; const s = 52; return { x: pin.x - Math.cos(a) * s * 1.18 + Math.sin(a) * s * 0.18, y: pin.y - Math.sin(a) * s * 1.18 - Math.cos(a) * s * 0.18 }; }
+  /** La bande qui se décolle : des deux bords de l'entaille jusqu'au pouce (face blanche dessous, peau dessus). */
+  drawRootBand(ctx, R0) {
+    if (this.peelK < 0.004) return; const C = this.chain; const n = C.length; if (n < 2) return;
+    const P = R0.pin; const q = C[n - 2]; const tx = P.x - q.x, ty = P.y - q.y, tl = Math.hypot(tx, ty) || 1; const w = 11; const ex = (-ty / tl) * w, ey = (tx / tl) * w;
+    const a = R0.hi, b = R0.lo; const c1 = { x: P.x + ex, y: P.y + ey }, c2 = { x: P.x - ex, y: P.y - ey };
+    const top = c1.y < c2.y ? c1 : c2, bot = c1.y < c2.y ? c2 : c1;
+    const d = `M${N(a.x)} ${N(a.y)} Q${N((a.x + top.x) / 2 + 6)} ${N((a.y + top.y) / 2 - 4)} ${N(top.x)} ${N(top.y)} L${N(bot.x)} ${N(bot.y)} Q${N((b.x + bot.x) / 2 + 2)} ${N((b.y + bot.y) / 2 + 6)} ${N(b.x)} ${N(b.y)} Z`;
+    fill(ctx, d, '#fde9cf', 1, 61, 0.3); const pa = new Path2D(d); ctx.save(); ctx.clip(pa); const gg = ctx.createLinearGradient(a.x, a.y, P.x, P.y); gg.addColorStop(0, 'rgba(244,140,52,0.0)'); gg.addColorStop(0.55, 'rgba(244,140,52,0.55)'); gg.addColorStop(1, 'rgba(240,128,44,0.95)'); ctx.fillStyle = gg; ctx.fillRect(Math.min(a.x, b.x, P.x) - 20, Math.min(a.y, b.y, P.y) - 20, 80, 80); ctx.restore();
+    stroke(ctx, d, { w: 1.6, double: false, halo: 0.8, seed: 61 });
+  }
+  /** Le ruban d'écorce en spirale : un ressort plat qui s'enroule (peau orange devant, face blanche derrière). */
+  drawStrip(ctx, R0, back) {
+    const C0 = this.chain; const n = C0.length; if (n < 2) return;
+    const spin = (this.spin || 0) + G.t * 0.35; const W = 14; const rc = 12;
+    const S = []; const sub = 4;
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < sub; j++) { const u = j / sub; const a = C0[i], b = C0[i + 1]; S.push({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), i: i + u }); }
+    S.push({ x: C0[n - 1].x, y: C0[n - 1].y, i: n - 1 });
+    const m = S.length; const Q = [];
+    for (let k = 0; k < m; k++) { const p = S[k]; const o = S[Math.max(0, k - 1)], q = S[Math.min(m - 1, k + 1)]; let tx = q.x - o.x, ty = q.y - o.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      const root = this.peelDone ? 1 : smooth(0, 4, n - 1 - p.i); const tip = smooth(0, 2.5, p.i); const ph = p.i * 1.85 + spin; const off = Math.sin(ph) * rc * root * (0.75 + 0.25 * tip);
+      const cx = p.x - ty * off, cy = p.y + tx * off; const face = Math.cos(ph) * root + (1 - root); const w = W * (0.55 + 0.45 * tip) * (0.82 + 0.18 * Math.abs(face));
+      Q.push({ ax: cx + tx * w * 0.5 * root - ty * w * (1 - root) * 0.5, ay: cy + ty * w * 0.5 * root + tx * w * (1 - root) * 0.5, bx: cx - tx * w * 0.5 * root + ty * w * (1 - root) * 0.5, by: cy - ty * w * 0.5 * root - tx * w * (1 - root) * 0.5, face }); }
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (let k = 0; k < m - 1; k++) { const A = Q[k], B = Q[k + 1]; const f = (A.face + B.face) / 2; if ((f < 0) !== back) continue;
+      ctx.beginPath(); ctx.moveTo(A.ax, A.ay); ctx.lineTo(B.ax, B.ay); ctx.lineTo(B.bx, B.by); ctx.lineTo(A.bx, A.by); ctx.closePath();
+      if (f >= 0) { const l = 52 + 12 * f; ctx.fillStyle = `hsl(27,92%,${l}%)`; } else ctx.fillStyle = `hsl(36,70%,${84 + f * 8}%)`;
+      ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.8; ctx.stroke();
+      ctx.strokeStyle = f >= 0 ? 'rgba(255,236,200,0.75)' : 'rgba(205,150,100,0.55)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(A.ax, A.ay); ctx.lineTo(B.ax, B.ay); ctx.moveTo(A.bx, A.by); ctx.lineTo(B.bx, B.by); ctx.stroke();
+      if (f > 0.25 && k % 3 === 0) { ctx.fillStyle = 'rgba(150,60,20,0.35)'; ctx.beginPath(); ctx.arc((A.ax + B.bx) / 2, (A.ay + B.by) / 2, 0.9, 0, TAU); ctx.fill(); } }
+    if (!back) { const e = Q[0]; ctx.strokeStyle = 'rgba(255,238,205,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(e.ax, e.ay); ctx.lineTo(e.bx, e.by); ctx.stroke(); }
+  }
+  /** L'orange ouverte : les quartiers s'écartent en fleur au creux des deux mains. */
+  drawSegments(ctx, s) {
+    const O = this.O; const n = 10; const cy = O.y + 6;
+    // le cœur (la colonne blanche) au centre
+    ctx.globalAlpha = 0.55 * (1 - s * 0.5); fill(ctx, [blob(O.x, cy, 7, 6, 3, 0.25, 12)], '#f6dcc0', 1, 3, 0.3); ctx.globalAlpha = 1;
+    for (let i = 0; i < n; i++) { if (i === 0 && this.share > 0.5) continue; const a = (i / n) * TAU - PI / 2; const off = 6 + s * 22; const x = O.x + Math.cos(a) * off, y = cy + Math.sin(a) * off * 0.9;
+      if (i === 0) this.seg0 = { x: x + Math.cos(a) * O.R * 0.4, y: y + Math.sin(a) * O.R * 0.4, a };
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a + PI / 2 + Math.sin(G.t * 1.2 + i) * 0.02 * s); drawSeg(ctx, O.R * (0.74 + 0.04 * Math.sin(i * 2.3)), O.R * 0.33, 40 + i); ctx.restore(); }
   }
   /** La rue, floue derrière : fenêtres et lampadaires en taches de lumière, la silhouette de Mme Rose. */
   bokeh(ctx, t) {
@@ -648,14 +808,6 @@ export class Fruits {
     // elle, floue, à gauche
     const g2 = ctx.createRadialGradient(10, 520, 10, 10, 560, 150); g2.addColorStop(0, 'rgba(165,102,138,0.55)'); g2.addColorStop(1, 'rgba(165,102,138,0)'); ctx.fillStyle = g2; ctx.fillRect(-140, 380, 300, 340);
     const g3 = ctx.createRadialGradient(18, 360, 4, 18, 360, 70); g3.addColorStop(0, 'rgba(240,205,182,0.5)'); g3.addColorStop(1, 'rgba(240,205,182,0)'); ctx.fillStyle = g3; ctx.fillRect(-60, 280, 160, 160);
-  }
-  drawStrip(ctx) {
-    const C0 = this.chain; if (C0.length < 2) return; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // le ruban d'écorce tourne sur lui-même : on le décale de part et d'autre de la chaîne pour dessiner la spirale
-    const n = C0.length; const C = C0.map((p, i) => { const q = C0[Math.min(n - 1, i + 1)], o = C0[Math.max(0, i - 1)]; const dx = q.x - o.x, dy = q.y - o.y, l = Math.hypot(dx, dy) || 1; const k = Math.sin(i * 0.7 + G.t * 0.6) * 7 * Math.min(1, (n - 1 - i) / 4); return { x: p.x - (dy / l) * k, y: p.y + (dx / l) * k, tw: Math.cos(i * 0.7 + G.t * 0.6) }; });
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(C[0].x, C[0].y); for (const p of C) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1;
-    for (let i = 0; i < n - 1; i++) { const tw = C[i].tw; ctx.strokeStyle = tw > 0 ? '#ef8a34' : '#f8d9a6'; ctx.lineWidth = 11 * (0.45 + 0.55 * Math.abs(tw)); ctx.beginPath(); ctx.moveTo(C[i].x, C[i].y); ctx.lineTo(C[i + 1].x, C[i + 1].y); ctx.stroke();
-      if (tw > 0.3 && i % 2 === 0) { ctx.fillStyle = 'rgba(150,60,20,0.35)'; ctx.beginPath(); ctx.arc(C[i].x, C[i].y, 1, 0, TAU); ctx.fill(); } }
   }
   draw(ctx) {
     if (this.close) { this.drawClose(ctx); return; }
@@ -692,7 +844,7 @@ export class Fruits {
     // ombres
     ctx.fillStyle = 'rgba(5,8,30,0.32)'; for (const [x, w] of [[h.x, 30], [r.x, 24]]) { ctx.beginPath(); ctx.ellipse(x, gy(x) + 2, w, 4.5, Math.atan(slopeAt(x)), 0, TAU); ctx.fill(); }
     // Mme Rose et son sac
-    const rf = drawFolk(ctx, { x: r.x, y: gy(r.x) - r.hop * 3, s: 1.08, dir: r.dir, kind: 'rose', ph: r.ph, run: r.run, smile: r.smile, blink: r.blink, mouth: r.mouth, look: r.look, ha: [-12, -24], hb: r.hb, cane: !r.hb, breath: Math.sin(t * 1.5) * 0.5 });
+    const rf = drawFolk(ctx, { x: r.x, y: gy(r.x) - r.hop * 3, s: 1.08, dir: r.dir, kind: 'rose', ph: r.ph, run: r.run, smile: r.smile + (this.talkM || 0) * 0.25, blink: r.blink, mouth: Math.max(r.mouth, (this.talkM || 0) * (0.22 + 0.22 * Math.sin(G.t * 13) + 0.1 * Math.sin(G.t * 7.3))), look: r.look, ha: [-12, -24], hb: r.hb, cane: !r.hb, breath: Math.sin(t * 1.5) * 0.5 });
     if (r.bag === 'paper' && (!this.rip || G.t - this.rip < 1.2)) { const bx = rf.b.x + 4, by2 = rf.b.y; const op = this.rip ? clamp((G.t - this.rip) * 2, 0, 1) : 0; obj(ctx, `M${N(bx - 12)} ${N(by2 - 18)} L${N(bx + 12)} ${N(by2 - 18)} L${N(bx + 14)} ${N(by2 + 14)} L${N(bx + 6 + op * 6)} ${N(by2 + 14 + op * 8)} L${N(bx - 2)} ${N(by2 + 10)} L${N(bx - 14)} ${N(by2 + 14)} Z`, { w: 1.3, seed: 898, fill: '#a07850', wash: 'peche', wa: 0.3 }); if (!this.rip) for (const [ox, oy] of [[-5, -20], [4, -22], [0, -26]]) drawOrange(ctx, bx + ox, by2 + oy, 6, { seed: 3 }); }
     if (r.bag === 'net') { const B = this.bag(); for (let i = 0; i < r.bagN; i++) drawOrange(ctx, B.x + ((i % 3) - 1) * 8, B.y + 10 - Math.floor(i / 3) * 7, 6, { seed: 60 + i, apple: i === 1 || i === 4 }); stroke(ctx, `M${B.x - 14} ${B.y - 6} Q${B.x - 16} ${B.y + 18} ${B.x} ${B.y + 20} Q${B.x + 16} ${B.y + 18} ${B.x + 14} ${B.y - 6} M${B.x - 10} ${B.y - 4} L${B.x + 6} ${B.y + 18} M${B.x + 10} ${B.y - 4} L${B.x - 6} ${B.y + 18} M${B.x - 15} ${B.y + 6} L${B.x + 15} ${B.y + 6} M${B.x - 14} ${B.y - 6} Q${B.x} ${B.y - 22} ${B.x + 14} ${B.y - 6}`, { w: 1, a: 0.85, double: false, halo: 0.5 }); }
     if (r.offer) { const p = this.offerPos(); drawOrange(ctx, p.x, p.y, 8.2, { seed: 70 }); }
@@ -759,7 +911,7 @@ export class Fruits {
   }
   light(ctx) {
     const t = G.t;
-    if (this.close) { for (const [x, y, r, h] of [[60, 180, 70, 36], [340, 240, 90, 44], [120, 700, 60, 30], [330, 640, 80, 300], [260, 120, 50, 20]]) glow(ctx, x, y, r, h, 0.16); glow(ctx, 200, 452, 170, 34, 0.06 + this.peelK * 0.05); return; }
+    if (this.close) { for (const [x, y, r, h] of [[60, 180, 70, 36], [340, 240, 90, 44], [120, 700, 60, 30], [330, 640, 80, 300], [260, 120, 50, 20]]) glow(ctx, x, y, r, h, 0.16); glow(ctx, this.O.x, this.O.y, 170, 34, 0.06 + this.peelK * 0.05); glow(ctx, this.O.x - 30, this.O.y - 40, 60, 40, 0.08); if (this.split > 0) glow(ctx, this.O.x, this.O.y, 140, 34, 0.05 * easeOut(this.split)); return; }
     glow(ctx, 360, 520, 260, 30, 0.22); glow(ctx, 360, 540, 80, 40, 0.4);
     for (const x of [250, 500]) { const g0 = gy(x); glow(ctx, x + 12, g0 - 146, 60, 38, 0.3 + 0.2 * G.warm); glow(ctx, x + 12, g0 - 146, 14, 44, 0.7); }
     glow(ctx, -30, 500, 120, 34, 0.25); glow(ctx, PUD, gy(PUD), 30, 38, 0.18);
@@ -779,9 +931,9 @@ export class Fruits {
   }
   move(p) {
     if (this.close) { if (this.lastA == null || this.peelDone) return; const O = this.O; const a = Math.atan2(p.y - O.y, p.x - O.x); const da = wrapAngle(a - this.lastA); this.lastA = a; if (dist(p.x, p.y, O.x, O.y) < O.R * 0.35) return; G.idle = 0;
-      const prev = this.peelK; this.peelK = Math.min(1, this.peelK + Math.abs(da) / (TAU * 3.2)); audio.peel(clamp(Math.abs(da) * 6, 0, 1.2)); audio.rustle(Math.abs(da) * 3);
-      if (Math.floor(prev * 24) !== Math.floor(this.peelK * 24)) { haptic('tick'); const A = this.peelPoint(); for (let i = 0; i < 3; i++) G.P.add(A.x, A.y, rand(-50, 50), rand(-90, -20), { h: 36, life: 0.9, k: 1, s: 2.2, drag: 1, grav: 320, tur: 0 }); G.P.add(A.x, A.y, rand(-10, 10), -30, { h: 34, life: 2.4, k: 3, s: 12, drag: 1, grav: -12, tur: 14, a: 0.5 }); if (Math.random() < 0.5) audio.note(audio.snap(Math.round(2 + this.peelK * 14)), { kind: 'kalimba', vel: 0.12 }); }
-      if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, 200, 452, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
+      const prev = this.peelK; this.peelK = Math.min(1, this.peelK + Math.abs(da) / (TAU * 3.4)); this.tug = Math.min(1, (this.tug || 0) + Math.abs(da) * 0.8); audio.peel(clamp(Math.abs(da) * 6, 0, 1.2)); audio.rustle(Math.abs(da) * 3);
+      if (Math.floor(prev * 24) !== Math.floor(this.peelK * 24)) { haptic('tick'); const A = this.peelRoot().m; for (let i = 0; i < 3; i++) G.P.add(A.x, A.y, rand(-50, 50), rand(-90, -20), { h: 36, life: 0.9, k: 1, s: 2.2, drag: 1, grav: 320, tur: 0 }); G.P.add(A.x, A.y, rand(-10, 10), -30, { h: 34, life: 2.4, k: 3, s: 12, drag: 1, grav: -12, tur: 14, a: 0.5 }); if (Math.random() < 0.5) audio.note(audio.snap(Math.round(2 + this.peelK * 14)), { kind: 'kalimba', vel: 0.12 }); }
+      if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; this.doneT = G.t; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, this.O.x, this.O.y, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
     if (this.step === 'fish' && this.drag) { G.idle = 0; const sl = this.fr.find((o) => o.slip); sl.x = clamp(p.x + this.drag.ox, BENCH.x0 - 14, PUD + 10); if (Math.random() < 0.2) audio.splash?.(0.08, 0.4); if (Math.random() < 0.3) this.ripples.push({ x: sl.x, t: G.t }); return; }
     if (this.step === 'give' && this.drag?.o) { const D = this.drag; D.vx = (p.x - D.lx) * 30; D.vy = (p.y - D.ly) * 30; D.lx = p.x; D.ly = p.y; D.o.tx = p.x; D.o.ty = p.y; G.idle = 0; }
   }
