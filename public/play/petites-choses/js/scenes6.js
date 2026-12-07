@@ -71,7 +71,7 @@ function maiHead(ctx, x, y, rot, o) {
 
 export class Chien {
   constructor(dir, opts = {}) {
-    this.dir = dir; this.opts = opts; this.dog = { x: 560, dir: -1, st: dogState(), vx: 0, y: 0, vy: 0, mode: 'arrive', t: 0 }; this.dog.st.ball = true; this.dog.st.run = 1;
+    this.dir = dir; this.opts = opts; this.dog = { x: 560, dir: -1, st: dogState(), vx: 0, y: 0, vy: 0, mode: 'hold', t: 0 }; this.dog.st.ball = true; this.dog.st.run = 1; /* il attend hors champ que le carton de chapitre se lève */
     this.ball = { x: 0, y: 0, vx: 0, vy: 0, state: 'mouth', spin: 0 }; this.throws = 0; this.returns = 0; this.drag = null; this.ts = 1; this.hold = 0; this.throwK = 0; this.trail = [];
     this.hero = new Hero({ x: HOME.x, y: PG - 52 * 1.1, s: 1.1, pose: 'stand' }); this.hero.boots = '#e7bf4c'; this.hero.hunchK = 0.2;
     const R = seeded(11); this.tufts = Array.from({ length: 70 }, () => ({ x: R() * 1500 - 200, y: PG - 10 + R() * 150, s: 0.6 + R() * 0.8 }));
@@ -83,7 +83,7 @@ export class Chien {
   async enter() {
     camSet(200, 470, 1); audio.loop('wind', true, 0.45); audio.open(1); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre cinq', 'Le parc', 2.2);
-    stamp('midi'); await sleep(0.6);
+    stamp('midi'); await sleep(0.5); this.dog.mode = 'arrive';
     await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2; await sleep(0.5); audio.bark(1.1); await sleep(0.4);
     if (!this.opts.replay) await say('Salut, toi.', { hold: 1.4 });
     this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 1.6 };
