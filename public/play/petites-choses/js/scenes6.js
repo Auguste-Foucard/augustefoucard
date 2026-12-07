@@ -105,8 +105,7 @@ export class Chien {
     // ils repartent ensemble ; lui reste là, un instant, sans bouger
     this.owner.tx = 900; this.dog.mode = 'leave'; this.hero.smileX = 0; await sleep(2.2);
     this.hero.lookX = 0.2; await say('Oh, c’est marrant comme prénom.', { hold: 2 }); await sleep(0.4);
-    await say('Il doit s’appeler Cookie !', { kind: 'child', hold: 2.6 });
-    // il comprend la coïncidence, et le sourire vient tout seul
+    // il a entendu le prénom : inutile de le redire. Le sourire vient tout seul
     this.hero.smileX = 0.5; this.hero.blushX = 0.3; await sleep(0.8); await say('Il n’est pas à moi.', { hold: 1.6 }); await say('C’est pas grave.', { hold: 1.8 });
     this.hero.mouth = 0.6; this.hero.smileX = 0.85; this.hero.blushX = 0.5; this.hero.perkT = 1; this.laugh = G.t; audio.arp([9, 12, 14], { kind: 'keys', vel: 0.2, gap: 0.09 }); await sleep(1.2); this.hero.mouth = 0; this.hero.perkT = 0.5;
     await sleep(1.2); this.dir.next();
