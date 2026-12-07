@@ -5,16 +5,15 @@ import { audio } from './audio.js';
 import { clamp, rand } from './util.js';
 
 export const SONG = 'deux-mots-trois-intentions';
-const BASE = new URL(`../audio/${SONG}`, import.meta.url).href;
 /** Le niveau du disque dans le mixage du jeu : un morceau masterisé est bien plus fort que nos sons ; la carte donne son niveau
  * (dB RMS, voir scripts/beatmap.py) et on le ramène à celui du swing synthétisé (un morceau à -18,8 dB → 0,42). */
-const trim = (m) => clamp(0.42 * Math.pow(10, (-18.8 - (m.loud ?? -18.8)) / 20), 0.15, 1.2);
+export const trim = (m) => clamp(0.42 * Math.pow(10, (-18.8 - (m.loud ?? -18.8)) / 20), 0.15, 1.2);
 
 /** Dernier indice i tel que a[i] <= x (-1 si aucun). */
 function floorIdx(a, x) { let lo = 0, hi = a.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m] <= x) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
 
-class Track {
-  constructor() { this.on = false; this.map = null; this.buf = null; this.raw = null; this.state = 'idle'; this.energy = 0; this.peak = false; }
+export class Track {
+  constructor(name) { this.base = new URL(`../audio/${name}`, import.meta.url).href; this.on = false; this.map = null; this.buf = null; this.raw = null; this.state = 'idle'; this.energy = 0; this.peak = false; }
   get ctx() { return audio.ctx; }
   /** Prêt à jouer : la carte et le son décodé. */
   get ready() { return !!(this.map && this.buf); }
@@ -27,8 +26,8 @@ class Track {
     if (this.state !== 'idle') return this._p; this.state = 'loading';
     this._p = (async () => {
       try {
-        const r = await fetch(`${BASE}.json`); if (!r.ok) throw new Error('pas de carte'); const m = await r.json(); this.prep(m);
-        const a = await fetch(`${BASE}.mp3`); if (!a.ok) throw new Error('pas de son'); this.raw = await a.arrayBuffer(); this.map = m; await this.decode();
+        const r = await fetch(`${this.base}.json`); if (!r.ok) throw new Error('pas de carte'); const m = await r.json(); this.prep(m);
+        const a = await fetch(`${this.base}.mp3`); if (!a.ok) throw new Error('pas de son'); this.raw = await a.arrayBuffer(); this.map = m; await this.decode();
       } catch (e) { this.state = this.map ? 'map' : 'none'; }
       return this.ready;
     })();
@@ -99,4 +98,4 @@ class Track {
     s.connect(f); f.connect(g); n.connect(this.out.fx); s.start(t, Math.random() * 1.5); s.stop(t + 0.15);
   }
 }
-export const track = new Track();
+export const track = new Track(SONG);

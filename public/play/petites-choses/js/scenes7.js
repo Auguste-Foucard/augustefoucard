@@ -6,6 +6,7 @@ import { stroke, fill, blob, handText, INK, ink } from './ink.js';
 import { glow, burst, chestLight, Motes, shafts, reflect } from './light.js';
 import { audio } from './audio.js';
 import { theme, motif, chime, hum } from './score.js';
+import { reel, ENTRY } from './reel.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, tube, limb, POSES } from './hero.js';
@@ -506,6 +507,7 @@ export class Retrouvailles {
     const R = this.opts.replay; const h = this.hero, n = this.nel, T = this.tw, hv = this.hv, v = this.v;
     camSet(200, 574, 1.34); camTo(200, 588, 1.52, 0.1);
     audio.loop('room', true, 0.5); audio.hush(false, 0.5); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.12);
+    reel.load().then(() => reel.decode()).catch(() => {}); // « Les mains » : le morceau du contact, chargé pendant la scène
     if (!R) await card('Chapitre sept', 'Retrouvailles', 2.2);
     stamp('le lendemain, 10 h');
     // ---- 1. le café encore éteint : ils parlent à mi-voix ----
@@ -538,10 +540,12 @@ export class Retrouvailles {
     await this.steer.nel.go(this.spot('nel', 214, TOP + 4, 0.04, 'flat'), 1.8, 2); await this.steer.nel.go(this.spot('nel', 214, TOP + 3, 0.04, 'cup'), 0.7);
     this.cutTo('nel', 4.0, 0); T.to(n, 'worry', 0.25, 1.5); T.to(n, 'smile', 0.3, 1.5);
     await say('« Tu sais… je suis là, si tu veux. »', { pos: 'high', hold: 2.9 });
+    reel.decode().catch(() => {}); // (si le son n'a pas encore pu être décodé : le contexte audio n'existait pas au début de la scène)
     // lui : il regarde la main tendue
     this.cutTo('hero', 4.2, 0); T.to(hv, 'look', 0.75, 0.5); T.to(h, 'closeT', 0.3, 0.6); await sleep(0.5); h.blink = 1; await sleep(1.1);
     // ---- 6. le gros plan : les deux mains sur la table ; c'est le joueur qui rapproche la sienne ----
-    this.shot = 'insert'; G.P.n = 0; h.noAura = true; hum.start(4); camSet(204, 566, 1.72); camTo(204, 570, 1.8, 0.1); this.phase = 'reach';
+    this.song = reel.ready && reel.intro(); if (this.song) audio.duckPad(0, 3); else hum.start(4); this.onT = 0; // l'intro du morceau (sinon la nappe rêveuse)
+    this.shot = 'insert'; G.P.n = 0; h.noAura = true; camSet(204, 566, 1.72); camTo(204, 570, 1.8, 0.1); this.phase = 'reach';
     const h0 = this.insHand(0), h1 = this.insHand(INS.touch); this.hint = { kind: 'drag', x: h0[0], y: h0[1], x2: h1[0], y2: h1[1], label: 'Va vers sa main', delay: 2 };
     await until(() => this.ins.touch); this.hint = null; this.phase = 'touch';
     // ---- 7. le contact : la couleur revient par là ----
@@ -552,12 +556,12 @@ export class Retrouvailles {
     this.cut(200, 584, 1.66, 0.25); camTo(200, 568, 1.48, 0.16); T.to(n, 'smile', 0.55, 2); T.to(n, 'worry', 0, 2);
     await until(() => this.lav.done); await sleep(0.3);
     // ---- 8. contemplation : ni texte, ni interface ; la musique monte, et l'on attend qu'elle revienne au motif ----
-    const t8 = G.t; await until(() => G.t - t8 > 4.2 && (theme.at() >= theme.barT(9) - 0.4 || G.t - t8 > 15)); h.rate = 1; camTo(200, 592, 2.0, 0.3);
+    const t8 = G.t; let p8 = null; await until(() => G.t - t8 > 4.2 && (this.song ? reel.time() >= (p8 ??= reel.nextBar(4)) - 0.4 : theme.at() >= theme.barT(9) - 0.4) || G.t - t8 > 15); h.rate = 1; camTo(200, 592, 2.0, 0.3);
     // ---- 9. après : en couleur ----
     await say('« Merci. »', { hold: 1.4 }); T.to(n, 'smile', 0.85, 0.8); await sleep(0.4);
     await say('« Ça m’a manqué, nous deux. »', { pos: 'high', hold: 1.8 });
-    const t9 = G.t; await until(() => theme.at() >= theme.barT(11) - 0.3 || G.t - t9 > 3.5); await say('« Moi aussi. »', { hold: 1.3 }); // sur la résolution
-    theme.level(0.7, 4); // la coda, sous les paroles
+    const t9 = G.t; const p9 = this.song ? reel.nextBar(2) : 0; await until(() => (this.song ? reel.time() >= p9 - 0.3 : theme.at() >= theme.barT(11) - 0.3) || G.t - t9 > 3.5); await say('« Moi aussi. »', { hold: 1.3 }); // sur la résolution
+    if (this.song) reel.level(0.7, 4); else theme.level(0.7, 4); // la coda, sous les paroles
     // ils se lâchent doucement les mains
     this.steer.hero.go(this.restSpot('hero'), 1.3, 2); T.to(hv, 'lean', 0, 1.3); this.steer.nel.go(this.restSpot('nel'), 1.4, 2); T.to(n, 'lean', 0, 1.4); await sleep(1.6);
     // la photo du spectacle de fin d'année : le fou rire
@@ -595,7 +599,8 @@ export class Retrouvailles {
   /** Gros plan sur un visage, avec une très lente avancée de la caméra. */
   cutTo(who, z = 4, veil = 0, dy = 16) { this.shot = 'cafe'; const p = this.ch(who).head(); const dx = who === 'hero' ? 12 : -12; this.cut(p.x + dx, p.y + dy, z, veil); camTo(p.x + dx * 0.9, p.y + dy - 2, z * 1.05, 0.12); }
   /** Un éclat de lumière et sa note, au même instant (c'est le même appel : ils ne peuvent pas se décaler). */
-  chime(x, y, m, { vel = 0.3, size = 1, h = 44, shot = this.shot, soft = false } = {}) { this.sparks.push({ x, y, t0: G.t, size, h, shot, soft }); chime(m, { vel, pan: clamp((x - 200) / 220, -0.8, 0.8) }); }
+  /** Un éclat de lumière et sa note (m = 0 : la lumière seule, quand c'est le morceau enregistré qui joue la note). */
+  chime(x, y, m, { vel = 0.3, size = 1, h = 44, shot = this.shot, soft = false } = {}) { this.sparks.push({ x, y, t0: G.t, size, h, shot, soft }); if (m) chime(m, { vel, pan: clamp((x - 200) / 220, -0.8, 0.8) }); }
   /** Ce point du monde est-il à l'écran ? */
   seen(x, y) { const V = view(); return x > V.x0 + 6 && x < V.x1 - 6 && y > V.y0 + 6 && y < V.y1 - 6; }
   /** Les éclats : un halo qui s'ouvre d'un coup et une petite étoile à quatre branches, puis tout s'éteint doucement. */
@@ -609,24 +614,36 @@ export class Retrouvailles {
   }
   /** La tasse touche la soucoupe : un petit tintement de porcelaine. */
   clinkDown(who) { const C = this.cups[who]; audio.thock(560, 0.05); audio.note(audio.snap(17), { kind: 'glass', vel: 0.07, pan: who === 'hero' ? -0.3 : 0.3 }); haptic('tick'); C.x = C.sx; C.y = CUPY; C.rot = 0; }
+  /** Avec le morceau enregistré : la grande étoile sur l'entrée du groupe, puis un éclat sur chaque attaque marquée du morceau,
+   * là où une coulée de couleur fleurit à ce moment-là (le long de leurs bras, puis dans le café). */
+  songSparks(c0) {
+    this.chime(c0[0], c0[1], 0, { size: 1.3, h: 44, soft: true }); const d0 = ENTRY - 0.03; // instant du fichier au contact
+    let n = 0; for (const [t] of reel.onsets(d0 + 0.3, d0 + 3.2, 0.3)) { if (n >= 7) break; const T = t - d0; let best = null; for (const q of this.lavI.d) if (q.r > 8 && (!best || Math.abs(q.at - T) < Math.abs(best.at - T))) best = q;
+      if (best) { this.pend.push({ st: t, x: best.x, y: best.y, m: 0, h: best.h, size: 1.2 - n * 0.03, shot: 'insert' }); n++; } }
+    let last = -9; for (const [t, f] of reel.onsets(d0 + 3.4, d0 + 24, 0.35)) { if (t - last < 0.5) continue; const T = t - d0; let best = null; for (const q of this.lav.d) if (!q.used && q.r > 6 && Math.abs(q.at - T) < 1.3 && (!best || Math.abs(q.at - T) - q.r * 0.02 < Math.abs(best.at - T) - best.r * 0.02)) best = q;
+      if (best) { best.used = true; this.pend.push({ st: t, x: best.x, y: best.y, m: 0, h: best.h, size: 0.95 + f * 0.25, shot: 'cafe', vis: true }); last = t; } }
+  }
   /** Les mains se touchent : un peu de lumière au point de contact, et la couleur qui revient. */
   contact() {
     const T = this.tw, v = this.v, h = this.hero, n = this.nel; haptic('soft');
     // la musique : le thème de Nélya (voir score.js) prend la place de la nappe ; sa première note est ce contact
-    audio.duckPad(0, 1.5); audio.hush(false, 4); audio.setWarm(1); audio.tune('room', { f: 520, level: 0.75 }); theme.start();
+    audio.duckPad(0, 1.5); audio.hush(false, 4); audio.setWarm(1); audio.tune('room', { f: 520, level: 0.75 }); if (this.song) reel.jump(); else theme.start(); // le morceau : l'entrée du groupe tombe sur le contact
     // dans le plan large, les mains sont maintenant ensemble
     this.steer.hero.go(this.spot('hero', 186, TOP + 4, -0.04, 'flat'), 0); this.steer.nel.go(this.spot('nel', 216, TOP + 3, 0.04, 'cup'), 0); T.to(this.hv, 'lean', 0.12, 0); T.to(n, 'lean', 0.16, 0);
     // la couleur, dans les deux plans : le gros plan (repère du gros plan) et le café
     this.buildInsertWash(); this.buildCafeWash(); this.lav.start(); this.lavI.start(); this.touchT = G.t;
     // l'éclat du contact : trois notes de cristal ensemble, la grande étoile ; puis un éclat (et sa note) là où chaque
     // coulée de couleur fleurit, le long de leurs bras ; la nappe rêveuse s'efface sous le piano
-    hum.stop(4); const c0 = this.touchPt(); this.chime(c0[0], c0[1], 74, { vel: 0.26, size: 1.3, h: 44, soft: true }); chime(78, { vel: 0.19, pan: 0.05, delay: 0.11 }); chime(81, { vel: 0.16, pan: -0.05, delay: 0.22 }); // un accord roulé, tout doux
+    hum.stop(4); const c0 = this.touchPt();
+    if (this.song) { this.songSparks(c0); } else {
+    this.chime(c0[0], c0[1], 74, { vel: 0.26, size: 1.3, h: 44, soft: true }); chime(78, { vel: 0.19, pan: 0.05, delay: 0.11 }); chime(81, { vel: 0.16, pan: -0.05, delay: 0.22 }); // un accord roulé, tout doux
     const NOTES = [78, 81, 83, 86, 88, 90, 93]; [0.45, 0.8, 1.15, 1.5, 1.85, 2.25, 2.7].forEach((T, i) => { let best = null; for (const q of this.lavI.d) if (q.r > 8 && (!best || Math.abs(q.at - T) < Math.abs(best.at - T))) best = q;
       if (best) this.pend.push({ t: G.t + best.at + 0.05, x: best.x, y: best.y, m: NOTES[i], vel: 0.26 - i * 0.015, h: best.h, size: 1.2, shot: 'insert' }); });
     // dans le café ensuite : là où une grande goutte de couleur fleurit à l'écran, un éclat et sa note (seulement si on la voit)
     const ARP = [74, 78, 81, 86, 83, 78, 81, 88, 86, 90, 85, 81, 83, 86, 90, 93, 88, 86, 81, 78, 83, 86, 90, 95]; let j = 0;
     for (let T = 3.6; T < 15; T += 0.8) { let best = null; for (const q of this.lav.d) if (q.r > 14 && Math.abs(q.at - T) < 0.25 && (!best || q.r > best.r)) best = q;
       if (best) this.pend.push({ t: G.t + best.at + 0.12, x: best.x, y: best.y, m: ARP[j++ % ARP.length], vel: 0.2, h: best.h, size: 1.15, shot: 'cafe', vis: true }); }
+    }
     this.dull = false; for (const k in G.colorT) G.colorT[k] = 1; warmTo(Math.max(0.95, this.keep.warm)); this.lit = true;
     T.to(v, 'lit', 1, 10, (u) => u); T.to(v, 'glow', 1, 2.2); // la lumière vient doucement, pas d'un coup
   }
@@ -698,8 +715,8 @@ export class Retrouvailles {
     // le gros plan des mains : sa main avance avec le doigt du joueur, résiste, hésite, puis se détend
     this.updateInsert(dt, nud);
     // la couleur qui arrive allume la guirlande, ampoule par ampoule
-    if (this.lav.on) for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 266 + Math.sin((i / 16) * PI) * 26; const was = this.bulbs[i]; this.bulbs[i] = Math.max(was, this.lav.cov(x, y)); if (was < 0.5 && this.bulbs[i] >= 0.5 && i % 2 && this.seen(x, y)) this.chime(x, y + 3, BULB[i], { vel: 0.14, size: 0.9, h: 44, shot: 'cafe' }); }
-    for (const e of this.pend) if (!e.done && G.t >= e.t) { e.done = true; if (!e.vis || (this.shot === e.shot && this.seen(e.x, e.y))) this.chime(e.x, e.y, e.m, e); } this.pend = this.pend.filter((e) => !e.done);
+    if (this.lav.on) for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 266 + Math.sin((i / 16) * PI) * 26; const was = this.bulbs[i]; this.bulbs[i] = Math.max(was, this.lav.cov(x, y)); if (was < 0.5 && this.bulbs[i] >= 0.5 && i % 2 && this.seen(x, y)) this.chime(x, y + 3, this.song ? 0 : BULB[i], { vel: 0.14, size: 0.9, h: 44, shot: 'cafe' }); }
+    const st = this.song ? reel.time() : -1; for (const e of this.pend) if (!e.done && (e.st !== undefined ? st >= e.st : G.t >= e.t)) { e.done = true; if (!e.vis || (this.shot === e.shot && this.seen(e.x, e.y))) this.chime(e.x, e.y, e.m, e); } this.pend = this.pend.filter((e) => !e.done);
     this.sparks = this.sparks.filter((e) => G.t - e.t0 < 1.4);
     if (this.lav.done && v.sat > 0 && !this.fading) { this.fading = true; this.tw.to(v, 'sat', 0, 2); this.tw.to(v, 'dark', 0, 2); }
     // le fou rire : il monte tant que le doigt reste posé, et redescend doucement sinon
@@ -739,11 +756,25 @@ export class Retrouvailles {
       const tgt = I.drag ? Math.min(I.ut, cap) : Math.max(0, I.u - 0.06); const rate = I.drag ? (zone ? 1.6 : 4.5) : 0.6; I.u = lerp(I.u, tgt, 1 - Math.exp(-dt * rate));
       I.tr = lerp(I.tr, 1 + (zone ? 1.4 : 0) - I.u * 0.6, 1 - Math.exp(-dt * 3));
       if (I.drag) audio.rustle(Math.abs(I.u - (I.pu ?? I.u)) * 30); I.pu = I.u;
-      hum.open(I.u / INS.touch); const N = REACH.length, step = INS.touch / (N + 1); I.ch = I.ch || 0;
-      if (I.ch < N && I.u >= (I.ch + 1) * step) { const p = this.insHand(I.u); const tip = [p[0] + INS.dx * INS.S * 0.85, p[1] + INS.dy * INS.S * 0.85 + rand(-4, 4)]; this.chime(tip[0], tip[1], REACH[I.ch], { vel: 0.18 + I.ch * 0.02, size: 1.05 + I.ch * 0.07, h: 44 }); I.ch++; }
-      else if (I.ch > 0 && I.u < I.ch * step - 0.06) I.ch--; // elle recule : la note se réarme
+      if (this.song) { reel.open(I.u / INS.touch); this.introSparks(I); }
+      else hum.open(I.u / INS.touch); const N = REACH.length, step = INS.touch / (N + 1); I.ch = I.ch || 0;
+      if (!this.song && I.ch < N && I.u >= (I.ch + 1) * step) { const p = this.insHand(I.u); const tip = [p[0] + INS.dx * INS.S * 0.85, p[1] + INS.dy * INS.S * 0.85 + rand(-4, 4)]; this.chime(tip[0], tip[1], REACH[I.ch], { vel: 0.18 + I.ch * 0.02, size: 1.05 + I.ch * 0.07, h: 44 }); I.ch++; }
+      else if (!this.song && I.ch > 0 && I.u < I.ch * step - 0.06) I.ch--; // elle recule : la note se réarme
       if (I.u >= INS.touch) { I.touch = true; I.drag = null; I.t0 = G.t; I.u0 = I.u; }
     } else { const k = easeInOut(clamp((G.t - I.t0) / 1.1, 0, 1)); I.u = lerp(I.u0, 1, k); I.tr = lerp(I.tr, 0, 1 - Math.exp(-dt * 3)); }
+  }
+  /** Pendant l'approche, chaque note de l'intro du morceau s'allume au bout des doigts : tour à tour les siens et ceux de
+   * Nélya, de plus en plus vifs à mesure que les mains se rapprochent. */
+  introSparks(I) {
+    const t = reel.time(); if (t < 0) return; const t0 = this.onT; this.onT = t; if (t < t0 || t - t0 > 0.5) return; // une reprise de la boucle : on repart de là
+    const k = clamp(I.u / INS.touch, 0, 1);
+    for (const [, f] of reel.onsets(t0, t, 0.45)) {
+      if (G.t - (this.lastIS || 0) < 0.3) continue; this.lastIS = G.t;
+      this.sFlip = !this.sFlip; let x, y;
+      if (this.sFlip || k < 0.04) { const p = this.insHand(I.u); x = p[0] + INS.dx * INS.S * 0.85; y = p[1] + INS.dy * INS.S * 0.85 + rand(-4, 4); }
+      else { const c = this.touchPt(); x = c[0] + rand(-6, 10); y = c[1] + rand(-6, 6); }
+      this.chime(x, y, 0, { size: (0.55 + 0.6 * k) * (0.7 + 0.4 * f), h: 44, soft: k < 0.5 });
+    }
   }
   // ---------- gestes ----------
   down(p) {
@@ -927,7 +958,7 @@ export class Retrouvailles {
   leave() {
     // si l'on quitte la scène avant la fin, on rend au monde ses couleurs, et la musique
     if (this.dull) { this.dull = false; for (const k in G.color) G.color[k] = G.colorT[k]; G.warm = G.warmT; }
-    audio.hush(false, 1); this.hero.noAura = false; theme.stop(3); hum.stop(1.5); audio.duckPad(1, 5);
+    audio.hush(false, 1); this.hero.noAura = false; theme.stop(3); reel.stop(3); hum.stop(1.5); audio.duckPad(1, 5);
   }
 }
 
