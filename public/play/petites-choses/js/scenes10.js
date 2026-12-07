@@ -2,7 +2,7 @@
 // fleurs naissent sous chaque pas), on s'allonge, et les nuages redeviennent une baleine, un dragon, une fusée.
 // « Le soir » : un ciel tout gris qu'on peint du bout du doigt, une photo instantanée, et un coup de fil à sa mère.
 import { G, SAVE, sleep, until, camTo, camSet, view, warmTo, toScreen } from './engine.js';
-import { stroke, fill, blob, handText, INK, ink, path } from './ink.js';
+import { stroke, fill, blob, handText, INK, ink, path, grain } from './ink.js';
 import { glow, burst, chestLight, hsl, shafts } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
@@ -58,7 +58,13 @@ function flower(ctx, f, g, t) {
 }
 const KINDS = [{ h: 40, l: 96, sat: 30, n: 8, c: '#f2c14e' }, { h: 4, l: 62, sat: 82, n: 5, c: '#2b1b2e' }, { h: 218, l: 70, sat: 70, n: 6, c: '#f3e6b8' }, { h: 50, l: 68, sat: 90, n: 5, c: '#f8e7a0' }, { h: 300, l: 76, sat: 50, n: 5, c: '#ffe3a0' }, { h: 340, l: 80, sat: 70, n: 6, c: '#f7d9a0' }];
 function mkFlower(R, x, y, s = 1) { const k = KINDS[Math.floor(R() * KINDS.length)]; return { x, y, s: s * (0.8 + R() * 0.5), rot: R() * TAU, ...k }; }
-function butterfly(ctx, b, t) { const f = Math.abs(Math.sin(t * 14 + b.ph)); const x = b.x, y = b.y; ctx.globalAlpha = 0.85; ctx.fillStyle = hsl(b.h, 80, 0.9); for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sd * 3 * f, y - 1, 3.6 * f + 0.6, 2.8, sd * 0.5, 0, TAU); ctx.fill(); } ctx.fillStyle = '#2b1b2e'; ctx.fillRect(x - 0.5, y - 2.5, 1, 5); ctx.globalAlpha = 1; }
+function butterfly(ctx, b, t) {
+  const f = 0.25 + 0.75 * Math.abs(Math.sin(t * 13 + b.ph)); const x = b.x, y = b.y, s = b.s || 1; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(Math.sin(t * 2 + b.ph) * 0.15);
+  ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(243,213,169,0.85)';
+  for (const sd of [-1, 1]) { ctx.save(); ctx.scale(sd * f, 1); ctx.fillStyle = hsl(b.h, 80, 0.92); ctx.beginPath(); ctx.moveTo(0, -1); ctx.bezierCurveTo(3, -9, 9, -8, 7, -2); ctx.bezierCurveTo(6, 0, 2, 0, 0, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hsl(b.h + 24, 72, 0.88); ctx.beginPath(); ctx.moveTo(0, 0.5); ctx.bezierCurveTo(4, 1, 6, 5, 3, 6); ctx.bezierCurveTo(1, 6, 0, 3, 0, 1); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,250,235,0.8)'; ctx.beginPath(); ctx.arc(4.6, -4, 0.9, 0, TAU); ctx.fill(); ctx.restore(); }
+  ctx.fillStyle = '#2b1b2e'; ctx.beginPath(); ctx.ellipse(0, 1, 0.8, 3.4, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(43,27,46,0.8)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(0, -2); ctx.quadraticCurveTo(-1, -5, -2.4, -6); ctx.moveTo(0, -2); ctx.quadraticCurveTo(1, -5, 2.4, -6); ctx.stroke(); ctx.restore();
+}
 function birdV(ctx, x, y, s, ph) { const f = Math.sin(ph) * 4 * s; ctx.beginPath(); ctx.moveTo(x - 7 * s, y - f); ctx.quadraticCurveTo(x - 3 * s, y - 2 * s, x, y); ctx.quadraticCurveTo(x + 3 * s, y - 2 * s, x + 7 * s, y - f); ctx.stroke(); }
 
 // =====================================================================================================================
@@ -66,26 +72,116 @@ function birdV(ctx, x, y, s, ph) { const f = Math.sin(ph) * 4 * s; ctx.beginPath
 // =====================================================================================================================
 const GY = (x) => 700 - 16 * Math.sin(x * 0.0034 + 0.6) - 8 * Math.sin(x * 0.011 + 1.3);
 const START = 150, WALK = 880;
-// formes des nuages (repère local, ~160 de large) : le contour, et les points qu'on relie pour les retrouver
+// ---------- Les nuages : du coton dessiné à la main ----------
+// Un nuage, c'est un seul contour continu : l'union douce (métaboules) de lobes ronds, extraite par « marching squares »,
+// puis lissée. Il est rempli d'un dégradé (le haut doré par le couchant, le ventre lavande rosé), modelé de l'intérieur
+// (lumière chaude au sommet de chaque bosse, ombre douce dessous), grainé comme le papier, cerné d'un liseré doré.
+// Les nuages immobiles sont peints une seule fois hors écran. Celui qu'on vient de relier se métamorphose : son contour,
+// rééchantillonné point à point, glisse vers la silhouette (baleine, dragon, fusée).
+// Silhouettes (repère local, ~180 de large) : un seul contour fermé, les points à relier posés dessus, les détails.
 const SHAPES = {
-  baleine: { d: 'M-70 0 Q-62 -40 0 -38 Q50 -36 64 -6 Q70 10 50 18 Q0 30 -50 18 Q-66 12 -70 0 Z M-56 4 Q-30 12 -6 8', tail: 'M64 -6 Q80 -10 88 -32 Q92 -14 104 -16 Q92 0 66 4', eye: [-50, -8],
-    dots: [[-70, 0], [0, -38], [64, -6], [88, -32], [50, 18]] },
-  dragon: { d: 'M-84 12 Q-62 -30 -32 -10 Q-12 6 8 -14 Q30 -36 52 -20 L72 -36 L68 -16 Q88 -12 86 2 Q74 12 56 4 Q36 20 12 10 Q-10 28 -36 14 Q-58 32 -84 12 Z M-46 -16 l4 -10 l6 8 M-16 -2 l3 -10 l6 7 M18 -22 l2 -10 l6 6',
-    tail: 'M2 -10 Q10 -56 42 -52 Q28 -34 26 -14', eye: [62, -14], dots: [[-84, 12], [-32, -10], [8, -14], [52, -20], [86, 2]] },
-  fusee: { d: 'M0 -72 Q24 -40 20 20 L-20 20 Q-24 -40 0 -72 Z M-20 0 L-38 32 L-20 22 M20 0 L38 32 L20 22', tail: 'M-9 22 Q0 46 9 22', eye: [0, -24], win: true,
-    dots: [[0, -72], [21, -8], [38, 32], [-38, 32], [-21, -8]] },
+  baleine: { d: 'M-76 6 Q-78 -30 -36 -38 Q8 -46 46 -26 Q60 -18 72 -20 Q78 -36 98 -44 Q92 -26 106 -10 Q86 -8 74 -2 Q64 18 38 22 Q-10 30 -50 22 Q-74 18 -76 6 Z',
+    dots: [[-76, 6], [-30, -40], [46, -26], [98, -44], [38, 22]], eye: [-52, -10], blush: [-42, -1],
+    det: ['M-68 11 Q-36 21 6 16', 'M-60 2 Q-55 6 -50 3', 'M-6 14 Q2 30 18 27 Q8 21 6 12'], pivot: [72, -14] },
+  dragon: { d: 'M-90 14 Q-82 -6 -60 -4 L-54 -17 L-46 -4 Q-32 -2 -24 -14 L-18 -27 L-10 -14 Q2 -26 16 -24 L22 -37 L28 -22 Q42 -26 52 -20 L60 -40 L66 -18 Q88 -20 94 -4 Q96 8 82 10 Q70 12 62 6 Q44 22 20 16 Q0 30 -24 20 Q-48 32 -66 22 Q-82 24 -90 14 Z',
+    dots: [[-90, 14], [-24, -14], [16, -24], [60, -40], [94, -4]], eye: [76, -8], blush: [82, 2],
+    wing: 'M0 -18 Q4 -62 46 -62 Q38 -52 42 -42 Q30 -44 28 -34 Q18 -36 18 -22 Z', det: ['M80 3 Q85 6 90 2', 'M-58 12 Q-44 18 -30 12 M-6 14 Q8 20 22 12 M30 10 Q42 14 50 8'], pivot: [10, -20] },
+  fusee: { d: 'M0 -78 Q24 -54 22 -12 L22 14 L40 32 L40 42 L20 32 Q0 38 -20 32 L-40 42 L-40 32 L-22 14 L-22 -12 Q-24 -54 0 -78 Z',
+    dots: [[0, -78], [22, -12], [40, 42], [-40, 42], [-22, -12]], win: [0, -28, 9], det: ['M-21 4 Q0 8 21 4', 'M-12 -54 Q0 -62 12 -54'] },
 };
-function puffsFor(name, cx, cy, sc, R) {
-  const S = SHAPES[name]; const polys = path(S.d); const out = []; const poly = polys[0];
-  for (let i = 0; i < poly.length; i += 6) out.push({ x: cx + poly[i] * sc * 0.86, y: cy + poly[i + 1] * sc * 0.86, r: (15 + R() * 10) * sc, p: R() * TAU });
-  out.push({ x: cx, y: cy, r: 30 * sc, p: 0 }); return out;
+const NP = 200; // points d'un contour
+const flatPoly = (d) => { const p = path(d)[0].slice(); const n = p.length; if (Math.hypot(p[0] - p[n - 2], p[1] - p[n - 1]) < 0.5) p.length = n - 2; return p; };
+function resample(p, n) {
+  const m = p.length / 2; const L = [0]; let tot = 0; for (let i = 0; i < m; i++) { const j = (i + 1) % m; tot += Math.hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]); L.push(tot); }
+  const out = new Float32Array(n * 2); let k = 0; for (let q = 0; q < n; q++) { const s = (q / n) * tot; while (k < m - 1 && L[k + 1] < s) k++; const j = (k + 1) % m; const u = (s - L[k]) / (L[k + 1] - L[k] || 1); out[q * 2] = lerp(p[k * 2], p[j * 2], u); out[q * 2 + 1] = lerp(p[k * 2 + 1], p[j * 2 + 1], u); }
+  return out;
 }
-function drawPuffs(ctx, puffs, a, t, tint) {
-  if (a < 0.01) return; ctx.fillStyle = tint; for (const p of puffs) { ctx.globalAlpha = a * 0.16; ctx.beginPath(); ctx.arc(p.x + Math.sin(t * 0.3 + p.p) * 2, p.y, p.r * 1.12, 0, TAU); ctx.fill(); }
-  ctx.globalAlpha = a * 0.22; for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x + Math.sin(t * 0.3 + p.p) * 2, p.y + p.r * 0.15, p.r * 0.8, 0, TAU); ctx.fill(); }
-  const arcs = []; for (const p of puffs) { if (p.r < 12) continue; const o = []; const x = p.x + Math.sin(t * 0.3 + p.p) * 2; for (let k = 0; k <= 10; k++) { const an = PI * 1.08 + (k / 10) * PI * 0.84; o.push(x + Math.cos(an) * p.r, p.y + Math.sin(an) * p.r); } arcs.push(o); }
-  stroke(ctx, arcs, { w: 1.1, a: a * 0.5, double: false, halo: 0.6 }); ctx.globalAlpha = 1;
+function area(p) { let a = 0; const n = p.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; } return a / 2; }
+function orient(p) { if (area(p) >= 0) return p; const n = p.length / 2; const o = new Float32Array(p.length); for (let i = 0; i < n; i++) { o[i * 2] = p[(n - 1 - i) * 2]; o[i * 2 + 1] = p[(n - 1 - i) * 2 + 1]; } return o; }
+/** Fait correspondre le départ de b à celui de a (décalage circulaire qui minimise les distances). */
+function align(a, b) { const n = a.length / 2; let best = 0, bd = Infinity; for (let o = 0; o < n; o++) { let d = 0; for (let i = 0; i < n; i += 4) { const j = (i + o) % n; d += (a[i * 2] - b[j * 2]) ** 2 + (a[i * 2 + 1] - b[j * 2 + 1]) ** 2; } if (d < bd) { bd = d; best = o; } }
+  const o = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const j = (i + best) % n; o[i * 2] = b[j * 2]; o[i * 2 + 1] = b[j * 2 + 1]; } return o; }
+function inside(p, x, y) { let c = false; const n = p.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = p[i * 2], yi = p[i * 2 + 1], xj = p[j * 2], yj = p[j * 2 + 1]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }
+const KR = 1.13; // portée du noyau / rayon du lobe : plus c'est proche de 1, plus les bosses restent marquées
+/** Union douce de lobes (noyau à support compact) → contour le plus long, lissé. */
+function metaContour(lobes, cell = 2.5) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const l of lobes) { const R = l.r * KR + cell * 2; x0 = Math.min(x0, l.x - R); y0 = Math.min(y0, l.y - R); x1 = Math.max(x1, l.x + R); y1 = Math.max(y1, l.y + R); }
+  const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1; const F = new Float32Array(nx * ny); const thr = (1 - 1 / (KR * KR)) ** 2;
+  for (const l of lobes) { const R = l.r * KR, R2 = R * R; const i0 = Math.max(0, Math.floor((l.x - R - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((l.x + R - x0) / cell)), j0 = Math.max(0, Math.floor((l.y - R - y0) / cell)), j1 = Math.min(ny - 1, Math.ceil((l.y + R - y0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = x0 + i * cell - l.x, dy = y0 + j * cell - l.y; const q = 1 - (dx * dx + dy * dy) / R2; if (q > 0) F[j * nx + i] += q * q; } }
+  const adj = new Map(), pt = new Map();
+  const P = (key) => { if (pt.has(key)) return; const idx = key >> 1, i = idx % nx, j = (idx / nx) | 0; const a = F[idx]; const v = key & 1; const b = v ? F[idx + nx] : F[idx + 1]; const u = (thr - a) / (b - a); const x = x0 + i * cell, y = y0 + j * cell; pt.set(key, v ? [x, y + u * cell] : [x + u * cell, y]); };
+  const link = (a, b) => { P(a); P(b); if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); };
+  const H = (i, j) => (j * nx + i) * 2, V = (i, j) => (j * nx + i) * 2 + 1;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = F[j * nx + i] > thr, b = F[j * nx + i + 1] > thr, c = F[(j + 1) * nx + i + 1] > thr, d = F[(j + 1) * nx + i] > thr; const k = a | (b << 1) | (c << 2) | (d << 3); if (k === 0 || k === 15) continue;
+    const T = H(i, j), R = V(i + 1, j), B = H(i, j + 1), L = V(i, j); const e = []; if (a !== b) e.push(T); if (b !== c) e.push(R); if (d !== c) e.push(B); if (a !== d) e.push(L);
+    if (e.length === 2) link(e[0], e[1]);
+    else { const mid = (F[j * nx + i] + F[j * nx + i + 1] + F[(j + 1) * nx + i + 1] + F[(j + 1) * nx + i]) / 4 > thr; if (k === 5) { if (mid) { link(T, R); link(B, L); } else { link(T, L); link(R, B); } } else { if (mid) { link(T, L); link(R, B); } else { link(T, R); link(L, B); } } }
+  }
+  const seen = new Set(); let best = [];
+  for (const s of adj.keys()) { if (seen.has(s)) continue; const loop = []; let prev = -1, cur = s; for (let g = 0; g < 100000; g++) { seen.add(cur); loop.push(cur); const nb = adj.get(cur); const nxt = nb[0] !== prev ? nb[0] : nb[1]; if (nxt === undefined || nxt === s) break; prev = cur; cur = nxt; if (seen.has(cur)) break; } if (loop.length > best.length) best = loop; }
+  let p = []; for (const k of best) p.push(...pt.get(k));
+  for (let it = 0; it < 2; it++) { const q = []; const n = p.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; q.push(p[i * 2] * 0.75 + p[j * 2] * 0.25, p[i * 2 + 1] * 0.75 + p[j * 2 + 1] * 0.25, p[i * 2] * 0.25 + p[j * 2] * 0.75, p[i * 2 + 1] * 0.25 + p[j * 2 + 1] * 0.75); } p = q; }
+  return p;
 }
+/** Lobes d'un nuage qui « ressemble » à une silhouette : des bosses le long de son contour, et de quoi le remplir. */
+function shapeLobes(name, R) {
+  const S = SHAPES[name]; const sil = resample(flatPoly(S.d), 64); let cy = 0; for (let i = 1; i < sil.length; i += 2) cy += sil[i]; cy /= sil.length / 2; const L = [];
+  for (let i = 0; i < 64; i += 2) { const x = sil[i * 2], y = sil[i * 2 + 1]; const top = y < cy; const r = (top ? 14 : 10) + R() * (top ? 11 : 5); const px = sil[((i + 63) % 64) * 2], py = sil[((i + 63) % 64) * 2 + 1], qx = sil[((i + 1) % 64) * 2], qy = sil[((i + 1) % 64) * 2 + 1]; let nx = -(qy - py), ny = qx - px; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; if (!inside(sil, x + nx * 4, y + ny * 4)) { nx = -nx; ny = -ny; } L.push({ x: x + nx * r * 0.3, y: y + ny * r * 0.3 + (top ? 0 : -2), r }); }
+  for (let y = -90; y < 60; y += 15) for (let x = -110; x < 120; x += 15) if (inside(sil, x, y)) L.push({ x, y, r: 12 });
+  for (let k = 0; k < 5; k++) { const i = Math.floor(R() * 64); const x = sil[i * 2], y = sil[i * 2 + 1]; if (y < cy - 4) L.push({ x: x * 0.92, y: y * 0.92 + 4, r: 17 + R() * 9 }); }
+  const sx = name === 'fusee' ? 1.5 : 1.04; if (name === 'fusee') L.push({ x: -34, y: 20, r: 22 }, { x: 34, y: 20, r: 22 }, { x: 0, y: 28, r: 24 }, { x: -26, y: -20, r: 18 }, { x: 26, y: -24, r: 18 }); for (const l of L) l.x *= sx; /* un nuage reste plus large que sa silhouette */
+  return { lobes: L, sil };
+}
+/** Lobes d'un cumulus : une base plate, des dômes au-dessus, plus hauts au milieu. */
+function ambLobes(R, w) {
+  const L = []; const n = Math.round(4 + w * 3); const half = w * 62;
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * 2 * half; L.push({ x, y: 0, r: 10 + R() * 4 }); }
+  for (let i = 0; i < n - 1; i++) { const x = ((i + 0.5) / (n - 1) - 0.5) * 2 * half * 0.86 + (R() - 0.5) * 8; const mid = 1 - Math.abs(x) / (half * 1.1); L.push({ x, y: -6 - mid * 16 - R() * 6, r: 12 + mid * 12 + R() * 5 }); }
+  if (w > 0.9) L.push({ x: (R() - 0.5) * half * 0.6, y: -26 - R() * 8, r: 14 + R() * 6 });
+  return L;
+}
+/** Un léger duvet sur le bord d'une silhouette : de toutes petites bosses vers l'extérieur (le nuage reste un nuage). */
+function cottonize(p) { const n = p.length / 2; let per = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; per += Math.hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]); } const bumps = Math.round(per / 15); const o = new Float32Array(p.length);
+  for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, b = (i + 1) % n; let nx = p[b * 2 + 1] - p[a * 2 + 1], ny = -(p[b * 2] - p[a * 2]); const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (inside(p, p[i * 2] + nx * 3, p[i * 2 + 1] + ny * 3)) { nx = -nx; ny = -ny; } const k = 2.2 * Math.abs(Math.sin((i / n) * bumps * PI)); o[i * 2] = p[i * 2] + nx * k; o[i * 2 + 1] = p[i * 2 + 1] + ny * k; }
+  return o; }
+const flatBelly = (p, fy) => { for (let i = 1; i < p.length; i += 2) if (p[i] > fy) p[i] = fy + (p[i] - fy) * 0.25; return p; };
+function smoothPath(p) { const P = new Path2D(); const n = p.length / 2; const mx = (i) => (p[(i % n) * 2] + p[((i + 1) % n) * 2]) / 2, my = (i) => (p[(i % n) * 2 + 1] + p[((i + 1) % n) * 2 + 1]) / 2; P.moveTo(mx(0), my(0)); for (let i = 1; i <= n; i++) P.quadraticCurveTo(p[(i % n) * 2], p[(i % n) * 2 + 1], mx(i), my(i)); P.closePath(); return P; }
+function bbox(p) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } return { x0, y0, x1, y1 }; }
+/**
+ * Peint un nuage (coordonnées locales). lobes : pour le modelé (une lumière par bosse) ; hl : leur intensité.
+ * warm : 0..1 (le couchant dore le haut et rosit le côté du soleil, à droite).
+ */
+function paintCloud(g, p, lobes, { a = 1, hl = 1, warm = 1, line = 0.8, seed = 0 } = {}) {
+  const P = smoothPath(p); const B = bbox(p); const h = B.y1 - B.y0, w = B.x1 - B.x0;
+  const gr = g.createLinearGradient(0, B.y0, 0, B.y1); gr.addColorStop(0, rgb([238, 236, 250], [255, 241, 222], warm)); gr.addColorStop(0.38, rgb([226, 224, 244], [246, 226, 232], warm)); gr.addColorStop(0.75, rgb([196, 190, 226], [214, 192, 222], warm)); gr.addColorStop(1, rgb([160, 154, 204], [176, 150, 196], warm));
+  g.globalAlpha = a * 0.95; g.fillStyle = gr; g.fill(P);
+  g.save(); g.clip(P);
+  // le modelé : une lumière chaude au sommet de chaque bosse
+  if (hl > 0.01) for (const l of lobes) { if (l.r < 9) continue; const cx = l.x - l.r * 0.22, cy = l.y - l.r * 0.5; const rg = g.createRadialGradient(cx, cy, 0, cx, cy, l.r * 1.05); rg.addColorStop(0, 'rgba(255,250,240,0.5)'); rg.addColorStop(0.6, 'rgba(255,248,236,0.16)'); rg.addColorStop(1, 'rgba(255,248,236,0)'); g.globalAlpha = a * hl; g.fillStyle = rg; g.fillRect(cx - l.r * 1.1, cy - l.r * 1.1, l.r * 2.2, l.r * 2.2); }
+  // une lumière douce sur le dessus de la forme
+  const tg = g.createRadialGradient(B.x0 + w * 0.45, B.y0 + h * 0.18, 0, B.x0 + w * 0.45, B.y0 + h * 0.18, Math.max(w, h) * 0.62); tg.addColorStop(0, `rgba(255,250,238,${0.42 - hl * 0.22})`); tg.addColorStop(1, 'rgba(255,250,238,0)'); g.globalAlpha = a; g.fillStyle = tg; g.fillRect(B.x0, B.y0, w, h);
+  // le ventre, plus sombre ; le côté du soleil, rosé
+  const sh = g.createLinearGradient(0, B.y0 + h * 0.4, 0, B.y1); sh.addColorStop(0, 'rgba(110,92,168,0)'); sh.addColorStop(1, 'rgba(110,92,168,0.42)'); g.globalAlpha = a; g.fillStyle = sh; g.fillRect(B.x0, B.y0, w, h);
+  const rs = g.createLinearGradient(B.x0 + w * 0.45, 0, B.x1, 0); rs.addColorStop(0, 'rgba(255,176,150,0)'); rs.addColorStop(1, `rgba(255,176,150,${0.3 * warm})`); g.fillStyle = rs; g.fillRect(B.x0, B.y0, w, h);
+  // quelques arrondis tracés à l'intérieur, comme au crayon
+  if (hl > 0.01) { g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 0.8; for (const l of lobes) { if (l.r < 14 || l.y > B.y0 + h * 0.62) continue; g.globalAlpha = a * hl * 0.22; g.beginPath(); g.arc(l.x, l.y + l.r * 0.15, l.r * 0.78, PI * 1.12, PI * 1.62); g.stroke(); } }
+  g.restore();
+  g.globalAlpha = a; grain(g, P, 0.32 * a, 0.7);
+  const pts = Array.from(p); pts.push(p[0], p[1], p[2], p[3]); stroke(g, [pts], { w: 1.15, a: a * line, double: false, halo: 0.55, seed });
+  g.globalAlpha = 1; return P;
+}
+/** Peint une fois, hors écran, à la résolution de l'écran. */
+function sprite(p, lobes, opts) {
+  const B = bbox(p); const pad = 8; const sc = Math.min(2.6, Math.max(1, (G.dpr || 1) * (G.scale || 1) * 1.05)); const w = B.x1 - B.x0 + pad * 2, h = B.y1 - B.y0 + pad * 2;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(w * sc); cv.height = Math.ceil(h * sc); const g = cv.getContext('2d'); g.setTransform(sc, 0, 0, sc, (pad - B.x0) * sc, (pad - B.y0) * sc);
+  const so = ink.scale, sl = ink.local; ink.scale = G.scale || 1; ink.local = 1; try { paintCloud(g, p, lobes, opts); } finally { ink.scale = so; ink.local = sl; }
+  return { cv, x0: B.x0 - pad, y0: B.y0 - pad, w, h };
+}
+const blitS = (ctx, S, x, y, s = 1, a = 1) => { if (a < 0.004) return; ctx.globalAlpha = a; ctx.drawImage(S.cv, x + S.x0 * s, y + S.y0 * s, S.w * s, S.h * s); ctx.globalAlpha = 1; };
+/** Petite étoile à quatre branches (les points à relier). */
+function star4(ctx, x, y, r, rot = 0) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + (i / 8) * TAU - PI / 2; const q = i % 2 ? r * 0.3 : r; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
 
 export class Herbe {
   constructor(dir, opts = {}) {
@@ -96,9 +192,10 @@ export class Herbe {
     this.tufts = []; for (let i = 0; i < 300; i++) { const x = R() * 1900 - 300; const d = R(); this.tufts.push({ x, y: GY(x) - 2 + d * d * 150, s: 0.7 + d * 0.9 }); } this.tufts.sort((a, b) => a.y - b.y);
     this.wild = []; for (let i = 0; i < 90; i++) { const x = R() * 1900 - 300; const d = R(); this.wild.push(mkFlower(R, x, GY(x) + 4 + d * d * 140, 0.8 + d * 0.6)); } this.wild.sort((a, b) => a.y - b.y);
     this.farTrees = Array.from({ length: 16 }, () => ({ x: R() * 1600 - 300, y: 0, s: 0.5 + R() * 0.6 }));
-    this.amb = [{ x: 60, y: 250, v: 4, puffs: null, w: 1 }, { x: 430, y: 220, v: 6, puffs: null, w: 0.8 }, { x: 700, y: 290, v: 3, puffs: null, w: 1.1 }, { x: 1520, y: 240, v: 4, puffs: null, w: 0.9 }];
-    for (const c of this.amb) { c.puffs = []; for (let k = 0; k < 6; k++) c.puffs.push({ x: c.x + (k - 2.5) * 22 * c.w, y: c.y + Math.sin(k * 1.7) * 6 - (k > 1 && k < 4 ? 12 : 0), r: (16 + R() * 9) * c.w, p: R() * TAU }); }
-    this.flies = Array.from({ length: 3 }, (_, i) => ({ x: START + 60 + i * 140, y: 600, ph: R() * TAU, h: [48, 200, 20][i], bx: START + 60 + i * 140, by: 600 }));
+    // cumulus d'ambiance : proches (grands, nets) et lointains (petits, plus pâles, plus lents)
+    this.amb = [{ x: 60, y: 250, v: 4, w: 1 }, { x: 430, y: 196, v: 6, w: 0.8 }, { x: 700, y: 320, v: 3, w: 1.15 }, { x: 1520, y: 240, v: 4, w: 0.95 }, { x: 250, y: 96, v: 2, w: 0.6, far: 1 }, { x: 900, y: 70, v: 1.6, w: 0.7, far: 1 }, { x: 1250, y: 130, v: 2.2, w: 0.55, far: 1 }];
+    for (const c of this.amb) { c.lobes = ambLobes(R, c.w); c.pts = flatBelly(metaContour(c.lobes), 7); }
+    this.flies = Array.from({ length: 5 }, (_, i) => ({ x: START + 60 + i * 110, y: 600, ph: R() * TAU, h: [48, 200, 20, 300, 160][i], s: 0.8 + R() * 0.45, bx: START + 60 + i * 110, by: 600 }));
     this.flock = null; this.nextFlock = 4; this.clouds = []; this.cur = -1;
   }
   async enter() {
@@ -135,7 +232,7 @@ export class Herbe {
     // 4. les nuages
     const cx = h.x - 10; const R = seeded(77);
     const L = [['baleine', cx + 70, 150, 1.05], ['dragon', cx - 70, 280, 1.0], ['fusee', cx + 66, 420, 0.95]];
-    this.clouds = L.map(([name, x, y, sc]) => ({ name, x, y, sc, puffs: puffsFor(name, x, y, sc, R), links: 0, done: 0, life: 0, t0: 0, off: [0, 0], a: 0 }));
+    this.clouds = L.map(([name, x, y, sc]) => { const { lobes, sil } = shapeLobes(name, R); return { name, x, y, sc, lobes, sil, pts: metaContour(lobes), links: 0, done: 0, life: 0, t0: 0, off: [0, 0], a: 0 }; });
     for (const c of this.clouds) c.a = 0; await tween((u) => { for (const c of this.clouds) c.a = u; }, 2.4);
     await say('Celui-là…', { hold: 1.2 });
     for (let i = 0; i < this.clouds.length; i++) {
@@ -155,15 +252,19 @@ export class Herbe {
   }
   /** Le nuage reconnu s'anime un instant : la baleine nage, le dragon souffle, la fusée décolle. */
   async alive(c) {
-    c.done = G.t; audio.arp([7, 9, 11, 14, 16].map((d) => audio.snap(d)), { kind: 'glass', vel: 0.24, gap: 0.1 }); haptic('soft');
-    burst(G.P, c.x, c.y, { n: 36, speed: 90, hues: [212, 44, 190], life: 1.8, k: 4, s: 3.2, grav: -4 });
-    await sleep(1.0); c.live = G.t; const t0 = G.t;
+    // le contour du nuage glisse, point à point, vers la silhouette (avec un léger duvet de coton sur le bord)
+    c.A = orient(resample(c.pts, NP)); c.B = align(c.A, cottonize(orient(resample(flatPoly(SHAPES[c.name].d), NP))));
+    c.done = G.t; audio.arp([7, 9, 11, 14, 16].map((d) => audio.snap(d)), { kind: 'glass', vel: 0.2, gap: 0.14 }); audio.swell?.(0.5, 2); haptic('soft');
+    burst(G.P, c.x, c.y, { n: 22, speed: 70, hues: [44, 330, 40], life: 1.8, k: 3, s: 2.6, grav: -4 });
+    await sleep(1.5); audio.note(audio.snap(14), { kind: 'bell', vel: 0.2 }); audio.note(audio.snap(18), { kind: 'glass', vel: 0.12, delay: 0.06 }); audio.note(audio.snap(21), { kind: 'glass', vel: 0.09, delay: 0.14 }); haptic('tick');
+    burst(G.P, c.x, c.y - 10 * c.sc, { n: 22, speed: 110, hues: [44, 40, 330], life: 1.4, k: 3, s: 2.6, grav: -2, ring: true });
+    await sleep(0.35); c.live = G.t; const t0 = G.t;
     if (c.name === 'baleine') { audio.hiss({ f: 300, f2: 120, q: 2, a: 0.05, atk: 0.3, dec: 1.4, dur: 1.6 }); }
     if (c.name === 'fusee') { audio.hiss({ f: 160, q: 0.7, a: 0.08, atk: 0.4, dec: 2.4, dur: 2.6, type: 'lowpass' }); audio.whoosh?.(0.12, true); }
     await until(() => { const t = G.t - t0;
-      if (c.name === 'baleine') { c.off = [t * 26, Math.sin(t * 1.6) * 6]; if (Math.random() < 0.25 && (t % 1.6) < 0.5) { const sx = c.x + c.off[0] - 30 * c.sc, sy = c.y + c.off[1] - 40 * c.sc; G.P.add(sx, sy, rand(-14, 14), rand(-90, -60), { h: 200, life: 1.1, k: 1, s: 2.4, drag: 1.2, grav: 90, tur: 0 }); } }
-      else if (c.name === 'dragon') { c.off = [Math.sin(t * 2) * 6, Math.sin(t * 3.2) * 5]; if (t > 0.8 && t < 1.8 && Math.random() < 0.7) { const mx = c.x + 88 * c.sc + c.off[0], my = c.y + c.off[1]; G.P.add(mx, my, rand(70, 130), rand(-24, 14), { h: rand(18, 46), life: 1.3, k: 0, s: rand(5, 9), drag: 1.6, grav: -10, tur: 18 }); if (!c.puffed) { c.puffed = 1; audio.whoosh?.(0.1, false); audio.hiss({ f: 500, q: 0.8, a: 0.06, atk: 0.05, dec: 0.8 }); } } }
-      else { const lift = Math.max(0, t - 0.7); c.off = [Math.sin(t * 40) * (t < 0.7 ? 1.4 : 0.4), -lift * lift * 160]; const ex = c.x + c.off[0], ey = c.y + c.off[1] + 26 * c.sc; if (t > 0.3) for (let k = 0; k < 2; k++) G.P.add(ex + rand(-6, 6), ey, rand(-20, 20), rand(40, 120), { h: rand(24, 48), life: rand(0.6, 1.4), k: k ? 1 : 0, s: rand(3, 7), drag: 1.4, grav: -20, tur: 20 }); }
+      if (c.name === 'baleine') { c.off = [t * 26, Math.sin(t * 1.6) * 6]; if (Math.random() < 0.25 && (t % 1.6) < 0.5) { const sx = c.x + c.off[0] - 34 * c.sc, sy = c.y + c.off[1] - 42 * c.sc; G.P.add(sx, sy, rand(-14, 14), rand(-90, -60), { h: 200, life: 1.1, k: 1, s: 2.4, drag: 1.2, grav: 90, tur: 0 }); } }
+      else if (c.name === 'dragon') { c.off = [Math.sin(t * 2) * 6, Math.sin(t * 3.2) * 5]; if (t > 0.8 && t < 1.8 && Math.random() < 0.7) { const mx = c.x + 94 * c.sc + c.off[0], my = c.y + 2 * c.sc + c.off[1]; G.P.add(mx, my, rand(70, 130), rand(-24, 14), { h: rand(18, 46), life: 1.3, k: 0, s: rand(5, 9), drag: 1.6, grav: -10, tur: 18 }); if (!c.puffed) { c.puffed = 1; audio.whoosh?.(0.1, false); audio.hiss({ f: 500, q: 0.8, a: 0.06, atk: 0.05, dec: 0.8 }); } } }
+      else { const lift = Math.max(0, t - 0.7); c.off = [Math.sin(t * 40) * (t < 0.7 ? 1.4 : 0.4), -lift * lift * 160]; const ex = c.x + c.off[0], ey = c.y + c.off[1] + 40 * c.sc; if (t > 0.3) for (let k = 0; k < 2; k++) G.P.add(ex + rand(-6, 6), ey, rand(-20, 20), rand(40, 120), { h: rand(24, 48), life: rand(0.6, 1.4), k: k ? 1 : 0, s: rand(3, 7), drag: 1.4, grav: -20, tur: 20 }); }
       return t > 3.4; });
     c.rest = G.t;
   }
@@ -199,7 +300,7 @@ export class Herbe {
     for (const f of this.flies) { f.ph += dt; const ax = this.phase === 'clouds' ? h.x : f.bx; f.x = lerp(f.x, (this.phase === 'walk' ? h.x + 60 + Math.sin(f.ph * 0.7) * 120 : ax + Math.sin(f.ph * 0.5 + f.h) * 110) + Math.sin(f.ph * 2.1) * 20, 1 - Math.exp(-dt * 0.8)); f.y = GY(f.x) - 70 - Math.sin(f.ph * 1.3 + f.h) * 40 + Math.sin(f.ph * 7) * 4; }
     this.nextFlock -= dt; if (this.nextFlock < 0) { this.nextFlock = rand(9, 15); this.flock = { x: G.cam.x - 300, y: rand(120, 260), t: G.t, n: 5 }; audio.bird(rand(-0.4, 0.4), rand(1, 1.2)); }
     if (this.flock && G.t - this.flock.t > 12) this.flock = null;
-    for (const c of this.amb) { const dx = c.v * dt; c.x += dx; for (const p of c.puffs) p.x += dx; }
+    for (const c of this.amb) c.x += c.v * dt;
     if (Math.random() < dt * 3) G.P.add(G.cam.x + rand(-220, 220), rand(380, 760), rand(-6, 10), rand(-6, 2), { h: rand(40, 60), life: rand(3, 5), k: 3, s: rand(1, 2), drag: 0.6, grav: -2, tur: 6, a: 0.7 });
     if (Math.random() < dt * 0.6) G.P.add(G.cam.x - 240, rand(200, 620), rand(30, 60), rand(-6, 6), { h: [340, 20, 300][(Math.random() * 3) | 0], life: rand(6, 9), k: 2, s: rand(2, 3.4), drag: 0.2, grav: 3, tur: 12, a: 0.8 });
     if (Math.random() < dt * 0.25) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.25));
@@ -220,7 +321,7 @@ export class Herbe {
   move(p) {
     if (this.phase === 'shoes' && this.drag?.boot) { const b = this.drag.boot; const q = this.bootPos(b); const pr = (p.x - this.drag.x0) * q.ux + (p.y - this.drag.y0) * q.uy; const np = clamp(this.drag.p0 + pr * 0.8, 0, 60); if (Math.floor(np / 6) !== Math.floor(b.pull / 6)) { audio.rustle(0.3); haptic('tick'); } b.pull = np; G.idle = 0; if (b.pull > 42) this.off(b); return; }
     if (this.phase === 'walk') { const sp = Math.hypot(p.vx || 0, (p.vy || 0) * 0.6); this.lastV = clamp(sp * 0.55, 0, 260); this.lastMove = G.t; G.idle = 0; if (Math.random() < 0.3) audio.rustle(sp / 400); return; }
-    if (this.drag?.cloud) { const c = this.drag.cloud; this.drag.x = p.x; this.drag.y = p.y; G.idle = 0; const e = this.dotW(c, c.links + 1); if (e && dist(p.x, p.y, e.x, e.y) < 30) { c.links++; audio.note(audio.snap(9 + c.links * 2), { kind: 'bell', vel: 0.24 }); audio.note(audio.snap(14 + c.links * 2), { kind: 'glass', vel: 0.1, delay: 0.08 }); haptic('tick'); burst(G.P, e.x, e.y, { n: 16, speed: 50, hues: [212, 44], life: 1.2, k: 4, s: 3, grav: -4 }); if (c.links >= SHAPES[c.name].dots.length - 1) this.drag = null; } }
+    if (this.drag?.cloud) { const c = this.drag.cloud; this.drag.x = p.x; this.drag.y = p.y; G.idle = 0; if (Math.random() < 0.35) G.P.add(p.x, p.y, rand(-12, 12), rand(-16, 4), { h: rand(38, 50), life: rand(0.5, 0.9), k: 3, s: rand(1.4, 2.4), drag: 2, grav: -6, tur: 4 }); const e = this.dotW(c, c.links + 1); if (e && dist(p.x, p.y, e.x, e.y) < 30) { c.links++; audio.note(audio.snap(9 + c.links * 2), { kind: 'bell', vel: 0.24 }); audio.note(audio.snap(14 + c.links * 2), { kind: 'glass', vel: 0.1, delay: 0.08 }); haptic('tick'); burst(G.P, e.x, e.y, { n: 9, speed: 46, hues: [44, 38], life: 1, k: 3, s: 2.2, grav: -4 }); if (c.links >= SHAPES[c.name].dots.length - 1) this.drag = null; } }
   }
   up() { if (this.drag?.boot) { const b = this.drag.boot; if (b.on && b.pull > 10 && b.pull < 42) audio.thock(80, 0.08); } this.drag = null; }
   off(b) {
@@ -248,11 +349,19 @@ export class Herbe {
   }
   draw(ctx) {
     const v = view(); const t = G.t; const h = this.hero; const W = clamp(G.warm, 0, 1);
-    skyGrad(ctx, v.y0 - 10, 640, [[0, '#18225a'], [0.4, rgb([44, 62, 132], [60, 84, 160], W)], [0.78, rgb([120, 120, 150], [214, 170, 150], W)], [1, rgb([150, 140, 140], [242, 206, 160], W)]]);
-    const tint = 'hsl(230,40%,90%)';
-    for (const c of this.amb) drawPuffs(ctx, c.puffs, 0.9, t, tint);
-    for (const c of this.clouds) this.drawCloud(ctx, c, t, tint);
+    // le couchant : bleu nuit en haut, violet, rose, pêche, et l'or à l'horizon
+    skyGrad(ctx, v.y0 - 10, 600, [[0, '#141b4f'], [0.3, rgb([40, 46, 120], [52, 52, 132], W)], [0.55, rgb([98, 80, 150], [138, 96, 160], W)], [0.74, rgb([170, 120, 150], [222, 140, 152], W)], [0.88, rgb([200, 150, 140], [248, 176, 136], W)], [1, rgb([214, 180, 150], [252, 214, 152], W)]]);
+    // le soleil bas, à demi caché derrière les collines
+    const S0 = this.sun(); const sg = ctx.createRadialGradient(S0.x, S0.y, 4, S0.x, S0.y, 30); sg.addColorStop(0, '#fff7dc'); sg.addColorStop(0.7, '#ffdc9a'); sg.addColorStop(1, 'rgba(255,190,120,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(S0.x, S0.y, 30, 0, TAU); ctx.fill();
+    for (const c of this.amb) this.drawAmb(ctx, c, t);
+    for (const c of this.clouds) this.drawCloud(ctx, c, t);
     if (this.flock) { const u = t - this.flock.t; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.globalAlpha = 0.6; for (let i = 0; i < this.flock.n; i++) birdV(ctx, this.flock.x + u * 60 + i * 18 - (i % 2) * 6, this.flock.y - Math.sin(u * 0.4) * 20 + i * 5 * (i % 2 ? 1 : -1), 0.9, t * 9 + i); ctx.globalAlpha = 1; }
+    // la crête la plus lointaine, noyée dans la brume rose
+    ctx.save(); ctx.translate((G.cam.x - 200) * 0.86, 0);
+    const ridge = 'M-500 590 Q-420 548 -330 560 Q-250 530 -160 552 Q-60 520 40 548 Q130 516 230 540 Q320 526 410 548 Q520 514 620 544 Q720 528 820 550 Q930 520 1040 548 L1040 620 L-500 620 Z';
+    fill(ctx, ridge, rgb([84, 70, 130], [178, 120, 158], W), 0.85, 1300, 0.3); stroke(ctx, ridge, { w: 0.9, a: 0.3, double: false, halo: 0.3 });
+    ctx.restore();
+    const hz = ctx.createLinearGradient(0, 520, 0, 600); hz.addColorStop(0, 'rgba(255,200,160,0)'); hz.addColorStop(1, `rgba(255,196,160,${0.16 + W * 0.1})`); ctx.fillStyle = hz; ctx.fillRect(v.x0 - 30, 520, v.x1 - v.x0 + 60, 80);
     // collines lointaines, champs en patchwork (parallaxe lente)
     ctx.save(); ctx.translate((G.cam.x - 200) * 0.72, 0);
     const far = 'M-500 600 Q-380 540 -240 566 Q-120 520 20 556 Q160 506 300 548 Q440 512 580 554 Q720 520 860 560 Q980 530 1100 566 L1100 660 L-500 660 Z';
@@ -296,30 +405,65 @@ export class Herbe {
     if (blossom) { const R = seeded(seed); for (let i = 0; i < 46; i++) { const a = R() * TAU, rr = R(); const [cx, cy, r] = C[Math.floor(R() * C.length)]; const px = x + (cx + Math.cos(a) * r * rr * 0.9) * s + Math.sin(t * 0.8) * 2, py = y + (cy + Math.sin(a) * r * rr * 0.75) * s; ctx.globalAlpha = 0.85; ctx.fillStyle = hsl(340 + R() * 20, 84, 0.9); ctx.beginPath(); ctx.arc(px, py, 2.2 * s, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
       if (Math.random() < 0.06) G.P.add(x + rand(-60, 80) * s, y - rand(150, 240) * s, rand(10, 30), rand(-4, 6), { h: rand(336, 356), life: rand(5, 8), k: 2, s: rand(2, 3), drag: 0.3, grav: 6, tur: 12, a: 0.85 }); }
   }
-  drawCloud(ctx, c, t, tint) {
-    const S = SHAPES[c.name]; const done = c.done ? clamp((t - c.done) / 1.2, 0, 1) : 0; const fade = c.rest ? clamp((t - c.rest) / 2.5, 0, 1) : 0;
-    ctx.save(); ctx.translate(c.off[0], c.off[1]); drawPuffs(ctx, c.puffs, c.a * (1 - done * 0.55) * (c.name === 'fusee' && c.live ? 1 - clamp((t - c.live) / 1.5, 0, 1) : 1), t, tint); ctx.restore();
-    const active = c.active && !c.done; const n = G.nudge || 0;
-    // les points à relier : de petites étoiles accrochées au nuage
-    if (c.active && !c.done) { const D = S.dots; ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < D.length; i++) { const p = this.dotW(c, i); const on = i <= c.links; const tw = 0.6 + 0.4 * Math.sin(t * 3 + i * 1.7); const k = clamp((t - c.active) / 0.8 - i * 0.15, 0, 1); glow(ctx, p.x, p.y, (on ? 16 : 10 + n * 8) * tw, on ? 44 : 212, k * (on ? 0.7 : 0.45 + n * 0.3)); } ctx.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < D.length; i++) { const p = this.dotW(c, i); const k = clamp((t - c.active) / 0.8 - i * 0.15, 0, 1); const r = (i <= c.links ? 5 : 3.6) * (0.8 + 0.2 * Math.sin(t * 3 + i)); ctx.globalAlpha = k * 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x - r, p.y); ctx.lineTo(p.x + r, p.y); ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x, p.y + r); ctx.stroke(); } ctx.globalAlpha = 1; }
-    // les liens tracés
-    if (c.active && c.links > 0 && !c.rest) { const pts = []; for (let i = 0; i <= c.links; i++) { const p = this.dotW(c, i); pts.push(p.x + c.off[0], p.y + c.off[1]); } stroke(ctx, [pts], { w: 1.3, a: 0.8 * (1 - done * 0.8), double: false }); }
-    if (this.drag?.cloud === c) { const p = this.dotW(c, c.links); ctx.globalAlpha = 0.5; ctx.strokeStyle = INK; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(this.drag.x, this.drag.y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
-    // la forme retrouvée
-    if (done > 0) {
-      const a = done * (1 - fade * 0.7) * (c.name === 'fusee' && c.live ? 1 - clamp((t - c.live - 2.4) / 1, 0, 1) : 1); if (a < 0.01) return;
-      ctx.save(); ctx.translate(c.x + c.off[0], c.y + c.off[1]); ctx.scale(c.sc, c.sc); ink.local = c.sc;
-      const P = path(S.d); fill(ctx, [P[0]], 'rgba(235,232,250,0.16)', a, 1350, 0); stroke(ctx, S.d, { w: 2, a, seed: 1350 });
-      if (c.name === 'baleine') { ctx.save(); ctx.translate(64, -6); ctx.rotate(c.live ? Math.sin((t - c.live) * 4) * 0.35 : 0); ctx.translate(-64, 6); stroke(ctx, S.tail, { w: 2, a, seed: 1351 }); ctx.restore(); }
-      else stroke(ctx, S.tail, { w: 2, a: a * (c.name === 'fusee' && c.live ? 0.4 + 0.6 * Math.abs(Math.sin(t * 20)) : 1), seed: 1351 });
-      ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(S.eye[0], S.eye[1], S.win ? 7 : 2.4, 0, TAU); if (S.win) { ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke(); } else ctx.fill(); ctx.globalAlpha = 1;
+  sun() { return { x: (G.cam.x - 200) * 0.9 + 318, y: 550 }; }
+  /** Un cumulus d'ambiance, peint une fois ; il s'efface s'il passe derrière un nuage qu'on relie. */
+  drawAmb(ctx, c, t) {
+    if (!c.spr) c.spr = sprite(c.pts, c.lobes, { seed: 1460 + (c.x | 0) % 7, line: c.far ? 0.55 : 0.75 }); const v = view(); const s = c.far ? 0.8 : 1;
+    if (c.x + c.spr.x0 * s > v.x1 + 20 || c.x + (c.spr.x0 + c.spr.w) * s < v.x0 - 20) return;
+    let a = c.far ? 0.7 : 0.92; for (const k of this.clouds) { if (k.name === 'fusee' && k.live) continue; const d = Math.hypot(k.x + k.off[0] - c.x, (k.y + k.off[1] - c.y) * 1.4); a *= 0.15 + 0.85 * smooth(150, 270, d); }
+    blitS(ctx, c.spr, c.x, c.y + Math.sin(t * 0.3 + c.x * 0.02) * 1.2, s, a);
+  }
+  drawCloud(ctx, c, t) {
+    const S = SHAPES[c.name]; const bob = c.done ? 0 : Math.sin(t * 0.45 + c.x * 0.01) * 1.4;
+    const u = c.done ? clamp((t - c.done) / 1.5, 0, 1) : 0; const mu = easeInOut(u); const k = smooth(0.55, 1, u);
+    const gone = c.name === 'fusee' && c.live ? clamp((t - c.live - 2.2) / 1, 0, 1) : 0; const fade = c.rest ? clamp((t - c.rest) / 3, 0, 1) : 0; const A = (1 - gone) * (1 - fade * 0.12);
+    const ox = c.x + c.off[0], oy = c.y + c.off[1] + bob;
+    if (!c.done) { if (!c.spr) c.spr = sprite(c.pts, c.lobes, { seed: 1400 }); blitS(ctx, c.spr, ox, oy, c.sc, c.a); }
+    else if (A > 0.01) {
+      ctx.save(); ctx.translate(ox, oy); ctx.scale(c.sc, c.sc); ink.local = c.sc;
+      const live = c.live ? t - c.live : 0;
+      // l'aile du dragon pousse derrière le corps, puis bat
+      if (S.wing && k > 0.01) { const [px, py] = S.pivot; ctx.save(); ctx.translate(px, py); ctx.rotate(live ? Math.sin(live * 6) * 0.16 : 0); ctx.scale(k, k * (live ? 1 - Math.abs(Math.sin(live * 6)) * 0.12 : 1)); ctx.translate(-px, -py); if (!c.wingP) c.wingP = flatPoly(S.wing); paintCloud(ctx, c.wingP, [], { a: A, hl: 0, line: 0.95, seed: 1420 }); ctx.restore(); }
+      if (c.rest && t - c.rest > 0.3) { if (!c.spr2) c.spr2 = sprite(c.B, [], { hl: 0, line: 1, seed: 1410 }); ctx.restore(); ink.local = 1; blitS(ctx, c.spr2, ox, oy, c.sc, A); ctx.save(); ctx.translate(ox, oy); ctx.scale(c.sc, c.sc); ink.local = c.sc; }
+      else {
+        const n = NP; const P = c.cur || (c.cur = new Float32Array(n * 2)); const wag = c.name === 'baleine' && live ? Math.sin(live * 4) * 0.32 : 0;
+        for (let i = 0; i < n; i++) { const ph = 0.5 + 0.5 * Math.sin((i / n) * TAU * 2 + 0.7); const ui = easeInOut(clamp(u * 1.35 - ph * 0.35, 0, 1)); let x = lerp(c.A[i * 2], c.B[i * 2], ui), y = lerp(c.A[i * 2 + 1], c.B[i * 2 + 1], ui);
+          if (wag && x > 58) { const w = smooth(58, 80, x) * wag; const [px, py] = S.pivot; const dx = x - px, dy = y - py; x = px + dx * Math.cos(w) - dy * Math.sin(w); y = py + dx * Math.sin(w) + dy * Math.cos(w); } P[i * 2] = x; P[i * 2 + 1] = y; }
+        paintCloud(ctx, P, c.lobes, { a: A, hl: 1 - mu, line: 0.8 + mu * 0.2, seed: 1400 });
+      }
+      // les détails se dessinent quand la forme est là : œil, joue, sourire, ventre, hublot, flamme
+      const da = k * A; if (da > 0.01) {
+        for (const d of S.det) stroke(ctx, d, { w: 1.3, a: da * 0.85, double: false, halo: 0.4, seed: 1430 });
+        if (S.eye) { const bl = (t % 4.2) < 0.13 ? 0.15 : 1; ctx.globalAlpha = da; ctx.fillStyle = '#35284a'; ctx.beginPath(); ctx.ellipse(S.eye[0], S.eye[1], 2.8, 2.8 * bl, 0, 0, TAU); ctx.fill(); if (bl > 0.5) { ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.arc(S.eye[0] + 0.9, S.eye[1] - 1, 0.9, 0, TAU); ctx.fill(); } }
+        if (S.blush) { ctx.globalAlpha = da * 0.4; ctx.fillStyle = '#f59bb0'; ctx.beginPath(); ctx.ellipse(S.blush[0], S.blush[1], 5, 3, 0, 0, TAU); ctx.fill(); }
+        if (S.win) { const [wx, wy, wr] = S.win; ctx.globalAlpha = da; const wg = ctx.createRadialGradient(wx - 3, wy - 3, 1, wx, wy, wr); wg.addColorStop(0, '#e8f6ff'); wg.addColorStop(1, '#8fb8e0'); ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; stroke(ctx, [blob(wx, wy, wr, wr, 3, 0.03, 20)], { w: 1.4, a: da, double: false, halo: 0.5 }); }
+        if (c.name === 'fusee' && live) { const fl = 0.75 + 0.25 * Math.sin(t * 38) + 0.1 * Math.sin(t * 61); const fg = ctx.createLinearGradient(0, 34, 0, 34 + 40 * fl); fg.addColorStop(0, 'rgba(255,240,190,0.95)'); fg.addColorStop(0.5, 'rgba(255,170,90,0.8)'); fg.addColorStop(1, 'rgba(255,110,90,0)'); ctx.globalAlpha = A; ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(-13, 34); ctx.quadraticCurveTo(-8, 34 + 26 * fl, 0, 34 + 42 * fl); ctx.quadraticCurveTo(8, 34 + 26 * fl, 13, 34); ctx.closePath(); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      }
       ctx.restore(); ink.local = 1;
     }
+    // les points à relier : de petites étoiles accrochées au nuage ; celle par où commencer (ou la suivante) pulse si on hésite
+    if (c.active && !c.done) {
+      const D = S.dots; const dragging = this.drag?.cloud === c; const hes = dragging ? 1 : Math.max(G.nudge || 0, smooth(2.2, 4.5, G.idle || 0));
+      const P = D.map((_, i) => this.dotW(c, i)); const app = (i) => clamp((t - c.active) / 0.8 - i * 0.15, 0, 1);
+      // les liens déjà tracés : un trait d'or
+      if (c.links > 0) { const pts = []; for (let i = 0; i <= c.links; i++) pts.push(P[i].x, P[i].y); stroke(ctx, [pts], { w: 1.9, color: '#ffd98e', a: 0.92, double: true, halo: 1.4, seed: 1450 }); }
+      if (dragging) { const q = P[c.links]; ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffd98e'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(this.drag.x, this.drag.y); ctx.stroke(); ctx.globalAlpha = 1; }
+      const focus = dragging ? c.links + 1 : c.links;
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < D.length; i++) { const p = P[i]; const on = i <= c.links; const tw = 0.7 + 0.3 * Math.sin(t * 3.1 + i * 1.7); const f = i === focus ? hes : 0; const pu = f * (0.5 + 0.5 * Math.sin(t * 4.2)); glow(ctx, p.x, p.y, (on ? 22 : 16) * tw + pu * 14, on ? 44 : 40, app(i) * (on ? 0.45 : 0.25 + pu * 0.35)); }
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < D.length; i++) { const p = P[i]; const on = i <= c.links; const a = app(i); if (a <= 0) continue; const f = i === focus ? hes : 0; const tw = 0.85 + 0.15 * Math.sin(t * 3.1 + i * 1.7); const r = (on ? 8 : 6.8) * tw * (1 + f * 0.2 * (0.5 + 0.5 * Math.sin(t * 4.2))) * backOut(a);
+        const dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.3); dg.addColorStop(0, 'rgba(58,44,110,0.55)'); dg.addColorStop(1, 'rgba(58,44,110,0)'); ctx.globalAlpha = a; ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.3, 0, TAU); ctx.fill();
+        ctx.fillStyle = on ? '#ffd27a' : '#fff0c4'; star4(ctx, p.x, p.y, r, Math.sin(t * 0.7 + i) * 0.2); ctx.strokeStyle = 'rgba(120,80,60,0.55)'; ctx.lineWidth = 0.6; ctx.stroke(); ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.24, 0, TAU); ctx.fill();
+        if (f > 0.02) { const T = (t * 0.8 + i * 0.3) % 1; ctx.globalAlpha = a * f * (1 - T) * 0.75; ctx.strokeStyle = '#ffe3a3'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 7 + T * 20, 0, TAU); ctx.stroke(); } }
+      ctx.globalAlpha = 1;
+    }
+    else if (c.done && c.links > 0 && u < 1) { const pts = []; for (let i = 0; i <= c.links; i++) { const p = this.dotW(c, i); pts.push(p.x, p.y); } stroke(ctx, [pts], { w: 1.9, color: '#ffd98e', a: 0.92 * (1 - mu), double: false, halo: 1.4, seed: 1450 }); }
   }
   light(ctx) {
-    const sx = G.cam.x + 130, sy = 170; glow(ctx, sx, sy, 300, 44, 0.16 + G.warm * 0.06); glow(ctx, sx, sy, 70, 48, 0.45);
-    shafts(ctx, [sx - 120, sy, sx + 60, sy], [sx - 420, 820, sx - 40, 820], 44, 0.03, G.t, 7, 13);
+    const S0 = this.sun(), sx = S0.x, sy = S0.y; glow(ctx, sx, sy, 320, 24, 0.13 + G.warm * 0.05); glow(ctx, sx, sy, 110, 32, 0.24); glow(ctx, sx, sy, 38, 42, 0.38);
+    shafts(ctx, [sx - 20, sy, sx + 20, sy], [sx - 520, -60, sx + 160, -60], 36, 0.022, G.t, 7, 13);
     for (const f of this.flowers) { const a = clamp(1 - (G.t - f.born) / 1.2, 0, 1); if (a > 0) glow(ctx, f.x, f.y - 10 * f.s, 16, f.h, 0.4 * a); }
     for (const c of this.clouds) if (c.done && !c.rest) glow(ctx, c.x + c.off[0], c.y + c.off[1], 120, 212, 0.12 * clamp((G.t - c.done) / 0.8, 0, 1));
     const h = this.hero; const ch = h.chest(); chestLight(ctx, ch.x, ch.y, 0.55 + smooth(130, 220, this.speed) * 0.3, G.t, [118, 44, 212], Math.sin(h.ph));
