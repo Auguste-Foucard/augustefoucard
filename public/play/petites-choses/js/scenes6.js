@@ -416,10 +416,20 @@ const HEART = (() => { const C = { x: 200, y: 282 }, S = 7, M = 720; const raw =
   return { at, path, c: { x: C.x, y: C.y + 2 * S } }; })();
 /* battement doux (deux coups rapprochés, puis un silence) */
 const lubdub = (x) => { const p = ((x % 1.9) + 1.9) % 1.9; const b = (c, w) => Math.exp(-(((p - c) / w) ** 2)); return b(0.16, 0.07) + 0.55 * b(0.44, 0.08); };
+/** Un os articulé à deux segments : le genou (ou le coude) se place du côté `up` (−1 = vers le haut de l'écran). */
+function twoBone(a, f, l1, l2, up) { const dx = f[0] - a[0], dy = f[1] - a[1]; const d = Math.min(Math.hypot(dx, dy), l1 + l2 - 0.01) || 0.01; const t = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, l1 * l1 - t * t));
+  const ux = dx / d, uy = dy / d; let nx = -uy, ny = ux; if ((ny < 0) !== (up < 0)) { nx = -nx; ny = -ny; } return [a[0] + ux * t + nx * hh, a[1] + uy * t + ny * hh]; }
+/** Allongé sur le dos à regarder les étoiles : les mains croisées derrière la nuque (les coudes dessinent deux arches de part et d'autre de la tête),
+ *  une jambe pliée, le pied à plat, l'autre étendue, détendue. Les hanches sortent du bout du pull, au ras du plaid. */
+function lieJoints(J, b) {
+  J.eB = [J.shB[0] - 12, J.shB[1] - 27]; J.hB = [J.shB[0] - 39, J.shB[1] - 17]; J.eA = [J.shA[0] - 12, J.shA[1] + 12]; J.hA = [J.shA[0] - 38, J.shA[1] - 2];
+  J.hipA = [6, 6]; J.hipB = [6, 1]; J.fb = [24, 12]; J.fa = [55, 12.5];
+  J.kB = twoBone(J.hipB, J.fb, 27, 25, -1); J.kA = twoBone(J.hipA, J.fa, 27, 25, -1);
+  J.pb = 0.05; J.pa = -0.32 + Math.sin(G.t * 0.55) * 0.035 - b * 0.01; /* le pied tendu tombe un peu vers l'extérieur, au rythme du souffle */ }
 export class Toit {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.hub = !!opts.hub; this.links = 0; this.drag = null; this.done = this.hub; this.fly = 0; this.reveal = this.hub ? 1 : 0;
-    this.hero = new Hero({ x: 210, y: 676, s: 1.05, pose: 'lieBack' }); this.hero.hunchK = 0; this.hero.boots = '#e7bf4c'; this.hero.lookX = 0.1; this.hero.heel = [-1.25, 0]; this.hero.footDir = 1; this.hero.handAim = { b: 0.25 }; this.hero.setHand('b', 'flat');
+    this.hero = new Hero({ x: 210, y: 676, s: 1.05, pose: 'lieBack' }); this.hero.hunchK = 0; this.hero.boots = '#e7bf4c'; this.hero.lookX = 0.1; this.hero.heel = [-1.25, 0]; this.hero.footDir = 1; this.hero.armsBehind = true; this.hero.gazeUp = 1; this.hero.rate = 0.72; this.hero.fixJ = lieJoints;
     const R = seeded(23); this.field = Array.from({ length: 480 }, () => ({ x: R() * 1800 - 700, y: R() * 1700 - 1100, r: 0.4 + R() * 1.4, p: R() * TAU, h: [44, 200, 260, 330, 0][Math.floor(R() * 5)] }));
     this.city = Array.from({ length: 40 }, (_, i) => { const w = 30 + R() * 40; return { w, h: 40 + R() * 90 }; });
     this.shoot = [];
