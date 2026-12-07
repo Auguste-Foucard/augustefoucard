@@ -403,16 +403,32 @@ export class Message {
 }
 
 // ---------- Le toit ----------
-const SKY = { cx: 200, cy: 286, sc: 170 };
+/* Le cœur que dessinent les petites choses, une fois reliées. Courbe classique (16 sin³t, 13 cos t − 5 cos 2t − …),
+ * parcourue à vitesse constante : HEART.at(u) donne le point à la fraction u de son contour, en partant du creux du haut,
+ * dans le sens des aiguilles d'une montre (lobe droit, pointe, lobe gauche, retour au creux). */
+const HEART = (() => { const C = { x: 200, y: 282 }, S = 7, M = 720; const raw = [];
+  for (let i = 0; i <= M; i++) { const t = (i / M) * TAU; raw.push([C.x + 16 * Math.sin(t) ** 3 * S, C.y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * S]); }
+  const len = [0]; for (let i = 1; i <= M; i++) len.push(len[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1])); const T = len[M];
+  const at = (u) => { u = clamp(u, 0, 1) * T; let lo = 0, hi = M; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (len[m] <= u) lo = m; else hi = m; }
+    const k = (u - len[lo]) / Math.max(1e-6, len[hi] - len[lo]); const a = raw[lo], b = raw[hi]; const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+    return { x: lerp(a[0], b[0], k), y: lerp(a[1], b[1], k), nx: -dy / d, ny: dx / d }; };
+  const path = (ctx) => { ctx.beginPath(); for (let i = 0; i <= M; i += 6) i ? ctx.lineTo(raw[i][0], raw[i][1]) : ctx.moveTo(raw[i][0], raw[i][1]); ctx.closePath(); };
+  return { at, path, c: { x: C.x, y: C.y + 2 * S } }; })();
+/* battement doux (deux coups rapprochés, puis un silence) */
+const lubdub = (x) => { const p = ((x % 1.9) + 1.9) % 1.9; const b = (c, w) => Math.exp(-(((p - c) / w) ** 2)); return b(0.16, 0.07) + 0.55 * b(0.44, 0.08); };
 export class Toit {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.hub = !!opts.hub; this.links = 0; this.drag = null; this.done = this.hub; this.fly = 0; this.reveal = this.hub ? 1 : 0;
-    this.hero = new Hero({ x: 210, y: 676, s: 1.05, pose: 'lie' }); this.hero.hunchK = 0; this.hero.boots = '#e7bf4c'; this.hero.lookX = 0.3; this.hero.cur.legs = 1;
+    this.hero = new Hero({ x: 210, y: 676, s: 1.05, pose: 'lieBack' }); this.hero.hunchK = 0; this.hero.boots = '#e7bf4c'; this.hero.lookX = 0.1; this.hero.heel = [-1.25, 0]; this.hero.footDir = 1; this.hero.handAim = { b: 0.25 }; this.hero.setHand('b', 'flat');
     const R = seeded(23); this.field = Array.from({ length: 480 }, () => ({ x: R() * 1800 - 700, y: R() * 1700 - 1100, r: 0.4 + R() * 1.4, p: R() * TAU, h: [44, 200, 260, 330, 0][Math.floor(R() * 5)] }));
     this.city = Array.from({ length: 40 }, (_, i) => { const w = 30 + R() * 40; return { w, h: 40 + R() * 90 }; });
     this.shoot = [];
-    this.pts = GORDER.filter((id) => id !== 'ciel' && SAVE.gom.some((g) => g.id === id)).map((id) => ({ id, x: SKY.cx + GOM[id].sky[0] * SKY.sc, y: SKY.cy + GOM[id].sky[1] * SKY.sc, h: GOM[id].h }));
+    // les petites choses du carnet, posées à égale distance sur le contour du cœur (dans l'ordre où on les a vécues)
+    const ids = GORDER.filter((id) => id !== 'ciel' && SAVE.gom.some((g) => g.id === id));
+    this.pts = ids.map((id, i) => { const u = i / ids.length; const q = HEART.at(u); return { id, x: q.x, y: q.y, u, h: GOM[id].h }; });
     if (this.hub) this.links = Math.max(0, this.pts.length - 1);
+    // tip : jusqu'où le trait de lumière s'est déjà dessiné le long du cœur (0 → 1) ; closing : il revient seul à son départ
+    this.tip = this.hub ? 1 : 0; this.closing = this.hub; this.beatT = this.hub ? -10 : null;
   }
   async enter() {
     camSet(200, 600, 1.1); audio.loop('wind', true, 0.2); audio.open(0.6); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.95);
@@ -421,10 +437,14 @@ export class Toit {
     await sleep(0.6); camTo(200, 420, 1, 0.5); const t0 = G.t; await until(() => { this.reveal = clamp((G.t - t0) / 4, 0, 1); return this.reveal >= 1; });
     await say('Toutes mes petites choses.', { hold: 2 });
     if (this.pts.length > 1) { this.hint = this.hintFor(); await until(() => this.links >= this.pts.length - 1); this.hint = null; }
+    // la dernière étoile reliée, le trait continue tout seul et revient à la première : un cœur se referme
+    await until(() => this.tip >= (this.pts[this.links]?.u ?? 0) - 0.002); await sleep(0.5); this.closing = true; audio.note(audio.snap(14), { kind: 'glass', vel: 0.14 });
+    await until(() => this.tip >= 1); this.beatT = G.t; audio.note(audio.snap(9), { kind: 'bell', vel: 0.3 }); audio.note(audio.snap(16), { kind: 'bell', vel: 0.2, delay: 0.28 }); haptic('soft');
+    const c0 = HEART.at(0); burst(G.P, c0.x, c0.y, { n: 34, speed: 60, hues: [346, 44, 20], life: 2, k: 4, s: 3.4, grav: -3 }); this.hero.smileX = 0.4; await sleep(2.4);
     // la constellation est complète : la caméra s'envole, on est dans les étoiles
     audio.swell(1, 8); audio.arp([2, 4, 7, 9, 11, 14, 16, 18], { kind: 'bell', vel: 0.2, gap: 0.16 }); haptic('soft');
     const t1 = G.t; camTo(200, 220, 0.64, 0.3); await until(() => { this.fly = easeInOut((G.t - t1) / 6); return this.fly >= 1; });
-    this.hero.closeT = 0.4; const first = await gather(this, 'ciel', { x: SKY.cx + GOM.ciel.sky[0] * SKY.sc, y: SKY.cy + GOM.ciel.sky[1] * SKY.sc + 40 }, { scale: 1.6 });
+    this.hero.closeT = 0.4; const first = await gather(this, 'ciel', { x: HEART.c.x, y: HEART.c.y + 40 }, { scale: 1.6 });
     if (!first) return;
     camTo(200, 400, 0.8, 0.4); await sleep(1.2);
     // la réponse à la lettre, puis ce qu'il comprend (ce n'est pas une fin : une prise de conscience)
@@ -439,10 +459,16 @@ export class Toit {
   /** Fin provisoire (après le dernier moment écrit) : on se repose sur le toit, le carnet à portée de main. */
   async suiteCard() { /* le carton d'abord, sur le noir : sinon le toit apparaît une seconde, disparaît sous le carton, puis revient */ await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
   hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'Relie les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
+  /** la couleur du trait en u : celle des petites choses qu'il relie, fondue de l'une à l'autre */
+  hueAt(u) { const P = this.pts; if (!P.length) return 346; let i = P.length - 1; while (i > 0 && P[i].u > u) i--; const A = P[i], B = P[i + 1] || { u: 1, h: P[0].h };
+    const k = clamp((u - A.u) / Math.max(1e-6, B.u - A.u), 0, 1); let d = B.h - A.h; if (d > 180) d -= 360; if (d < -180) d += 360; return (A.h + d * easeInOut(k) + 360) % 360; }
   update(dt) {
     const h = this.hero; h.update(dt);
     if (Math.random() < dt * (this.done ? 0.5 : 0.15)) this.shoot.push({ x: rand(-200, 600), y: rand(-600, 200), t: G.t, a: rand(0.3, 0.7) });
     this.shoot = this.shoot.filter((s) => G.t - s.t < 1.1);
+    // le trait de lumière avance comme une plume, sans sauter : il rattrape l'étoile qu'on vient de relier
+    const goal = this.closing ? 1 : this.pts[this.links]?.u ?? 0; if (this.tip < goal) { this.tip = Math.min(goal, this.tip + dt * (0.11 + (goal - this.tip) * 1.6));
+      if (Math.random() < dt * 22) { const q = HEART.at(this.tip); G.P.add(q.x, q.y, rand(-8, 8), rand(-8, 4), { h: this.hueAt(this.tip), life: rand(0.8, 1.6), k: 4, s: rand(1.4, 2.6), drag: 0.9, grav: -2, tur: 4, a: 0.8 }); } }
     if (this.hub && Math.random() < dt * 1.5) G.P.add(rand(60, 340), rand(160, 420), 0, rand(-2, 2), { h: [44, 278, 200, 346, 92][(Math.random() * 5) | 0], life: rand(3, 5), k: 3, s: rand(1, 2.2), drag: 0.5, grav: -1, tur: 3, a: 0.6 });
   }
   down(p) {
@@ -472,6 +498,10 @@ export class Toit {
     stroke(ctx, 'M60 640 L60 520 M44 540 L76 540 M48 556 L72 556', { w: 1.3, seed: 705 });
     let gl = 'M-60 520 Q100 560 260 524 Q340 508 420 530'; stroke(ctx, gl, { w: 0.8, a: 0.5, double: false });
     obj(ctx, 'M96 690 Q90 664 120 660 L320 662 Q342 668 336 692 Q220 702 96 690 Z', { w: 1.3, seed: 706, wash: 'rose', wa: 0.4 });
+    // le coussin où il a calé sa tête (il s'enfonce un peu sous la joue au rythme du souffle)
+    const cb = Math.sin(this.hero.ph) * 0.6;
+    obj(ctx, `M70 688 Q62 668 84 662 Q118 ${N(652 + cb)} 156 660 Q176 666 170 686 Q166 700 120 700 Q76 702 70 688 Z`, { w: 1.3, seed: 707, fill: '#3a2f63', wash: 'ciel', wa: 0.3 });
+    stroke(ctx, 'M84 668 Q80 676 86 684 M156 667 Q162 676 158 686', { w: 0.8, a: 0.4, double: false });
     plant(ctx, 380, 640, 0.8, Math.sin(G.t * 0.7) * 0.03);
     this.hero.draw(ctx);
   }
@@ -486,14 +516,21 @@ export class Toit {
     for (let gx = -60; gx < 420; gx += 40) { const u = (gx + 60) / 480; const gy = 520 + Math.sin(u * Math.PI) * 18 - u * 6; glow(ctx, gx, gy + 6, 12, [44, 346, 200, 92][((gx / 40) | 0) & 3], 0.5 + 0.2 * Math.sin(G.t * 2 + gx)); }
     // les étoiles du carnet, et les fils qu'on a tirés entre elles
     const P = this.pts; const k = this.reveal;
-    if (this.links > 0) { const pts = []; for (let i = 0; i < this.links; i++) { const A = P[i], B = P[i + 1]; for (let j = 0; j <= 16; j++) { const u = j / 16; const w = Math.sin(u * Math.PI) * 5; pts.push({ x: lerp(A.x, B.x, u) + Math.sin(u * 7 + G.t + i) * w * 0.4, y: lerp(A.y, B.y, u) + Math.cos(u * 5 + G.t * 0.7) * w * 0.4, f: 1 }); } } ribbon(ctx, pts, { width: 1 + f * 0.6, alpha: 0.85, strands: 2, t: G.t, hueOf: (u) => lerp(P[0].h, P[P.length - 1].h, u) }); }
+    // le cœur : une fois refermé, il s'emplit d'une lueur rose très douce qui bat lentement
+    const open = this.beatT == null ? 0 : clamp((G.t - this.beatT) / 2.2, 0, 1); const beat = this.beatT == null ? 0 : lubdub(G.t - this.beatT) * (0.35 + 0.65 * Math.max(0, 1 - (G.t - this.beatT) / 9));
+    if (open > 0) { const c = HEART.c; ctx.save(); HEART.path(ctx); const g = ctx.createRadialGradient(c.x, c.y - 10, 10, c.x, c.y, 150); g.addColorStop(0, hsl(346, 82, 1)); g.addColorStop(0.7, hsl(20, 76, 0.6)); g.addColorStop(1, hsl(278, 70, 0)); ctx.fillStyle = g; ctx.globalAlpha = (0.1 + beat * 0.08) * easeOut(open); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
+      glow(ctx, c.x, c.y, 150 + beat * 20, 346, (0.07 + beat * 0.07) * open); }
+    // le trait de lumière, qui suit le contour du cœur jusqu'où on l'a mené (sa pointe brille comme une plume qui écrit)
+    const T = this.tip; if (T > 0.003) { const pts = []; const n = Math.max(4, Math.ceil(T * 180)); for (let j = 0; j <= n; j++) { const u = (T * j) / n; const q = HEART.at(u); const w = Math.sin(G.t * 0.9 + u * 23) * 1.3 + Math.sin(G.t * 0.5 + u * 9) * 0.8; pts.push({ x: q.x + q.nx * w, y: q.y + q.ny * w, f: 1, hh: this.hueAt(u) }); }
+      ribbon(ctx, pts, { width: 1 + f * 0.5 + beat * 0.7, alpha: 0.85, strands: 2, t: G.t, hueOf: (fr) => pts[Math.min(pts.length - 1, (fr * pts.length) | 0)].hh });
+      if (T < 1) { const q = HEART.at(T); glow(ctx, q.x, q.y, 22, this.hueAt(T), 0.55); glow(ctx, q.x, q.y, 5, 44, 0.95); } }
     if (this.drag && this.links < P.length - 1) { const A = P[this.links]; ctx.globalAlpha = 0.6; ctx.strokeStyle = hsl(A.h, 85); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(this.drag.x, this.drag.y); ctx.stroke(); ctx.globalAlpha = 1; glow(ctx, this.drag.x, this.drag.y, 16, A.h, 0.4); }
     if (!this.drag && !this.hub && this.hint && (G.nudge || 0) > 0.01 && this.links < P.length - 1) { const A = P[this.links], B = P[this.links + 1]; const u = (G.t * 0.35) % 1; const e = easeInOut(u); // une poussière d'étoile file vers la suivante
-      glow(ctx, lerp(A.x, B.x, e), lerp(A.y, B.y, e) - Math.sin(u * Math.PI) * 10, 9, A.h, G.nudge * 0.7 * Math.sin(u * Math.PI)); }
+      const q = HEART.at(lerp(A.u, B.u, e)); glow(ctx, q.x, q.y, 9, A.h, G.nudge * 0.7 * Math.sin(u * Math.PI)); } // (elle suit déjà la courbe du cœur)
     P.forEach((s, i) => { const a = clamp(k * P.length - i, 0, 1); if (a <= 0) return; const on = i <= this.links; const tw = 0.85 + 0.15 * Math.sin(G.t * 2 + i * 1.7); const nxt = i === this.links + 1 && !this.hub ? 0.5 + 0.5 * Math.sin(G.t * 4) : 0;
       glow(ctx, s.x, s.y, (on ? 46 : 30) * tw + nxt * 14, s.h, (on ? 0.4 : 0.22) * a); glow(ctx, s.x, s.y, 11 * tw, s.h, 0.95 * a);
       ctx.globalAlpha = a * 0.9; ctx.strokeStyle = hsl(s.h, 90); ctx.lineWidth = 1; const r = 10 * tw; ctx.beginPath(); ctx.moveTo(s.x - r, s.y); ctx.lineTo(s.x + r, s.y); ctx.moveTo(s.x, s.y - r); ctx.lineTo(s.x, s.y + r); ctx.stroke(); ctx.globalAlpha = 1; });
-    if (SAVE.gom.some((g) => g.id === 'ciel')) { const c = { x: SKY.cx + GOM.ciel.sky[0] * SKY.sc, y: SKY.cy + GOM.ciel.sky[1] * SKY.sc }; glow(ctx, c.x, c.y, 70, 228, 0.35); glow(ctx, c.x, c.y, 16, 44, 0.9); }
+    if (SAVE.gom.some((g) => g.id === 'ciel')) { const c = HEART.c; glow(ctx, c.x, c.y, 70, 228, 0.35); glow(ctx, c.x, c.y, 16, 44, 0.9); }
     const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.7, G.t, [44, 228], Math.sin(this.hero.ph)); glow(ctx, 210, 680, 140, 228, 0.06 + f * 0.06);
   }
 }
