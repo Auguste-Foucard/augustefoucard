@@ -3,6 +3,7 @@ import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save
 import { drawFX, glow } from './light.js';
 import { ink, tickInk, NIGHT, INK, paper } from './ink.js';
 import { audio } from './audio.js';
+import './air.js'; // l'air principal du jeu
 import { setHaptics } from './haptics.js';
 import { initUI } from './ui.js';
 import { clamp, TAU, easeInOut } from './util.js';
