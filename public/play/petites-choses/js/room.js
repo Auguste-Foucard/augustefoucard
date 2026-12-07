@@ -8,7 +8,7 @@
 // comme le reste du jeu), repeinte seulement quand l'ensemble des traces change. Ce qui vit (ciel, rideaux, plantes,
 // lumières, personnage, chat) est dessiné à chaque image. Une trace nouvelle depuis la dernière visite éclot sous les
 // yeux du joueur, comme une goutte d'aquarelle qui s'étale.
-import { G, SAVE, save, until } from './engine.js';
+import { G, SAVE, save, until, sleep, camTo } from './engine.js';
 import { stroke, fill, blob, INK, NIGHT, BODY, ink } from './ink.js';
 import { glow } from './light.js';
 import { PAL, obj, wash, floor, ROOM, curtains, plant, bed, nightstand, cityBand, glassSheen } from './draw.js';
@@ -29,14 +29,17 @@ const tint = (key, h, s, l) => ((G.color[key] || 0) > 0.3 ? `hsl(${h},${s}%,${l}
 // ---------- La guirlande d'ampoules (au-dessus de la fenêtre) ----------
 const qpt = (a, c, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * c[1] + u * u * b[1]];
 const WIRE = [[[6, 150], [64, 194], [122, 166]], [[122, 166], [250, 208], [386, 166]]];
-const BULBS = []; WIRE.forEach(([a, c, b], si) => { const n = si ? 9 : 4; for (let i = 1; i <= n; i++) { const u = (i - 0.5) / n; const p = qpt(a, c, b, u); BULBS.push([p[0], p[1] + 3, [44, 22, 346, 200, 120][BULBS.length % 5]]); } });
+const BULBS = []; WIRE.forEach(([a, c, b], si) => { const n = si ? 9 : 4; for (let i = 1; i <= n; i++) { const u = (i - 0.5) / n; const p = qpt(a, c, b, u); BULBS.push([p[0], p[1] + 3, [44, 26, 346, 36, 18][BULBS.length % 5]]); } });
 // la ficelle des photos (au-dessus du lit)
 const PH = [[22, 468], [86, 490], [150, 470]]; const phAt = (u) => qpt(PH[0], PH[1], PH[2], u);
+// plus tard : une seconde ficelle de photos (sous la carte du ciel), une seconde guirlande drapée au-dessus du lit
+const PH2 = [[20, 334], [74, 352], [132, 336]]; const ph2At = (u) => qpt(PH2[0], PH2[1], PH2[2], u);
+const WIRE2 = [[34, 514], [104, 538], [176, 516]]; const BULBS2 = []; for (let i = 1; i <= 8; i++) { const q = qpt(...WIRE2, (i - 0.5) / 8); BULBS2.push([q[0], q[1] + 2, [40, 28, 18, 48][i % 4]]); }
 const STARMAP = [[44, 256], [58, 268], [76, 252], [92, 272], [106, 258], [70, 290], [52, 300], [96, 300], [84, 284]];
 
 /** Une photo (ou une carte) pendue à la ficelle par une pince. */
-function photo(ctx, u, rot, w, h, key, seed, inside) {
-  const [x, y] = phAt(u); ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+function photo(ctx, u, rot, w, h, key, seed, inside, at = phAt) {
+  const [x, y] = at(u); ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   const d = `M${-w / 2} 2 L${w / 2} 2 L${w / 2} ${2 + h} L${-w / 2} ${2 + h} Z`; obj(ctx, d, { w: 1, seed, fill: '#1c1c4a', wash: key, wa: 0.3 });
   line(ctx, `M${-w / 2 + 2.5} 4.5 L${w / 2 - 2.5} 4.5 L${w / 2 - 2.5} ${h - 3} L${-w / 2 + 2.5} ${h - 3} Z`, 0.4, 0.6, seed + 1);
   inside(ctx); stroke(ctx, 'M-1 -3 L-1 4 M1 -3 L1 4', { w: 0.9, a: 0.7, double: false, halo: 0 }); ctx.restore();
@@ -93,6 +96,29 @@ const TR = [
     const c = G.color.rose || 0; [[312, 60, 62], [340, 66, 68], [16, 78, 70], [40, 85, 74]].forEach(([h, s, l], i) => { ctx.globalAlpha = 0.25 + 0.4 * c; ctx.fillStyle = `hsl(${h},${s}%,${l}%)`; ctx.fillRect(360, 469 + i * 8, 33, 9); });
     ctx.globalAlpha = 0.5 + 0.4 * c; ctx.fillStyle = '#ffe6a8'; ctx.beginPath(); ctx.arc(376, 501, 6, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; ctx.restore();
     fill(ctx, 'M360 509 L360 500 Q368 494 376 501 Q384 496 393 502 L393 509 Z', '#1a1840', 1, 391, 0.3); line(ctx, 'M360 500 Q368 494 376 501 Q384 496 393 502', 0.6, 0.8, 392); line(ctx, 'M360 469 L393 469 L393 509 L360 509 Z', 0.4, 0.6, 393); } },
+  { key: 'photos2', z: 21, when: (h, n) => n >= 15, box: [10, 324, 148, 388], draw(ctx) { // une seconde ficelle de photos : la petite fille et ses bulles, Mme Rose et ses oranges, un nuage-mouton
+    line(ctx, `M${PH2[0][0]} ${PH2[0][1]} Q${PH2[1][0]} ${PH2[1][1]} ${PH2[2][0]} ${PH2[2][1]}`, 0.55, 0.8, 570); stroke(ctx, 'M20 332 l0 4 M132 334 l0 4', { w: 1.5, a: 0.7, double: false, halo: 0 });
+    photo(ctx, 0.17, -0.09, 22, 23, 'ciel', 571, (c) => { obj(c, circ(-3, 16, 3.6, 3.4, 572), { w: 0.7, fill: '#3a3058', wash: 'peche', wa: 0.7 }); line(c, 'M-6.6 14 Q-8 11 -5.2 11.2 M0.6 14 Q2 11 -0.8 11.2', 0.7, 0.8, 573, tint('rose', 348, 62, 70));
+      for (const [x, y, r] of [[5, 9.5, 2.7], [7.6, 15, 1.7], [3.4, 5.6, 1.3]]) stroke(c, circ(x, y, r, r, 574), { w: 0.6, color: tint('ciel', 190, 70, 84), double: false, halo: 0 }); }, ph2At);
+    photo(ctx, 0.5, 0.07, 24, 20, 'peche', 575, (c) => { [[-5, 14.5], [0, 15.5], [5, 14.5], [-2.5, 11], [2.5, 11]].forEach(([x, y], i) => obj(c, circ(x, y, 2.6, 2.5, 576 + i), { w: 0.5, fill: '#3a2a3e', wash: 'peche', wa: 0.95 })); line(c, 'M2.5 8.6 Q4.5 6.6 6.5 7.6', 0.7, 0.6, 581, tint('sauge', 120, 45, 60)); }, ph2At);
+    photo(ctx, 0.83, -0.05, 22, 22, 'ciel', 582, (c) => { obj(c, 'M-7 15 Q-9.5 10.5 -5 9.5 Q-4 5.5 0 6.5 Q4 4.5 6 8.5 Q10.5 9.5 8 14.5 Q4 17.5 0 15.5 Q-4 17.5 -7 15 Z', { w: 0.6, seed: 583, fill: '#2a3060', wash: 'ciel', wa: 0.55 }); line(c, 'M-4 16.5 l0 2.6 M3 16.5 l0 2.6 M7.5 10 l2.6 -0.6 M5.6 10.6 l0 0.3', 0.75, 0.7, 584); }, ph2At); } },
+  { key: 'shelf', z: 22, when: (h, n) => n >= 10, box: [342, 348, 404, 402], draw(ctx) { // une petite étagère : des livres, le sachet de graines de Nélya
+    obj(ctx, 'M346 388 L402 388 L402 393 L346 393 Z', { w: 1.1, seed: 540, fill: '#2a2450', wash: 'peche', wa: 0.32 }); line(ctx, 'M353 393 L355 399 M394 393 L392 399', 0.6, 1, 541);
+    [[350, 6, 26, 'ciel'], [357, 5, 22, 'rose'], [363, 7, 29, 'or'], [371, 5, 20, 'sauge']].forEach(([x, w, hh, key], i) => { obj(ctx, `M${x} 388 L${x} ${388 - hh} L${x + w} ${388 - hh} L${x + w} 388 Z`, { w: 0.8, seed: 542 + i, fill: '#262250', wash: key, wa: 0.5 }); line(ctx, `M${x + 1.5} ${388 - hh + 4} L${x + w - 1.5} ${388 - hh + 4}`, 0.35, 0.5, 546 + i); });
+    obj(ctx, 'M377 388 L382 367 L387 368.5 L382.5 388 Z', { w: 0.7, seed: 550, fill: '#262250', wash: 'peche', wa: 0.45 }); // un livre penché
+    obj(ctx, 'M387 388 L387 373 L399 373 L399 388 Z', { w: 0.8, seed: 551, fill: '#2a2852', wash: 'sauge', wa: 0.4 }); line(ctx, 'M393 384 L393 378 M393 380 Q396 377 397 379 Q395 381 393 380', 0.75, 0.7, 552, tint('sauge', 120, 45, 62)); } },
+  { key: 'hang', z: 24, when: (h, n) => n >= 10, box: [338, 124, 404, 280], draw(ctx, R) { // une plante suspendue dans un macramé ; elle fleurit plus tard
+    stroke(ctx, 'M372 128 l0 4', { w: 1.6, a: 0.7, double: false, halo: 0 });
+    line(ctx, 'M372 132 L358 213 M372 132 L372 213 M372 132 L386 213 M362 192 L372 199 L382 192 M360 203 L372 208 L384 203', 0.5, 0.7, 553);
+    for (const [a, l, sd] of [[-1.9, 16, 0], [-1.5, 19, 1], [-1.15, 15, 2]]) { const tx = 372 + Math.cos(a) * l, ty = 214 + Math.sin(a) * l; obj(ctx, `M372 214 Q${N(372 + Math.cos(a) * l * 0.5 - 4)} ${N(214 + Math.sin(a) * l * 0.5)} ${N(tx)} ${N(ty)} Q${N(372 + Math.cos(a) * l * 0.5 + 4)} ${N(214 + Math.sin(a) * l * 0.5 + 1)} 372 214 Z`, { w: 0.8, seed: 554 + sd, fill: '#0f1a38', wash: 'sauge', wa: 0.6 }); }
+    obj(ctx, 'M356 212 L388 212 L384 231 Q372 235 360 231 Z', { w: 1.1, seed: 558, fill: '#2c2652', wash: 'peche', wa: 0.5 }); line(ctx, 'M358 219 L386 219', 0.35, 0.6, 559);
+    const fl = (R?.n ?? 0) >= 13;
+    [[361, 38, -1], [367, 54, -0.4], [377, 46, 0.6], [384, 30, 1.1]].forEach(([x0, len, sd], v) => { let d = `M${x0} 226 `; const pts = []; for (let k = 1; k <= Math.floor(len / 8); k++) { const u = (k * 8) / len; const x = x0 + sd * 9 * u * u, y = 226 + k * 8; d += `L${N(x)} ${N(y)} `; pts.push([x, y]); }
+      line(ctx, d, 0.5, 0.7, 560 + v, tint('sauge', 120, 35, 58)); pts.forEach(([x, y], k) => { const sdd = k % 2 ? 1 : -1; obj(ctx, circ(x + sdd * 3.4, y - 1, 3.3, 2.1, 564 + v * 9 + k, 0.05, 12), { w: 0.6, fill: '#0f1a38', wash: 'sauge', wa: 0.65 });
+        if (fl && (k + v) % 3 === 1) { const hh = [346, 320, 30][(k + v) % 3]; fill(ctx, circ(x - sdd * 2.6, y + 2, 2.2, 2.2, 600 + v * 9 + k), `hsl(${hh},70%,80%)`, 0.85, 600 + k, 0); fill(ctx, circ(x - sdd * 2.6, y + 2, 0.8, 0.8, 640 + k), '#ffe3a0', 0.9, 640 + k, 0); } }); }); } },
+  { key: 'lights2', z: 26, when: (h, n) => n >= 14, box: [26, 504, 186, 556], draw(ctx) { // une seconde guirlande, drapée au-dessus du lit
+    line(ctx, `M${WIRE2[0][0]} ${WIRE2[0][1]} Q${WIRE2[1][0]} ${WIRE2[1][1]} ${WIRE2[2][0]} ${WIRE2[2][1]}`, 0.5, 0.7, 690); stroke(ctx, 'M34 511 l0 4 M176 513 l0 4', { w: 1.5, a: 0.7, double: false, halo: 0 });
+    BULBS2.forEach(([x, y], i) => obj(ctx, circ(x, y + 2.6, 2.3, 2.7, 691 + i), { w: 0.6, fill: '#3a3050', wash: 'or', wa: 0.6 })); } },
   // --- la fenêtre (cadre et rebord) ---
   { key: 'frame', z: 30, when: () => true, box: [150, 230, 350, 446], draw(ctx) {
     const [x0, y0, x1, y1] = ROOM.win; ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#060a20'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1 - 6, y0 + 6); ctx.lineTo(x0 + 6, y0 + 6); ctx.lineTo(x0 + 6, y1 - 4); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fill(); ctx.restore();
@@ -114,10 +140,18 @@ const TR = [
     line(ctx, 'M268 424 L269 413 L275 413 L274 424', 0.55, 0.7, 436); } },
   // --- le lit, les coussins, la table de nuit ---
   { key: 'bed', z: 40, when: () => true, box: [30, 520, 346, 662], draw(ctx, R) { bed(ctx, { decor: false, wash: R && R.n >= 4 ? 'peche' : undefined }); } },
+  { key: 'throw', z: 42, when: (h, n) => n >= 8, box: [16, 512, 80, 566], draw(ctx) { // un plaid tricoté, jeté sur la tête de lit
+    const d = 'M24 548 Q22 530 32 524 Q46 517 60 524 Q72 530 74 552 Q69 557 65 551 Q61 558 57 551 Q53 546 52 538 Q46 533 40 538 Q38 548 35 553 Q31 558 28 552 Q25 556 24 548 Z';
+    obj(ctx, d, { w: 1.2, seed: 520, fill: '#3a2c62', wash: 'rose', wa: 0.55 });
+    ctx.save(); ctx.clip(new Path2D(d)); let ch = ''; for (let y = 524; y < 560; y += 7) ch += `M18 ${y} L25 ${y + 3.5} L32 ${y} L39 ${y + 3.5} L46 ${y} L53 ${y + 3.5} L60 ${y} L67 ${y + 3.5} L74 ${y} `; line(ctx, ch, 0.32, 0.7, 521, tint('peche', 22, 70, 82)); ctx.restore();
+    line(ctx, 'M26 553 l-1 6 M33 556 l0 6 M60 554 l0 6 M67 555 l0 6 M72 553 l1 6', 0.55, 0.8, 522); } },
   { key: 'cush1', z: 44, when: (h, n) => n >= 4, box: [44, 540, 104, 606], draw(ctx) { // un coussin contre la tête de lit
     obj(ctx, 'M52 604 Q47 566 58 553 Q76 545 95 553 Q101 572 97 606 Z', { w: 1.2, seed: 440, fill: '#2a2450', wash: 'peche', wa: 0.32 }); line(ctx, 'M66 572 L82 586 M82 572 L66 586', 0.35, 0.8, 441); } },
   { key: 'cush2', z: 45, when: (h, n) => n >= 10, box: [70, 556, 120, 610], draw(ctx) {
     obj(ctx, 'M78 606 Q74 582 84 571 Q99 565 112 574 Q117 590 112 607 Z', { w: 1.1, seed: 445, fill: '#24284e', wash: 'sauge', wa: 0.36 }); for (let i = 0; i < 6; i++) fill(ctx, circ(86 + (i % 3) * 9, 580 + Math.floor(i / 3) * 10, 1.2, 1.2, 446 + i), '#f3d5a9', 0.35, 446 + i, 0); } },
+  { key: 'cush3', z: 46, when: (h, n) => n >= 14, box: [144, 572, 190, 614], draw(ctx) { // un petit coussin rond, brodé d'un cœur
+    obj(ctx, circ(166, 594, 19, 16.5, 530, 0.04), { w: 1.1, fill: '#2e2a58', wash: 'peche', wa: 0.55 }); line(ctx, circ(166, 594, 13, 11, 531, 0.03), 0.3, 0.6, 531);
+    fill(ctx, 'M166 600 Q158 593 161 589 Q164 586 166 590 Q168 586 171 589 Q174 593 166 600 Z', tint('rose', 348, 72, 74), 0.9, 532, 0); } },
   { key: 'stand', z: 50, when: () => true, box: [340, 560, 400, 662], draw(ctx) { nightstand(ctx); } },
   { key: 'lamp', z: 52, when: (h, n) => n >= 2, box: [344, 536, 384, 604], draw(ctx, R) { // la lampe de chevet (l'abat-jour se brode plus tard)
     stroke(ctx, 'M372 600 L372 568', { w: 1.3, seed: 450 }); obj(ctx, 'M363 602 Q372 597 381 602 Z', { w: 1.1, seed: 451 });
@@ -127,9 +161,18 @@ const TR = [
     ctx.save(); ctx.translate(-36, 0); obj(ctx, 'M382 589 L394 589 L393 601 Q388 603.5 383 601 Z', { w: 1, seed: 460, fill: '#2a2450', wash: 'peche', wa: 0.5 }); line(ctx, 'M394 592 Q398.5 593 397.5 597 Q396.5 599.5 393.5 599', 0.8, 1, 461);
     fill(ctx, 'M388 597.5 Q385.5 595.5 386.4 594.6 Q387.3 594 388 595 Q388.7 594 389.6 594.6 Q390.5 595.5 388 597.5 Z', tint('rose', 348, 70, 72), 0.85, 462, 0); ctx.restore(); } },
   // --- le sol ---
-  { key: 'rug', z: 60, when: (h, n) => n >= 6, box: [60, 708, 370, 762], draw(ctx) { // un tapis rond, tressé
-    obj(ctx, circ(214, 736, 148, 21, 470, 0.015, 40), { w: 1.2, fill: '#221f48', wash: 'rose', wa: 0.2 }); line(ctx, circ(214, 736, 126, 16, 471, 0.015, 40), 0.3, 0.7, 471); line(ctx, circ(214, 736, 98, 11, 472, 0.02, 36), 0.22, 0.6, 472);
-    let fr = ''; for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) fr += `M${N(214 + s * 148)} ${N(736 + i * 4)} l${s * 6} ${i * 0.8} `; line(ctx, fr, 0.45, 0.7, 473); } },
+  { key: 'rug', z: 60, when: (h, n) => n >= 6, box: [40, 712, 390, 788], draw(ctx) { // un grand tapis rond, tressé, épais et moelleux
+    const cx = 214, cy = 748;
+    obj(ctx, circ(cx, cy + 3.5, 160, 28, 470, 0.012, 48), { w: 1.3, fill: '#241e48', wash: 'peche', wa: 0.22 }); // son épaisseur
+    obj(ctx, circ(cx, cy, 158, 26, 474, 0.012, 48), { w: 1.2, fill: '#2e2758', wash: 'rose', wa: 0.32 });
+    for (const [rx, ry, sd] of [[136, 22, 471], [112, 18, 472], [86, 14, 475], [58, 9.5, 477]]) line(ctx, circ(cx, cy, rx, ry, sd, 0.012, 40), 0.3, 0.8, sd);
+    let tw = ''; for (let i = 0; i < 52; i++) { const a = (i / 52) * TAU; tw += `M${N(cx + Math.cos(a) * 147 - 2)} ${N(cy + Math.sin(a) * 24 - 1)} l4 2 `; } line(ctx, tw, 0.22, 0.6, 476); // le tressage
+    let fr = ''; for (const sd of [-1, 1]) for (let i = -3; i <= 3; i++) fr += `M${N(cx + sd * 158)} ${N(cy + i * 4)} l${sd * 7} ${N(i * 1.1)} `; line(ctx, fr, 0.5, 0.8, 473); } },
+  { key: 'rug2', z: 60.5, when: (h, n) => n >= 12, box: [40, 712, 390, 788], draw(ctx) { // le tapis se couvre d'anneaux de couleur, et de pompons
+    const cx = 214, cy = 748; const c = 0.45 + 0.55 * (G.color.rose || 0);
+    [[150, 24.5, 346, 66, 74], [128, 21, 22, 78, 74], [104, 17, 44, 78, 72], [80, 13, 150, 36, 66], [56, 9, 200, 56, 72], [30, 5, 280, 46, 76]].forEach(([rx, ry, hh, sa, l], i) => {
+      const d = circ(cx, cy, rx, ry, 480 + i, 0.014, 40); fill(ctx, d, `hsl(${hh},${sa}%,${l}%)`, 0.07 + 0.13 * c, 480 + i, 0.5); line(ctx, d, 0.2, 0.7, 490 + i); });
+    for (let i = 0; i < 13; i++) { const a = Math.PI * (0.06 + i * 0.068); fill(ctx, circ(cx + Math.cos(a) * 157, cy + Math.sin(a) * 26 + 2.5, 2.5, 2.3, 496 + i), `hsl(${[346, 22, 44, 150][i % 4]},70%,76%)`, 0.3 + 0.4 * c, 496 + i, 0); } } },
   { key: 'box3', z: 61, when: (h, n) => n < 2, box: [160, 674, 250, 754], draw(ctx) { // un carton ouvert, pas encore vidé
     box(ctx, 176, 752, 46, 34, 12, 480, { open: true }); fill(ctx, 'M176 718 L188 709 L234 709 L222 718 Z', '#0d0c22', 1, 483, 0.5);
     obj(ctx, 'M176 718 L163 703 L176 697 L188 709', { w: 1, seed: 484, fill: '#2a2752' }); obj(ctx, 'M222 718 L240 707 L246 714 L234 709', { w: 1, seed: 485, fill: '#2a2752' });
@@ -137,9 +180,14 @@ const TR = [
   { key: 'clothes', z: 62, when: (h, n) => n < 3, box: [226, 690, 330, 730], draw(ctx) { // des vêtements en tas, une chaussette
     obj(ctx, 'M232 722 Q235 704 252 702 Q262 693 277 699 Q295 701 299 718 Q270 727 232 722 Z', { w: 1.2, seed: 490, fill: '#24224a', wash: 'ciel', wa: 0.14 }); line(ctx, 'M244 712 Q258 706 270 712 M262 701 Q268 710 286 708', 0.35, 0.8, 491);
     obj(ctx, 'M306 722 L306 712 Q306 709 309 709 L313 709 L313 717 Q320 717 321 721 Q320 724 314 724 L308 724 Q306 724 306 722 Z', { w: 0.9, seed: 492, fill: '#28264e' }); } },
-  { key: 'g:chat', gom: 'chat', z: 63, when: (h) => h.has('chat'), box: [220, 692, 322, 734], draw(ctx) { // le coussin du chat, et sa pelote
-    obj(ctx, 'M226 724 Q223 707 244 703 Q262 699 282 703 Q302 707 300 724 Q262 732 226 724 Z', { w: 1.3, seed: 500, fill: '#2a2450', wash: 'peche', wa: 0.4 }); line(ctx, 'M234 716 Q262 709 292 716', 0.35, 0.8, 501);
-    obj(ctx, circ(311, 724, 6.5, 6.2, 502), { w: 0.9, fill: '#2a2450', wash: 'rose', wa: 0.6 }); line(ctx, 'M306 721 Q311 718 316 722 M306 726 Q311 723 316 727 M317 727 Q324 731 330 728', 0.5, 0.6, 503); } },
+  { key: 'g:chat', gom: 'chat', z: 63, when: (h) => h.has('chat'), box: [194, 680, 344, 744], draw(ctx) { // le panier du chat : un coussin rond à gros rebord, un petit plaid, sa pelote, une souris en tissu
+    obj(ctx, 'M220 718 Q216 696 240 691 Q262 686 284 691 Q308 696 304 718 Z', { w: 1.3, seed: 500, fill: '#3a2e60', wash: 'peche', wa: 0.55 }); // le rebord, derrière
+    fill(ctx, circ(262, 712, 34, 9, 501, 0.02), '#191434', 0.85, 501, 0.4); // le creux
+    obj(ctx, 'M236 713 Q246 703 268 705 Q282 707 290 714 Q264 719 236 713 Z', { w: 0.8, seed: 505, fill: '#2c2454', wash: 'rose', wa: 0.55 }); line(ctx, 'M246 708 L252 712 M258 706 L262 711 M270 707 L273 712', 0.3, 0.6, 506);
+    obj(ctx, 'M216 716 Q214 734 262 736 Q310 734 308 716 Q306 726 262 727 Q218 726 216 716 Z', { w: 1.3, seed: 502, fill: '#463468', wash: 'peche', wa: 0.65 }); // le rebord avant, rebondi
+    let st = ''; for (let i = 0; i < 13; i++) { const u = i / 12; st += `M${N(lerp(224, 298, u))} ${N(729.5 + Math.sin(u * Math.PI) * 3)} l3 0 `; } line(ctx, st, 0.35, 0.7, 503); // une couture
+    obj(ctx, circ(322, 729, 7, 6.6, 507), { w: 0.9, fill: '#2a2450', wash: 'rose', wa: 0.7 }); line(ctx, 'M316 726 Q322 722 328 727 M316 731 Q322 727 328 732 M329 732 Q336 737 342 733', 0.5, 0.6, 508); // la pelote
+    obj(ctx, 'M200 738 Q200 730 208 730 Q215 731 215 738 Z', { w: 0.8, seed: 509, fill: '#2a2852', wash: 'ciel', wa: 0.5 }); line(ctx, 'M200 737 Q194 739 195 733 M211 730 l1 -3 M213.5 734 l0 0.3', 0.55, 0.7, 510); } }, // la souris en tissu
   { key: 'g:flaque', gom: 'flaque', z: 63, when: (h) => h.has('flaque'), box: [318, 670, 366, 716], draw(ctx) { // les bottes jaunes
     for (const [dx, dy, s] of [[12, -3, 504], [0, 0, 506]]) { const x = 324 + dx, y = 712 + dy;
       obj(ctx, `M${x} ${y} L${x} ${y - 26} Q${x} ${y - 28} ${x + 2} ${y - 28} L${x + 11} ${y - 28} Q${x + 13} ${y - 28} ${x + 13} ${y - 26} L${x + 13} ${y - 10} Q${x + 21} ${y - 10} ${x + 23} ${y - 4} L${x + 23} ${y} Z`, { w: 1.1, seed: s, fill: '#2a2740', wash: 'or', wa: 0.7 });
@@ -153,6 +201,19 @@ const TR = [
     for (const [x, y, s] of [[101, 679, 530], [121, 680, 531], [111, 675, 532]]) { obj(ctx, circ(x, y, 6.2, 6, s), { w: 0.9, fill: '#3a2a3e', wash: 'peche', wa: 0.85 }); wash(ctx, circ(x, y, 6.2, 6, s), 'or', 0.3); }
     line(ctx, 'M111 669 Q115 665 119 667 Q116 670 111 669', 0.8, 0.9, 533, tint('sauge', 120, 45, 60));
     obj(ctx, 'M90 684 Q92 694 110 696 Q128 694 130 684 Z', { w: 1.1, seed: 534, fill: '#24284e', wash: 'ciel', wa: 0.3 }); } },
+  { key: 'vase', z: 68, when: (h, n) => n >= 11, box: [140, 628, 184, 690], draw(ctx) { // un petit vase de fleurs, sur la table
+    line(ctx, 'M160 666 Q156 654 150 643 M160 666 Q161 652 162 638 M160 666 Q166 656 173 647', 0.6, 0.8, 611, tint('sauge', 120, 40, 60));
+    [[150, 643, 346], [162, 638, 44], [173, 647, 290]].forEach(([x, y, hh], i) => { for (let q = 0; q < 5; q++) { const an = (q / 5) * TAU + i; fill(ctx, circ(x + Math.cos(an) * 2.6, y + Math.sin(an) * 2.6, 2.1, 2.1, 612 + i * 5 + q), tint('rose', hh, 70, 80), 0.9, 612 + q, 0); } fill(ctx, circ(x, y, 1.2, 1.2, 630 + i), '#ffe3a0', 0.95, 630 + i, 0); });
+    obj(ctx, 'M155 686 Q149 678 153 670 L156 664 L164 664 L167 670 Q171 678 165 686 Z', { w: 0.9, seed: 610, fill: '#283058', wash: 'ciel', wa: 0.55 }); line(ctx, 'M155 675 Q160 677 166 675', 0.3, 0.6, 633); } },
+  { key: 'pouf', z: 70, when: (h, n) => n >= 15, box: [54, 764, 170, 838], draw(ctx) { // un pouf tricoté, au premier plan
+    obj(ctx, 'M66 800 Q64 776 112 772 Q160 776 158 800 Q160 828 112 832 Q64 828 66 800 Z', { w: 1.3, seed: 590, fill: '#3a2c5e', wash: 'peche', wa: 0.55 });
+    line(ctx, circ(112, 784, 40, 8, 591, 0.02), 0.32, 0.8, 591);
+    let k = ''; for (let i = 0; i < 9; i++) { const x = 76 + i * 9; k += `M${x} ${N(791 + Math.abs(i - 4) * 0.6)} Q${x + 3} 807 ${x} ${N(825 - Math.abs(i - 4) * 0.8)} `; } line(ctx, k, 0.3, 0.7, 592, tint('peche', 22, 70, 84)); } },
+  { key: 'books', z: 71, when: (h, n) => n >= 15, box: [304, 756, 398, 830], draw(ctx) { // une pile de livres par terre, une tasse de thé posée dessus
+    [[316, 822, 66, 9, 'ciel', 0.02], [321, 813, 58, 9, 'rose', -0.03], [314, 804, 62, 9, 'or', 0.025], [323, 795, 52, 8, 'sauge', -0.02]].forEach(([x, y, w, hh, key, r], i) => { ctx.save(); ctx.translate(x + w / 2, y); ctx.rotate(r);
+      obj(ctx, `M${-w / 2} 0 L${w / 2} 0 L${w / 2} ${-hh} L${-w / 2} ${-hh} Z`, { w: 0.9, seed: 650 + i, fill: '#2a2652', wash: key, wa: 0.5 }); line(ctx, `M${-w / 2 + 4} ${-hh / 2} L${w / 2 - 8} ${-hh / 2} M${w / 2 - 4} ${-hh + 1.5} L${w / 2 - 4} -1.5`, 0.3, 0.6, 654 + i); ctx.restore(); });
+    obj(ctx, 'M340 786 L340 772 L355 772 L355 786 Q347.5 789 340 786 Z', { w: 0.9, seed: 660, fill: '#2c2652', wash: 'peche', wa: 0.55 }); line(ctx, 'M355 775 Q360 776 359.5 780 Q359 783 355 783', 0.7, 0.9, 661);
+    fill(ctx, 'M347.5 782 Q345 780 345.8 779 Q346.7 778.4 347.5 779.4 Q348.3 778.4 349.2 779 Q350 780 347.5 782 Z', tint('rose', 348, 70, 74), 0.85, 662, 0); } },
 ];
 const TRK = {}; for (const t of TR) TRK[t.key] = t;
 /** Les traces présentes pour un ensemble de gommettes (pur : sert aussi à préparer les sauvegardes de test). */
@@ -187,18 +248,25 @@ export class Room {
   get shut() { return !this.h.has('soleil'); }
   get curtK() { return this.shut ? CLOSED : 1; }
   /** Faire éclore, une à une, les traces nouvelles depuis la dernière visite (le joueur regarde). onEach(trace) : pour tourner la tête. */
-  async reveal(onEach) {
-    if (this.revealing || this.done) return; this.revealing = true; const n = this.todo.length; const t0 = G.t; let i = 0;
+  async reveal(onEach, o = {}) {
+    if (this.revealing || this.done) return; this.revealing = true; const n = this.todo.length; const t0 = G.t; let i = 0; const gap = o.cam ? 1.55 : 1.35; let fx = null;
     for (const d of this.todo) {
-      const at0 = t0 + (d.dir < 0 ? i * 0.7 : i * 1.35); await until(() => G.t >= at0);
+      const at0 = t0 + (d.dir < 0 ? i * 0.7 : i * gap); await until(() => G.t >= at0);
       this.anim[d.t.key] = { t0: G.t, dur: d.dir < 0 ? 2.4 : 3.4, dir: d.dir }; onEach?.(d.t, d.dir);
       const [x0, y0, x1, y1] = d.t.box; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      if (d.dir > 0) { this.glints.push({ x: cx, y: cy, t: G.t, h: GOM[d.t.gom]?.h ?? 40 }); audio.note(audio.snap(9 + (i % 5) * 2), { kind: 'bell', vel: 0.1, pan: (cx - 200) / 260 }); for (let k = 0; k < 6; k++) G.P.add(cx + rand(-10, 10), cy + rand(-8, 8), rand(-6, 6), rand(-12, -3), { h: GOM[d.t.gom]?.h ?? 42, life: rand(1.6, 2.6), k: 3, s: rand(1, 1.8), drag: 0.8, grav: -2, tur: 4, a: 0.55 }); }
+      if (d.dir > 0) { this.glints.push({ x: cx, y: cy, t: G.t, h: GOM[d.t.gom]?.h ?? 40, w: Math.min(70, x1 - x0) }); if (o.cam && (!fx || Math.hypot(cx - fx[0], cy - fx[1]) > 50)) { fx = [cx, cy]; this.focus(cx, cy); }
+        for (let k = 0; k < 3; k++) G.P.add(cx + rand(-(x1 - x0) / 2, (x1 - x0) / 2), cy + rand(-(y1 - y0) / 2, (y1 - y0) / 2), 0, rand(-6, -2), { h: 46, life: rand(1, 1.8), k: 4, s: rand(2.5, 4), drag: 1, grav: 0, tur: 1, a: 0.8 }); audio.note(audio.snap(9 + (i % 5) * 2), { kind: 'bell', vel: 0.1, pan: (cx - 200) / 260 }); for (let k = 0; k < 6; k++) G.P.add(cx + rand(-10, 10), cy + rand(-8, 8), rand(-6, 6), rand(-12, -3), { h: GOM[d.t.gom]?.h ?? 42, life: rand(1.6, 2.6), k: 3, s: rand(1, 1.8), drag: 0.8, grav: -2, tur: 4, a: 0.55 }); }
       else audio.hiss({ f: 900, q: 0.6, a: 0.025, atk: 0.4, dec: 1.2, type: 'lowpass' });
       i++;
     }
     await until(() => Object.values(this.anim).every((a) => G.t - a.t0 >= a.dur));
+    if (o.cam && fx) { camTo(...ROOM.cam, 0.9); await sleep(1.1); }
     this.commit(); void n;
+  }
+  /** Un léger mouvement de caméra vers ce qui éclot (sans jamais sortir du cadre habituel de la chambre). */
+  focus(x, y) {
+    const [X, Y, Z] = ROOM.cam; const z = Z * 1.1; const k0 = G.scale * Z, k1 = G.scale * z; const mx = G.W / 2 / k0 - G.W / 2 / k1, my = G.H / 2 / k0 - G.H / 2 / k1;
+    camTo(X + clamp((x - X) * 0.7, -mx, mx), Y + clamp((y - Y) * 0.7, -my, my), z, 0.8);
   }
   /** La chambre a été vue telle qu'elle est : on s'en souvient pour la prochaine visite. */
   commit() {
@@ -229,7 +297,7 @@ export class Room {
   }
   drawStatic(ctx) {
     const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
-    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), 790]; C.keys = sig.split('|')[0].split(','); }
+    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), Math.ceil(ROOM.cam[1] + hh + 30)]; C.keys = sig.split('|')[0].split(','); }
     const j = ink.frame % 3; if (!C.ok[j]) this.renderCache(j);
     const R = C.R; ctx.globalAlpha = 1; ctx.drawImage(C.cv[j], R[0], R[1], R[2] - R[0], R[3] - R[1]);
   }
@@ -261,7 +329,7 @@ export class Room {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; const Rm = Math.hypot(x1 - x0, y1 - y0) * 0.6 + 10; const u = easeOut(a); const r = Rm * (0.15 + 0.85 * u);
     g.globalCompositeOperation = 'destination-in'; const gr = g.createRadialGradient(cx, cy, r * 0.45, cx, cy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr;
     const sh = new Path2D(); const bl = blob(cx, cy, r * 1.05, r * 1.05, (t.z * 7) % 5 + G.t * 0.02, 0.16, 26, 0); sh.moveTo(bl[0], bl[1]); for (let i = 2; i < bl.length; i += 2) sh.lineTo(bl[i], bl[i + 1]); sh.closePath(); g.fill(sh);
-    g.globalCompositeOperation = 'source-over'; ctx.save(); ctx.globalAlpha = smooth(0, 0.6, a); ctx.drawImage(c, x0 - p, y0 - p, w / k, h / k); ctx.restore();
+    g.globalCompositeOperation = 'source-over'; const sw = this.anim[t.key]?.dir > 0 ? 1 + 0.06 * Math.sin(clamp(a * 1.25, 0, 1) * Math.PI) : 1; ctx.save(); ctx.globalAlpha = smooth(0, 0.6, a); ctx.translate(cx, cy); ctx.scale(sw, sw); ctx.translate(-cx, -cy); ctx.drawImage(c, x0 - p, y0 - p, w / k, h / k); ctx.restore();
   }
   /** Le dehors : le ciel du moment, la ville d'en face, une branche qui reverdit, des reflets sur les carreaux. */
   window(ctx, sky) {
@@ -322,15 +390,20 @@ export class Room {
     if (A.L !== Lq) { A.L = Lq; const c = A.cv; c.width = (B[2] - B[0]) * ks; c.height = (B[3] - B[1]) * ks; const g = c.getContext('2d'); g.setTransform(ks, 0, 0, ks, -B[0] * ks, -B[1] * ks); g.globalCompositeOperation = 'lighter';
       glow(g, 200, 420, 330, lerp(218, 36, Lq), 0.035 + 0.06 * Lq); // l'air de la pièce : bleu froid, puis ambre
       if (Lq < 0.5) glow(g, 250, 330, this.shut ? 110 : 200, 215, 0.05 * (1 - Lq * 2) * (this.shut ? 0.5 : 1)); // au début, la lumière bleue et lourde de la fenêtre
-      if (Lq > 0.2) { const w = smooth(0.2, 1, Lq); glow(g, 150, 560, 230, 30, 0.06 * w); glow(g, 60, 470, 120, 340, 0.04 * w); } } // la chaleur s'installe : autour du lit, sur les souvenirs
+      if (Lq > 0.2) { const w = smooth(0.2, 1, Lq); glow(g, 150, 560, 230, 30, 0.075 * w); glow(g, 60, 470, 120, 340, 0.045 * w); glow(g, 340, 560, 180, 36, 0.05 * w); }
+      if (Lq > 0.45) { const w = smooth(0.45, 1, Lq); g.save(); g.translate(214, 750); g.scale(1, 0.22); glow(g, 0, 0, 210, 32, 0.07 * w); g.restore(); glow(g, 104, 300, 140, 300, 0.03 * w); } } // la chaleur s'installe : autour du lit, sur les souvenirs
     ctx.globalAlpha = 1; ctx.drawImage(A.cv, B[0], B[1], B[2] - B[0], B[3] - B[1]);
-    const la = this.a.lights || 0; if (la > 0.01) { const lit = Math.round(lerp(4, BULBS.length, smooth(5, 15, this.lv))); BULBS.forEach(([x, y, hh], i) => { if ((i * 5) % BULBS.length >= lit) return; const tw = 0.7 + 0.3 * Math.sin(G.t * (0.9 + (i % 3) * 0.3) + i * 1.7); glow(ctx, x, y + 4, 26, hh, 0.14 * tw * la); glow(ctx, x, y + 4, 6, hh, 0.6 * tw * la); }); }
+    const la = this.a.lights || 0; if (la > 0.01) { const lit = Math.round(lerp(4, BULBS.length, smooth(5, 15, this.lv))); BULBS.forEach(([x, y, hh], i) => { if ((i * 5) % BULBS.length >= lit) return; const tw = 0.7 + 0.3 * Math.sin(G.t * (0.9 + (i % 3) * 0.3) + i * 1.7); glow(ctx, x, y + 4, 26, hh, (0.12 + 0.08 * L) * tw * la); glow(ctx, x, y + 4, 6, hh, 0.6 * tw * la); }); }
+    const l2 = this.a.lights2 || 0; if (l2 > 0.01) BULBS2.forEach(([x, y, hh], i) => { const tw = 0.7 + 0.3 * Math.sin(G.t * (0.8 + (i % 3) * 0.35) + i * 2.3); glow(ctx, x, y + 3, 24, hh, 0.17 * tw * l2); glow(ctx, x, y + 3, 5, hh, 0.65 * tw * l2); });
     const sa = this.a['g:ciel'] || 0; if (sa > 0.01) STARMAP.forEach(([x, y], i) => glow(ctx, x, y, 5, 220, sa * 0.4 * Math.max(0, Math.sin(G.t * 1.3 + i * 2.1))));
     const ja = this.a['g:pluie'] || 0; if (ja > 0.01) glow(ctx, 189, 424, 16, 200, 0.12 * ja);
     const pa = this.a['g:couchant'] || 0; if (pa > 0.01) glow(ctx, 376, 496, 26, 20, 0.08 * pa);
     if (lamp > 0.01 && this.now.has('lamp')) { const [lx, ly] = ROOM.lamp; glow(ctx, lx, ly + 4, (150 + 60 * L) * lamp, 38, (0.16 + 0.1 * L) * lamp); glow(ctx, lx, ly, 24, 44, 0.5 * lamp); ctx.save(); ctx.translate(lx, ROOM.floor); ctx.scale(0.5, 1); glow(ctx, 0, 26, 50, 40, 0.12 * lamp); ctx.restore();
       ctx.save(); ctx.beginPath(); ctx.rect(ROOM.win[0], ROOM.win[1], ROOM.win[2] - ROOM.win[0], ROOM.win[3] - ROOM.win[1]); ctx.clip(); glow(ctx, 318, 404, 12, 40, 0.18 * lamp); ctx.restore(); } // la lampe se reflète dans la vitre
-    for (const g of this.glints) { const u = (G.t - g.t) / 3.5; glow(ctx, g.x, g.y, 30 + u * 30, g.h, 0.3 * Math.sin(u * Math.PI)); }
+    for (const g of this.glints) { const u = (G.t - g.t) / 3.5; const e = Math.sin(u * Math.PI); glow(ctx, g.x, g.y, 30 + u * 30, g.h, 0.3 * e);
+      // un rayon de lumière doux tombe sur ce qui éclot (comme un projecteur de théâtre, très pâle)
+      const top = Math.max(70, g.y - 300), w = (g.w || 40) * 0.6 + 6; const gr = ctx.createLinearGradient(0, top, 0, g.y + 16); gr.addColorStop(0, `hsla(${g.h},60%,82%,0)`); gr.addColorStop(0.75, `hsla(${g.h},60%,82%,${N(0.07 * e)})`); gr.addColorStop(1, `hsla(${g.h},60%,82%,0)`);
+      ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(g.x - 30 - 5, top); ctx.lineTo(g.x - 30 + 5, top); ctx.lineTo(g.x + w, g.y + 16); ctx.lineTo(g.x - w, g.y + 16); ctx.closePath(); ctx.fill(); }
   }
   /** Style de la couverture et de l'oreiller : couleur de fond, pièces de patchwork (une par souvenir). */
   quilt() { const L = this.L; return { fill: `rgb(${N(lerp(30, 44, L))},${N(lerp(28, 32, L))},${N(lerp(69, 82, L))})`, wa: lerp(0.14, 0.2, L), wash: L > 0.3 ? 'rose' : 'ciel' }; }
@@ -447,8 +520,8 @@ export class Sleeper {
     // le patchwork : une pièce de couleur par petit bonheur (elle éclot avec la trace du souvenir)
     const R = this.room; GOM_ORDER.forEach((id, i) => { const a = R.a['g:' + id] || 0; if (a < 0.01) return; const [u, dy, w, hh, rot] = PATCH[i]; const px = lerp(x0 + 12, end - 8, u); const py = M - H(px) + dy; const c = Math.cos(rot), sn = Math.sin(rot);
       const q = [[-w / 2, -hh / 2], [w / 2, -hh / 2 + 0.6], [w / 2 - 0.5, hh / 2], [-w / 2 + 0.4, hh / 2 - 0.5]].map(([x, y]) => `${N(px + x * c - y * sn)} ${N(py + x * sn + y * c)}`); const pd = `M${q.join(' L')} Z`;
-      ctx.save(); ctx.globalCompositeOperation = 'screen'; fill(ctx, pd, `hsl(${GOM[id]?.h ?? 40},50%,64%)`, 0.24 * a * (0.4 + 0.6 * (G.color.rose || 0)), 600 + i, 0); ctx.restore();
-      stroke(ctx, pd, { w: 0.5, a: 0.16 * a, double: false, halo: 0, seed: 620 + i }); });
+      ctx.save(); ctx.globalCompositeOperation = 'screen'; fill(ctx, pd, `hsl(${GOM[id]?.h ?? 40},55%,66%)`, 0.36 * a * (0.4 + 0.6 * (G.color.rose || 0)), 600 + i, 0); ctx.restore();
+      stroke(ctx, pd, { w: 0.5, a: 0.3 * a, double: false, halo: 0, seed: 620 + i }); });
     const sh = ctx.createLinearGradient(0, M - 50, 0, M + 44); sh.addColorStop(0, 'rgba(160,170,255,0.07)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(4,4,24,0.3)'); ctx.fillStyle = sh; ctx.fillRect(x0 - 12, M - 80, end - x0 + 30, 130);
     ctx.restore();
     const fold = (x, len, bend) => { const y = M - H(x) + 7; return `M${N(x)} ${N(y)} Q${N(x + bend)} ${N(y + len * 0.55)} ${N(x + bend * 1.6)} ${N(Math.min(M + 32, y + len))}`; };

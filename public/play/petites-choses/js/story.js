@@ -2,7 +2,7 @@
 import { G, SAVE, save, wipe, clearTimers, sleep, until, camSet } from './engine.js';
 import { audio } from './audio.js';
 import { setHaptics } from './haptics.js';
-import { carnetButton, settingsSheet, hush, pulseCarnet } from './ui.js';
+import { carnetButton, settingsSheet, hush, pulseCarnet, lineTap } from './ui.js';
 import { Carnet } from './carnet.js';
 import { Wake, Autopilot } from './scenes1.js';
 import { Title } from './menu.js';
@@ -101,7 +101,8 @@ export const director = {
   finish() { SAVE.done = true; save(); },
   finish2() { SAVE.done2 = true; save(); },
   input(type, p) {
-    if (type === 'down') { G.idle = 0; if (!G.overlay && !this.busy) G.hintTouch?.(p); }
+    if (type === 'down') { G.idle = 0; if (!G.overlay && lineTap()) { this.swallow = true; return; } if (!G.overlay && !this.busy) G.hintTouch?.(p); }
+    if (this.swallow) { if (type === 'up') this.swallow = false; return; } /* le toucher qui a fait avancer une réplique ne sert à rien d'autre */
     if (G.overlay) { const q = { ...p, x: (p.sx - G.W / 2) / G.scale + 200, y: (p.sy - G.H / 2) / G.scale + 430 }; G.overlay.input(type, q); return; }
     if (this.busy) return; G.scene?.[type]?.(p);
   },

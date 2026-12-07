@@ -200,7 +200,7 @@ function kitchenLight(ctx, t) {
 /** M. Bernard, le voisin du dessous : même petite espèce, mais la tête plus ridée, deux feuilles argentées, une
  *  moustache blanche, de petites lunettes rondes et un gilet. o : smile, open (yeux), blush, look, reach (0..1), leaf. */
 function bernard(ctx, x, y, o = {}) {
-  const t = G.t; const br = Math.sin(t * 1.3) * 1.2; const { smile = 0, open = 1, blush = 0, reach: rk = 0, leaf = 0, tilt = 0 } = o; const s = 1.18;
+  const t = G.t; const br = Math.sin(t * 1.3) * 1.2; const { smile = 0, open = 1, blush = 0, reach: rk = 0, leaf = 0, tilt = 0, talk = 0 } = o; const jaw = talk * (0.5 + 0.5 * Math.sin(t * 13) * Math.sin(t * 4.7 + 1)) ; const s = 1.18;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s;
   // jambes, pantoufles
   obj(ctx, 'M-14 -2 L-12 -50 L-1 -50 L-3 -2 Z M3 -2 L2 -50 L13 -50 L15 -2 Z', { w: 1.6, seed: 470, fill: '#3b3446' });
@@ -212,7 +212,7 @@ function bernard(ctx, x, y, o = {}) {
   const shA = [-18, -100 + br], shB = [18, -100 + br]; const hA = [lerp(-34, -40, rk), lerp(-64, -112, rk)], hB = [34, -64];
   for (const [sh, hd, sd] of [[shA, hA, -1], [shB, hB, 1]]) { const el = [(sh[0] + hd[0]) / 2 + sd * 6, (sh[1] + hd[1]) / 2 + 8]; arm(ctx, [sh, el, hd], { w0: 13, w1: 11, pose: sd < 0 && rk > 0.4 ? 'open' : 'relax', hand: 10, seed: 473 + sd, flip: sd < 0, mood: 0.6 }); }
   // tête : un mochi un peu plus large, quelques rides, cheveux blancs en nuage sur les côtés
-  ctx.save(); ctx.translate(0, -136 + br); ctx.rotate(tilt);
+  ctx.save(); ctx.translate(0, -136 + br - jaw * 0.8); ctx.rotate(tilt + talk * Math.sin(t * 3.1) * 0.035);
   for (const sd of [-1, 1]) obj(ctx, [blob(sd * 27, -6, 9, 11, sd + 2, 0.18, 14)], { w: 1.1, seed: 474 + sd, fill: '#e8e4dc' });
   const face = blob(0, 0, 30, 27, 5, 0.03, 34); stroke(ctx, [face], { w: 3.4, seed: 475, double: false, halo: 1.3 }); fill(ctx, [face], '#e7c2a2', 1, 475, 0.45);
   // feuilles argentées : elles se redressent un peu quand il est touché
@@ -225,9 +225,34 @@ function bernard(ctx, x, y, o = {}) {
   stroke(ctx, 'M-2.6 1 L2.6 1', { w: 0.9, color: '#d8c7a0', a: 0.7, double: false, halo: 0 });
   const bl = 0.25 + blush * 0.6; for (const bx of [-17, 17]) { const gr = ctx.createRadialGradient(bx, 11, 0, bx, 11, 6); gr.addColorStop(0, `rgba(238,140,130,${0.5 * bl})`); gr.addColorStop(1, 'rgba(238,140,130,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - 7, 5, 14, 12); }
   // moustache blanche et bouche
-  obj(ctx, 'M0 9 Q-6 6 -12 10 Q-8 15 -1 12 Q0 13 1 12 Q8 15 12 10 Q6 6 0 9 Z', { w: 0.9, seed: 477, fill: '#efe9df' });
-  stroke(ctx, `M-4 ${N(16 - smile)} Q0 ${N(16 + smile * 3)} 4 ${N(16 - smile)}`, { w: 1.1, color: '#5a2a3a', double: false, halo: 0 });
+  if (jaw > 0.05) { ctx.fillStyle = '#5a2a3a'; ctx.beginPath(); ctx.ellipse(0, 15.5 + jaw * 1.2, 3.4 + smile, 0.8 + jaw * 2.8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#d0707a'; ctx.beginPath(); ctx.ellipse(0, 16.5 + jaw * 2.2, 2, 0.6 + jaw, 0, 0, PI); ctx.fill(); }
+  ctx.save(); ctx.translate(0, -jaw * 1.2); obj(ctx, 'M0 9 Q-6 6 -12 10 Q-8 15 -1 12 Q0 13 1 12 Q8 15 12 10 Q6 6 0 9 Z', { w: 0.9, seed: 477, fill: '#efe9df' }); ctx.restore();
+  if (jaw <= 0.05) stroke(ctx, `M-4 ${N(16 - smile)} Q0 ${N(16 + smile * 3)} 4 ${N(16 - smile)}`, { w: 1.1, color: '#5a2a3a', double: false, halo: 0 });
   ctx.restore(); ctx.restore(); ink.local = 1;
+}
+
+/** Le saladier qu'on penche : la main gauche le soulève par le bord opposé, il pivote autour d'un point sous sa lèvre
+ *  droite. R : du repère du saladier au monde. lip : le point le plus bas de la lèvre une fois penchée (là où la pâte
+ *  déborde : jamais à travers la paroi). */
+function bowlFrame(tb) {
+  const bx = BOWL.x - tb * 10, brim = BOWL.rim - tb * 12, a = tb * 0.55; const px = bx + BOWL.rx, py = brim + 60; const c = Math.cos(a), s = Math.sin(a);
+  const R = (x, y) => [px + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c];
+  const th = Math.atan2(BOWL.ry * c, BOWL.rx * s + 1e-6); const lip = R(bx + Math.cos(th) * BOWL.rx, brim + Math.sin(th) * BOWL.ry);
+  return { bx, brim, a, px, py, R, lip };
+}
+const MOULD = { x: 296, y: 606, rx: 50, ry: 11 };
+/** Le niveau de la pâte dans le moule : elle monte doucement jusque sous le bord. */
+function mouldLevel(m) { return MOULD.y - 9 - m * 8; }
+/** Ruban de pâte : un polygone effilé le long d'une ligne (épais à la lèvre, fin en bas), contour à l'encre. */
+function ribbon(ctx, pts, w0, w1, a = 1) {
+  const n = pts.length; if (n < 2) return; const L = [], Rr = [];
+  for (let i = 0; i < n; i++) { const A = pts[Math.max(0, i - 1)], B = pts[Math.min(n - 1, i + 1)]; const dx = B[0] - A[0], dy = B[1] - A[1]; const l = Math.hypot(dx, dy) || 1; const u = i / (n - 1); const w = lerp(w0, w1, Math.sqrt(u)) / 2; L.push([pts[i][0] - (dy / l) * w, pts[i][1] + (dx / l) * w]); Rr.push([pts[i][0] + (dy / l) * w, pts[i][1] - (dx / l) * w]); }
+  ctx.globalAlpha = a; const g = ctx.createLinearGradient(pts[0][0] - w0, 0, pts[0][0] + w0, 0); g.addColorStop(0, '#f1d29c'); g.addColorStop(0.5, '#e6bf86'); g.addColorStop(1, '#c99a5c');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(L[i][0], L[i][1]); for (let i = n - 1; i >= 0; i--) ctx.lineTo(Rr[i][0], Rr[i][1]); ctx.closePath(); ctx.fill();
+  // reflet : un filet clair le long du bord éclairé
+  ctx.strokeStyle = '#fff3da'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.8, w0 * 0.16); ctx.globalAlpha = 0.55 * a; ctx.beginPath(); for (let i = 0; i < n - 1; i++) { const q = [lerp(pts[i][0], L[i][0], 0.45), lerp(pts[i][1], L[i][1], 0.45)]; if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); } ctx.stroke(); ctx.globalAlpha = 1;
+  let d = `M${N(L[0][0])} ${N(L[0][1])}`; for (let i = 1; i < n; i++) d += ` L${N(L[i][0])} ${N(L[i][1])}`; d += ` M${N(Rr[0][0])} ${N(Rr[0][1])}`; for (let i = 1; i < n; i++) d += ` L${N(Rr[i][0])} ${N(Rr[i][1])}`;
+  stroke(ctx, d, { w: 0.9, a: 0.45 * a, double: false, halo: 0, seed: 485 });
 }
 
 export class Gateau {
@@ -236,7 +261,7 @@ export class Gateau {
     this.eggs = [{ x: 300, y: 586, rot: 0.1, cracks: 0, open: 0, st: 'rest', a: 1 }, { x: 334, y: 588, rot: -0.12, cracks: 0, open: 0, st: 'rest', a: 1 }]; this.ei = 0;
     this.yolks = []; this.fallers = []; this.drops = []; this.flakes = []; this.sugar = 0; this.flour = 0; this.mix = 0; this.turns = 0; this.lastAng = null; this.spin = 0; this.speed = 0;
     this.pot = null; this.pi = 0; this.wh = { x: BOWL.x + 30, y: BOWL.rim + 8, on: false }; this.whK = 0; this.armK = 0; this.lArmK = 0;
-    this.pourK = 0; this.mould = 0; this.tiltB = 0; this.cake = 0; this.dollops = []; this.berries = []; this.berry = null; this.cuts = []; this.knife = null; this.slice = 0;
+    this.pourK = 0; this.mould = 0; this.tiltB = 0; this.beads = []; this.rings = []; this.folds = []; this.pourPeak = 0; this.gluT = 0; this.mStep = 0; this.foldT = 0; this.ringT = 0; this.impact = null; this.cake = 0; this.dollops = []; this.berries = []; this.berry = null; this.cuts = []; this.knife = null; this.slice = 0;
     this.knocks = 0; this.knockT = -9; this.doorK = 0; this.plate = { x: 0, y: 0 }; this.offerK = 0; this.bern = { smile: 0, open: 1, blush: 0, reach: 0, leaf: 0, tilt: 0 };
     this.hero = new Hero({ x: 150, y: FL - 14, s: 1.2, pose: 'hug' }); delete this.hero.pose; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
     this.motes = new Motes([40, 400, 206, 400, 330, 606, 90, 606], 40, { hue: 38, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'counter' || this.view === 'deco' ? 0.4 + 0.6 * G.color.or : 0) });
@@ -268,7 +293,7 @@ export class Gateau {
     if (!this.opts.replay) await say('Lisse comme un ruban.', { hold: 1.8 });
     // 4. dans le moule
     this.step = 'mould'; this.hint = { kind: 'drag', x: BOWL.x, y: BOWL.rim + 20, x2: BOWL.x + 40, y2: BOWL.rim + 90, label: 'Penche le saladier' };
-    await until(() => this.mould >= 1); this.hint = null; this.drag = null; await sleep(0.8);
+    await until(() => this.mould >= 1); this.hint = null; this.drag = null; await sleep(1.7);
     // 5. le four : on s'assoit par terre et on regarde
     await this.oven();
     // 6. décorer
@@ -352,9 +377,7 @@ export class Gateau {
     if (this.step === 'whisk' && !this.drag) { const nd = G.nudge; this.wh.x = lerp(this.wh.x, BOWL.x + 30 + Math.cos(t * 3) * 14 * nd, 1 - Math.exp(-dt * 5)); this.wh.y = lerp(this.wh.y, BOWL.rim + 8 + Math.sin(t * 3) * 4 * nd, 1 - Math.exp(-dt * 5)); }
     this.speed = lerp(this.speed, 0, 1 - Math.exp(-dt * 4)); this.spin += dt * (2 + this.speed * 2);
     // ---- verser dans le moule
-    if (this.step === 'mould') { if (this.drag?.kind !== 'tilt') this.tiltB = lerp(this.tiltB, this.mould >= 1 ? 0 : this.tiltB * 0.9, 1 - Math.exp(-dt * 4)); this.pourK = lerp(this.pourK, smooth(0.45, 0.9, this.tiltB), 1 - Math.exp(-dt * 8));
-      if (this.pourK > 0.05 && this.mould < 1) { this.mould = Math.min(1, this.mould + this.pourK * dt * 0.3); if (Math.random() < dt * 6) audio.hiss({ f: 500, q: 0.8, a: 0.03 * this.pourK, dec: 0.2, type: 'lowpass' }); if (this.mould >= 1) { audio.arp([9, 12, 14].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.24, gap: 0.09 }); haptic('soft'); } } }
-    if (this.mould >= 1 && this.step === 'mould') this.tiltB = lerp(this.tiltB, 0, 1 - Math.exp(-dt * 4));
+    if (this.step === 'mould') this.updatePour(dt);
     // ---- éclaboussures
     for (const d of this.drops) { if (d.c === 'puff') { d.vy -= 10 * dt; d.vx *= Math.exp(-dt * 2); } else d.vy += 600 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; }
     this.drops = this.drops.filter((d) => d.life > 0 && (d.c === 'puff' || d.y < BOWL.rim + 80));
@@ -377,6 +400,41 @@ export class Gateau {
       void hd; h.update(dt);
       const B = this.bern; B.tilt = lerp(B.tilt, this.step === 'given' ? 0.08 : 0, 1 - Math.exp(-dt * 2));
     }
+  }
+  /** Verser dans le moule. La pâte reste à plat dans le saladier : elle n'atteint la lèvre qu'une fois le saladier assez
+   *  penché (d'autant plus qu'il se vide), puis déborde en un ruban qui s'affine, s'empile dans le moule et s'y étale.
+   *  Quand on relève le saladier, le filet se rompt et quelques gouttes se détachent de la lèvre. */
+  updatePour(dt) {
+    if (this.drag?.kind !== 'tilt') this.tiltB = lerp(this.tiltB, 0, 1 - Math.exp(-dt * (this.mould >= 1 ? 2.6 : 3.2)));
+    const F = bowlFrame(this.tiltB); const vol = 1 - this.mould; const th = lerp(0.22, 0.46, 1 - vol);
+    const want = this.mould < 1 ? clamp((F.a - th) / 0.11, 0, 1) : 0; this.pourK = lerp(this.pourK, want, 1 - Math.exp(-dt * (want > this.pourK ? 6 : 9)));
+    const lv = mouldLevel(this.mould); const k = this.pourK;
+    if (k > 0.04 && this.mould < 1) {
+      this.mould = Math.min(1, this.mould + k * dt * 0.21); this.pourPeak = Math.max(this.pourPeak, k);
+      const E = this.streamPts(F, k).at(-1); this.impact = E;
+      // glouglou : de petites bulles sourdes, de plus en plus aiguës à mesure que le moule se remplit
+      this.gluT -= dt; if (this.gluT <= 0) { audio.thock(rand(110, 170) * (1 + this.mould * 0.5), 0.035 + 0.06 * k, 0, 0.07); this.gluT = rand(0.08, 0.2) / (0.5 + k); }
+      if (Math.random() < dt * 6) audio.hiss({ f: 420 + this.mould * 200, q: 0.8, a: 0.025 * k, dec: 0.2, type: 'lowpass' });
+      // le ruban se plie en tombant : des plis à la surface, qui se lissent ensuite ; des ronds autour de l'impact
+      this.foldT -= dt; if (this.foldT <= 0) { this.folds.push({ x: E[0] + rand(-5, 5) * (0.4 + this.mould), dy: rand(-1.5, 1.5), t: G.t, w: rand(4, 8) * (0.6 + k * 0.5), r: rand(-0.3, 0.3) }); this.foldT = 0.07; }
+      this.ringT -= dt; if (this.ringT <= 0) { this.rings.push({ x: E[0], t: G.t, a: 0.5 }); this.ringT = 0.22; }
+      const ms = Math.floor(this.mould * 5); if (ms > this.mStep && ms < 5) { this.mStep = ms; audio.note(audio.snap(4 + ms * 2), { kind: 'kalimba', vel: 0.16, pan: 0.3 }); haptic('tick'); }
+      if (this.mould >= 1) { audio.arp([9, 12, 14].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.24, gap: 0.09 }); haptic('soft'); this.mStep = 5; }
+    }
+    // le filet se rompt : trois gouttes perlent à la lèvre puis tombent
+    if (k < 0.12 && this.pourPeak > 0.35) { this.pourPeak = 0; for (let j = 0; j < 3; j++) this.beads.push({ t0: G.t + 0.08 + j * rand(0.35, 0.5), st: 'wait', g: 0, x: 0, y: 0, vy: 0, s: 1 - j * 0.2 }); }
+    for (const b of this.beads) {
+      if (b.st === 'wait' && G.t >= b.t0) b.st = 'grow';
+      if (b.st === 'grow') { b.g = Math.min(1, b.g + dt / 0.32); b.x = F.lip[0] + 1.5; b.y = F.lip[1] + 2 + b.g * 3; if (b.g >= 1) { b.st = 'fall'; b.vy = 20; } }
+      else if (b.st === 'fall') { b.vy += 1100 * dt; b.y += b.vy * dt; if (b.y >= lv) { b.st = 'done'; this.rings.push({ x: b.x, t: G.t, a: 0.7 }); this.folds.push({ x: b.x, dy: 0, t: G.t, w: 3, r: 0 }); audio.thock(rand(420, 520) * b.s, 0.09, 0, 0.05); audio.note(audio.snap(11 + Math.round(b.s * 3)), { kind: 'glass', vel: 0.06, pan: 0.3 }); } }
+    }
+    this.beads = this.beads.filter((b) => b.st !== 'done'); this.rings = this.rings.filter((r) => G.t - r.t < 0.9); this.folds = this.folds.filter((f) => G.t - f.t < 2.6).slice(-60);
+  }
+  /** Le filet de pâte : il passe par-dessus la lèvre puis tombe en parabole jusqu'à la surface du moule. */
+  streamPts(F, k) {
+    const [lx, ly] = F.lip; const lv = mouldLevel(this.mould); const v0 = 14 + 30 * k; const g = 1100; const T = Math.sqrt((2 * Math.max(4, lv - ly)) / g); const pts = [[lx - 9, ly + 1.2], [lx - 3, ly - 0.6]];
+    for (let i = 0; i <= 12; i++) { const u = i / 12, tt = u * T; const wob = Math.sin(G.t * 7.5 - u * 8) * 1.6 * u * (0.5 + k); pts.push([lx + 1.5 + v0 * tt + wob, ly + 0.8 + 0.5 * g * tt * tt]); }
+    return pts;
   }
   potLip() { const P = this.pot; const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const lx = 17, ly = -44; return { x: P.x + lx * c - ly * s, y: P.y + lx * s + ly * c }; }
   plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(188, 222, easeInOut(k)), y: lerp(572, 566, k) }; }
@@ -459,15 +517,17 @@ export class Gateau {
     for (const e of this.eggs) if (e !== E || (!holding && !opening && e.st !== 'toOpen')) if (e.a > 0.02 && e.st !== 'gone') egg(ctx, e.x, e.y - 19, e.rot, { cracks: e.cracks, open: e.open, a: e.a });
     // pot
     if (this.pot && this.pot.lift < 0.3) pot(ctx, this.pot.x, this.pot.y, this.pot.tilt, this.pot.kind, this.pot.fill);
-    const tb = this.tiltB; const bx = BOWL.x - tb * 10, brim = BOWL.rim - tb * 12;
+    const tb = this.tiltB; const F = bowlFrame(tb); const bx = F.bx, brim = F.brim; const level = this.mix >= 1 && (this.step === 'mould' || this.mould > 0);
     if (this.step === 'mould' || this.mould > 0) this.drawMould(ctx);
-    ctx.save(); if (tb > 0.01) { ctx.translate(bx + BOWL.rx, brim + 60); ctx.rotate(tb * 0.55); ctx.translate(-(bx + BOWL.rx), -(brim + 60)); }
-    bowlBack(ctx, bx, brim); this.drawBowlContents(ctx, bx, brim);
+    ctx.save(); if (tb > 0.001) { ctx.translate(F.px, F.py); ctx.rotate(F.a); ctx.translate(-F.px, -F.py); }
+    bowlBack(ctx, bx, brim); if (level) this.drawBatter(ctx, F); else this.drawBowlContents(ctx, bx, brim);
     if (this.whK > 0.02 || this.wh.on) { const ang = clamp((this.wh.x - BOWL.x) / 300, -0.25, 0.25) + 0.3; whisk(ctx, this.wh.x, this.wh.y + (1 - this.whK) * 60, ang, this.spin * 3); }
     bowlLip(ctx, bx, brim); ctx.restore();
-    // la pâte qui coule dans le moule
-    if (this.pourK > 0.04) { const lp = { x: bx + BOWL.rx + 10, y: brim + 34 }; const ty = 606 - 14 - this.mould * 6; ctx.strokeStyle = '#e6bf86'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.95; ctx.lineWidth = 2 + this.pourK * 7; ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.quadraticCurveTo(lp.x + 16, lp.y + 10, 296 + Math.sin(G.t * 6) * 1.5, ty); ctx.stroke(); ctx.globalAlpha = 1;
-      stroke(ctx, `M${N(lp.x)} ${N(lp.y)} Q${N(lp.x + 16)} ${N(lp.y + 10)} ${N(296)} ${N(ty)}`, { w: 0.8, color: '#fff0d0', a: 0.4, double: false, halo: 0 }); }
+    // la pâte qui déborde par la lèvre et tombe dans le moule (par-dessus le bord, jamais à travers la paroi)
+    if (this.pourK > 0.03) { const k = this.pourK; ribbon(ctx, this.streamPts(F, k), 4 + 8 * k, 1.6 + 2.6 * k, Math.min(1, k * 4)); }
+    for (const b of this.beads) { if (b.st === 'wait') continue; const r = 2.6 * b.s * (b.st === 'grow' ? 0.5 + b.g * 0.5 : 1); const sy = b.st === 'fall' ? Math.min(1.8, 1 + b.vy / 900) : 1 + b.g * 0.3;
+      ctx.fillStyle = '#e6bf86'; ctx.beginPath(); ctx.ellipse(b.x, b.y, r / Math.sqrt(sy), r * sy, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,243,218,0.7)'; ctx.beginPath(); ctx.arc(b.x - r * 0.3, b.y - r * 0.3, r * 0.3, 0, TAU); ctx.fill();
+      if (b.st === 'grow') { ctx.strokeStyle = '#e6bf86'; ctx.lineWidth = 1.6 * b.s; ctx.beginPath(); ctx.moveTo(F.lip[0] - 1, F.lip[1]); ctx.lineTo(b.x, b.y - r); ctx.stroke(); } }
     this.drawDrops(ctx);
     // les mains
     const P = this.pot; if (P && P.lift >= 0.3) pot(ctx, P.x, P.y, P.tilt, P.kind, P.fill);
@@ -477,12 +537,57 @@ export class Gateau {
     if (E.st === 'gone' && E.a > 0.02 && this.step === 'open') { egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: 1, a: E.a }); reach(ctx, E.x - 34, E.y + 6, { side: -1, pose: 'hold', hand: 17, seed: 463, k: E.a }); reach(ctx, E.x + 34, E.y + 6, { side: 1, pose: 'hold', hand: 17, seed: 464, k: E.a }); }
     for (const f of this.fallers) yolk(ctx, f.x, f.y, f.st * 0.6);
     if (this.whK > 0.05) { const ang = clamp((this.wh.x - BOWL.x) / 300, -0.25, 0.25) + 0.3; const hx = this.wh.x + Math.sin(ang) * 86, hy = this.wh.y + (1 - this.whK) * 60 - Math.cos(ang) * 86; reach(ctx, hx + 2, hy + 6, { side: 1, pose: 'grip', k: this.whK, seed: 466 }); }
-    if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { const px = bx + BOWL.rx, py = brim + 60, an = tb * 0.55, lx = bx - BOWL.rx + 6 - px, ly = brim + 24 - py; reach(ctx, px + lx * Math.cos(an) - ly * Math.sin(an), py + lx * Math.sin(an) + ly * Math.cos(an), { side: -1, pose: 'hold', seed: 467, k: Math.min(1, 0.4 + this.tiltB * 2) }); }
+    if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { const k = Math.min(1, 0.4 + this.tiltB * 2); const g = F.R(bx - BOWL.rx + 8, brim + 4); reach(ctx, g[0] - 2, g[1] + 6, { side: -1, pose: 'hold', seed: 467, k }); }
   }
   drawMould(ctx) {
-    const x = 296, y = 606; obj(ctx, `M${x - 50} ${y - 18} L${x - 46} ${y} Q${x} ${y + 6} ${x + 46} ${y} L${x + 50} ${y - 18} Z`, { w: 1.4, seed: 480, fill: '#5a5a7a', wash: 'or', wa: 0.2 });
-    ellFill(ctx, x, y - 18, 50, 11, '#3b3a5c'); if (this.mould > 0) ellFill(ctx, x, y - 14 - this.mould * 3, 47 * Math.min(1, 0.4 + this.mould), 9.5 * Math.min(1, 0.4 + this.mould), '#e6bf86');
-    stroke(ctx, ellP(x, y - 18, 50, 11), { w: 1.3, seed: 481 });
+    const { x, y, rx, ry } = MOULD; const m = this.mould; const rim = y - 18;
+    obj(ctx, `M${x - rx} ${rim} L${x - 46} ${y} Q${x} ${y + 6} ${x + 46} ${y} L${x + rx} ${rim} Z`, { w: 1.4, seed: 480, fill: '#5a5a7a', wash: 'or', wa: 0.2 });
+    ellFill(ctx, x, rim, rx, ry, '#3b3a5c'); ellFill(ctx, x, rim + 2.5, rx - 4, ry - 3, '#2f2e50');
+    const lv = mouldLevel(m); const t = G.t;
+    if (m > 0.002) {
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x, rim, rx - 1.5, ry - 1, 0, 0, TAU); ctx.clip();
+      // la flaque naît sous le filet et s'étale jusqu'aux bords ; le niveau monte
+      const sp = Math.min(1, 0.22 + m * 3); const ix = this.impact ? this.impact[0] : x; const cx = lerp(ix, x, smooth(0, 0.45, m)); const prx = lerp(40, 48, m) * sp;
+      ellFill(ctx, cx, lv, prx, prx * 0.22, '#d9ad72'); ellFill(ctx, cx - 1, lv - 0.8, prx - 2, prx * 0.2, '#e6bf86');
+      ctx.globalAlpha = 0.4; ctx.fillStyle = '#fff1d6'; ctx.beginPath(); ctx.ellipse(cx - prx * 0.35, lv - prx * 0.08, prx * 0.32, prx * 0.045, -0.05, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+      // plis du ruban : ils s'affaissent et la surface se lisse
+      for (const f of this.folds) { const age = (t - f.t) / 2.6; const a = 0.55 * (1 - age) * (1 - age); if (a < 0.02) continue; const fy = lv + f.dy, w = f.w * (1 + age * 0.8);
+        ctx.strokeStyle = '#b98a50'; ctx.globalAlpha = a; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(f.x - w, fy + f.r * w * 0.3); ctx.quadraticCurveTo(f.x, fy - 2.6 * (1 - age), f.x + w, fy - f.r * w * 0.3); ctx.stroke();
+        ctx.strokeStyle = '#fff0d0'; ctx.globalAlpha = a * 0.6; ctx.beginPath(); ctx.moveTo(f.x - w * 0.7, fy - 1); ctx.quadraticCurveTo(f.x, fy - 3 * (1 - age), f.x + w * 0.5, fy - 1.2); ctx.stroke(); }
+      // ronds concentriques autour du point d'impact
+      for (const r of this.rings) { const age = (t - r.t) / 0.9; const R = 2 + easeOut(age) * 20; ctx.globalAlpha = r.a * (1 - age); ctx.strokeStyle = '#fff0d0'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(r.x, lv, R, R * 0.24, 0, 0, TAU); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      // le ruban qui s'empile un instant avant de s'étaler
+      if (this.pourK > 0.05 && this.impact) { const k = this.pourK; const [ex] = this.impact; for (let j = 0; j < 3; j++) { const ox = Math.sin(t * 5.5 + j * 2.1) * 3 * k, w = (7 - j * 2) * (0.5 + k * 0.6); ellFill(ctx, ex + ox, lv - 0.6 - j * 1.4 * k, w, w * 0.32, j % 2 ? '#e6bf86' : '#efcd96', 0.95);
+        stroke(ctx, ellP(ex + ox, lv - 0.6 - j * 1.4 * k, w, w * 0.32, PI * 0.05, PI * 0.95, 8), { w: 0.7, color: '#b98a50', a: 0.5, double: false, halo: 0 }); } }
+      ctx.restore();
+    }
+    stroke(ctx, ellP(x, rim, rx, ry), { w: 1.3, seed: 481 });
+  }
+  /** La pâte dans le saladier penché : sa surface reste horizontale (c'est un liquide). Elle glisse vers la lèvre quand
+   *  on penche, ne l'atteint qu'au-delà d'un certain angle, et baisse à mesure qu'elle s'écoule. Dessinée dans le repère
+   *  du saladier, découpée par l'ouverture, mais la surface est tracée dans celui du monde. */
+  drawBatter(ctx, F) {
+    const vol = 1 - this.mould; const { bx, brim, a, px, py } = F; const th = lerp(0.22, 0.46, 1 - vol); const e = smooth(0, th, a);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(bx, brim + 2.5, BOWL.rx - 5, BOWL.ry - 3.5, 0, 0, TAU); ctx.clip();
+    // un voile de pâte reste accroché aux parois quand le saladier se vide
+    if (vol < 0.98) { const fa = 0.22 * (1 - vol * 0.7); ellFill(ctx, bx, brim + 4, BOWL.rx - 7, BOWL.ry - 5, '#d8ad70', fa);
+      let d = ''; for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7; const x0 = bx - BOWL.rx + 14 + u * (BOWL.rx * 2 - 28); const y0 = brim - Math.sqrt(Math.max(0, 1 - ((x0 - bx) / BOWL.rx) ** 2)) * (BOWL.ry - 5) + 2; d += `M${N(x0)} ${N(y0)} L${N(x0 + 1)} ${N(y0 + 5 + (i % 3) * 3)} `; } stroke(ctx, d, { w: 1.6, color: '#d8ad70', a: 0.45 * (1 - vol), double: false, halo: 0 }); }
+    // retour au repère du monde pour une surface bien horizontale
+    ctx.translate(px, py); ctx.rotate(-a); ctx.translate(-px, -py);
+    const rest = brim + 9 + (1 - vol) * 26; const rx0 = (BOWL.rx - 8) * (0.6 + 0.4 * vol); const rxl = rx0 * lerp(1, 0.78 + 0.22 * vol, e);
+    const Ys = lerp(rest, F.lip[1] + 1.2, e); const cx = lerp(bx, F.lip[0] - rxl * 0.96, e); const ryl = rxl * 0.24;
+    if (vol > 0.03) {
+      ellFill(ctx, cx, Ys + 1, rxl, ryl, '#c48a48'); ellFill(ctx, cx, Ys, rxl - 1.5, ryl - 1, '#e8b874');
+      const sg = ctx.createLinearGradient(cx - rxl, 0, cx + rxl, 0); sg.addColorStop(0, 'rgba(255,236,196,0.35)'); sg.addColorStop(0.6, 'rgba(255,236,196,0)'); sg.addColorStop(1, 'rgba(120,70,30,0.18)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(cx, Ys, rxl - 1.5, ryl - 1, 0, 0, TAU); ctx.fill();
+      stroke(ctx, ellP(cx, Ys, rxl - 0.5, ryl - 0.4, 0, TAU, 30), { w: 0.9, color: '#9a6434', a: 0.5, double: false, halo: 0 });
+      // le reflet de la fenêtre, et quelques rides qui filent vers la lèvre quand ça coule
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff3d8'; ctx.beginPath(); ctx.ellipse(cx - rxl * 0.35, Ys - ryl * 0.35, rxl * 0.3, ryl * 0.16, -0.05, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+      if (this.pourK > 0.05) { let d = ''; for (let i = 0; i < 4; i++) { const u = ((G.t * 0.9 + i / 4) % 1); const ax = lerp(cx - rxl * 0.6, F.lip[0] - 6, u), w = lerp(10, 4, u); d += `M${N(ax - 2)} ${N(Ys - w)} Q${N(ax + 2)} ${N(Ys)} ${N(ax - 2)} ${N(Ys + w * 0.6)} `; } stroke(ctx, d, { w: 0.8, color: '#b98a50', a: 0.35 * this.pourK, double: false, halo: 0 }); }
+      else if (e < 0.6) { // au repos : les traces du fouet s'estompent doucement
+        let d = ''; for (let i = 0; i < 2; i++) { const a0 = this.spin * 0.2 + i * PI; for (let j = 0; j <= 8; j++) { const u = j / 8; const an = a0 + u * 2.2; const r = 8 + u * rxl * 0.7; d += (j ? 'L' : 'M') + N(cx + Math.cos(an) * r) + ' ' + N(Ys + Math.sin(an) * r * 0.24) + ' '; } } stroke(ctx, d, { w: 0.8, color: '#b0854e', a: 0.28 * (1 - e) * vol, double: false, halo: 0 }); }
+    }
+    ctx.restore();
   }
   drawOven(ctx) {
     const v = view(); const t = G.t; const X0 = v.x0 - 20, X1 = v.x1 + 20;
@@ -565,7 +670,7 @@ export class Gateau {
       const ig = ctx.createLinearGradient(0, dy0, 0, dy1); ig.addColorStop(0, '#6a4a5a'); ig.addColorStop(1, '#8a5a4a'); ctx.fillStyle = ig; ctx.fillRect(dx0, dy0, dx1 - dx0, dy1 - dy0); wash(ctx, rect(dx0, dy0, dx1, dy1), 'peche', 0.5);
       stroke(ctx, `M${dx0 + 70} ${dy0 + 40} L${dx0 + 70} ${dy0 + 150} M${dx0 + 60} ${dy0 + 46} L${dx0 + 80} ${dy0 + 46}`, { w: 1, a: 0.6, double: false }); obj(ctx, rect(dx0 + 14, dy0 + 40, dx0 + 44, dy0 + 76), { w: 1, seed: 543, fill: '#4a3a5a', wash: 'or', wa: 0.4 });
       ctx.globalCompositeOperation = 'lighter'; glow(ctx, dx0 + 60, dy0 + 60, 120, 36, 0.35 * this.doorK); ctx.globalCompositeOperation = 'source-over';
-      bernard(ctx, dx0 + 46, dy1, this.bern);
+      this.bern.talk = lerp(this.bern.talk || 0, G.talk?.who === 'other' ? 1 : 0, 0.2); bernard(ctx, dx0 + 46, dy1, this.bern);
       const w = (dx1 - dx0) * Math.cos(this.doorK * 1.4); const leaf = `M${dx1} ${dy0} L${N(dx1 - w)} ${dy0 - 6 * this.doorK} L${N(dx1 - w)} ${dy1 + 4 * this.doorK} L${dx1} ${dy1} Z`;
       obj(ctx, leaf, { w: 1.5, seed: 544, fill: '#3a2c48', wash: 'rose', wa: 0.25 });
     } else {
@@ -637,12 +742,108 @@ function noteGlyph(ctx, x, y, s, h, a, rot = 0, kind = 0) {
   ctx.restore(); ctx.globalAlpha = 1;
 }
 
+// ---------- La danse : un petit chorégraphe procédural ----------
+/* Tout se passe dans le repère du personnage (unités locales, + = devant lui), autour d'un centre fixe au sol :
+ *  - les pieds sont posés au sol et n'en bougent pas, sauf pendant un pas (planifié sur la demi-mesure, arc de levée) ;
+ *  - le bassin glisse au-dessus du pied d'appui et plie les genoux sur le temps (jamais tendu : pas d'étirement) ;
+ *  - les bras sont calculés en cinématique directe (balancier de l'épaule + pli du coude toujours dans le même sens),
+ *    puis le personnage refait sa cinématique inverse dans le même sens : un coude ne se retourne jamais.
+ * Plusieurs figures (balancement, pas chassés, claquements de doigts, petit tour, bras en l'air) s'enchaînent en
+ * fondu sur un temps, choisies avec un peu de hasard selon l'élan de la danse ; les gestes du joueur en demandent une. */
+const HOME = { a: -7, b: 9 }; const ANK = 52; const KNEE0 = 4.5; // genoux toujours un peu pliés
+const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const shp = (v, p = 0.7) => Math.sign(v) * Math.pow(Math.abs(v), p);
+/** Bras : balancier al (0 = pendant, + = vers l'avant puis le haut), pli du coude ph (> 0 : l'avant-bras se replie vers l'avant). */
+function fkArm(sh, al, ph) { const d1 = PI / 2 - al, d2 = d1 - clamp(ph, 0.15, 2.4); return [sh[0] + Math.cos(d1) * 21 + Math.cos(d2) * 20.2, sh[1] + Math.sin(d1) * 21 + Math.sin(d2) * 20.2]; }
+const PK = ['w', 'dip', 'lean', 'na', 'ht', 'heelA', 'heelB', 'shA', 'shB', 'close', 'smile', 'mouth', 'flip', 'liftA', 'liftB'];
+const bounce = (b) => Math.pow(0.5 + 0.5 * Math.cos(TAU * b), 2); // le rebond des genoux : en bas sur le temps
+/** Les figures : (u = temps écoulé dans la figure, en battements ; b = temps musical ; I = élan 0..1 ; dir = côté). */
+const FIG = {
+  sway: { len: 8, pose(u, b, I) { const s = shp(Math.sin(PI * (b - 0.5))); const bo = bounce(b); const k = 0.35 + 0.65 * I;
+    return { w: 0.5 + 0.42 * s * k, dip: bo * (0.6 + 1.6 * I), lean: -s * 0.07 * k, na: 0.06 + bo * 0.06 * I, ht: -s * 0.06 * k + 0.05 * Math.sin((PI * b) / 2) * k, heelA: Math.max(0, s) * 0.22 * I, heelB: Math.max(0, -s) * 0.22 * I,
+      shA: Math.max(0, -s) * 1.6 * I, shB: Math.max(0, s) * 1.6 * I, aA: [0.1 - s * 0.26 * k, 0.45 + 0.25 * bo * I], aB: [0.14 + s * 0.26 * k, 0.5 + 0.25 * bo * I], hA: 'relax', hB: 'relax', smile: 0.1 + 0.2 * I }; } },
+  step: { len: 8, steps(i, dir) { const j = i % 8; const o = 12; const out = dir > 0 ? ['b', 'a'] : ['a', 'b']; const sgn = (f) => (f === 'b' ? 1 : -1);
+      if (j === 1) return [[out[0], HOME[out[0]] + sgn(out[0]) * o, 4.5]]; if (j === 3) return [[out[0], HOME[out[0]], 3.5]]; if (j === 5) return [[out[1], HOME[out[1]] + sgn(out[1]) * o, 4.5]]; if (j === 7) return [[out[1], HOME[out[1]], 3.5]]; return null; },
+    pose(u, b, I, dir) { const q = clamp(u, 0, 8) % 4; const keys = dir > 0 ? [0.5, 0.88, 0.45, 0.12, 0.5] : [0.5, 0.12, 0.55, 0.88, 0.5]; const i0 = Math.floor(q), f = sm(q - i0); const w = lerp(keys[i0], keys[i0 + 1], f); const bo = bounce(b); const sw = Math.sin(PI * b);
+      return { w, dip: 1 + bo * (1.2 + 1.8 * I), lean: -(w - 0.5) * 0.16, na: 0.08 + bo * 0.06, ht: (w - 0.5) * 0.18, heelA: 0, heelB: 0, shA: Math.max(0, sw) * 2 * I, shB: Math.max(0, -sw) * 2 * I,
+        aA: [0.3 + 0.32 * sw, 1.45 + 0.15 * bo], aB: [0.3 - 0.32 * sw, 1.5 + 0.15 * bo], hA: 'grip', hB: 'grip', smile: 0.35 }; } },
+  snap: { len: 8, pose(u, b, I) { const s = shp(Math.sin(PI * (b - 0.5))); const bo = bounce(b); const fr = b - Math.floor(b); const odd = Math.floor(b + 0.4) % 2;
+      const pop = Math.pow(1 - fr, 4); // l'élan du claquement, juste sur le temps
+      return { w: 0.5 + 0.3 * s, dip: 0.6 + bo * 2, lean: -s * 0.05 + 0.03, na: 0.06 + bo * 0.1, ht: -s * 0.09, heelA: Math.max(0, s) * 0.18, heelB: Math.max(0, -s) * 0.18,
+        shA: (odd ? 1 : 0.2) * 3.2 * (0.4 + 0.6 * pop), shB: (odd ? 0.2 : 1) * 3.2 * (0.4 + 0.6 * pop),
+        aA: [1.05 + (odd ? 0.3 * pop : 0) + s * 0.08, 1.45 - (odd ? 0.25 * pop : 0)], aB: [0.9 + (odd ? 0 : 0.3 * pop) - s * 0.08, 1.55 - (odd ? 0 : 0.25 * pop)],
+        hA: odd && fr > 0.55 ? 'pinch' : 'open', hB: !odd && fr > 0.55 ? 'pinch' : 'open', smile: 0.45 }; },
+    tick(i, dz) { if (i % 2 === 0) dz.snap = Math.floor(dz.fig.b0 + i / 2 + 0.4) % 2 ? 'a' : 'b'; } },
+  turn: { len: 4, pose(u, b, I) { const t = sm((u - 1) / 2); const turning = Math.sin(PI * t); const c = Math.cos(TAU * t); const bo = bounce(b); const prep = Math.max(0, 1 - Math.abs(u - 0.8) / 0.8);
+      return { w: 0.5, dip: 0.6 + prep * 3 + bo * 1.2, lean: 0.02, na: -0.05 * turning, ht: 0, heelA: 0.15 * turning, heelB: 0.15 * turning, shA: 0, shB: 0, flip: (c < 0 ? -1 : 1) * (0.6 + 0.4 * Math.abs(c)), /* un quart de tour « en papier » : le corps s'amincit un peu, puis se retourne */
+        liftA: Math.max(0, Math.sin(TAU * u)) * 3 * turning, liftB: Math.max(0, -Math.sin(TAU * u)) * 3 * turning,
+        aA: [lerp(0.4, 1.25, turning), lerp(1.2, 0.5, turning)], aB: [lerp(0.45, 1.3, turning), lerp(1.2, 0.5, turning)], hA: turning > 0.3 ? 'open' : 'relax', hB: turning > 0.3 ? 'open' : 'relax', close: turning, smile: 0.6 }; } },
+  joy: { len: 8, pose(u, b, I) { const s = shp(Math.sin(PI * (b - 0.5))); const bo = bounce(b); const wv = Math.sin(PI * b);
+      return { w: 0.5 + 0.3 * s, dip: 0.3 + bo * 2, lean: -0.03, na: -0.08, ht: -s * 0.1, heelA: 0.28 * (1 - bo), heelB: 0.28 * (1 - bo), shA: 2.2, shB: 2.2,
+        aA: [3.55 + 0.15 * wv, 0.35 + 0.2 * bo], aB: [2.3 - 0.2 * wv, 0.45 + 0.2 * bo], hA: 'open', hB: 'open', close: 0.85, smile: 0.9, mouth: 0.13 + 0.1 * (1 - bo) }; } },
+  dip: { len: 2, pose(u, b, I) { const e = Math.sin(PI * clamp(u / 2, 0, 1)); const bo = bounce(b);
+      return { w: 0.5, dip: 1 + e * 6 + bo * 1, lean: 0.14 * e, na: 0.08 + 0.18 * e, ht: 0.05 * e, heelA: 0, heelB: 0, shA: 1.5 * e, shB: 1.5 * e,
+        aA: [0.55 + 0.25 * e, 1.3 + 0.3 * e], aB: [0.6 + 0.25 * e, 1.35 + 0.3 * e], hA: 'relax', hB: 'relax', smile: 0.5 }; } },
+};
+const DEF = { w: 0.5, dip: 0, lean: 0, na: 0.06, ht: 0, heelA: 0, heelB: 0, shA: 0, shB: 0, close: 0, smile: 0, mouth: 0, flip: 1, liftA: 0, liftB: 0 };
+function figPose(f, b, I) { if (!f) return { ...DEF, aA: [0.1, 0.45], aB: [0.14, 0.5], hA: 'relax', hB: 'relax' }; return { ...DEF, ...FIG[f.name].pose(b - f.b0, b, I, f.dir) }; }
+class Dancer {
+  constructor(h, cx) { this.h = h; this.cx = cx; this.feet = { a: { u: HOME.a, mv: null, lift: 0 }, b: { u: HOME.b, mv: null, lift: 0 } }; this.b = 0; this.half = null; this.fig = null; this.prev = null; this.I = 0; this.req = null; this.hist = []; this.acc = -9; this.snap = null; this.smile = 0; }
+  /** Une figure demandée (geste du joueur) : elle commence au prochain temps. */
+  ask(name, dir = 1) { this.req = { name, dir }; this.acc = G.t; }
+  choose() { const I = this.I; const last = this.hist.slice(-3); const pool = I < 0.3 ? [['sway', 1]] : I < 0.62 ? [['sway', 2], ['step', 3], ['snap', 2]] : [['sway', 1], ['step', 3], ['snap', 3], ['turn', last.includes('turn') ? 0 : 1.4], ['joy', this.peak ? 3 : 0.8]];
+    const prev = this.hist[this.hist.length - 1]; const opts = pool.filter(([n, w]) => w > 0 && (n !== prev || pool.length === 1)); const W = opts.reduce((s, o) => s + o[1], 0) || 1; let r = Math.random() * W; for (const [n, w] of opts) { r -= w; if (r <= 0) return n; } return opts[0]?.[0] || 'sway'; }
+  start(name, b0, dir = Math.random() < 0.5 ? 1 : -1) { this.prev = this.fig; this.fig = { name, b0, dir }; this.hist.push(name); if (this.hist.length > 6) this.hist.shift();
+    // les pieds qui ne sont pas à leur place y reviennent d'abord (un petit pas chacun, l'un après l'autre)
+    let d = 0; for (const k of ['a', 'b']) { const f = this.feet[k]; if (Math.abs((f.mv ? f.mv.to : f.u) - HOME[k]) > 0.5) { this.stepFoot(k, HOME[k], 3, Math.max(b0 + d, f.mv ? f.mv.b0 + f.mv.d : b0)); d += 0.5; } } }
+  stepFoot(k, to, h, b0 = this.b) { const f = this.feet[k]; f.mv = { from: f.mv ? f.mv.to : f.u, to, b0, d: 0.5, h }; }
+  update(dt, beats, playing, target, peak) {
+    this.peak = peak; this.b = playing ? beats : this.b + dt / BEAT; const b = this.b; this.I = lerp(this.I, target, 1 - Math.exp(-dt * 1.4));
+    // les demi-temps : on choisit la figure suivante sur le temps, les pas sur la demi-mesure
+    const hi = Math.floor(b * 2); if (this.half === null || hi - this.half > 4) this.half = hi - 1;
+    while (this.half < hi) { this.half++; const bb = this.half / 2;
+      if (this.half % 2 === 0) { const f = this.fig; if (this.req && f && this.req.name === f.name && this.req.dir === f.dir && f.name !== 'dip') { f.ext = Math.max(f.ext || 0, Math.ceil((bb + 4 - f.b0 - FIG[f.name].len) / 4) * 4); this.req = null; } /* déjà en train : on la prolonge (par mesures entières), sans la recommencer */
+        else if (this.req && (!f || bb - f.b0 >= 2)) { this.start(this.req.name, bb, this.req.dir); this.req = null; } else if (!f || bb - f.b0 >= FIG[f.name].len + (f.ext || 0)) this.start(this.choose(), bb); }
+      const f = this.fig; if (f) { const i = Math.round((bb - f.b0) * 2); const S = FIG[f.name].steps?.(i, f.dir); if (S) for (const [k, to, h] of S) if (!this.feet[k].mv) this.stepFoot(k, to, h * (0.6 + 0.4 * this.I), bb); FIG[f.name].tick?.(i, this); } }
+    for (const k of ['a', 'b']) { const f = this.feet[k]; f.lift = 0; const m = f.mv; if (m && b >= m.b0) { const u = clamp((b - m.b0) / m.d, 0, 1); f.u = lerp(m.from, m.to, sm(u)); f.lift = Math.sin(PI * u) * m.h; if (u >= 1) { f.u = m.to; f.mv = null; } } }
+    // la pose : figure en cours, en fondu sur un temps depuis la précédente
+    const A = figPose(this.prev, b, this.I), B = figPose(this.fig, b, this.I); const k = this.fig ? sm(b - this.fig.b0) : 1; const P = {};
+    for (const key of PK) P[key] = lerp(A[key], B[key], k); for (const key of ['aA', 'aB']) P[key] = [lerp(A[key][0], B[key][0], k), lerp(A[key][1], B[key][1], k)]; P.hA = k > 0.5 ? B.hA : A.hA; P.hB = k > 0.5 ? B.hB : A.hB;
+    // en sourdine (avant de danser, ou quand la musique s'arrête), tout s'adoucit vers une simple écoute
+    const q = clamp(this.I / 0.25, 0, 1); for (const key of ['dip', 'lean', 'ht', 'heelA', 'heelB', 'shA', 'shB', 'liftA', 'liftB']) P[key] *= 0.35 + 0.65 * q;
+    // un geste du joueur : petit sursaut tout de suite (le corps répond avant même la figure)
+    const ac = Math.exp(-(G.t - this.acc) * 5); P.dip += ac * 3; P.shA += ac * 2; P.shB += ac * 2; P.na += ac * 0.06;
+    this.apply(P);
+  }
+  apply(P) {
+    const h = this.h; const c = h.cur; const fa = this.feet.a, fb = this.feet.b; h.to = null;
+    const pelU = lerp(fa.u, fb.u, P.w) + (P.w - 0.5) * 3; let pelV = KNEE0 + Math.max(0, P.dip); // bassin au-dessus du pied d'appui, un peu plus bas sur le temps
+    /* jambes jamais tendues au-delà de leur longueur : si un pied est loin (pas de côté), le bassin descend un peu plus */
+    const J0 = h.J; if (J0) for (const [f, hip, lf] of [[fa, J0.hipA, P.liftA], [fb, J0.hipB, P.liftB]]) { const dx = f.u - pelU - hip[0]; const v = Math.sqrt(Math.max(0, 50.6 * 50.6 - dx * dx)); pelV = Math.max(pelV, ANK - hip[1] - f.lift - lf - v); }
+    h.flip = P.flip; h.x = this.cx + pelU * h.s * h.flip; h.y = RF - ANK * h.s + pelV * h.s;
+    c.fa[0] = fa.u - pelU; c.fa[1] = ANK - pelV - fa.lift - P.liftA; c.fb[0] = fb.u - pelU; c.fb[1] = ANK - pelV - fb.lift - P.liftB; c.kb = -1; c.legs = 1; c.arms = 1; c.eb = 1;
+    c.ta = -PI / 2 + 0.03 + P.lean; c.na = P.na; c.ht = P.ht; c.look = 0.32;
+    const hl = (f) => (f.mv && this.b >= f.mv.b0 ? 0.25 * Math.sin(PI * clamp((this.b - f.mv.b0) / f.mv.d, 0, 1)) : 0);
+    h.heel = [P.heelA + hl(fa), P.heelB + hl(fb)]; h.shrug = [P.shA, P.shB]; h.footDir = 1;
+    const J = h.J; if (J) { const ha = fkArm(J.shA, P.aA[0], P.aA[1]), hb = fkArm(J.shB, P.aB[0], P.aB[1]); c.ha[0] = ha[0]; c.ha[1] = ha[1]; c.hb[0] = hb[0]; c.hb[1] = hb[1]; }
+    h.setHand('a', P.hA); h.setHand('b', P.hB); if (!this.peak) h.closeT = P.close; /* au sommet, la gommette décide (il ferme les yeux, inspire) */ this.smile = P.smile; h.idleLife = 0; h.mouth = P.mouth > 0.12 ? P.mouth : 0;
+    this.P = P;
+  }
+  /** Après h.update : l'étincelle du claquement de doigts, sur la main qui claque. */
+  fx() {
+    if (this.snap) { const p = this.h.hand(this.snap); burst(G.P, p.x, p.y, { n: 5, speed: 40, hues: [44, 340, 200], life: 0.6, k: 4, s: 1.8, grav: 0 }); if (audio.live()) audio.hiss({ f: 3800, q: 2.5, a: 0.035, dec: 0.025 }); this.snap = null; }
+    // le petit tour : au moment où il se retourne, un souffle et une couronne d'étincelles autour de lui
+    const sg = Math.sign(this.h.flip); if (this.sg && sg !== this.sg) { const c = this.h.chest(); burst(G.P, c.x, c.y + 10, { n: 14, speed: 70, hues: [44, 340, 280], life: 0.9, k: 4, s: 2, grav: 0, ring: true }); if (audio.live()) audio.hiss({ f: 1500, q: 0.8, a: 0.04, dec: 0.18 }); }
+    this.sg = sg;
+  }
+}
+
 export class Vinyle {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.view = 'room'; this.step = null; this.drag = null;
     this.out = 0.08; this.dsc = { x: 240, y: 330, held: true, placed: false, a: 1 }; this.armA = REST_A; this.armLift = 1; this.rpm = 0; this.rot = 0; this.playing = false;
     this.vibe = 0; this.moves = 0; this.combo = 0; this.mv = null; this.notes = []; this.hop = 0; this.flash = 0; this.step8 = 0; this.peakOn = false;
-    this.hero = new Hero({ x: 96, y: RF - 36, s: 1.22, pose: 'kneel' }); delete this.hero.pose; this.hero.poseName = 'kneel'; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
+    this.hero = new Hero({ x: 96, y: RF - 36, s: 1.22, pose: 'kneel' }); delete this.hero.pose; this.hero.poseName = 'kneel'; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2; this.dz = new Dancer(this.hero, 190);
     this.lights = Array.from({ length: 14 }, (_, i) => ({ x: 128 + i * 16, y: 176 + Math.sin(i * 0.9) * 6 + (i % 2) * 3, h: [44, 340, 200, 120, 280][i % 5] }));
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }
@@ -670,7 +871,7 @@ export class Vinyle {
     await until(() => this.playing); this.hint = null; this.step = null;
     await sleep(BEAT * 6);
     // 3. retour au salon : la musique remplit la pièce
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'room'; const h = this.hero; h.x = 190; h.y = RF - 52 * 1.22; h.flip = 1; h.pose('groove', 0.01); h.update(0); camSet(200, 548, 1.1); G.fadeT = 0; this.groove = 0.2;
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'room'; const h = this.hero; h.x = 190; h.y = RF - 52 * 1.22; h.flip = 1; h.pose('groove', 0.01); h.update(0); this.danceOn = true; for (let i = 0; i < 2; i++) { this.dz.update(0, this.beats, this.playing, 0.15, false); h.update(0); } camSet(200, 548, 1.1); G.fadeT = 0;
     await sleep(BEAT * 4); if (!this.opts.replay) await say('Je connaissais toutes les paroles.', { hold: 2.2 });
     h.lookX = 0.5; await sleep(1.2); h.lookX = -0.2; await sleep(0.8); h.lookX = 0.2;
     if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
@@ -708,8 +909,9 @@ export class Vinyle {
   /** Un geste du joueur : jugé par rapport au temps (indulgent), il déclenche un pas de danse. */
   danceMove(kind, tt) {
     const b = this.beats; const off = (b - Math.round(b)) * BEAT; const on = Math.abs(off) < 0.16; const h = this.hero; G.idle = 0;
-    const pose = kind === 'up' ? 'armsUp' : kind === 'down' ? 'dip' : kind === 'left' ? 'swayL' : kind === 'right' ? 'swayR' : this.moves % 2 ? 'swayL' : 'swayR';
-    this.mv = { pose, t0: G.t, dur: BEAT * (kind === 'up' ? 1.6 : 1.1) }; this.moves++; if (kind === 'up' && on) this.hop = G.t;
+        const dz = this.dz; this.moves++; /* chaque geste demande une figure (elle commence sur le temps suivant) ; une simple tape relance la variété */
+    if (kind === 'up') dz.ask('joy'); else if (kind === 'down') dz.ask('dip'); else if (kind === 'left') dz.ask('step', -1); else if (kind === 'right') dz.ask('step', 1);
+    else { dz.acc = G.t; if (dz.fig && this.beats - dz.fig.b0 >= 4 && this.vibe > 0.3) dz.ask(dz.choose()); }
     this.vibe = Math.min(1, this.vibe + (on ? 0.036 : 0.016)); this.combo = on ? this.combo + 1 : Math.max(0, this.combo - 1);
     const hd = h.head(); const C = this.combo;
     if (on) { audio.note(this.tone(4 + (C % 6)), { kind: 'glass', vel: 0.22, dur: 0.6 }); haptic('tick'); burst(G.P, hd.x, hd.y - 20, { n: 10 + Math.min(20, C * 2), speed: 70 + C * 6, hues: [44, 340, 200, 280], life: 1.4, k: 4, s: 2.6, grav: 10 }); for (let i = 0; i < 2; i++) this.spawnNote(hd.x + rand(-20, 20), hd.y - 10, rand(-80, 80), rand(-90, -40)); this.flash = 1; }
@@ -736,17 +938,11 @@ export class Vinyle {
     this.flash = Math.max(0, this.flash - dt * 3);
     // le personnage
     if (this.view === 'room') {
-      if (this.step === null || this.step === undefined) { if (!this.playing) { h.update(dt); return; } }
-      if (h.poseName === 'kneel' && !this.playing) { h.update(dt); return; }
-      const ph = b * PI; const amp = this.playing ? 0.25 + this.vibe * 0.45 + (this.peakOn ? 0.3 : 0) : 0; const sw = Math.sin(ph); // une oscillation par battement : gauche, droite
-      let T = mixP(POSES.groove, sw > 0 ? POSES.swayR : POSES.swayL, Math.abs(sw) * amp * (this.step === 'dance' || this.peakOn || this.step === 'after' ? 1 : 0.4));
-      if (this.peakOn && this.mv === null || (this.peakOn && t - (this.mv?.t0 ?? 0) > BEAT * 2)) { const seq = ['armsUp', 'swayL', 'swayR', 'dip']; this.mv = { pose: seq[Math.floor(b / 2) % 4], t0: t, dur: BEAT * 1.8 }; }
-      if (this.mv) { const u = (t - this.mv.t0) / this.mv.dur; if (u >= 1) this.mv = null; else { const env = u < 0.18 ? easeOut(u / 0.18) : 1 - easeInOut((u - 0.18) / 0.82); T = mixP(T, POSES[this.mv.pose], env); } }
-      approach(h, T, 11, dt);
-      // tête qui hoche, petit rebond à chaque temps, saut sur les bras levés
-      h.cur.na += Math.sin(b * TAU) * 0.05 * amp; const bob = -pulse * 3 * amp; const hp = clamp((t - (this.hop || -9)) / (BEAT * 0.9), 0, 1); const jump = hp < 1 ? -Math.sin(hp * PI) * 16 : 0;
-      h.y = RF - 52 * 1.22 + bob + jump; h.x = 190 + sw * amp * 7; h.update(dt);
-      if (this.step === 'dance' && G.nudge > 0) h.lookX = 0.2 + Math.sin(t * 2) * 0.1; // il tape du pied, hoche la tête : vas-y
+      if (!this.danceOn) { h.update(dt); return; }
+      // l'élan : il écoute (hoche la tête), puis danse de plus en plus franchement avec le joueur ; tout retombe quand le disque s'arrête
+      const tgt = !this.playing ? 0 : this.peakOn ? 1 : this.step === 'dance' ? 0.3 + this.vibe * 0.62 : this.step === 'after' ? 0.7 : 0.15;
+      this.dz.update(dt, b, this.playing, tgt, this.peakOn); h.smileX = Math.max(h.smileX * 0.98, this.dz.smile); h.update(dt); this.dz.fx();
+      if (this.step === 'dance' && G.nudge > 0) h.lookX = 0.2 + Math.sin(t * 2) * 0.1; // il hoche la tête, attend : vas-y
     } else h.update(dt);
   }
   down(p) {
