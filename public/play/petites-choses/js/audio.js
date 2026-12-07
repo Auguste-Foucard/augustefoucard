@@ -54,8 +54,8 @@ class Audio {
     if (this.musicOn) this.padBus.gain.setTargetAtTime(PAD * (0.35 + w * 0.65) * this.padK, t, 2.5);
   }
   /** Démarre / arrête la nappe. */
-  startMusic() { if (!this.ctx || this.musicOn) return; this.musicOn = true; this.nextChord(); this.padBus.gain.setTargetAtTime(PAD * (0.35 + this.warm * 0.65) * this.padK, this.t, 3); clearInterval(this._padT); this._padT = setInterval(() => this.nextChord(), 14000); }
-  stopMusic(fade = 2) { if (!this.ctx) return; this.musicOn = false; this.padBus.gain.setTargetAtTime(0, this.t, fade / 3); clearInterval(this._padT); }
+  startMusic() { if (!this.ctx || this.musicOn) return; this.musicOn = true; if (this.air) { this.air.start(); this.padBus.gain.setTargetAtTime(PAD * (0.35 + this.warm * 0.65) * this.padK, this.t, 3); return; } this.nextChord(); this.padBus.gain.setTargetAtTime(PAD * (0.35 + this.warm * 0.65) * this.padK, this.t, 3); clearInterval(this._padT); this._padT = setInterval(() => this.nextChord(), 14000); }
+  stopMusic(fade = 2) { if (!this.ctx) return; this.musicOn = false; this.air?.stop(); this.padBus.gain.setTargetAtTime(0, this.t, fade / 3); clearInterval(this._padT); }
   /** La nappe s'efface (k = 0) quand un thème écrit prend sa place, puis revient. */
   duckPad(k, fade = 2) { this.padK = k; if (!this.ctx || !this.musicOn) return; const g = this.padBus.gain; g.cancelScheduledValues(this.t); g.setTargetAtTime(PAD * (0.35 + this.warm * 0.65) * k, this.t, fade / 3); }
   /** Silence total de la musique (lettre) puis retour. */
