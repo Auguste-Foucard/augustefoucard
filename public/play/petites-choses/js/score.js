@@ -154,7 +154,7 @@ class Theme {
   play(e) {
     const T = this.t0 + e.t; if (e.k === 'p') this.piano(e.m, T, e.v, this.t0 + e.off, e.pan);
     else if (e.k === 's') this.strings(e.ch, T, this.t0 + e.off, e.v);
-    else { const k = clamp((this.light - e.need + 0.08) / 0.16, 0, 1); if (k > 0) this.bell(e.m, T, e.v * k * (0.55 + 0.45 * this.light), e.pan); }
+    else { const k = clamp((this.light - e.need + 0.08) / 0.16, 0, 1); if (k > 0) this.piano(e.m > 86 ? e.m - 12 : e.m, T, e.v * k * 0.5, T + 1.4, e.pan); }
   }
   // ---------- lecture ----------
   start() {
@@ -194,14 +194,11 @@ export function motif({ kind = 'piano', vel = 0.26, oct = 0, bpm = 66, delay = 0
 }
 
 // ---------- Le rapprochement des mains ----------
-/** Un tintement de cristal (une note de célesta/cloche, plus clair que les cloches du thème), pour les éclats de
- *  lumière : la scène fait naître l'éclat et sa note au même instant, ils sont donc toujours synchronisés. */
+/** Une note de piano feutré, douce, pour les éclats de lumière : la scène fait naître l'éclat et sa note au même instant, ils sont donc toujours synchronisés. */
 export function chime(m, { vel = 0.3, pan = 0, delay = 0 } = {}) {
   if (!audio.live() || !theme.ready()) return; const c = audio.ctx; const out = theme.chOut || (theme.chOut = theme.bus(1)); const t = c.currentTime + 0.004 + delay;
-  theme.bell(m, t, vel, pan, out);
-  // une octave plus haut, à peine : le scintillement
-  const f = mtof(m + 12); const o = c.createOscillator(); o.frequency.value = f; const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * 0.035, t + 0.002); g.gain.setTargetAtTime(0, t + 0.003, 0.35);
-  let n = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); g.connect(p); n = p; } o.connect(g); n.connect(out.b); o.start(t); o.stop(t + 2.2);
+  while (m > 84) m -= 12; // tout en haut, le piano devient pointu : on reste dans le médium-aigu, plus doux
+  theme.piano(m, t, clamp(vel * 0.75, 0.06, 0.34), t + 1.8, pan, out);
 }
 /** Une nappe rêveuse, tout bas (si mineur avec neuvième et onzième, sans basse), pendant que les mains se cherchent.
  *  open(k) : elle s'éclaire à mesure qu'elles se rapprochent. */
