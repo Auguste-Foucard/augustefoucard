@@ -134,6 +134,9 @@ def main():
     kt, st = np.sort(np.array(kick)), np.sort(np.array(snare))
     acc = pick(full, sr, H, 0.12, period * 1.5)
     acc = acc[full[acc] > np.percentile(full[acc], 80)] if len(acc) else acc
+    # toutes les attaques (notes, coups), avec leur force 0..1 : pour caler des éclats de lumière sur la musique
+    allo = pick(full, sr, H, 0.04, 0.09)
+    onsets = [[round(float(ft(f)), 3), round(float(min(1, full[f] / (np.percentile(full[allo], 95) + 1e-9))), 2)] for f in allo] if len(allo) else []
 
     # --- l'énergie, temps par temps ---
     rms = librosa.feature.rms(y=y, hop_length=hop)[0]
@@ -172,7 +175,7 @@ def main():
     out = {
         'title': a.title, 'artist': a.artist, 'file': os.path.basename(a.audio), 'dur': round(dur, 3),
         'bpm': round(60 / period, 2), 'loud': round(loud, 1), 'start': round(start, 3), 'bar0': bar0, 'loop': loop,
-        'beats': r(beats), 'kick': r(kt), 'snare': r(st), 'accent': r(ft(acc)), 'energy': [round(float(e), 2) for e in energy],
+        'beats': r(beats), 'kick': r(kt), 'snare': r(st), 'accent': r(ft(acc)), 'energy': [round(float(e), 2) for e in energy], 'onsets': onsets,
     }
     path = a.out or os.path.splitext(a.audio)[0] + '.json'
     with open(path, 'w') as f:
