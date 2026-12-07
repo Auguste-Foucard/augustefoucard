@@ -13,7 +13,7 @@ import { stroke, fill, blob, INK, NIGHT, BODY, ink } from './ink.js';
 import { glow } from './light.js';
 import { PAL, obj, wash, floor, ROOM, curtains, plant, bed, nightstand, cityBand, glassSheen } from './draw.js';
 import { Hero } from './hero.js';
-import { Cat, drawCat, catState, catUpdate } from './cat.js';
+import { Cat } from './cat.js';
 import { haptic } from './haptics.js';
 import { GOM, ORDER as GOM_ORDER } from './sticker.js';
 import { audio } from './audio.js';

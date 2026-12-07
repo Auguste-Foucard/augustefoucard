@@ -10,7 +10,6 @@ import { Hero, tube, arm } from './hero.js';
 import { mixPose, fingertips } from './hand.js';
 import { drawSky } from './sticker.js';
 import { obj, wash, floor, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
-import { drawCat, catState, catUpdate, spineWorld } from './cat.js';
 import { Room, Sleeper } from './room.js';
 import { gather } from './scenes3.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist } from './util.js';
