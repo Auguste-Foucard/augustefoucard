@@ -1,0 +1,102 @@
+// Le vrai disque : un morceau enregistré (fichier audio) et sa carte rythmique (scripts/beatmap.py), lus avec la même
+// interface que swing.js (start, stop, beats, since, tap, BEAT) pour que la danse se cale sur sa batterie à lui.
+// Si le fichier n'est pas là (ou pas encore chargé), la scène garde « Soleil d'été », le swing synthétisé.
+import { audio } from './audio.js';
+import { clamp, rand } from './util.js';
+
+export const SONG = 'deux-mots-trois-intentions';
+const BASE = new URL(`../audio/${SONG}`, import.meta.url).href;
+/** Le niveau du disque dans le mixage du jeu : un morceau masterisé est bien plus fort que nos sons ; la carte donne son niveau
+ * (dB RMS, voir scripts/beatmap.py) et on le ramène à celui du swing synthétisé (un morceau à -18,8 dB → 0,42). */
+const trim = (m) => clamp(0.42 * Math.pow(10, (-18.8 - (m.loud ?? -18.8)) / 20), 0.15, 1.2);
+
+/** Dernier indice i tel que a[i] <= x (-1 si aucun). */
+function floorIdx(a, x) { let lo = 0, hi = a.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m] <= x) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
+
+class Track {
+  constructor() { this.on = false; this.map = null; this.buf = null; this.raw = null; this.state = 'idle'; this.energy = 0; this.peak = false; }
+  get ctx() { return audio.ctx; }
+  /** Prêt à jouer : la carte et le son décodé. */
+  get ready() { return !!(this.map && this.buf); }
+  /** La durée d'un temps (moyenne du morceau). */
+  get BEAT() { return this.map ? this.map.period : 0.5; }
+  get title() { return this.map?.title || ''; }
+  get artist() { return this.map?.artist || ''; }
+  /** Va chercher la carte puis le son (une seule fois) ; le décodage attend que le contexte audio existe. */
+  load() {
+    if (this.state !== 'idle') return this._p; this.state = 'loading';
+    this._p = (async () => {
+      try {
+        const r = await fetch(`${BASE}.json`); if (!r.ok) throw new Error('pas de carte'); const m = await r.json(); this.prep(m);
+        const a = await fetch(`${BASE}.mp3`); if (!a.ok) throw new Error('pas de son'); this.raw = await a.arrayBuffer(); this.map = m; await this.decode();
+      } catch (e) { this.state = this.map ? 'map' : 'none'; }
+      return this.ready;
+    })();
+    return this._p;
+  }
+  async decode() {
+    if (this.buf || !this.raw) return; const c = this.ctx; if (!c) return;
+    const raw = this.raw; this.raw = null;
+    this.buf = await new Promise((ok, ko) => { const p = c.decodeAudioData(raw, ok, ko); if (p && p.then) p.then(ok, ko); });
+    this.state = 'ready';
+  }
+  /** Prépare la carte : temps numérotés depuis le premier temps fort (0, 4, 8… = le 1 de chaque mesure), accents en temps. */
+  prep(m) {
+    const B = m.beats; const d = []; for (let i = 1; i < B.length; i++) d.push(B[i] - B[i - 1]); d.sort((x, y) => x - y); m.period = d[d.length >> 1] || 0.5;
+    m.i0 = m.bar0 || 0; // l'indice du temps numéroté 0
+    const tb = (t) => this.beatOf(m, t);
+    m.kickB = m.kick.map(tb); m.snareB = m.snare.map(tb); m.stabB = (m.accent || []).map(tb);
+    if (m.loop) { m.lb0 = m.loop[0] - m.i0; m.lb1 = m.loop[1] - m.i0; m.lt0 = B[m.loop[0]]; m.lt1 = B[m.loop[1]]; }
+  }
+  /** Le temps musical (en battements, 0 = premier temps fort) d'un instant du fichier. */
+  beatOf(m, t) {
+    const B = m.beats; const P = m.period; if (!B.length) return t / P;
+    if (t <= B[0]) return (t - B[0]) / P - m.i0; if (t >= B[B.length - 1]) return B.length - 1 + (t - B[B.length - 1]) / P - m.i0;
+    const i = floorIdx(B, t); return i + (t - B[i]) / (B[i + 1] - B[i]) - m.i0;
+  }
+  // ---------- lecture ----------
+  bus() {
+    const c = this.ctx; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 14000; lp.Q.value = 0.5; // un rien de « disque »
+    const o = c.createGain(); o.gain.value = 0; lp.connect(o); o.connect(audio.dry); const v = c.createGain(); v.gain.value = 0.08; o.connect(v); v.connect(audio.verbIn); // à peine de la pièce autour
+    const fx = c.createGain(); fx.gain.value = 1; fx.connect(audio.dry); return { in: lp, o, fx };
+  }
+  start() {
+    this.stop(0.2); if (!this.ready || !this.ctx) return false; const c = this.ctx; const m = this.map;
+    this.on = true; this.out = this.bus(); const s = c.createBufferSource(); s.buffer = this.buf;
+    if (m.loop && m.lt1 > m.lt0 + 2) { s.loop = true; s.loopStart = m.lt0; s.loopEnd = m.lt1; }
+    s.connect(this.out.in); this.src = s; this.off = m.start || 0; this.t0 = c.currentTime + 0.08; s.start(this.t0, this.off);
+    this.out.o.gain.setValueAtTime(0, this.t0); this.out.o.gain.linearRampToValueAtTime(trim(m), this.t0 + 0.05);
+    return true;
+  }
+  stop(fade = 2.5) {
+    if (!this.on) return; this.on = false; const o = this.out, s = this.src; this.out = null; this.src = null; if (!o || !this.ctx) return; const t = this.ctx.currentTime;
+    o.o.gain.cancelScheduledValues(t); o.o.gain.setValueAtTime(o.o.gain.value, t); o.o.gain.setTargetAtTime(0, t, fade / 4);
+    try { s.stop(t + fade + 0.5); } catch (e) { /* déjà arrêté */ } setTimeout(() => { o.o.disconnect(); o.fx.disconnect(); }, fade * 1000 + 1500);
+  }
+  /** L'instant du fichier qu'on entend (boucle comprise) et le nombre de tours de boucle déjà faits. */
+  pos() {
+    const m = this.map; let t = this.off + Math.max(-1, this.ctx.currentTime - this.t0); let k = 0;
+    if (this.src?.loop && t >= m.lt1) { const L = m.lt1 - m.lt0; k = Math.floor((t - m.lt0) / L); t -= k * L; }
+    return { t, k };
+  }
+  /** Position musicale : battements depuis le premier temps fort (négatif avant), qui continuent de compter dans la boucle. */
+  beats() { if (!this.on || !this.map || !this.ctx) return 0; const { t, k } = this.pos(); const m = this.map; return this.beatOf(m, t) + (k ? k * (m.lb1 - m.lb0) : 0); }
+  /** L'énergie du morceau à cet instant (0..1, d'après la carte). */
+  level(b = this.beats()) { const m = this.map; if (!m) return 0; const f = this.fold(b); const i = clamp(Math.round(f + m.i0), 0, m.energy.length - 1); return m.energy[i] ?? 0; }
+  fold(b) { const m = this.map; if (!m.loop || b < m.lb1) return b; const L = m.lb1 - m.lb0; return m.lb0 + ((b - m.lb0) % L); }
+  /** Battements écoulés depuis le dernier coup de ce type (kick, snare, stab), Infinity sinon. */
+  since(k, b = this.beats()) {
+    const m = this.map; if (!m) return Infinity; const a = k === 'kick' ? m.kickB : k === 'snare' ? m.snareB : m.stabB; const f = this.fold(b);
+    const i = floorIdx(a, f); if (i >= 0 && (f === b || a[i] >= m.lb0)) return f - a[i];
+    if (f !== b) { const j = floorIdx(a, m.lb1 - 1e-6); if (j >= 0) return f - m.lb0 + (m.lb1 - a[j]); } return Infinity;
+  }
+  /** Le geste du joueur, en rythme : un claquement de doigts (pas de note, pour ne pas jouer faux sur le disque). */
+  tap(i = 0, v = 0.6) {
+    if (!this.out || !audio.live()) return; const c = this.ctx; const t = c.currentTime + 0.005; const s = c.createBufferSource(); s.buffer = audio.noise;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400 + (i % 4) * 260 + rand(-120, 120); f.Q.value = 2.2;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16 * v, t + 0.0015); g.gain.setTargetAtTime(0, t + 0.002, 0.018);
+    let n = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(rand(-0.3, 0.3), -1, 1); g.connect(p); n = p; }
+    s.connect(f); f.connect(g); n.connect(this.out.fx); s.start(t, Math.random() * 1.5); s.stop(t + 0.15);
+  }
+}
+export const track = new Track();
