@@ -5,7 +5,7 @@ import { G, sleep, until, camTo, camSet, view, warmTo } from './engine.js';
 import { stroke, fill, blob, handText, INK, ink } from './ink.js';
 import { glow, burst, chestLight, Motes, shafts, reflect } from './light.js';
 import { audio } from './audio.js';
-import { theme, motif } from './score.js';
+import { theme, motif, chime, hum } from './score.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, tube, limb, POSES } from './hero.js';
@@ -437,6 +437,10 @@ function drawSitter(ctx, x, y, dir, f, t) {
   ctx.restore(); ctx.restore(); ink.local = il;
 }
 
+// Les notes des éclats : en rapprochant sa main (un arpège qui monte et redescend, comme une boîte à musique), et
+// les ampoules de la guirlande, de gauche à droite (la gamme pentatonique de ré, du grave à l'aigu).
+const REACH = [71, 74, 78, 74, 81, 78, 83, 86, 85];
+const BULB = [0, 62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86, 88, 90, 93, 95];
 export class Retrouvailles {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.INS = INS; this.phase = 'intro'; this.shot = 'cafe'; this.tw = new Tw();
@@ -453,7 +457,7 @@ export class Retrouvailles {
     this.v = { sat: 0.86, dark: 0.68, lit: 0.22, veil: 0, dim: 0, glow: 0 }; // voile du café éteint, lumière, fondus de coupe
     this.grade = new Grade(); this.lav = new Lavis(7); this.lavI = new Lavis(13); lavisSprites();
     this.ans = { p: 0, n: 0, a: 1, on: false }; this.holding = false; this.ins = { u: 0, ut: 0, drag: null, push: 0, touch: false, tr: 0, her: 0 };
-    this.photo = null; this.L = 0; this.held = false; this.ha = []; this.packet = null; this.gig = 0; this.bulbs = new Array(16).fill(0);
+    this.photo = null; this.L = 0; this.held = false; this.ha = []; this.packet = null; this.gig = 0; this.bulbs = new Array(16).fill(0); this.sparks = []; this.pend = [];
     this.pass = FOLKS.map((f, i) => ({ ...f, dir: Math.sign(f.v), ph: rand(TAU), seed: i * 1.7, blink: 0, nb: rand(1, 4), stop: 0, look: 0.55 }));
     this.grain = Array.from({ length: 14 }, (_, i) => ({ y: 330 + i * 38 + rand(-10, 10), a: rand(-0.03, 0.03), w: rand(0.2, 0.5) }));
     this.motes = new Motes([90, 300, 250, 300, 380, 700, 150, 700], 46, { hue: 44, a: 0.75 }); Object.defineProperty(this, 'motesK', { get: () => (this.shot === 'cafe' ? this.v.lit : 0) });
@@ -537,7 +541,7 @@ export class Retrouvailles {
     // lui : il regarde la main tendue
     this.cutTo('hero', 4.2, 0); T.to(hv, 'look', 0.75, 0.5); T.to(h, 'closeT', 0.3, 0.6); await sleep(0.5); h.blink = 1; await sleep(1.1);
     // ---- 6. le gros plan : les deux mains sur la table ; c'est le joueur qui rapproche la sienne ----
-    this.shot = 'insert'; G.P.n = 0; h.noAura = true; camSet(204, 566, 1.72); camTo(204, 570, 1.8, 0.1); this.phase = 'reach';
+    this.shot = 'insert'; G.P.n = 0; h.noAura = true; hum.start(4); camSet(204, 566, 1.72); camTo(204, 570, 1.8, 0.1); this.phase = 'reach';
     const h0 = this.insHand(0), h1 = this.insHand(INS.touch); this.hint = { kind: 'drag', x: h0[0], y: h0[1], x2: h1[0], y2: h1[1], label: 'Va vers sa main', delay: 2 };
     await until(() => this.ins.touch); this.hint = null; this.phase = 'touch';
     // ---- 7. le contact : la couleur revient par là ----
@@ -590,6 +594,19 @@ export class Retrouvailles {
   cut(x, y, z, veil = 0) { camSet(x, y, z); if (veil) this.v.veil = veil; }
   /** Gros plan sur un visage, avec une très lente avancée de la caméra. */
   cutTo(who, z = 4, veil = 0, dy = 16) { this.shot = 'cafe'; const p = this.ch(who).head(); const dx = who === 'hero' ? 12 : -12; this.cut(p.x + dx, p.y + dy, z, veil); camTo(p.x + dx * 0.9, p.y + dy - 2, z * 1.05, 0.12); }
+  /** Un éclat de lumière et sa note, au même instant (c'est le même appel : ils ne peuvent pas se décaler). */
+  chime(x, y, m, { vel = 0.3, size = 1, h = 44, shot = this.shot } = {}) { this.sparks.push({ x, y, t0: G.t, size, h, shot }); chime(m, { vel, pan: clamp((x - 200) / 220, -0.8, 0.8) }); }
+  /** Ce point du monde est-il à l'écran ? */
+  seen(x, y) { const V = view(); return x > V.x0 + 6 && x < V.x1 - 6 && y > V.y0 + 6 && y < V.y1 - 6; }
+  /** Les éclats : un halo qui s'ouvre d'un coup et une petite étoile à quatre branches, puis tout s'éteint doucement. */
+  drawSparks(ctx) {
+    if (!this.sparks.length) return; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const e of this.sparks) { if (e.shot !== this.shot) continue; const a = G.t - e.t0; const k = a < 0.06 ? a / 0.06 : Math.pow(Math.max(0, 1 - (a - 0.06) / 1.2), 2); if (k <= 0.005) continue;
+      const S = e.size; glow(ctx, e.x, e.y, 18 * S * (0.7 + 0.5 * Math.min(1, a * 4)), e.h, 0.32 * k); glow(ctx, e.x, e.y, 5 * S, 48, 0.7 * k);
+      const L = (9 + 7 * Math.min(1, a * 5)) * S * (0.6 + 0.4 * k); ctx.strokeStyle = `hsla(${e.h},90%,85%,${0.85 * k})`; ctx.lineWidth = 1.1 * Math.max(0.6, S * 0.6); ctx.lineCap = 'round'; ctx.beginPath();
+      ctx.moveTo(e.x - L, e.y); ctx.lineTo(e.x + L, e.y); ctx.moveTo(e.x, e.y - L * 1.15); ctx.lineTo(e.x, e.y + L * 1.15); const d = L * 0.38; ctx.moveTo(e.x - d, e.y - d); ctx.lineTo(e.x + d, e.y + d); ctx.moveTo(e.x - d, e.y + d); ctx.lineTo(e.x + d, e.y - d); ctx.stroke(); }
+    ctx.restore();
+  }
   /** La tasse touche la soucoupe : un petit tintement de porcelaine. */
   clinkDown(who) { const C = this.cups[who]; audio.thock(560, 0.05); audio.note(audio.snap(17), { kind: 'glass', vel: 0.07, pan: who === 'hero' ? -0.3 : 0.3 }); haptic('tick'); C.x = C.sx; C.y = CUPY; C.rot = 0; }
   /** Les mains se touchent : un peu de lumière au point de contact, et la couleur qui revient. */
@@ -601,6 +618,15 @@ export class Retrouvailles {
     this.steer.hero.go(this.spot('hero', 186, TOP + 4, -0.04, 'flat'), 0); this.steer.nel.go(this.spot('nel', 216, TOP + 3, 0.04, 'cup'), 0); T.to(this.hv, 'lean', 0.12, 0); T.to(n, 'lean', 0.16, 0);
     // la couleur, dans les deux plans : le gros plan (repère du gros plan) et le café
     this.buildInsertWash(); this.buildCafeWash(); this.lav.start(); this.lavI.start(); this.touchT = G.t;
+    // l'éclat du contact : trois notes de cristal ensemble, la grande étoile ; puis un éclat (et sa note) là où chaque
+    // coulée de couleur fleurit, le long de leurs bras ; la nappe rêveuse s'efface sous le piano
+    hum.stop(4); const c0 = this.touchPt(); this.chime(c0[0], c0[1], 86, { vel: 0.42, size: 2.4, h: 44 }); chime(81, { vel: 0.24, pan: 0.05, delay: 0.05 }); chime(90, { vel: 0.2, pan: -0.05, delay: 0.1 });
+    const NOTES = [78, 81, 83, 86, 88, 90, 93]; [0.45, 0.8, 1.15, 1.5, 1.85, 2.25, 2.7].forEach((T, i) => { let best = null; for (const q of this.lavI.d) if (q.r > 8 && (!best || Math.abs(q.at - T) < Math.abs(best.at - T))) best = q;
+      if (best) this.pend.push({ t: G.t + best.at + 0.05, x: best.x, y: best.y, m: NOTES[i], vel: 0.26 - i * 0.015, h: best.h, size: 1.2, shot: 'insert' }); });
+    // dans le café ensuite : là où une grande goutte de couleur fleurit à l'écran, un éclat et sa note (seulement si on la voit)
+    const ARP = [74, 78, 81, 86, 83, 78, 81, 88, 86, 90, 85, 81, 83, 86, 90, 93, 88, 86, 81, 78, 83, 86, 90, 95]; let j = 0;
+    for (let T = 3.6; T < 15; T += 0.48) { let best = null; for (const q of this.lav.d) if (q.r > 14 && Math.abs(q.at - T) < 0.25 && (!best || q.r > best.r)) best = q;
+      if (best) this.pend.push({ t: G.t + best.at + 0.12, x: best.x, y: best.y, m: ARP[j++ % ARP.length], vel: 0.2, h: best.h, size: 1.15, shot: 'cafe', vis: true }); }
     this.dull = false; for (const k in G.colorT) G.colorT[k] = 1; warmTo(Math.max(0.95, this.keep.warm)); this.lit = true;
     T.to(v, 'lit', 1, 10, (u) => u); T.to(v, 'glow', 1, 0.8);
   }
@@ -672,7 +698,9 @@ export class Retrouvailles {
     // le gros plan des mains : sa main avance avec le doigt du joueur, résiste, hésite, puis se détend
     this.updateInsert(dt, nud);
     // la couleur qui arrive allume la guirlande, ampoule par ampoule
-    if (this.lav.on) for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 266 + Math.sin((i / 16) * PI) * 26; this.bulbs[i] = Math.max(this.bulbs[i], this.lav.cov(x, y)); }
+    if (this.lav.on) for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 266 + Math.sin((i / 16) * PI) * 26; const was = this.bulbs[i]; this.bulbs[i] = Math.max(was, this.lav.cov(x, y)); if (was < 0.5 && this.bulbs[i] >= 0.5 && i % 2 && this.seen(x, y)) this.chime(x, y + 3, BULB[i], { vel: 0.14, size: 0.9, h: 44, shot: 'cafe' }); }
+    for (const e of this.pend) if (!e.done && G.t >= e.t) { e.done = true; if (!e.vis || (this.shot === e.shot && this.seen(e.x, e.y))) this.chime(e.x, e.y, e.m, e); } this.pend = this.pend.filter((e) => !e.done);
+    this.sparks = this.sparks.filter((e) => G.t - e.t0 < 1.4);
     if (this.lav.done && v.sat > 0 && !this.fading) { this.fading = true; this.tw.to(v, 'sat', 0, 2); this.tw.to(v, 'dark', 0, 2); }
     // le fou rire : il monte tant que le doigt reste posé, et redescend doucement sinon
     if (this.phase === 'laugh') { if (this.held) { this.L = Math.min(1, this.L + dt / 4.4); G.idle = 0; } else this.L = Math.max(0, this.L - dt / 4); }
@@ -711,6 +739,9 @@ export class Retrouvailles {
       const tgt = I.drag ? Math.min(I.ut, cap) : Math.max(0, I.u - 0.06); const rate = I.drag ? (zone ? 1.6 : 4.5) : 0.6; I.u = lerp(I.u, tgt, 1 - Math.exp(-dt * rate));
       I.tr = lerp(I.tr, 1 + (zone ? 1.4 : 0) - I.u * 0.6, 1 - Math.exp(-dt * 3));
       if (I.drag) audio.rustle(Math.abs(I.u - (I.pu ?? I.u)) * 30); I.pu = I.u;
+      hum.open(I.u / INS.touch); const N = REACH.length, step = INS.touch / (N + 1); I.ch = I.ch || 0;
+      if (I.ch < N && I.u >= (I.ch + 1) * step) { const p = this.insHand(I.u); const tip = [p[0] + INS.dx * INS.S * 0.85, p[1] + INS.dy * INS.S * 0.85 + rand(-4, 4)]; this.chime(tip[0], tip[1], REACH[I.ch], { vel: 0.18 + I.ch * 0.02, size: 1.05 + I.ch * 0.07, h: 44 }); I.ch++; }
+      else if (I.ch > 0 && I.u < I.ch * step - 0.06) I.ch--; // elle recule : la note se réarme
       if (I.u >= INS.touch) { I.touch = true; I.drag = null; I.t0 = G.t; I.u0 = I.u; }
     } else { const k = easeInOut(clamp((G.t - I.t0) / 1.1, 0, 1)); I.u = lerp(I.u0, 1, k); I.tr = lerp(I.tr, 0, 1 - Math.exp(-dt * 3)); }
   }
@@ -890,12 +921,13 @@ export class Retrouvailles {
     const v = this.v; const lav = this.shot === 'insert' ? this.lavI : this.lav;
     this.grade.apply(ctx, lav, v.sat, v.dark, lav.on && G.t - lav.t0 < lav.end + 3.8 ? 1 : 0);
     if (this.ans.on && this.shot === 'cafe') this.drawAnswer(ctx); // ses mots restent dorés, par-dessus le café éteint
+    this.drawSparks(ctx); // les éclats : par-dessus le voile du café éteint (ils sont la lumière qui revient)
     if (v.veil > 0.01) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = v.veil; ctx.fillStyle = '#050a1f'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); ctx.globalAlpha = 1; }
   }
   leave() {
     // si l'on quitte la scène avant la fin, on rend au monde ses couleurs, et la musique
     if (this.dull) { this.dull = false; for (const k in G.color) G.color[k] = G.colorT[k]; G.warm = G.warmT; }
-    audio.hush(false, 1); this.hero.noAura = false; theme.stop(3); audio.duckPad(1, 5);
+    audio.hush(false, 1); this.hero.noAura = false; theme.stop(3); hum.stop(1.5); audio.duckPad(1, 5);
   }
 }
 
