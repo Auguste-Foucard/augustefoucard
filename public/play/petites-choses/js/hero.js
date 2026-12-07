@@ -33,6 +33,9 @@ export const POSES = {
   lean: { ta: PI + 1.15, na: 0.12, ht: 0.22, eb: 0, ha: [10, 8], hb: [-12, 12], fa: [48, 6], fb: [52, 6], look: 0.2, legs: 0, arms: 1, kb: 1 },
   /* assis par terre, jambes allongées devant lui (l'une un peu plus repliée), les mains posées sur les cuisses : il lit ce qu'il tient */
   floorRead: { ta: -PI / 2 + 0.14, na: 0.3, ht: 0.22, ha: [35, -30], hb: [43, -17], fa: [44, 0], fb: [58, 6], look: 0.4, legs: 1, arms: 1 },
+  /* allongé sur le dos à regarder le ciel : la tête calée sur un coussin, un peu relevée (le bras du fond glissé
+   * dessous), l'autre main posée sur le ventre, une jambe pliée pied à plat, l'autre allongée, détendue */
+  lieBack: { ta: PI + 0.12, na: 0.3, ht: 0.4, eb: 1, ha: [-62, -14], hb: [-6, -17], fa: [58, 13], fb: [12, 12], look: 0.25, legs: 1, arms: 1, kb: -1 },
   sip: { ta: -PI / 2 + 0.02, na: 0.2, ht: 0.12, ha: [26, -62], hb: [34, -60], fa: [30, 44], fb: [38, 46], look: 0.55, legs: 1, arms: 1 },
 };
 const KEYS = ['ta', 'na', 'ht', 'look', 'legs', 'arms', 'kb', 'eb']; const PTS = ['ha', 'hb', 'fa', 'fb'];
