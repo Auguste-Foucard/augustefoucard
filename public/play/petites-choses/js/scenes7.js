@@ -5,6 +5,7 @@ import { G, sleep, until, camTo, camSet, view, warmTo } from './engine.js';
 import { stroke, fill, blob, handText, INK, ink } from './ink.js';
 import { glow, burst, chestLight, Motes, shafts, reflect } from './light.js';
 import { audio } from './audio.js';
+import { theme, motif } from './score.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, tube, POSES } from './hero.js';
@@ -541,11 +542,13 @@ export class Retrouvailles {
     // le plan large : la couleur gagne le café, puis la rue derrière la vitrine
     this.cut(200, 584, 1.66, 0.25); camTo(200, 568, 1.48, 0.16); T.to(n, 'smile', 0.55, 2); T.to(n, 'worry', 0, 2);
     await until(() => this.lav.done); await sleep(0.3);
-    // ---- 8. contemplation : ni texte, ni interface ----
-    await sleep(4.2); h.rate = 1; camTo(200, 592, 2.0, 0.3);
+    // ---- 8. contemplation : ni texte, ni interface ; la musique monte, et l'on attend qu'elle revienne au motif ----
+    const t8 = G.t; await until(() => G.t - t8 > 4.2 && (theme.at() >= theme.barT(9) - 0.4 || G.t - t8 > 15)); h.rate = 1; camTo(200, 592, 2.0, 0.3);
     // ---- 9. après : en couleur ----
     await say('« Merci. »', { hold: 1.4 }); T.to(n, 'smile', 0.85, 0.8); await sleep(0.4);
-    await say('« Ça m’a manqué, nous deux. »', { pos: 'high', hold: 1.8 }); await say('« Moi aussi. »', { hold: 1.3 });
+    await say('« Ça m’a manqué, nous deux. »', { pos: 'high', hold: 1.8 });
+    const t9 = G.t; await until(() => theme.at() >= theme.barT(11) - 0.3 || G.t - t9 > 3.5); await say('« Moi aussi. »', { hold: 1.3 }); // sur la résolution
+    theme.level(0.7, 4); // la coda, sous les paroles
     // ils se lâchent doucement les mains
     this.steer.hero.go(this.restSpot('hero'), 1.3, 2); T.to(hv, 'lean', 0, 1.3); this.steer.nel.go(this.restSpot('nel'), 1.4, 2); T.to(n, 'lean', 0, 1.4); await sleep(1.6);
     // la photo du spectacle de fin d'année : le fou rire
@@ -587,8 +590,8 @@ export class Retrouvailles {
   /** Les mains se touchent : un peu de lumière au point de contact, et la couleur qui revient. */
   contact() {
     const T = this.tw, v = this.v, h = this.hero, n = this.nel; haptic('soft');
-    audio.hush(false, 4); audio.setWarm(1); audio.swell(0.9, 6); audio.tune('room', { f: 520, level: 0.75 });
-    audio.note(audio.snap(2), { kind: 'piano', vel: 0.26 }); audio.note(audio.snap(7), { kind: 'piano', vel: 0.16, delay: 0.5 }); audio.arp([9, 11, 14, 16].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.1, gap: 0.32 });
+    // la musique : le thème de Nélya (voir score.js) prend la place de la nappe ; sa première note est ce contact
+    audio.duckPad(0, 1.5); audio.hush(false, 4); audio.setWarm(1); audio.tune('room', { f: 520, level: 0.75 }); theme.start();
     // dans le plan large, les mains sont maintenant ensemble
     this.steer.hero.go(this.spot('hero', 186, TOP + 4, -0.04, 'flat'), 0); this.steer.nel.go(this.spot('nel', 216, TOP + 3, 0.04, 'cup'), 0); T.to(this.hv, 'lean', 0.12, 0); T.to(n, 'lean', 0.16, 0);
     // la couleur, dans les deux plans : le gros plan (repère du gros plan) et le café
@@ -629,6 +632,7 @@ export class Retrouvailles {
   update(dt) {
     if (G.touching && G.ptr) { if (this.phase === 'answer') this.holding = true; else if (this.phase === 'laugh') this.held = true; } /* un doigt resté posé d'un moment à l'autre compte */
     if (this.dull) this.dullW();
+    if (theme.on) { const pr = (L) => (L.t0 === null ? 0 : clamp((G.t - L.t0) / Math.max(1, L.end), 0, 1)); theme.light = Math.max(pr(this.lav), pr(this.lavI)); } // les cloches suivent la couleur
     this.tw.tick(); const h = this.hero, n = this.nel, v = this.v, hv = this.hv; const P0 = POSES.cafe; const Lk = this.L;
     v.veil = Math.max(0, v.veil - dt * 2.6);
     // lui : posture assise (penché, tête baissée, fou rire qui secoue les épaules — jamais le bassin ni les pieds)
@@ -886,7 +890,7 @@ export class Retrouvailles {
   leave() {
     // si l'on quitte la scène avant la fin, on rend au monde ses couleurs, et la musique
     if (this.dull) { this.dull = false; for (const k in G.color) G.color[k] = G.colorT[k]; G.warm = G.warmT; }
-    audio.hush(false, 1); this.hero.noAura = false;
+    audio.hush(false, 1); this.hero.noAura = false; theme.stop(3); audio.duckPad(1, 5);
   }
 }
 
@@ -993,7 +997,7 @@ export class Plante {
     this.step = 'bloom'; audio.swell(1, 4); haptic('strong'); audio.arp([7, 9, 11, 14, 16, 19].map((x) => audio.snap(x)), { kind: 'kalimba', vel: 0.26, gap: 0.12 });
     h.perkT = 1; h.smileX = 0.6; h.closeT = 1; warmTo(0.96); await sleep(1.6);
     // les mots, écrits à la main dans le gris du ciel, un à un ; il les « entend », les yeux fermés, en souriant
-    this.phrase = { t0: G.t, out: 0 }; audio.note(audio.snap(9), { kind: 'piano', vel: 0.12 }); audio.note(audio.snap(14), { kind: 'piano', vel: 0.08, delay: 1.6 });
+    this.phrase = { t0: G.t, out: 0 }; motif({ vel: 0.2, home: true }); motif({ kind: 'bell', vel: 0.1, oct: 1, home: true, delay: 0.05 }); // le motif de Nélya, tout bas
     await sleep(PHRASE.flat().length * 0.42 + 3.4); h.closeT = 0; await sleep(0.8);
     this.tw8 = G.t; const top = this.plantTop(); const first = await gather(this, 'pousse', { x: top.x, y: top.y - 6 }, { to: { x: 205, y: 420 } });
     if (!first) return;

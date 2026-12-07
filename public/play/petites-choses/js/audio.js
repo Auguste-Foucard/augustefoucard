@@ -11,7 +11,7 @@ const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 export const degreeToMidi = (d) => { const o = Math.floor(d / 5); const i = ((d % 5) + 5) % 5; return ROOT + o * 12 + PENTA[i]; };
 
 class Audio {
-  constructor() { this.ctx = null; this.ok = false; this.on = true; this.warm = 0; this.voices = 0; this.chordIx = 0; this.padNodes = []; this.loops = {}; this.musicOn = false; }
+  constructor() { this.ctx = null; this.ok = false; this.on = true; this.warm = 0; this.voices = 0; this.chordIx = 0; this.padNodes = []; this.loops = {}; this.musicOn = false; this.padK = 1; }
 
   unlock() {
     if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ctx = new AC({ latencyHint: 'interactive' }); this.build(); }
@@ -51,14 +51,16 @@ class Audio {
   setWarm(w) {
     this.warm = w; if (!this.ctx) return; const t = this.t;
     this.padLp.frequency.setTargetAtTime(600 + w * 900, t, 2); this.delayIn.gain.setTargetAtTime(0.08 + w * 0.08, t, 1); this.fb.gain.setTargetAtTime(0.25 + w * 0.08, t, 1);
-    if (this.musicOn) this.padBus.gain.setTargetAtTime(PAD * (0.35 + w * 0.65), t, 2.5);
+    if (this.musicOn) this.padBus.gain.setTargetAtTime(PAD * (0.35 + w * 0.65) * this.padK, t, 2.5);
   }
   /** Démarre / arrête la nappe. */
-  startMusic() { if (!this.ctx || this.musicOn) return; this.musicOn = true; this.nextChord(); this.padBus.gain.setTargetAtTime(PAD * (0.35 + this.warm * 0.65), this.t, 3); clearInterval(this._padT); this._padT = setInterval(() => this.nextChord(), 14000); }
+  startMusic() { if (!this.ctx || this.musicOn) return; this.musicOn = true; this.nextChord(); this.padBus.gain.setTargetAtTime(PAD * (0.35 + this.warm * 0.65) * this.padK, this.t, 3); clearInterval(this._padT); this._padT = setInterval(() => this.nextChord(), 14000); }
   stopMusic(fade = 2) { if (!this.ctx) return; this.musicOn = false; this.padBus.gain.setTargetAtTime(0, this.t, fade / 3); clearInterval(this._padT); }
+  /** La nappe s'efface (k = 0) quand un thème écrit prend sa place, puis revient. */
+  duckPad(k, fade = 2) { this.padK = k; if (!this.ctx || !this.musicOn) return; const g = this.padBus.gain; g.cancelScheduledValues(this.t); g.setTargetAtTime(PAD * (0.35 + this.warm * 0.65) * k, this.t, fade / 3); }
   /** Silence total de la musique (lettre) puis retour. */
   hush(on, fade = 1.5) { if (!this.ctx) return; this.music.gain.setTargetAtTime(on ? 0 : 1, this.t, fade / 3); }
-  swell(amount, dur = 3) { if (!this.ctx || !this.musicOn) return; const t = this.t; const base = PAD * (0.35 + this.warm * 0.65); const g = this.padBus.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(base * (1 + amount * 0.7), t + dur * 0.4); g.linearRampToValueAtTime(base, t + dur); }
+  swell(amount, dur = 3) { if (!this.ctx || !this.musicOn) return; const t = this.t; const base = PAD * (0.35 + this.warm * 0.65) * this.padK; const g = this.padBus.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(base * (1 + amount * 0.7), t + dur * 0.4); g.linearRampToValueAtTime(base, t + dur); }
   nextChord() {
     if (!this.ctx) return; const c = this.ctx; const t = c.currentTime; const chord = CHORDS[this.chordIx++ % CHORDS.length]; this.chord = chord;
     for (const n of this.padNodes) { n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t); n.g.gain.linearRampToValueAtTime(0, t + 5); n.o.stop(t + 5.2); }
