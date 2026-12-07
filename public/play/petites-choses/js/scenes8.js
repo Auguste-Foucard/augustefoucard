@@ -1,5 +1,5 @@
 // Troisième partie — Les bulles (un samedi au parc : une petite fille, un flacon, et des bulles juste pour les
-// regarder) puis Les oranges (en rentrant : le sac de Mme Rose se déchire, on rattrape, on rend, on épluche, on
+// regarder) puis Les oranges (en rentrant : Mme Rose trébuche, son panier se renverse, on rattrape, on rend, on épluche, on
 // partage). Décors peints à la main ici même : pétales dans le vent, fontaine, façades vivantes, lumière du soir.
 import { G, sleep, until, camTo, camSet, view, warmTo } from './engine.js';
 import { stroke, fill, blob, handText, INK, ink } from './ink.js';
@@ -72,26 +72,120 @@ const FOLK = {
   girl: { skin: '#f4c7a2', hair: '#4a2a3a', top: '#d0566c', top2: '#a8405a', legs: '#2c2850', shoe: '#e7bf4c', r: 15, hip: 22, body: 24 },
   rose: { skin: '#f0cdb6', hair: '#d3cfdc', top: '#a5668a', top2: '#83506e', legs: '#3a3460', shoe: '#6b5a6c', r: 17, hip: 26, body: 30 },
 };
+// ---------- Mme Rose : ses bras, son petit sac, son panier ----------
+const ROSE = { sleeve: '#a5668a', sleeveBk: '#93597c', cuff: '#83506e', wick: '#d2a466', wickDk: '#8a5d34', wickLt: '#e6be80', cloth: '#f6cdd6', purse: '#a9cbb9' };
+/** Un bras de Mme Rose (repère local, elle regarde vers +x). La manche du gilet part de l'intérieur de l'épaule : pas
+ *  de trait à la jonction, seul le contour extérieur est dessiné ; coude plié vers l'arrière, poignet côtelé, main. */
+function roseArm(ctx, S, H, seed, { back = false, grip = false } = {}) {
+  const UA = 14, FA = 13; const dx = H[0] - S[0], dy = H[1] - S[1]; const d = clamp(Math.hypot(dx, dy), 4, UA + FA - 0.4); const th = Math.atan2(dy, dx);
+  const al = Math.acos(clamp((UA * UA + d * d - FA * FA) / (2 * UA * d), -1, 1));
+  const c1 = [S[0] + Math.cos(th + al) * UA, S[1] + Math.sin(th + al) * UA], c2 = [S[0] + Math.cos(th - al) * UA, S[1] + Math.sin(th - al) * UA];
+  const E = c1[1] - c1[0] * 0.6 > c2[1] - c2[0] * 0.6 ? c1 : c2; // le coude retombe vers le bas et l'arrière
+  const C = [2 * E[0] - (S[0] + H[0]) / 2, 2 * E[1] - (S[1] + H[1]) / 2]; const n = 14; const pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; pts.push([u * u * S[0] + 2 * u * t * C[0] + t * t * H[0], u * u * S[1] + 2 * u * t * C[1] + t * t * H[1]]); }
+  const Lf = [], Rt = [];
+  pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)]; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const t = i / n; const w = (lerp(7.6, 5.4, t) * (1 + 0.1 * Math.sin(t * PI))) / 2; Lf.push([p[0] + nx * w, p[1] + ny * w]); Rt.push([p[0] - nx * w, p[1] - ny * w]); });
+  const ea = Math.atan2(pts[n][1] - pts[n - 1][1], pts[n][0] - pts[n - 1][0]); const cap = []; for (let k = 1; k < 6; k++) { const a = ea + PI / 2 - (k / 6) * PI; cap.push([H[0] + Math.cos(a) * 2.7, H[1] + Math.sin(a) * 2.7]); }
+  const out = [...Lf, ...cap, ...Rt.slice().reverse()];
+  fill(ctx, [out.flat()], back ? ROSE.sleeveBk : ROSE.sleeve, 1, seed, 0.7);
+  // le contour : seulement le dehors de la manche, il naît un peu sous l'épaule (là où le bras sort du gilet)
+  stroke(ctx, [[...Lf.slice(4), ...cap, ...Rt.slice(4).reverse()].flat()], { w: 1.7, seed, double: false, halo: 0.8 });
+  // un pli doux au creux du coude, la côte du poignet
+  const ie = pts[Math.round(n / 2)]; const ne = [Math.cos(th + PI / 2), Math.sin(th + PI / 2)];
+  stroke(ctx, [[ie[0] - ne[0] * 1.2, ie[1] - ne[1] * 1.2, ie[0] + ne[0] * 1.6 + Math.cos(th) * 1.4, ie[1] + ne[1] * 1.6 + Math.sin(th) * 1.4]], { w: 0.8, a: 0.4, double: false, halo: 0 });
+  const i0 = n - 3, i1 = n - 1; const cuff = [...Lf[i0], ...Lf[i1], ...Rt[i1], ...Rt[i0]]; fill(ctx, [cuff], ROSE.cuff, 1, seed + 2, 0.5);
+  stroke(ctx, [[...Lf[i0], ...Rt[i0]]], { w: 0.8, a: 0.5, double: false, halo: 0 });
+  // la main : ronde, les doigts refermés quand elle tient quelque chose
+  const hx = H[0] + Math.cos(ea) * 1.6, hy = H[1] + Math.sin(ea) * 1.6; const hb = blob(hx, hy, grip ? 3.5 : 3.3, grip ? 3.1 : 3.6, seed + 4, 0.05, 14);
+  fill(ctx, [hb], FOLK.rose.skin, 1, seed + 4, 0.3); stroke(ctx, [hb], { w: 1.4, double: false, halo: 0.6, seed: seed + 4 });
+  if (grip) stroke(ctx, [[hx - 1.6, hy - 0.4, hx + 0.2, hy + 0.6, hx + 1.9, hy - 0.2], [hx - 1.2, hy + 1.3, hx + 0.4, hy + 2.1, hx + 1.7, hy + 1.4]], { w: 0.6, a: 0.5, double: false, halo: 0, color: '#9a6a5a' });
+  return { E, H: [hx, hy] };
+}
+/** Son petit sac à main : un sac à fermoir arrondi (deux perles dorées), vert d'eau, une fleur brodée ; il pend à sa
+ *  bandoulière et se balance (ang). Repère local de Mme Rose ; (ax, ay) : l'anneau de la bandoulière. */
+function rosePurse(ctx, ax, ay, ang, seed) {
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+  const body = 'M-6.8 2.2 Q-8 9.4 -4.2 11 Q0 12.2 4.2 11 Q8 9.4 6.8 2.2 Q0 0.2 -6.8 2.2 Z';
+  obj(ctx, body, { w: 1.3, seed, fill: ROSE.purse, wash: 'sauge', wa: 0.22 });
+  stroke(ctx, 'M-5.4 3.6 Q-6.2 8.6 -3.4 9.7 Q0 10.6 3.4 9.7 Q6.2 8.6 5.4 3.6', { w: 0.6, a: 0.45, double: false, halo: 0, color: '#5d8576' }); // la couture
+  stroke(ctx, 'M-6.6 2.3 Q0 -1.4 6.6 2.3', { w: 1.2, seed: seed + 1, double: false, halo: 0.6 }); // le fermoir
+  for (const sx of [-1.1, 1.1]) { ctx.fillStyle = '#f0d27a'; ctx.beginPath(); ctx.arc(sx, -0.3, 0.95, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#6fae7a'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(2.1, 6.9, 1.5, 0.7, -0.5, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  flower5(ctx, 0.2, 6.2, 1.15, 348, 0.95, 0.3, 80);
+  stroke(ctx, 'M0 -1.2 Q-0.9 -2.6 0 -3.4 Q0.9 -2.6 0 -1.2', { w: 0.7, a: 0.8, double: false, halo: 0.3 }); // l'anneau
+  ctx.restore();
+}
+// Le panier (repère du panier : origine dans la main, là où l'anse est tenue ; y vers le bas)
+const BK = { HH: 21, RW: 17, RY: 4.4, D: 12, BW: 12.5, R: 6.6 };
+const BSLOT = [[-7.5, 1.5], [1, 2.4], [9.5, 1.2], [-3.4, -5], [5.6, -5.2], [-11.4, -3.2], [1.4, -10.4]];
+const rimY = (x, sgn = 1) => BK.HH + sgn * BK.RY * Math.sqrt(Math.max(0, 1 - (x / BK.RW) ** 2));
+/** Le fond : l'intérieur, le tissu qui dépasse derrière, le bord arrière tressé et l'anse. */
+function basketBack(ctx, seed = 940) {
+  const { HH, RW, RY } = BK;
+  ctx.fillStyle = '#5e3f2e'; ctx.beginPath(); ctx.ellipse(0, HH, RW - 0.6, RY - 0.3, 0, 0, TAU); ctx.fill();
+  // le tissu replié sur le bord arrière (festonné)
+  const cl = []; for (let i = 0; i <= 16; i++) { const x = -RW + 3 + (i / 16) * (RW * 2 - 6); cl.push(x, rimY(x, -1) - 2.6 - Math.abs(Math.sin(i * 1.7)) * 0.9); }
+  for (let i = 16; i >= 0; i--) { const x = -RW + 3 + (i / 16) * (RW * 2 - 6); cl.push(x, rimY(x, -1) + 0.6); }
+  fill(ctx, [cl], ROSE.cloth, 1, seed, 0.4); wash(ctx, [cl], 'rose', 0.12);
+  for (const [x, h] of [[-9, 200], [-1, 44], [7, 348], [13, 200]]) { ctx.globalAlpha = 0.9; ctx.fillStyle = hsl(h, 80, 1, 84); ctx.beginPath(); ctx.arc(x, rimY(x, -1) - 1.2, 0.7, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
+  // le bord arrière, tressé
+  const br = []; for (let i = 0; i <= 18; i++) { const a = PI + (i / 18) * PI; br.push(Math.cos(a) * RW, HH + Math.sin(a) * RY); }
+  stroke(ctx, [br], { w: 2.6, color: ROSE.wick, double: false, halo: 0 }); stroke(ctx, [br], { w: 0.9, seed, double: false, halo: 0.5 });
+  // l'anse : une branche d'osier torsadée, de bord à bord, qui passe dans la main
+  const hp = []; for (let i = 0; i <= 20; i++) { const t = i / 20, u = 1 - t; hp.push([u * u * (-RW + 1.5) + t * t * (RW - 1.5), u * u * HH + 2 * u * t * (-HH) + t * t * HH]); }
+  const hl = [], hr = []; hp.forEach((p, i) => { const a = hp[Math.max(0, i - 1)], b = hp[Math.min(20, i + 1)]; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; hl.push(p[0] + nx * 1.5, p[1] + ny * 1.5); hr.unshift(p[0] - nx * 1.5, p[1] - ny * 1.5); });
+  const band = [...hl, ...hr]; fill(ctx, [band], ROSE.wick, 1, seed + 1, 0.5); wash(ctx, [band], 'peche', 0.2); stroke(ctx, [band], { w: 1, seed: seed + 1, double: false, halo: 0.6 });
+  const tw = []; for (let i = 1; i < 20; i += 2) { const p = hp[i]; tw.push([p[0] - 1, p[1] - 1.2, p[0] + 1, p[1] + 1.2]); } stroke(ctx, tw, { w: 0.6, a: 0.45, double: false, halo: 0, color: ROSE.wickDk });
+}
+/** Le devant : la paroi tressée, le bord avant et le petit tissu fleuri qui retombe par-dessus. */
+function basketFront(ctx, seed = 950) {
+  const { HH, RW, RY, D, BW } = BK;
+  const lo = []; for (let i = 0; i <= 18; i++) { const a = PI - (i / 18) * PI; lo.push(Math.cos(a) * RW, HH + Math.sin(a) * RY); }
+  const wall = [...lo]; for (let i = 0; i <= 12; i++) { const x = BW - (i / 12) * BW * 2; wall.push(x, HH + D + 3.4 * (1 - (x / BW) ** 2)); }
+  fill(ctx, [wall], ROSE.wick, 1, seed, 0.8); wash(ctx, [wall], 'peche', 0.22);
+  // le tressage : des rangs qui ondulent, et les montants
+  const rows = []; for (let j = 1; j <= 4; j++) { const f = j / 5; const r = []; for (let i = 0; i <= 26; i++) { const q = -1 + (i / 26) * 2; const x = q * lerp(RW, BW, f); const yt = HH + RY * Math.sqrt(Math.max(0, 1 - q * q)), yb = HH + D + 3.4 * (1 - q * q); r.push(x, lerp(yt, yb, f) + (i % 2 ? 0.7 : -0.5)); } rows.push(r); }
+  stroke(ctx, rows, { w: 0.8, a: 0.5, double: false, halo: 0, color: ROSE.wickDk });
+  const stk = []; for (const q of [-0.7, -0.35, 0, 0.35, 0.7]) stk.push([q * RW, HH + RY * Math.sqrt(1 - q * q) + 1, q * BW, HH + D + 3.4 * (1 - q * q) - 0.5]); stroke(ctx, stk, { w: 0.6, a: 0.3, double: false, halo: 0, color: ROSE.wickDk });
+  const hi = []; for (let i = 0; i <= 10; i++) { const q = -0.8 + i * 0.16; hi.push(q * lerp(RW, BW, 0.3), lerp(HH + RY * Math.sqrt(1 - q * q), HH + D, 0.3) - 0.8); } stroke(ctx, [hi], { w: 1.2, a: 0.18, double: false, halo: 0, color: '#fff1d0' }); // un reflet de lumière
+  stroke(ctx, [wall], { w: 1.5, seed, double: false, halo: 0.8 });
+  // le bord avant, une tresse plus claire
+  stroke(ctx, [lo], { w: 3, color: ROSE.wickLt, double: false, halo: 0 }); const ticks = []; for (let i = 1; i < 18; i += 1.5) { const a = PI - (i / 18) * PI; const x = Math.cos(a) * RW, y = HH + Math.sin(a) * RY; ticks.push([x - 1, y - 1.1, x + 0.6, y + 1.1]); } stroke(ctx, ticks, { w: 0.6, a: 0.5, double: false, halo: 0, color: ROSE.wickDk });
+  stroke(ctx, [lo], { w: 1, seed: seed + 2, double: false, halo: 0.5 });
+  // le tissu fleuri qui retombe sur le devant
+  const xa = -12.5, xb = 3.5; const fl = []; for (let i = 0; i <= 8; i++) { const x = lerp(xa, xb, i / 8); fl.push(x, rimY(x) - 1.6); }
+  for (let i = 0; i <= 12; i++) { const t = i / 12; const x = lerp(xb + 0.8, xa - 0.8, t); fl.push(x, HH + 9.5 - Math.sin(t * PI) * 1.2 + (i % 2 ? 1.3 : 0)); }
+  fill(ctx, [fl], ROSE.cloth, 1, seed + 3, 0.45); wash(ctx, [fl], 'rose', 0.14); stroke(ctx, [fl], { w: 1.1, seed: seed + 3, double: false, halo: 0.5 });
+  stroke(ctx, [[xa + 1, HH + 2.2, (xa + xb) / 2, HH + 3.4, xb - 1, HH + 2.6]], { w: 0.6, a: 0.35, double: false, halo: 0, color: '#c98a9a' }); // le pli du tissu sur le bord
+  flower5(ctx, -8.4, HH + 6.2, 1.2, 200, 0.9, 0.2, 82); flower5(ctx, -2.6, HH + 7.4, 1.05, 44, 0.9, 1.1, 80); flower5(ctx, 1.2, HH + 4.6, 0.9, 348, 0.9, 0.5, 78);
+  ctx.fillStyle = '#7fbf8a'; ctx.globalAlpha = 0.85; for (const [x, y, a] of [[-6.6, HH + 7.6, 0.6], [-4.4, HH + 5.2, -0.4], [0.1, HH + 8.6, 0.3]]) { ctx.beginPath(); ctx.ellipse(x, y, 1.2, 0.55, a, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
+}
 /** Dessine un passant ; renvoie la position monde de ses deux mains. f : x, y (pieds), s, dir, kind, ph, run, jump,
- *  ha/hb (mains, local), smile, blink, mouth, look, lookY, tilt, cane. */
+ *  ha/hb (mains, local), smile, blink, mouth, look, lookY, tilt, cane. Mme Rose : caneA (canne dans la main arrière),
+ *  gripB (la main avant tient quelque chose), purse (angle de son sac à main), under (dessin en coordonnées monde, juste
+ *  avant son bras avant : son panier, dont l'anse passe dans sa main). */
 function drawFolk(ctx, f) {
-  const P = FOLK[f.kind]; const s = f.s; const run = f.run || 0, ph = f.ph || 0; const bob = -Math.abs(Math.sin(ph)) * 2 * run + (f.breath || 0);
+  const P = FOLK[f.kind]; const s = f.s; const M0 = ctx.getTransform(); const isR = f.kind === 'rose'; const run = f.run || 0, ph = f.ph || 0; const bob = -Math.abs(Math.sin(ph)) * 2 * run + (f.breath || 0);
   const W = (lx, ly) => ({ x: f.x + lx * s * f.dir, y: f.y - (f.jump || 0) + (ly + bob) * s });
   ctx.save(); ctx.translate(f.x, f.y - (f.jump || 0)); ctx.scale(s * f.dir, s); const pl = ink.local; ink.local = pl * s; ctx.translate(0, bob);
   const hipY = -P.hip, sh = hipY - P.body, mid = (sh + hipY) / 2;
   const leg = (side, seed) => { const o = side > 0 ? 0 : PI; const sx = side * 4; const fx = sx + Math.sin(ph + o) * 9 * run + (f.jump ? side * 3 : 0); const lift = Math.max(0, Math.cos(ph + o)) * 5 * run + (f.jump ? 4 : 0);
     tube(ctx, [[sx, hipY + 2], [(sx + fx) / 2 + 1.5, hipY / 2 - lift * 0.3], [fx, -3 - lift]], 7.5, 6.5, seed, { color: P.legs, flat: true });
     const sb = blob(fx + 2.5, -2.5 - lift, 5.6, 3.6, seed, 0.05, 14); stroke(ctx, [sb], { w: 2, double: false, halo: 0.8, seed }); fill(ctx, [sb], P.shoe, 1, seed, 0.4); };
-  const shA = [-7, sh + 4], shB = [7, sh + 4];
+  const shA = isR ? [-9, sh + 5] : [-7, sh + 4], shB = isR ? [9, sh + 5] : [7, sh + 4];
   const ha = f.ha || [-9, hipY + 2], hb = f.hb || [9, hipY + 2];
   const limb = (S, H, seed) => { const mx = (S[0] + H[0]) / 2, my = (S[1] + H[1]) / 2; const dx = H[0] - S[0], dy = H[1] - S[1]; const l = Math.hypot(dx, dy) || 1; const E = [mx - (dy / l) * 3, my + (dx / l) * 3];
     tube(ctx, [S, E, H], 6.5, 5.5, seed, { color: P.top2, flat: true }); const hb2 = blob(H[0], H[1] + 1, 3.6, 3.6, seed + 2, 0.05, 12); stroke(ctx, [hb2], { w: 1.6, double: false, halo: 0.6, seed }); fill(ctx, [hb2], P.skin, 1, seed, 0.3); };
-  leg(-1, 811); limb(shA, ha, 813);
+  leg(-1, 811);
+  if (isR) { if (f.caneA) stroke(ctx, `M${N(ha[0] + 0.6)} ${N(ha[1] - 0.6)} L${N(ha[0] - 3.6)} -1 M${N(ha[0] + 0.6)} ${N(ha[1] - 0.6)} Q${N(ha[0] + 1.6)} ${N(ha[1] - 6.2)} ${N(ha[0] + 5)} ${N(ha[1] - 4.6)}`, { w: 1.6, seed: 821 }); roseArm(ctx, shA, ha, 813, { back: true, grip: !!f.caneA }); }
+  else limb(shA, ha, 813);
   if (f.kind === 'rose') { const sk = `M-15 ${hipY - 2} L-17 ${hipY + 15} Q0 ${hipY + 19} 17 ${hipY + 15} L15 ${hipY - 2} Z`; leg(1, 812); obj(ctx, sk, { w: 1.6, seed: 815, fill: P.legs }); }
   else leg(1, 812);
   const body = f.kind === 'rose' ? `M-11 ${sh} Q-21 ${mid} -19 ${hipY + 2} Q0 ${hipY + 7} 19 ${hipY + 2} Q21 ${mid} 11 ${sh} Q0 ${sh - 4} -11 ${sh} Z` : `M-7 ${sh} Q-15 ${mid} -16 ${hipY + 4} Q0 ${hipY + 8} 16 ${hipY + 4} Q15 ${mid} 7 ${sh} Q0 ${sh - 3} -7 ${sh} Z`;
   stroke(ctx, body, { w: 2.8, seed: 816, double: false, halo: 1.1 }); fill(ctx, body, P.top, 1, 816, 0.7);
-  if (f.kind === 'rose') { stroke(ctx, `M0 ${sh} L0 ${hipY + 5}`, { w: 0.9, a: 0.5, double: false, halo: 0 }); for (let i = 0; i < 3; i++) { ctx.fillStyle = '#f3e2c8'; ctx.beginPath(); ctx.arc(2.5, sh + 6 + i * 7, 1.1, 0, TAU); ctx.fill(); } }
+  if (f.kind === 'rose') { stroke(ctx, `M0 ${sh} L0 ${hipY + 5}`, { w: 0.9, a: 0.5, double: false, halo: 0 }); for (let i = 0; i < 3; i++) { ctx.fillStyle = '#f3e2c8'; ctx.beginPath(); ctx.arc(2.5, sh + 6 + i * 7, 1.1, 0, TAU); ctx.fill(); }
+    // son petit sac à main, en bandoulière : la lanière passe en travers du gilet, le sac pend sur sa hanche
+    if (f.purse !== undefined) { const ax = -13.5, ay = hipY - 7; stroke(ctx, `M${N(shB[0] - 1)} ${N(sh + 1.5)} Q${N(-1)} ${N(mid + 3)} ${N(ax)} ${N(ay - 3)}`, { w: 1.5, color: '#e9d39a', double: false, halo: 0.25, seed: 822 }); rosePurse(ctx, ax, ay - 1.5, f.purse, 823); } }
   else stroke(ctx, `M-10 ${hipY} Q0 ${hipY + 3} 10 ${hipY}`, { w: 0.8, a: 0.4, double: false, halo: 0 });
   // tête (lookY : regard vers le haut/bas ; tilt : la tête s'incline autour du cou)
   ctx.save(); ctx.translate(0, sh); ctx.rotate(f.tilt || 0); ctx.translate(0, -sh);
@@ -110,7 +204,8 @@ function drawFolk(ctx, f) {
   const my = hy + r * 0.48; if ((f.mouth || 0) > 0.15) { ctx.fillStyle = '#5a2a3a'; ctx.beginPath(); ctx.ellipse(hx + lk, my + 1, 1.6 + f.mouth * 1.6, 1.2 + f.mouth * 2.8, 0, 0, TAU); ctx.fill(); }
   else { const sm = f.smile ?? 0.5; stroke(ctx, `M${N(hx + lk - 3)} ${N(my - sm)} Q${N(hx + lk)} ${N(my + sm * 2.4)} ${N(hx + lk + 3)} ${N(my - sm)}`, { w: 1.2, color: '#5a2a3a', double: false, halo: 0 }); }
   ctx.restore();
-  limb(shB, hb, 814);
+  if (f.under) { ctx.save(); ctx.setTransform(M0); ink.local = pl; f.under(); ctx.restore(); ink.local = pl * s; }
+  if (isR) roseArm(ctx, shB, hb, 814, { grip: !!f.gripB }); else limb(shB, hb, 814);
   if (f.cane) stroke(ctx, `M${hb[0] + 1} ${hb[1] - 2} L${hb[0] + 5} ${-1} M${hb[0] + 1} ${hb[1] - 2} Q${hb[0] - 3} ${hb[1] - 6} ${hb[0] - 5} ${hb[1] - 1}`, { w: 1.6, seed: 821 });
   ctx.restore(); ink.local = pl;
   return { a: W(ha[0], ha[1]), b: W(hb[0], hb[1]), head: W(hx, hy) };
@@ -653,7 +748,8 @@ export class Bulles {
 
 // =====================================================================================================
 // ---------- Les oranges ----------
-// La rue descend de gauche à droite (marches au milieu) ; Mme Rose sort du primeur en haut, le sac se déchire.
+// La rue descend de gauche à droite (marches au milieu) ; Mme Rose sort du primeur en haut, trébuche sur la marche,
+// et son panier d'osier se renverse.
 const ST = [[-500, 520], [96, 574], [128, 576], [128, 590], [158, 590], [158, 604], [188, 604], [188, 618], [218, 618], [560, 676], [1400, 686]];
 function gy(x) { for (let i = 0; i < ST.length - 1; i++) { const a = ST[i], b = ST[i + 1]; if (b[0] === a[0]) continue; if (x >= a[0] && x < b[0]) return lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); } return x < ST[0][0] ? ST[0][1] : ST[ST.length - 1][1]; }
 function slopeAt(x) { for (let i = 0; i < ST.length - 1; i++) { const a = ST[i], b = ST[i + 1]; if (b[0] === a[0]) continue; if (x >= a[0] && x < b[0]) return (b[1] - a[1]) / (b[0] - a[0]); } return 0; }
@@ -661,6 +757,8 @@ const FS = 1.06; const WALL = 548; const BENCH = { x0: 396, x1: 456 }; const PUD
 POSES.catchF = { ta: -PI / 2 + 0.14, na: 0.1, ht: 0.04, ha: [30, -24], hb: [40, -18], fa: [-8, 52], fb: [10, 52], look: 0.55, legs: 1, arms: 1 };
 POSES.carry = { ta: -PI / 2 + 0.06, na: 0.18, ht: 0.06, ha: [28, -30], hb: [34, -26], fa: [-4, 52], fb: [8, 52], look: 0.5, legs: 1, arms: 1 };
 POSES.eat = { ta: -PI / 2 + 0.02, na: 0.06, ht: 0.02, ha: [-10, -2], hb: [18, -62], fa: [-4, 52], fb: [8, 52], look: 0.4, legs: 1, arms: 1 };
+// les oranges du panier, dans l'ordre où elles en tombent : [instant, vitesse, pomme ?, celle qui file sous le banc]
+const SPILL = [[0.0, 60, false], [0.7, 90, true], [1.4, 40, false], [2.3, 110, false], [3.0, 70, true], [3.9, 50, false], [5.2, 150, false, true]];
 const SLOT = [[30, -26], [43, -27], [18, -27], [37, -36], [24, -37], [31, -46], [49, -36], [12, -36]];
 
 function drawOrange(ctx, x, y, r, o) {
@@ -794,7 +892,7 @@ export class Fruits {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.ts = 1; this.tsT = 1;
     this.hero = new Hero({ x: 520, y: gy(520) - 52 * FS, s: FS, pose: 'stand' }); this.hero.flip = -1; this.hero.boots = '#e7bf4c'; this.hero.hunchK = 0.15;
-    this.rose = { x: 34, ph: 0, run: 0, dir: 1, smile: 0.4, blink: 0, mouth: 0, look: 0.2, ha: null, hb: null, bag: 'paper', bagN: 0, hop: 0 };
+    this.rose = { x: 34, ph: 0, run: 0, dir: 1, smile: 0.4, blink: 0, mouth: 0, look: 0.2, ha: null, hb: null, bag: 'basket', content: SPILL.length, hop: 0, lean: 0, down: false, downK: 0, bk: null, pth: 0, pw: 0 }; this.bagSlot = 0;
     this.fr = []; this.caught = 0; this.goal = null; this.hx = 520; this.step = 'walk'; this.drag = null; this.inBag = 0; this.reachT = -9;
     this.close = false; this.peelK = 0; this.chain = []; this.peelDone = false; this.split = 0; this.share = 0; this.lastA = null;
     this.petals = new Petals(14, [-200, 200, 700, 760], 352);
@@ -822,8 +920,8 @@ export class Fruits {
     const h = this.hero; camSet(372, 478, 1.2); audio.loop('wind', true, 0.25); audio.open(0.9); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre dix', 'Les oranges', 2.2);
     stamp('en rentrant'); this.hx = 292; await until(() => Math.abs(h.x - 292) < 3); await sleep(0.4);
-    // le sac se déchire
-    const r = this.rose; r.look = 0.4; await sleep(0.5); this.rip = G.t; audio.paper(0.5); audio.hiss({ f: 2600, f2: 900, q: 1.2, a: 0.14, atk: 0.01, dec: 0.3 }); haptic('soft'); r.smile = -0.4; r.mouth = 0.7;
+    // elle trébuche sur la marche : le panier bascule, elle se rattrape, mais les oranges roulent
+    const r = this.rose; r.look = 0.4; await sleep(0.5); this.rip = G.t; audio.thock(110, 0.16); audio.hiss({ f: 700, q: 0.7, a: 0.08, dec: 0.14, type: 'lowpass' }); audio.creak(0.9); haptic('soft'); r.smile = -0.4; r.mouth = 0.7;
     this.step = 'catch'; this.spill(); h.lookX = 0.6; h.worryX = 0.3;
     await say('« Oh là là ! Mes oranges ! »', { kind: 'quiet', pos: 'high', hold: 1.6 }); r.mouth = 0;
     this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche les oranges pour les attraper', key: 'catch', pace: 0.6, any: true };
@@ -835,12 +933,13 @@ export class Fruits {
     const sl = this.fr.find((o) => o.slip); this.hint = { kind: 'drag', x: sl.x, y: sl.y, x2: 380, y2: sl.y, label: 'Fais-la rouler vers toi', ly: 760 };
     await until(() => sl.state === 'fly' || sl.state === 'held'); this.hint = null; this.step = 'carry'; await sleep(0.8);
     // on remonte jusqu'à elle
-    h.flip = -1; this.hx = 108; r.bag = 'net'; await until(() => Math.abs(h.x - 108) < 3); await sleep(0.3);
+    h.flip = -1; this.hx = 108; await until(() => Math.abs(h.x - 108) < 3); await sleep(0.3);
     r.smile = 0.8; await say('« Oh, merci… merci beaucoup. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     this.step = 'give'; this.hint = { kind: 'drag', x: this.stackTop().x, y: this.stackTop().y, x2: this.bag().x, y2: this.bag().y, label: 'Rends-lui ses oranges', ly: 760 };
     await until(() => { if (this.inBag < 7 && this.hint) { const t = this.stackTop(); this.hint.x = t.x; this.hint.y = t.y; } return this.inBag >= 7; }); this.hint = null; await sleep(0.6); /* l'indice reste disponible tant qu'il reste des oranges à rendre */
-    // une orange pour lui
-    r.hb = [22, -40]; r.offer = true; await say('« Pour toi, mon grand. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
+    // elle pose son panier à ses pieds, en prend une, et la lui tend
+    r.down = true; await sleep(0.55); audio.thock(140, 0.07); audio.hiss({ f: 1300, q: 0.8, a: 0.02, dec: 0.06 }); await sleep(0.4);
+    const top = this.fr.filter((o) => o.state === 'bag').sort((a, b) => b.bslot - a.bslot)[0]; if (top) top.state = 'given'; r.offer = true; await say('« Pour toi, mon grand. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     h.grab('b', this.offerPos().x, this.offerPos().y, 1); await sleep(0.7); r.offer = false; r.hb = null; this.mine = true; audio.thock(240, 0.08); h.smileX = 0.5; await say('« Merci. »', { hold: 1.2 });
     // éplucher : gros plan
     G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(this.CAM.x, this.CAM.y, this.CAM.z); G.camT = { ...this.CAM }; G.fadeT = 0; await sleep(0.6);
@@ -854,15 +953,37 @@ export class Fruits {
     const first = await gather(this, 'oranges', this.hero.chest());
     if (!first) return;
     warmTo(0.97); await sleep(0.4); await say('« Les oranges, c’est meilleur à deux. »', { kind: 'quiet', pos: 'high', hold: 2.2 });
-    h.smileX = 0.7; await say('C’est vrai.', { hold: 1.6 }); r.wave = G.t; await sleep(0.6); this.roseGo = true; await sleep(2); this.dir.next();
+    h.smileX = 0.7; await say('C’est vrai.', { hold: 1.6 }); r.wave = G.t; await sleep(1.3); r.wave = 0; r.down = false; await sleep(0.6); this.roseGo = true; await sleep(2); this.dir.next();
   }
-  offerPos() { return { x: this.rose.x + 22, y: gy(this.rose.x) - 40 }; }
-  bag() { return { x: this.rose.x + 20, y: gy(this.rose.x) - 30 }; }
+  offerPos() { const hw = this.roseHandW(); return { x: hw.x + 1.5 * this.rose.dir, y: hw.y - 7.5 }; } // posée dans la paume
+  /** Sa main avant (monde), là où passe l'anse du panier (mêmes calculs que drawFolk). */
+  roseHandW() { const r = this.rose, s = 1.08; const hb = r.hb || [15, -37]; const bob = -Math.abs(Math.sin(r.ph)) * 2 * r.run + Math.sin(G.t * 1.5) * 0.5; return { x: r.x + hb[0] * s * r.dir, y: gy(r.x) - r.hop * 3 + (hb[1] + 1.6 + bob) * s }; }
+  /** Le repère du panier : pendu à sa main (il se balance, s'enfonce un peu quand une orange y tombe), ou posé par terre. */
+  bkFrame() {
+    const r = this.rose, K = r.bk; const hw = this.roseHandW(); const F = { x: hw.x, y: hw.y + (K ? K.dip : 0), th: K ? K.th : 0 };
+    if (r.downK > 0) { const gx = r.x + 30 * r.dir, g0 = gy(gx); const u = easeInOut(r.downK); F.x = lerp(F.x, gx, u); F.y = lerp(F.y, g0 - (BK.HH + BK.D + 3), u) - Math.sin(u * PI) * 4; F.th = lerp(F.th, Math.atan(slopeAt(gx)), u); }
+    return F;
+  }
+  bkPt(lx, ly, F = this.bkFrame()) { const c = Math.cos(F.th), sn = Math.sin(F.th); return { x: F.x + lx * c - ly * sn, y: F.y + lx * sn + ly * c }; }
+  bag() { return this.bkPt(0, BK.HH - 6); }
+  /** Le panier, entre son corps et sa main : le fond et l'anse, les oranges (dans l'ordre du tas), puis le devant. */
+  drawBasket(ctx) {
+    const r = this.rose, F = this.bkFrame(); const c = Math.cos(F.th), sn = Math.sin(F.th); const loc = (x, y) => [(x - F.x) * c + (y - F.y) * sn, -(x - F.x) * sn + (y - F.y) * c];
+    ctx.save(); ctx.translate(F.x, F.y); ctx.rotate(F.th); basketBack(ctx);
+    const q = [];
+    for (let j = 0; j < r.content; j++) { const i = SPILL.length - 1 - j; q.push({ x: BSLOT[j][0], y: BK.HH + BSLOT[j][1], seed: 30 + i, apple: SPILL[i][2], spin: 0.3 + i, r: BK.R }); }
+    for (const o of this.fr) {
+      if (o.state === 'bag') { const sl = BSLOT[o.bslot % BSLOT.length]; const lt = G.t - o.land; q.push({ x: sl[0], y: BK.HH + sl[1] - Math.abs(Math.sin(lt * 12)) * 5 * Math.exp(-lt * 5.5), seed: o.seed, apple: o.apple, spin: o.spin, r: BK.R, k: o.bslot }); }
+      else if (o.state === 'toBag' && o.inB) { const [x, y] = loc(o.x, o.y); q.push({ x, y, seed: o.seed, apple: o.apple, spin: o.spin, r: o.r }); }
+    }
+    q.sort((a, b) => b.y - a.y); for (const o of q) drawOrange(ctx, o.x, o.y, o.r, o);
+    basketFront(ctx); ctx.restore();
+  }
   stackTop() { const h = this.hero; const held = this.fr.filter((o) => o.state === 'held'); const o = held[held.length - 1]; return o ? this.slotW(held.length - 1) : h.chest(); }
   slotW(i) { return this.hero.toWorld(SLOT[i % SLOT.length]); }
   spill() {
-    const L = [[0.0, 60, false], [0.7, 90, true], [1.4, 40, false], [2.3, 110, false], [3.0, 70, true], [3.9, 50, false], [5.2, 150, false, true]];
-    L.forEach(([d, vx, apple, slip], i) => setTimeout(() => { if (!this.fr) return; const b = this.offerPos(); this.fr.push({ x: b.x + 4, y: b.y + 10, vx, vy: -40, r: apple ? 8.6 : 8.2, apple, slip: !!slip, spin: rand(TAU), state: 'roll', seed: 30 + i, slowed: false, i }); audio.thock(200, 0.06); }, d * 1000));
+    // elles passent par-dessus le bord du panier qui penche, une à une, du haut du tas
+    SPILL.forEach(([d, vx, apple, slip], i) => setTimeout(() => { if (!this.fr) return; const r = this.rose; r.content = Math.min(r.content, SPILL.length - 1 - i); const b = this.bkPt(BK.RW * 0.72, BK.HH - 7); this.fr.push({ x: b.x, y: b.y, vx, vy: -40, r: apple ? 8.6 : 8.2, apple, slip: !!slip, spin: rand(TAU), state: 'roll', seed: 30 + i, slowed: false, i }); audio.thock(200, 0.06); audio.hiss({ f: 1500, q: 0.8, a: 0.02, dec: 0.05 }); }, d * 1000));
   }
   catch(o) {
     if (o.slip && o.state === 'roll') { // elle file entre ses doigts
@@ -891,7 +1012,13 @@ export class Fruits {
       } else if (o.state === 'fly') { const u = clamp((G.t - o.t0) / 0.32, 0, 1); const s = this.slotW(o.slot); o.x = lerp(o.fx, s.x, easeOut(u)); o.y = lerp(o.fy, s.y, easeOut(u)) - Math.sin(u * PI) * 26; o.spin += dt * 8; if (u >= 1) { o.state = 'held'; this.caught++; audio.thock(180, 0.06); } }
       else if (o.state === 'held') { const held = this.fr.filter((q) => q.state === 'held'); const i = held.indexOf(o); const s = this.slotW(i); o.x = s.x; o.y = s.y; }
       else if (o.state === 'drag') { o.x = lerp(o.x, o.tx, 1 - Math.exp(-dt0 * 20)); o.y = lerp(o.y, o.ty, 1 - Math.exp(-dt0 * 20)); }
-      else if (o.state === 'toBag' || o.state === 'back') { const u = clamp((G.t - o.t0) / 0.4, 0, 1); const T = o.state === 'toBag' ? this.bag() : this.slotW(this.fr.filter((q) => q.state === 'held').length); o.x = lerp(o.fx, T.x + (o.state === 'toBag' ? rand(-1, 1) : 0), easeOut(u)); o.y = lerp(o.fy, T.y, easeOut(u)) - Math.sin(u * PI) * 30; if (u >= 1) { if (o.state === 'toBag') { o.state = 'bag'; this.inBag++; r.bagN++; r.hop = 1; audio.thock(160, 0.08); audio.note(audio.snap(4 + this.inBag * 2), { kind: 'keys', vel: 0.25 }); haptic('tick'); r.smile = 1; if (this.inBag === 3) say('« Tu es bien gentil. »', { kind: 'quiet', pos: 'high', hold: 1.4 }); } else o.state = 'held'; } }
+      else if (o.state === 'toBag') { // elle tombe dans le panier : une vraie trajectoire (la pesanteur), jusqu'à sa place dans le tas
+        const sl = BSLOT[o.bslot % BSLOT.length]; const T = this.bkPt(sl[0], BK.HH + sl[1]); const u = clamp((G.t - o.t0) / o.T, 0, 1);
+        o.x = lerp(o.fx, T.x, u); o.y = lerp(o.fy, T.y, u) - 4 * o.H * u * (1 - u); o.r = lerp(o.r0, BK.R, u); o.spin += dt * 5; o.inB = u > 0.7;
+        if (u >= 1) { o.state = 'bag'; o.land = G.t; this.inBag++; const n = this.inBag; const K = r.bk; if (K) { K.dv += 75; K.w += clamp((T.x - o.fx) / 220, -1, 1) * 0.35; } r.pw += 0.35; r.hop = 0.35;
+          audio.thock(150 + n * 8, 0.09); audio.thock(175 + n * 8, 0.03, 0.2); audio.hiss({ f: 1400, q: 0.8, a: 0.025, dec: 0.05 }); audio.note(audio.snap(4 + n * 2), { kind: 'kalimba', vel: 0.17 }); haptic(n >= 7 ? 'soft' : 'tick');
+          burst(G.P, T.x, T.y - 5, { n: 6, speed: 26, hues: [30, 44], life: 0.6, k: 4, s: 2, grav: 10 }); r.smile = 1; if (n === 3) say('« Tu es bien gentil. »', { kind: 'quiet', pos: 'high', hold: 1.4 }); } }
+      else if (o.state === 'back') { const u = clamp((G.t - o.t0) / 0.4, 0, 1); const T = this.slotW(this.fr.filter((q) => q.state === 'held').length); o.x = lerp(o.fx, T.x, easeOut(u)); o.y = lerp(o.fy, T.y, easeOut(u)) - Math.sin(u * PI) * 30; if (u >= 1) o.state = 'held'; }
       else if (o.state === 'fish') { o.spin = (o.x - PUD) / o.r; o.y = gy(o.x) - o.r; if (o.x < BENCH.x0 - 8) { o.state = 'fly'; o.t0 = G.t; o.fx = o.x; o.fy = o.y; o.slot = this.fr.filter((q) => q.state === 'held').length; audio.splash?.(0.4, 0.4); audio.note(audio.snap(14), { kind: 'kalimba', vel: 0.3 }); haptic('soft'); for (let i = 0; i < 10; i++) G.P.add(o.x, o.y, rand(-40, 40), rand(-90, -20), { h: 200, life: 0.8, k: 1, s: 2, drag: 1, grav: 300, tur: 0 }); this.drag = null; } }
     }
     this.ripples = this.ripples.filter((p) => G.t - p.t < 2);
@@ -915,10 +1042,23 @@ export class Fruits {
     // Mme Rose
     r.blink = Math.max(0, r.blink - dt * 7); if (Math.random() < dt * 0.25) r.blink = 1; r.hop = Math.max(0, r.hop - dt * 4); r.ph += dt * 1.2;
     if (this.roseGo) { r.dir = -1; r.x -= dt * 22; r.run = 0.5; r.ph += dt * 4; } else r.run = 0;
-    if (this.rip && G.t - this.rip < 1) r.hb = [16 + Math.sin((G.t - this.rip) * 30) * 2, -34];
-    else if (this.step === 'give' && !r.offer) r.hb = [20, -30];
-    else if (!r.offer && !r.wave) r.hb = null;
+    // ses mains : la canne dans la main arrière ; dans l'autre, l'anse du panier (sauf quand il est posé à ses pieds)
+    const tr = this.rip ? G.t - this.rip : 99; r.lean = tr < 6 ? 0.15 * Math.exp(-tr * 1.5) * (1 + 0.35 * Math.sin(tr * 8)) * smooth(0, 0.12, tr) : 0;
     if (r.wave) { const u = G.t - r.wave; r.hb = [16, -64 + Math.sin(u * 10) * 4]; }
+    else if (r.offer) r.hb = [25, -45]; // paume ouverte, bras tendu
+    else if (r.down) r.hb = [10, -25];
+    else if (tr < 6) { const e = Math.exp(-tr * 0.8); r.hb = [17 + 5 * e + Math.sin(tr * 13) * 2.2 * e, -37 - 3 * e - Math.sin(tr * 7) * 2 * e]; } // elle se rattrape, tente de redresser le panier
+    else if (this.step === 'give') r.hb = [20, -41]; // elle le tend vers lui
+    else r.hb = [15, -37];
+    // le panier se balance au bout de son bras (pendule amorti, poussé par les mouvements de la main) ; il penche quand elle trébuche
+    const hw = this.roseHandW(); const K = r.bk || (r.bk = { th: 0, w: 0, x: hw.x, vx: 0, dip: 0, dv: 0 });
+    if (dt > 1e-4) { const vx = (hw.x - K.x) / dt; const ax = clamp((vx - K.vx) / dt, -3000, 3000); K.vx = vx; K.x = hw.x;
+      const tilt = tr < 6 ? 0.95 * (1 - smooth(4.6, 5.9, tr)) * (0.82 + 0.18 * Math.sin(tr * 6)) * smooth(0, 0.3, tr) : 0;
+      const acc = -30 * Math.sin(K.th) - 3.4 * K.w - (ax / 36) * Math.cos(K.th) + (tilt > 0.01 ? 55 * (tilt - K.th) : 0) + Math.sin(r.ph * 2) * 7 * r.run;
+      K.w += acc * dt; K.th = clamp(K.th + K.w * dt, -1.1, 1.2); K.dv += (-150 * K.dip - 13 * K.dv) * dt; K.dip = clamp(K.dip + K.dv * dt, -4, 5);
+      // son petit sac à main, lui, suit ses pas et ses sursauts
+      r.pw += (-38 * r.pth - 3 * r.pw + Math.cos(r.ph * 2) * 9 * r.run + (r.lean - (r.leanL ?? 0)) / dt * 2.5) * dt; r.pth = clamp(r.pth + r.pw * dt, -0.8, 0.8); r.leanL = r.lean; }
+    r.downK = clamp(r.downK + (r.down ? dt : -dt) / 0.5, 0, 1);
     if (Math.random() < dt0 * 0.4) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2));
     // caméra : elle suit ce qui roule, puis se pose sur eux deux
     let cx = h.x; if (this.step === 'walk') cx = h.x - 120; else if (this.step === 'catch') { const roll = this.fr.filter((o) => o.state === 'roll'); const xs = [h.x, ...roll.map((o) => o.x), ...(this.rip && G.t - this.rip < 3 ? [r.x + 10] : [])]; cx = clamp((Math.min(...xs) + Math.max(...xs)) / 2, 200, 372); } else if (this.step === 'fish') cx = 340; else cx = (h.x + r.x) / 2 + 40;
@@ -1081,16 +1221,16 @@ export class Fruits {
     for (const [x, s] of [[520, 1], [296, 0.8]]) { const g0 = gy(x); obj(ctx, `M${x - 10 * s} ${N(g0)} L${x - 12 * s} ${N(g0 - 18 * s)} L${x + 12 * s} ${N(g0 - 18 * s)} L${x + 10 * s} ${N(g0)} Z`, { w: 1.2, seed: 897, fill: '#5a3a4a', wash: 'peche', wa: 0.4 }); for (let i = 0; i < 6; i++) { const a = -PI / 2 + (i - 2.5) * 0.35 + Math.sin(t * 1.2 + i) * 0.05; const fx = x + Math.cos(a) * 20 * s, fy = g0 - 18 * s + Math.sin(a) * 20 * s; stroke(ctx, `M${x} ${N(g0 - 18 * s)} Q${N(x + Math.cos(a) * 10 * s)} ${N(g0 - 26 * s)} ${N(fx)} ${N(fy)}`, { w: 0.9, a: 0.7, double: false, halo: 0 }); ctx.globalAlpha = 0.4 + 0.5 * (G.color.rose ?? 1); ctx.fillStyle = hsl([348, 44, 290][i % 3], 78, 1, 72); ctx.beginPath(); ctx.arc(fx, fy, 3 * s, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } }
     // ombres
     ctx.fillStyle = 'rgba(5,8,30,0.32)'; for (const [x, w] of [[h.x, 30], [r.x, 24]]) { ctx.beginPath(); ctx.ellipse(x, gy(x) + 2, w, 4.5, Math.atan(slopeAt(x)), 0, TAU); ctx.fill(); }
-    // Mme Rose et son sac
-    const rf = drawFolk(ctx, { x: r.x, y: gy(r.x) - r.hop * 3, s: 1.08, dir: r.dir, kind: 'rose', ph: r.ph, run: r.run, smile: r.smile + (this.talkM || 0) * 0.25, blink: r.blink, mouth: Math.max(r.mouth, (this.talkM || 0) * (0.22 + 0.22 * Math.sin(G.t * 13) + 0.1 * Math.sin(G.t * 7.3))), look: r.look, ha: [-12, -24], hb: r.hb, cane: !r.hb, breath: Math.sin(t * 1.5) * 0.5 });
-    if (r.bag === 'paper' && (!this.rip || G.t - this.rip < 1.2)) { const bx = rf.b.x + 4, by2 = rf.b.y; const op = this.rip ? clamp((G.t - this.rip) * 2, 0, 1) : 0; obj(ctx, `M${N(bx - 12)} ${N(by2 - 18)} L${N(bx + 12)} ${N(by2 - 18)} L${N(bx + 14)} ${N(by2 + 14)} L${N(bx + 6 + op * 6)} ${N(by2 + 14 + op * 8)} L${N(bx - 2)} ${N(by2 + 10)} L${N(bx - 14)} ${N(by2 + 14)} Z`, { w: 1.3, seed: 898, fill: '#a07850', wash: 'peche', wa: 0.3 }); if (!this.rip) for (const [ox, oy] of [[-5, -20], [4, -22], [0, -26]]) drawOrange(ctx, bx + ox, by2 + oy, 6, { seed: 3 }); }
-    if (r.bag === 'net') { const B = this.bag(); for (let i = 0; i < r.bagN; i++) drawOrange(ctx, B.x + ((i % 3) - 1) * 8, B.y + 10 - Math.floor(i / 3) * 7, 6, { seed: 60 + i, apple: i === 1 || i === 4 }); stroke(ctx, `M${B.x - 14} ${B.y - 6} Q${B.x - 16} ${B.y + 18} ${B.x} ${B.y + 20} Q${B.x + 16} ${B.y + 18} ${B.x + 14} ${B.y - 6} M${B.x - 10} ${B.y - 4} L${B.x + 6} ${B.y + 18} M${B.x + 10} ${B.y - 4} L${B.x - 6} ${B.y + 18} M${B.x - 15} ${B.y + 6} L${B.x + 15} ${B.y + 6} M${B.x - 14} ${B.y - 6} Q${B.x} ${B.y - 22} ${B.x + 14} ${B.y - 6}`, { w: 1, a: 0.85, double: false, halo: 0.5 }); }
+    // Mme Rose, sa canne, son petit sac à main, et son panier d'osier (dessiné entre son corps et sa main, qui tient l'anse)
+    const rl = (r.lean || 0) * r.dir; if (rl) { const g0 = gy(r.x); ctx.save(); ctx.translate(r.x, g0); ctx.rotate(rl); ctx.translate(-r.x, -g0); }
+    drawFolk(ctx, { x: r.x, y: gy(r.x) - r.hop * 3, s: 1.08, dir: r.dir, kind: 'rose', ph: r.ph, run: r.run, smile: r.smile + (this.talkM || 0) * 0.25, blink: r.blink, mouth: Math.max(r.mouth, (this.talkM || 0) * (0.22 + 0.22 * Math.sin(G.t * 13) + 0.1 * Math.sin(G.t * 7.3))), look: r.look, ha: [-17, -25], hb: r.hb || [15, -37], caneA: true, gripB: !r.down && !r.offer && !r.wave, purse: r.pth, under: () => this.drawBasket(ctx), breath: Math.sin(t * 1.5) * 0.5 });
+    if (rl) ctx.restore();
     if (r.offer) { const p = this.offerPos(); drawOrange(ctx, p.x, p.y, 8.2, { seed: 70 }); }
     // lui, les oranges dans les bras
     const held = this.fr.filter((o) => o.state === 'held');
     h.draw(ctx, () => { for (const o of held) drawOrange(ctx, o.x, o.y, o.r, o); if (this.mine && this.step !== 'eat') { const p = h.hand('b'); drawOrange(ctx, p.x, p.y - 4, 8.2, { seed: 70 }); } });
     // les oranges libres
-    for (const o of this.fr) if (o.state !== 'held' && o.state !== 'bag') { if (o.state === 'trap' || o.state === 'fish') { ctx.save(); drawOrange(ctx, o.x, o.y, o.r, o); ctx.restore(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#4a5a9a'; ctx.fillRect(o.x - o.r - 2, o.y + o.r * 0.4, o.r * 2 + 4, o.r); ctx.globalAlpha = 1; } else drawOrange(ctx, o.x, o.y, o.r, o); }
+    for (const o of this.fr) if (o.state !== 'held' && o.state !== 'bag' && o.state !== 'given' && !(o.state === 'toBag' && o.inB)) { if (o.state === 'trap' || o.state === 'fish') { ctx.save(); drawOrange(ctx, o.x, o.y, o.r, o); ctx.restore(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#4a5a9a'; ctx.fillRect(o.x - o.r - 2, o.y + o.r * 0.4, o.r * 2 + 4, o.r); ctx.globalAlpha = 1; } else drawOrange(ctx, o.x, o.y, o.r, o); }
     if (this.step === 'eat') { const p = h.hand('b'); const u = G.t - (this.eatT || 0); if (u < 3.6) { ctx.fillStyle = '#f6a64c'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 3, 3.6, 6, 0.4, 0, TAU); ctx.fill(); } }
     this.petals.draw(ctx, 0.35 + 0.5 * (G.color.rose ?? 1)); this.fore(ctx, t);
   }
@@ -1174,6 +1314,8 @@ export class Fruits {
   up() {
     if (this.close) { this.lastA = null; return; }
     if (this.step === 'fish') { if (this.drag) { const sl = this.fr.find((o) => o.slip); if (sl.state === 'fish') sl.state = 'trap'; } this.drag = null; return; }
-    if (this.step === 'give' && this.drag?.o) { const o = this.drag.o; const B = this.bag(); const toward = this.drag.vx < -150; o.fx = o.x; o.fy = o.y; o.t0 = G.t; if (dist(o.x, o.y, B.x, B.y) < 70 || toward) o.state = 'toBag'; else { o.state = 'back'; audio.thock(140, 0.05); } this.drag = null; }
+    if (this.step === 'give' && this.drag?.o) { const o = this.drag.o; const B = this.bag(); const toward = this.drag.vx < -150; o.fx = o.x; o.fy = o.y; o.t0 = G.t;
+      if (dist(o.x, o.y, B.x, B.y) < 70 || toward) { o.state = 'toBag'; o.bslot = this.bagSlot++; o.r0 = o.r; o.inB = false; const sl = BSLOT[o.bslot % BSLOT.length]; const T = this.bkPt(sl[0], BK.HH + sl[1]); o.T = 0.4 + dist(o.x, o.y, T.x, T.y) * 0.0011; o.H = clamp(14 + (o.y - T.y) * 0.25, 5, 32); }
+      else { o.state = 'back'; audio.thock(140, 0.05); } this.drag = null; }
   }
 }
