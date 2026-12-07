@@ -526,7 +526,7 @@ export class Sleeper {
   catPlace(where) {
     const c = this.cat; if (!c) return; this.catShow = true; this.cDir = -1; this.cLift = 0; this.cTilt = 0; this.cWig = 0;
     if (where === 'basket') { this.cx = 262; this.cy = 705; this.cBed = 0; c.pose('loaf', 0.01); Object.assign(c, { eyes: 0.15, happy: 0, purr: 0.2, home: 'loaf' }); }
-    else { this.cx = where === 'legs' ? 258 : 304; this.cBed = 1; this.catW = 1; c.pose(where === 'legs' ? 'sleep' : 'loaf', 0.01); Object.assign(c, { eyes: 0, happy: 1, purr: 0.3, home: where === 'legs' ? 'sleep' : 'loaf' }); }
+    else { this.cx = where === 'legs' ? 240 : 304; this.cBed = 1; this.catW = 1; c.pose(where === 'legs' ? 'sleep' : 'loaf', 0.01); Object.assign(c, { eyes: 0, happy: 1, purr: 0.3, home: where === 'legs' ? 'sleep' : 'loaf' }); }
     c.life = true;
   }
   /**
@@ -553,9 +553,9 @@ export class Sleeper {
     await until(() => { const u = clamp((G.t - t0) / T, 0, 1); const yE = surf(x1); this.cx = lerp(x0, x1, u); this.cy = lerp(y0, yE, u); this.cLift = Math.sin(u * Math.PI) * 52; this.cTilt = lerp(0.55, -0.32, u); if (u > 0.72 && !landed) { landed = true; c.pose('crouch', 0.12); } return u >= 1; });
     this.cBed = 1; this.cLift = 0; this.cTilt = 0; this.dentV = 46; audio.thock(120, 0.1); haptic('soft'); c.pose('crouch', 0.1); await sleep(0.16); c.pose('stand', 0.35); await sleep(0.5);
     // 5. il marche sur la couverture, jusqu'à côté des jambes du personnage
-    await walk(262, 44, 0.85);
+    await walk(240, 44, 0.85);
     // 6. il tourne sur lui-même pour trouver sa place
-    c.pose('knead', 0.5); c.gait = 0.5; await sleep(0.3); const tc = G.t; await until(() => { const u = clamp((G.t - tc) / 2.6, 0, 1); const k = -Math.cos(u * TAU); this.cDir = (k < 0 ? -1 : 1) * Math.max(0.2, Math.abs(k)); this.cx = 262 - Math.sin(u * Math.PI) * 4; return u >= 1; }); this.cDir = -1; c.gait = 0; await sleep(0.3);
+    c.pose('knead', 0.5); c.gait = 0.5; await sleep(0.3); const tc = G.t; await until(() => { const u = clamp((G.t - tc) / 2.6, 0, 1); const k = -Math.cos(u * TAU); this.cDir = (k < 0 ? -1 : 1) * Math.max(0.2, Math.abs(k)); this.cx = 240 - Math.sin(u * Math.PI) * 4; return u >= 1; }); this.cDir = -1; c.gait = 0; await sleep(0.3);
     // 7. il pétrit la couverture
     c.eyes = 0.7; c.purr = 0.7; audio.loop('purr', true, 0.35, 1); c.doKnead(3.6); c.sleepy = 0.3; let lastS = 0; await until(() => { const sn = Math.sin(c.knead); if (sn > 0 && lastS <= 0) { haptic('tick'); this.dentV += 6; } lastS = sn; return c.kneadT <= 0; });
     // 8. il se blottit contre lui et ferme les yeux
