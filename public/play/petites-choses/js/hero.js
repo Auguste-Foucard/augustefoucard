@@ -92,7 +92,7 @@ export function arm(ctx, joints, { w0 = 14, w1 = 12, pose = 'relax', hand = 10, 
  * revit). o : look, open, smile, worry, blush, mouth, tear, mood, perk (redressement de joie), tuft (inertie), seed.
  */
 export function drawHead(ctx, x, y, rot, o = {}) {
-  const { gaze = 0, look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
+  const { gaze = 0, look = 0, open = 1, smile = 0, worry = 0, blush = 0, tuft = [0, 0], mouth = 0, tear = 0, seed = 3, perk = 0, breath = 0, bud = 0, leafBreath = 0.3, leafLean = 0 } = o; const m = moodK(o.mood); const C = pal(m); const t = G.t;
   const R = 30, RY = 27.5; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   const lk = clamp(look, -1, 1); const fx = lk * 8;
   // visage : rond, un peu plus large que haut, le bas légèrement aplati (comme un mochi posé)
@@ -124,7 +124,7 @@ export function drawHead(ctx, x, y, rot, o = {}) {
   for (const sd of [-1, 1]) {
     // à l'inspiration, les deux feuilles se soulèvent et se rapprochent un peu ; elles se reposent à l'expiration
     const spread = lerp(1.5, 0.48, Math.min(1, up)) + Math.sin(t * 1.3 + sd) * 0.05 * (0.4 + up) * (1 - leafBreath * 0.6) - breath * 0.07 * leafBreath - tuft[0] * 0.03 * sd + perk * 0.15 * Math.sin(t * 6 + sd);
-    const len = lerp(22, 26, Math.min(1, up)) * (1 + perk * 0.08); const a = -PI / 2 + sd * spread; const ox = bx + tuft[0] * 0.3, oy = by - 5;
+    const len = lerp(22, 26, Math.min(1, up)) * (1 + perk * 0.08); const a = -PI / 2 + sd * spread + leafLean * (1 + 0.25 * sd); const ox = bx + tuft[0] * 0.3, oy = by - 5; /* leafLean : les feuilles traînent derrière un mouvement (danse) */
     const dn = 1 - Math.min(1, up); const tx = ox + Math.cos(a) * len * (1 - dn * 0.15), ty = oy + Math.sin(a) * len + dn * 11 - breath * 1.6 * leafBreath; const nx = -Math.sin(a), ny = Math.cos(a); const w = 9 * (0.85 + 0.15 * up);
     const mx = (ox + tx) / 2, my = (oy + ty) / 2 - dn * 2; const sag = 0;
     const leaf = [[ox, oy], ...qpts(ox, oy, mx + nx * w + sag, my + ny * w, tx, ty, 7).slice(1), ...qpts(tx, ty, mx - nx * w + sag, my - ny * w, ox, oy, 7).slice(1)].flat();
@@ -273,7 +273,7 @@ export class Hero {
       ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
     if (p.legs > 0.5 && !this.legsUnder) leg(J.hipB, J.kB, J.fb, 23, J.pb);
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
-    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath });
+    const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath, leafLean: this.leafLean || 0 });
     // endormi : le bras du dessus passe sous la couverture (seule la main en dépasse, près du visage)
     if (this.armBUnder && !this.armsBehind && p.arms > 0.5) limb(J.shB, J.eB, J.hB, 'b', 13);
     leave();
