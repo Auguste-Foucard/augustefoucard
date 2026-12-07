@@ -11,7 +11,7 @@ import { glow, burst, hsl, Motes } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { Hero } from './hero.js';
-import { catState, catUpdate, drawCat } from './cat.js';
+import { Cat } from './cat.js';
 import { drawSticker, GOM } from './sticker.js';
 import { menuUI, confirmSheet } from './ui.js';
 import { ORDER } from './story.js';
@@ -77,7 +77,7 @@ export class Title {
     this.hero = new Hero({ x: HERO.x, y: HERO.y, s: 1.22, pose: 'read' });
     Object.assign(this.hero, { vivid: true, legsUnder: true, hunchK: 0, smileX: 0.35, worryX: -1, blushX: 0.6 + p * 0.6, noAura: true, idleLife: 0 });
     this.hero.setHand('a', 'relax'); this.hero.setHand('b', 'relax');
-    this.cat = catState(); Object.assign(this.cat, { eyes: 0, happy: 1, wet: 0 }); this.nextEar = rand(2, 5);
+    this.cat = new Cat('sleep', { dir: -1, eyes: 0, happy: 1 }); this.cat.life = true; this.nextEar = rand(2, 5);
     this.off = { x: 0, y: 0 }; this.offT = { x: 0, y: 0 }; this.press = { flower: 0, book: 0, star: 0 }; this.act = {};
     this.gaze = { t: 4, kind: 0 }; this.trail = 0; this.t0 = G.t;
     this.motes = new Motes([0, 200, 400, 200, 400, 720, 0, 720], 40, { hue: 44, a: 0.75 });
@@ -314,7 +314,7 @@ export class Title {
       ctx.fillStyle = '#fff1c4'; ctx.beginPath(); ctx.arc(tx, ty, r * 0.32, 0, TAU); ctx.fill(); }
     // lui, et le chat endormi contre lui
     this.hero.draw(ctx);
-    drawCat(ctx, CAT.x, CAT.y - 55 * CAT.s, CAT.s, this.cat, { local: 1 });
+    this.cat.draw(ctx, CAT.x, CAT.y, CAT.s * 1.05, { local: 1 });
   }
   drawPot(ctx, x, y, t) {
     const bloom = smooth(0.15, 0.45, this.p); const w = Math.sin(t * 0.9) * 0.06;
