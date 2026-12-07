@@ -434,7 +434,7 @@ export class Autopilot {
   }
   async enter() {
     camSet(200, 430, 1); audio.loop('rain', false); audio.loop('room', true, 0.4);
-    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'Fais défiler', delay: 2, ly: 565 };
+    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'Fais défiler', delay: 2, ly: 565, any: true };
     await until(() => this.idx >= CARDS.length || G.t - this.t0 > 26); this.t0b = G.t;
     // le fil se met à défiler tout seul
     this.auto = 1; this.hint = null;

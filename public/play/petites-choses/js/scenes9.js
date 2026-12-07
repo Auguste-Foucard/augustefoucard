@@ -675,7 +675,7 @@ export class Vinyle {
     h.lookX = 0.5; await sleep(1.2); h.lookX = -0.2; await sleep(0.8); h.lookX = 0.2;
     if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
     // 4. danser : toucher en rythme
-    this.step = 'dance'; this.hint = { kind: 'tap', x: 196, y: 560, label: 'Touche en rythme', pace: 0.8 };
+    this.step = 'dance'; this.hint = { kind: 'tap', x: 196, y: 560, label: 'Touche en rythme', pace: 0.8, any: true };
     await until(() => this.vibe >= 1); this.hint = null; this.step = 'peak'; this.peakOn = true; h.closeT = 1; audio.swell(1, 4); await sleep(BEAT * 8);
     const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 }); if (!first) { this.stopMusic(); return; }
     warmTo(0.98); this.peakOn = false; this.step = 'after'; h.closeT = 0; await sleep(BEAT * 4);

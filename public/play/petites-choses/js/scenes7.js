@@ -422,7 +422,7 @@ export class Retrouvailles {
     this.cutTo('hero', 4.3, 0); h.blink = 1; await sleep(0.6); T.to(hv, 'bow', 0.16, 1.4); T.to(h, 'closeT', 0.42, 1.4); T.to(hv, 'look', 0.05, 1.4); T.to(h, 'smileX', -0.05, 1.4); await sleep(2.2);
     // ---- 4. sa réponse : c'est le joueur qui la fait venir (garder le doigt posé près de lui) ----
     const hp = h.head(); camTo(hp.x + 38, hp.y + 30, 2.8, 0.6); await sleep(0.6);
-    this.ans.x = hp.x + 44; this.ans.y = hp.y + 10; this.phase = 'answer'; this.ans.on = true; this.hint = { kind: 'hold', x: hp.x + 56, y: hp.y + 4, label: 'Reste près de lui', pace: 0.8 };
+    this.ans.x = hp.x + 44; this.ans.y = hp.y + 10; this.phase = 'answer'; this.ans.on = true; this.hint = { kind: 'hold', x: hp.x + 56, y: hp.y + 4, label: 'Reste près de lui', pace: 0.8, any: true };
     await until(() => this.ans.p >= 1); this.hint = null; this.phase = 'said'; this.holding = false; haptic('soft'); audio.note(audio.snap(4), { kind: 'piano', vel: 0.12 });
     await sleep(2.2); T.to(this.ans, 'a', 0, 1); await sleep(0.9); this.ans.on = false;
     // ---- 5. elle a compris : elle cligne des yeux, son sourire s'efface, elle penche la tête ----
@@ -460,7 +460,7 @@ export class Retrouvailles {
     T.to(h, 'worryX', 0.4, 0.3); h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
     n.laugh = 0.35; await say('« La carotte ! »', { pos: 'high', hold: 1.2 });
     this.phase = 'laugh'; T.to(h, 'worryX', 0, 0.5); this.photo.out = true;
-    this.hint = { kind: 'hold', x: 200, y: 540, label: 'Garde le doigt posé', pace: 0.7 };
+    this.hint = { kind: 'hold', x: 200, y: 540, label: 'Garde le doigt posé', pace: 0.7, any: true };
     await until(() => this.L >= 1); this.hint = null; this.phase = 'after';
     const first = await gather(this, 'rire', { x: 200, y: 530 });
     if (!first) return;

@@ -186,7 +186,7 @@ export class Bulles {
     await until(() => !this.wand.held && !this.press); this.hint = { kind: 'hold', x: this.R0.x + 22, y: this.R0.y, label: 'Garde le doigt posé pour souffler', ly: 800 };
     await until(() => this.blown >= 1); this.hint = null; await sleep(1.6);
     // 3. jouer : on souffle, on trempe, on balaie l'air, on fait éclater
-    this.free = true; const tp = G.t;
+    this.free = true; const tp = G.t; this.hint = { kind: 'hold', x: this.R0.x + 22, y: this.R0.y, label: 'Souffle encore, ou fais éclater les bulles', any: true, pace: 1.5, key: 'free' };
     await until(() => (this.popped >= 9 && (this.blown >= 3 || this.swept >= 10)) || G.t - tp > 150 || (G.t - tp > 90 && this.popped >= 4));
     this.free = false; this.hint = null; await until(() => !this.blow && !this.press); await sleep(0.8);
     // 4. la dernière, la plus grande
@@ -490,7 +490,7 @@ export class Fruits {
     const r = this.rose; r.look = 0.4; await sleep(0.5); this.rip = G.t; audio.paper(0.5); audio.hiss({ f: 2600, f2: 900, q: 1.2, a: 0.14, atk: 0.01, dec: 0.3 }); haptic('soft'); r.smile = -0.4; r.mouth = 0.7;
     this.step = 'catch'; this.spill(); h.lookX = 0.6; h.worryX = 0.3;
     await say('« Oh là là ! Mes oranges ! »', { kind: 'quiet', pos: 'high', hold: 1.6 }); r.mouth = 0;
-    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche les oranges pour les attraper', key: 'catch', pace: 0.35 };
+    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche les oranges pour les attraper', key: 'catch', pace: 0.6, any: true };
     await until(() => this.caught >= 1); h.worryX = 0;
     await until(() => this.fr.filter((o) => !o.slip).every((o) => o.state === 'held') && this.fr.length >= 7 && this.fr.find((o) => o.slip)?.state === 'trap'); this.hint = null;
     // la dernière s'est glissée sous le banc
@@ -502,14 +502,14 @@ export class Fruits {
     h.flip = -1; this.hx = 108; r.bag = 'net'; await until(() => Math.abs(h.x - 108) < 3); await sleep(0.3);
     r.smile = 0.8; await say('« Oh, merci… merci beaucoup. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     this.step = 'give'; this.hint = { kind: 'drag', x: this.stackTop().x, y: this.stackTop().y, x2: this.bag().x, y2: this.bag().y, label: 'Rends-lui ses oranges', ly: 760 };
-    await until(() => this.inBag >= 1); this.hint = null; await until(() => this.inBag >= 7); await sleep(0.6);
+    await until(() => { if (this.inBag < 7 && this.hint) { const t = this.stackTop(); this.hint.x = t.x; this.hint.y = t.y; } return this.inBag >= 7; }); this.hint = null; await sleep(0.6); /* l'indice reste disponible tant qu'il reste des oranges à rendre */
     // une orange pour lui
     r.hb = [22, -40]; r.offer = true; await say('« Pour toi, mon grand. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     h.grab('b', this.offerPos().x, this.offerPos().y, 1); await sleep(0.7); r.offer = false; r.hb = null; this.mine = true; audio.thock(240, 0.08); h.smileX = 0.5; await say('« Merci. »', { hold: 1.2 });
     // éplucher : gros plan
     G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(this.CAM.x, this.CAM.y, this.CAM.z); G.camT = { ...this.CAM }; G.fadeT = 0; await sleep(0.6);
     this.hint = { kind: 'drag', x: 200, y: 344, x2: 306, y2: 442, label: 'Tourne autour pour l’éplucher', ly: 780 };
-    await until(() => this.peelK > 0.04); this.hint = null; await until(() => this.peelDone);
+    await until(() => this.peelDone); this.hint = null;
     await sleep(0.4); await say('En un seul morceau.', { hold: 1.6 });
     this.hint = { kind: 'tap', x: 200, y: 452, label: 'Ouvre-la', ly: 780 }; await until(() => this.split > 0); this.hint = null;
     await until(() => this.split >= 1); await sleep(0.3); const t1 = G.t; await until(() => { this.share = clamp((G.t - t1) / 1.6, 0, 1); return this.share >= 1; }); await sleep(0.8);
