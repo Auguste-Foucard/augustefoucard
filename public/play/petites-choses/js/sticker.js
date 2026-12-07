@@ -72,10 +72,14 @@ function icon(ctx, type, R) {
     P((c) => { c.moveTo(0, -0.6); c.quadraticCurveTo(0.3, -0.3, 0.22, 0.22); c.lineTo(-0.22, 0.22); c.quadraticCurveTo(-0.3, -0.3, 0, -0.6); c.moveTo(-0.22, 0.04); c.lineTo(-0.4, 0.3); c.lineTo(-0.2, 0.22); c.moveTo(0.22, 0.04); c.lineTo(0.4, 0.3); c.lineTo(0.2, 0.22); c.moveTo(-0.1, 0.3); c.quadraticCurveTo(0, 0.6, 0.1, 0.3); });
     ctx.beginPath(); ctx.arc(0, -0.16, 0.1, 0, TAU); ctx.stroke(); eye(-0.05, -0.17, 0.03); eye(0.05, -0.17, 0.03);
     for (const [x, y] of [[-0.5, -0.4], [0.5, -0.5], [0.46, 0.5]]) { ctx.beginPath(); ctx.moveTo(x - 0.07, y); ctx.lineTo(x + 0.07, y); ctx.moveTo(x, y - 0.07); ctx.lineTo(x, y + 0.07); ctx.stroke(); }
-  } else if (type === 'chat') {
-    ctx.beginPath(); ctx.moveTo(-0.42, 0.1); ctx.lineTo(-0.4, -0.5); ctx.lineTo(-0.16, -0.3); ctx.quadraticCurveTo(0, -0.36, 0.16, -0.3); ctx.lineTo(0.4, -0.5); ctx.lineTo(0.42, 0.1); ctx.quadraticCurveTo(0.4, 0.46, 0, 0.46); ctx.quadraticCurveTo(-0.4, 0.46, -0.42, 0.1); ctx.stroke();
-    ctx.beginPath(); ctx.arc(-0.17, -0.02, 0.08, Math.PI + 0.3, -0.3); ctx.stroke(); ctx.beginPath(); ctx.arc(0.17, -0.02, 0.08, Math.PI + 0.3, -0.3); ctx.stroke();
-    P((c) => { c.moveTo(-0.1, 0.16); c.quadraticCurveTo(-0.05, 0.24, 0, 0.16); c.quadraticCurveTo(0.05, 0.24, 0.1, 0.16); c.moveTo(0.3, 0.12); c.lineTo(0.62, 0.06); c.moveTo(0.3, 0.2); c.lineTo(0.6, 0.24); c.moveTo(-0.3, 0.12); c.lineTo(-0.62, 0.06); c.moveTo(-0.3, 0.2); c.lineTo(-0.6, 0.24); });
+  } else if (type === 'chat') { // la tête du chat : large et ronde, oreilles brunes pleines, masque autour des grands yeux, petite tache sombre sur le nez
+    ctx.beginPath(); ctx.ellipse(0, 0.1, 0.45, 0.37, 0, 0, TAU); ctx.stroke();
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 0.4, -0.08); ctx.quadraticCurveTo(sd * 0.44, -0.4, sd * 0.36, -0.56); ctx.quadraticCurveTo(sd * 0.22, -0.46, sd * 0.1, -0.27); ctx.closePath(); ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.ellipse(sd * 0.17, 0.05, 0.16, 0.17, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+    P((c) => { c.moveTo(0, -0.24); c.lineTo(0, 0.02); });
+    for (const sd of [-1, 1]) { eye(sd * 0.17, 0.04, 0.085); ctx.save(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sd * 0.17 + 0.03, 0.01, 0.028, 0, TAU); ctx.fill(); ctx.restore(); }
+    ctx.beginPath(); ctx.moveTo(-0.06, 0.2); ctx.lineTo(0.06, 0.2); ctx.lineTo(0, 0.275); ctx.closePath(); ctx.fill();
+    P((c) => { c.moveTo(-0.12, 0.33); c.quadraticCurveTo(-0.06, 0.4, 0, 0.32); c.quadraticCurveTo(0.06, 0.4, 0.12, 0.33); c.moveTo(0.36, 0.2); c.lineTo(0.62, 0.15); c.moveTo(0.36, 0.28); c.lineTo(0.6, 0.31); c.moveTo(-0.36, 0.2); c.lineTo(-0.62, 0.15); c.moveTo(-0.36, 0.28); c.lineTo(-0.6, 0.31); });
   }
   ctx.restore();
 }

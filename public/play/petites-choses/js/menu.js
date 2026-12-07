@@ -11,7 +11,7 @@ import { glow, burst, hsl, Motes } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { Hero } from './hero.js';
-import { catState, catUpdate, drawCat } from './cat.js';
+import { Cat } from './cat.js';
 import { drawSticker, GOM } from './sticker.js';
 import { menuUI, confirmSheet } from './ui.js';
 import { ORDER } from './story.js';
@@ -36,7 +36,7 @@ const poly = (pts) => [pts.flat()];
 // ---------- géographie de la scène (repère du monde : 400 × 860) ----------
 const ISLE = 614; // le dessus de l'île
 const HERO = { x: 138, y: ISLE + 2 };
-const CAT = { x: 250, y: ISLE + 1, s: 0.36 };
+const CAT = { x: 244, y: ISLE + 1, s: 0.36 };
 /* ce que l'illustration doit toujours montrer en entier : l'arbre, le ruban des souvenirs, l'île et sa pointe */
 const FRAME = { x0: 0, x1: 400, y0: 236, y1: 732 };
 const MOON = { x: 334, y: 236 };
@@ -77,7 +77,7 @@ export class Title {
     this.hero = new Hero({ x: HERO.x, y: HERO.y, s: 1.22, pose: 'read' });
     Object.assign(this.hero, { vivid: true, legsUnder: true, hunchK: 0, smileX: 0.35, worryX: -1, blushX: 0.6 + p * 0.6, noAura: true, idleLife: 0 });
     this.hero.setHand('a', 'relax'); this.hero.setHand('b', 'relax');
-    this.cat = catState(); Object.assign(this.cat, { eyes: 0, happy: 1, wet: 0 }); this.nextEar = rand(2, 5);
+    this.cat = new Cat('sleep', { dir: -1, eyes: 0, happy: 1 }); this.cat.life = true; this.nextEar = rand(2, 5);
     this.off = { x: 0, y: 0 }; this.offT = { x: 0, y: 0 }; this.press = { flower: 0, book: 0, star: 0 }; this.act = {};
     this.gaze = { t: 4, kind: 0 }; this.trail = 0; this.t0 = G.t;
     this.motes = new Motes([0, 200, 400, 200, 400, 720, 0, 720], 40, { hue: 44, a: 0.75 });
@@ -142,7 +142,7 @@ export class Title {
   /** Toucher les choses du décor : une étoile tinte, le chat bouge l'oreille et ronronne, un souvenir s'illumine. */
   tapAt(p) {
     if (this.leaving) return;
-    if (Math.hypot(p.x - CAT.x, p.y - (CAT.y - 14)) < 32) { this.cat.earL = 1; this.cat.purr = 1; this.purrT = G.t + 2.5; audio.note(audio.snap(0), { kind: 'kalimba', vel: 0.12 }); haptic('tick'); return; }
+    if (Math.hypot(p.x - CAT.x, p.y - (CAT.y - 14)) < 32) { this.cat.earL = 1; this.cat.purr = 1; this.purrT = G.t + 2.5; audio.meow(true, 1.2); audio.note(audio.snap(0), { kind: 'kalimba', vel: 0.12 }); haptic('tick'); return; }
     if (Math.hypot(p.x - HERO.x - 8, p.y - (HERO.y - 70)) < 36) { this.hero.blink = 1; this.smileT = G.t + 2.2; audio.note(audio.snap(9), { kind: 'kalimba', vel: 0.12 }); return; }
     for (const m of this.memPos || []) if (Math.hypot(p.x - m.x, p.y - m.y) < 22) { m.flash = G.t; audio.note(audio.snap(12 + (m.i % 5) * 2), { kind: 'glass', vel: 0.16 }); haptic('tick'); burst(G.P, m.x, m.y, { n: 10, speed: 40, hues: [GOM[m.id]?.h ?? 44], life: 1, k: 4, s: 2, grav: 0 }); return; }
     if (p.y < 470) { let best = null, bd = 30; for (const s of this.stars) { const q = this.starXY(s); const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = s; } }
@@ -175,7 +175,7 @@ export class Title {
     h.update(dt);
     // le chat dort ; une oreille frémit de temps en temps ; il ronronne quand on le touche
     const c = this.cat; this.nextEar -= dt; if (this.nextEar <= 0) { c[Math.random() < 0.5 ? 'earL' : 'earR'] = 1; this.nextEar = rand(3.5, 9); }
-    c.purr = lerp(c.purr, (this.purrT || 0) > t ? 1 : 0, 1 - Math.exp(-dt * 2)); catUpdate(c, dt);
+    const touched = (this.purrT || 0) > t; c.purr = lerp(c.purr, touched ? 1 : 0, 1 - Math.exp(-dt * 2)); c.eyes = touched ? 1 : 0; c.happy = touched && (this.purrT - t) > 1.2 ? 0 : 1; c.update(dt); /* touché : il ouvre un œil, puis se rendort en ronronnant */
     for (const k in this.press) this.press[k] = Math.max(0, this.press[k] - dt * 3);
     // poussières lumineuses qui montent de l'herbe et des lanternes
     if (Math.random() < dt * 3) G.P.add(rand(20, 340), ISLE - rand(0, 20), rand(-4, 4), rand(-12, -4), { h: rand(36, 52), life: rand(3, 6), k: 3, s: rand(1.2, 2.4), drag: 0.6, grav: -2, tur: 6, a: 0.7 });
@@ -314,7 +314,7 @@ export class Title {
       ctx.fillStyle = '#fff1c4'; ctx.beginPath(); ctx.arc(tx, ty, r * 0.32, 0, TAU); ctx.fill(); }
     // lui, et le chat endormi contre lui
     this.hero.draw(ctx);
-    drawCat(ctx, CAT.x, CAT.y - 55 * CAT.s, CAT.s, this.cat, { local: 1 });
+    this.cat.draw(ctx, CAT.x, CAT.y, CAT.s * 1.05, { local: 1 });
   }
   drawPot(ctx, x, y, t) {
     const bloom = smooth(0.15, 0.45, this.p); const w = Math.sin(t * 0.9) * 0.06;
