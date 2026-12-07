@@ -2,9 +2,10 @@
 import { G, SAVE, save, wipe, clearTimers, sleep, until, camSet } from './engine.js';
 import { audio } from './audio.js';
 import { setHaptics } from './haptics.js';
-import { titleScreen, carnetButton, settingsSheet, hush, pulseCarnet } from './ui.js';
+import { carnetButton, settingsSheet, hush, pulseCarnet } from './ui.js';
 import { Carnet } from './carnet.js';
-import { Title, Wake, Autopilot } from './scenes1.js';
+import { Wake, Autopilot } from './scenes1.js';
+import { Title } from './menu.js';
 import { Carton, Tresor, Letter, Realize } from './scenes2.js';
 import { Curtains, Cafe, Pluie } from './scenes3.js';
 import { Chat, Night, Retour } from './scenes4.js';
@@ -111,4 +112,3 @@ export const director = {
   },
   calm() { return !G.overlay && !this.busy && (G.sceneName === 'title' || ((G.sceneName === 'night' || G.sceneName === 'toit') && this.ended)); },
 };
-export { titleScreen };

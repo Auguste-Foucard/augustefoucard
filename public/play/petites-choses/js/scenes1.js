@@ -5,7 +5,7 @@ import { stroke, fill, blob, handText, INK, NIGHT, ink } from './ink.js';
 import { glow, burst, hsl, FX, Filament, Motes, reflect, shafts } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
-import { say, card, titleScreen, carnetButton } from './ui.js';
+import { say, card, carnetButton } from './ui.js';
 import { Hero, drawHead } from './hero.js';
 import { Peel, drawSticker, drawBacking } from './sticker.js';
 import { sheep } from './scenes2.js';
@@ -14,68 +14,6 @@ import { Room } from './room.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 import { sipCurve, heroHold } from './sip.js';
 const rot2 = (a, x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
-
-// ---------- Écran-titre ----------
-// Une illustration vivante : assis par terre, il lit la lettre qui éclaire son visage ; à côté, la boîte ouverte,
-// le mouton en peluche et la planche de gommettes (on peut déjà en décoller une, pour le plaisir).
-const GROUND = 600;
-export class Title {
-  constructor(dir) {
-    this.dir = dir; this.noCarnet = true; this.peel = new Peel(286, 634, 15, 'soleil', { invite: true, hintA: -0.7 });
-    this.hero = new Hero({ x: 124, y: GROUND, s: 1.28, pose: 'read' }); Object.assign(this.hero, { vivid: true, legsUnder: true, hunchK: 0, smileX: 0.9, worryX: -1, blushX: 1.3, closeT: 1, close: 1 });
-    this.hero.setHand('a', 'pinch'); this.hero.setHand('b', 'pinch'); this.nextFil = 1.5;
-  }
-  enter() {
-    camSet(222, 548, 1.24); carnetButton(false);
-    this.close = titleScreen({ resume: !!SAVE.beat, onStart: () => this.start(false), onRestart: () => this.start(true) });
-  }
-  start(restart) {
-    if (this.started) return; this.started = true; audio.unlock(); this.close();
-    const d = document.documentElement; if (matchMedia('(pointer: coarse)').matches && d.requestFullscreen && !navigator.standalone) d.requestFullscreen().catch(() => {});
-    setTimeout(() => this.dir.start(restart), 500);
-  }
-  update(dt) {
-    this.peel.update(dt); this.hero.update(dt);
-    if (Math.random() < dt * 5) { const v = view(); G.P.add(rand(v.x0, v.x1), rand(v.y0, v.y1), rand(-4, 4), rand(-6, 2), { h: rand(30, 48), life: rand(5, 9), k: 3, s: rand(1.5, 3.5), drag: 0.4, grav: -1.5, tur: 4, a: 0.7 }); }
-    const L = this.letterP; if (L && Math.random() < dt * 4) G.P.add(L.x + rand(-14, 14), L.y - 18, rand(-6, 6), rand(-18, -8), { h: [44, 30, 346, 200][(Math.random() * 4) | 0], life: rand(2, 4), k: Math.random() < 0.3 ? 4 : 3, s: rand(1.5, 3), drag: 0.6, grav: -4, tur: 8 });
-    this.nextFil -= dt; if (this.nextFil < 0 && L) { this.nextFil = rand(5, 8); for (let i = 0; i < 2; i++) FX.list.push(new Filament({ x0: L.x, y0: L.y, cx: L.x - 10, cy: L.y - 40, r: rand(60, 95), ry: rand(0.5, 0.7), turns: rand(0.4, 0.6), len: 40, h: rand(0, 360), born: G.t + i * 0.4, life: 7, w: 1.1 })); }
-  }
-  draw(ctx) {
-    // ombre au sol
-    // le sol : un plan doux plutôt qu'une ligne, pour que les objets posés devant y reposent vraiment
-    const fl = ctx.createLinearGradient(0, GROUND - 6, 0, GROUND + 150); fl.addColorStop(0, 'rgba(38,34,82,0.0)'); fl.addColorStop(0.08, 'rgba(38,34,82,0.55)'); fl.addColorStop(1, 'rgba(38,34,82,0)');
-    ctx.fillStyle = fl; ctx.fillRect(-60, GROUND - 6, 520, 160);
-    const sh = ctx.createRadialGradient(200, GROUND, 0, 200, GROUND, 190); sh.addColorStop(0, 'rgba(4,3,18,0.45)'); sh.addColorStop(1, 'rgba(4,3,18,0)'); ctx.fillStyle = sh; ctx.save(); ctx.translate(0, GROUND); ctx.scale(1, 0.16); ctx.fillRect(0, -190, 400, 380); ctx.restore();
-    stroke(ctx, `M10 ${GROUND + 4} Q120 ${GROUND + 1} 210 ${GROUND + 3} M250 ${GROUND + 2} Q330 ${GROUND + 5} 420 ${GROUND + 3}`, { w: 1.2, a: 0.35, double: false, halo: 0.4 });
-    // la boîte ouverte, éclairée de l'intérieur
-    const B = { x0: 236, x1: 352, top: 516 };
-    obj(ctx, `M${B.x0} ${B.top} L${B.x0 - 22} ${B.top - 34} L${B.x0 + 58} ${B.top - 46} L${B.x0 + 64} ${B.top} Z`, { w: 1.7, seed: 501, fill: '#2b2445' });
-    obj(ctx, `M${B.x1} ${B.top} L${B.x1 + 18} ${B.top - 40} L${B.x1 - 40} ${B.top - 52} L${B.x1 - 52} ${B.top} Z`, { w: 1.7, seed: 502, fill: '#2b2445' });
-    obj(ctx, `M${B.x0} ${B.top} L${B.x1} ${B.top} L${B.x1 - 8} ${B.top - 10} L${B.x0 + 8} ${B.top - 10} Z`, { w: 1.4, seed: 503, fill: '#120f26' });
-    obj(ctx, `M${B.x0} ${B.top} L${B.x1} ${B.top} L${B.x1} ${GROUND} L${B.x0} ${GROUND} Z`, { w: 1.8, seed: 504, fill: '#2d2647' });
-    stroke(ctx, `M${B.x0 + 12} ${B.top + 20} l40 -2 M${B.x0 + 20} ${B.top + 44} l60 -3 M${B.x1 - 30} ${B.top + 60} l18 -1`, { w: 0.9, a: 0.3, double: false, halo: 0 });
-    // planche de gommettes
-    ctx.save(); ctx.translate(304, 640); ctx.rotate(-0.06); drawBacking(ctx, 0, 0, 104, 56, 0.95);
-    for (const [gx, gy, ty] of [[18, -12, 'cafe'], [42, -12, 'pluie'], [18, 13, 'chat'], [42, 13, 'soleil']]) drawSticker(ctx, gx - 30, gy, 10.5, ty, { faded: 0.35 });
-    ctx.restore();
-    this.peel.draw(ctx);
-    sheep(ctx, 228, 588, 0.36, 0.36, G.t);
-    // lui, et la lettre entre ses mains
-    this.hero.draw(ctx, (c) => { const a = this.hero.hand('a'), b = this.hero.hand('b'); const mx = (a.x + b.x) / 2 + 6, my = (a.y + b.y) / 2 - 12; this.letterP = { x: mx, y: my };
-      c.save(); c.translate(mx, my); c.rotate(-0.16); const pg = [[-17, -24, 18, -26, 19, 22, -16, 24, -17, -24]]; stroke(c, pg, { w: 2.6, double: false, halo: 1.6 }); fill(c, pg, '#f6e6c8', 1, 9, 0.35);
-      stroke(c, 'M-17 -2 L19 -3 M0 -25 L1 23', { w: 0.8, color: '#c9a77e', a: 0.6, double: false, halo: 0 });
-      let d = ''; for (let i = 0; i < 6; i++) d += `M-12 ${-19 + i * 7 + (i > 2 ? 3 : 0)} l${18 + (i * 7) % 9} 0 `; stroke(c, d, { w: 0.9, color: '#7a6a9a', a: 0.6, double: false, halo: 0 });
-      c.restore(); });
-  }
-  light(ctx) {
-    const L = this.letterP; const b = 0.85 + 0.15 * Math.sin(G.t * 1.3);
-    if (L) { ctx.save(); ctx.translate(L.x + 20, GROUND + 4); ctx.scale(1, 0.22); glow(ctx, 0, 0, 170 * b, 38, 0.18); ctx.restore(); glow(ctx, L.x, L.y, 150 * b, 40, 0.16); glow(ctx, L.x, L.y, 46 * b, 44, 0.3); glow(ctx, L.x - 6, L.y - 46, 70, 30, 0.08); }
-    glow(ctx, 294, 500, 70, 42, 0.12); glow(ctx, 286, 634, 40 * b, 44, 0.14);
-  }
-  down(p) { this.peel.down(p); }
-  move(p) { this.peel.move(p); }
-  up(p) { this.peel.up(p); if (this.peel.state === 'free') this.peel.flyTo(286, 634, () => { this.peel.state = 'stuck'; audio.stick(); haptic('soft'); }); }
-}
 
 // ---------- Réveil ----------
 // Trois réveils (9 h, 10 h, 11 h). On l'arrête, il se rendort, le temps file jusqu'au suivant. Puis on l'aide à se

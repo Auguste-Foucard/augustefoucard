@@ -30,14 +30,31 @@ export async function card(num, title, hold = 2.4) {
 /** Petite indication de moment (« le matin »), en haut de l'écran. */
 export async function stamp(text, hold = 3.2) { const s = root.querySelector('.stamp'); s.textContent = text; s.classList.add('on'); await sleep(hold); s.classList.remove('on'); }
 
-// ---------- Écran-titre ----------
-export function titleScreen({ resume, onStart, onRestart }) {
-  const t = el('div', 'title'); t.innerHTML = `<h1>Les petites choses</h1><p class="by">un jeu d'Auguste Foucard</p><div class="acts"></div><p class="tip">avec le son, c'est mieux</p>`;
-  const acts = t.querySelector('.acts');
-  const b = el('button', 'go', resume ? 'Reprendre' : 'Commencer'); b.onclick = () => onStart(); acts.append(b);
-  if (resume) { const r = el('button', 'ghost', 'Recommencer depuis le début'); r.onclick = () => { if (confirm('Tout recommencer ? Le carnet sera vidé.')) onRestart(); }; acts.append(r); }
-  root.append(t); requestAnimationFrame(() => t.classList.add('on'));
-  return () => { t.classList.remove('on'); setTimeout(() => t.remove(), 1200); };
+// ---------- Écran d'accueil ----------
+/** Le titre (lettres qui arrivent une à une) et, posés sur le décor dessiné, les trois gestes : la fleur (commencer,
+ *  reprendre), le carnet (recommencer), l'étoile (réglages). Des zones de toucher transparentes, avec leur légende. */
+export function menuUI({ resume, onPress, onGo }) {
+  const m = el('div', 'menu'); const T = 'Les petites choses';
+  m.innerHTML = `<h1 aria-label="${T}">${[...T].map((c, i) => `<span style="animation-delay:${0.35 + i * 0.055}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>
+    <svg class="orn" viewBox="0 0 160 16" aria-hidden="true"><path d="M4 8 H62 M98 8 H156" /><path d="M80 13 C72 10 71 3 80 2 C89 3 88 10 80 13 Z M80 13 V6" /></svg>`;
+  const B = {}; const mk = (k, label, aria) => { const b = el('button', 'mb ' + k, `<span class="cap">${label}</span>`); b.setAttribute('aria-label', aria);
+    b.addEventListener('pointerdown', () => onPress(k)); b.addEventListener('click', () => onGo(k)); m.append(b); B[k] = b; };
+  mk('flower', resume ? 'Reprendre' : 'Commencer', resume ? 'Reprendre l’histoire' : 'Commencer l’histoire');
+  if (resume) mk('book', 'recommencer', 'Recommencer l’histoire depuis le début');
+  mk('star', 'réglages', 'Réglages');
+  root.append(m); requestAnimationFrame(() => m.classList.add('on'));
+  return {
+    place(P) { m.style.setProperty('--k', P.k.toFixed(3)); for (const k in B) { const q = P[k]; if (q) B[k].style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`; } },
+    leave() { m.classList.add('away'); for (const k in B) B[k].disabled = true; },
+    close() { m.classList.remove('on'); setTimeout(() => m.remove(), 1400); },
+  };
+}
+/** Une question posée doucement (oui / non), en bas de l'écran. */
+export function confirmSheet(title, sub, yes, no) {
+  return new Promise((res) => { const s = el('div', 'sheet ask'); s.append(el('div', 'h', title), el('p', 'sub', sub));
+    const end = (v) => { s.classList.remove('on'); setTimeout(() => s.remove(), 500); res(v); };
+    const y = el('button', 'tog plain danger', `<span>${yes}</span>`); y.onclick = () => end(true); const n = el('button', 'close', no); n.onclick = () => end(false);
+    s.append(y, n); root.append(s); requestAnimationFrame(() => s.classList.add('on')); });
 }
 
 // ---------- Bouton du carnet ----------
