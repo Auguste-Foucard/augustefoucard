@@ -75,7 +75,8 @@ function build(pose) {
  */
 export function drawHand(ctx, x, y, ang, size, pose = 'relax', o = {}) {
   const P = typeof pose === 'string' ? HAND_POSES[pose] : pose; const H = build(P); const flip = o.flip ? -1 : 1;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(size * (o.sq || 1), size * flip); const prevLocal = ink.local; ink.local = prevLocal * size;
+  const prevLocal = ink.local; const xf = () => { ctx.translate(x, y); ctx.rotate(ang); ctx.scale(size * (o.sq || 1), size * flip); ink.local = prevLocal * size; };
+  const doRim = o.layer !== 'body', doBody = o.layer !== 'rim';
   const m = moodK(o.mood); const skin = o.skin || pal(m).skin; const lw = o.w ?? 1.7; const seed = o.seed || 0; const line = o.line || mix('#6a6577', '#b06a58', m);
   const fore = H.fingers.filter((f) => P.front && f.fs < 0.7); const back = H.fingers.filter((f) => !fore.includes(f));
   const order = (arr) => (P.palm ? arr : [...arr].reverse());
@@ -85,8 +86,11 @@ export function drawHand(ctx, x, y, ang, size, pose = 'relax', o = {}) {
   parts.push({ poly: palm, palm: 1, sd: 20 });
   for (const f of order(fore)) parts.push({ poly: f.outline, f, sd: f.i, fore: 1 });
   if (!P.palm) parts.push({ poly: H.thumb.outline, f: H.thumb, sd: 9, thumb: 1 });
-  // 1) liseré doré autour de toute la silhouette (l'intérieur sera recouvert par les aplats)
-  for (const q of parts) stroke(ctx, [q.poly], { w: lw * 2.1, color: o.rim || INK, seed: seed + q.sd, double: false, halo: 1.4 });
+  // 1) liseré doré autour de toute la silhouette (l'intérieur sera recouvert par les aplats) ; own : là où la main passe
+  //    devant le corps du même personnage, pas de liseré lumineux, seulement le trait fin et sombre (dessiné plus bas)
+  if (doRim) { ctx.save(); clipOut(ctx, o.own); xf(); for (const q of parts) stroke(ctx, [q.poly], { w: lw * 2.1, color: o.rim || INK, seed: seed + q.sd, double: false, halo: 1.4 }); ctx.restore(); ink.local = prevLocal; }
+  if (!doBody) return;
+  ctx.save(); xf();
   // 2) aplats de peau, ombres douces, traits intérieurs fins et plus sombres
   for (const q of parts) {
     const pp = fill(ctx, [q.poly], skin, 1, seed + q.sd, 0.5);
@@ -110,13 +114,44 @@ export function fingertips(x, y, ang, size, pose = 'relax', flip = false) {
   return [...H.fingers.map((f) => f.tip), H.thumb.tip].map(([px, py]) => [x + (px * c - py * fy * s) * size, y + (px * s + py * fy * c) * size]);
 }
 
-/** Poignet de pull côtelé (la manche s'arrête là) : x, y = bord de la manche, ang = direction de l'avant-bras. */
-export function cuff(ctx, x, y, ang, w, len, color = '#2a2350') {
+/** Restreint le dessin à l'extérieur des régions données (Path2D, ou { p, m } avec une DOMMatrix) : sert à ne tracer le
+ *  liseré lumineux que sur la silhouette d'un personnage, jamais là où un de ses membres passe devant son propre corps. */
+export function clipOut(ctx, own) {
+  if (!own || !own.length || typeof Path2D === 'undefined' || !Path2D.prototype.addPath) return false;
+  for (const r of own) { if (!r) continue; const R = new Path2D(); R.rect(-1e4, -1e4, 2e4, 2e4); if (r instanceof Path2D) R.addPath(r); else R.addPath(r.p, r.m); ctx.clip(R, 'evenodd'); }
+  return true;
+}
+/** Couleur du trait intérieur (fin, sombre, jamais lumineux) : là où deux parties d'un même personnage se recouvrent. */
+export const innerLine = (m = 1) => mix('#3e3654', '#6e4450', m);
+/**
+ * Contour « sous l'aplat » d'une partie de personnage, avant son remplissage : un trait fin et sombre partout (il
+ * restera visible là où la partie passe devant le corps), puis le liseré doré seulement hors des régions own.
+ * inner : polylignes du trait intérieur (par défaut les mêmes ; on y retire par ex. la racine d'une manche).
+ */
+export function rimUnder(ctx, polys, { own, inner, w = 1.8, seed = 0, halo = 1, m = 1, ia = 0.9 } = {}) {
+  if (own && own.length) {
+    const ip = inner === undefined ? polys : inner; if (ip && ip.length) stroke(ctx, ip, { w: Math.max(1.6, w * 1.25), color: innerLine(m), a: ia, seed, double: false, halo: 0 });
+    ctx.save(); clipOut(ctx, own); stroke(ctx, polys, { w, seed, double: false, halo }); ctx.restore();
+  } else stroke(ctx, polys, { w, seed, double: false, halo });
+}
+
+/** Le contour d'un poignet côtelé : x, y = bord de la manche, ang = direction de l'avant-bras ; w : largeur, len : longueur.
+ *  Renvoie le polygone, ses deux bords (la silhouette), le bord côté main et la couture côté manche. */
+export function cuffShape(x, y, ang, w, len) {
   const c = Math.cos(ang), s = Math.sin(ang); const nx = -s, ny = c; const P = (u, v) => [x + c * u + nx * v, y + s * u + ny * v];
-  const pts = []; const add = (p) => pts.push(p[0], p[1]);
-  add(P(-len, -w * 0.52)); add(P(-len * 0.1, -w * 0.5)); add(P(len * 0.08, -w * 0.38)); add(P(len * 0.12, 0)); add(P(len * 0.08, w * 0.38)); add(P(-len * 0.1, w * 0.5)); add(P(-len, w * 0.52)); add(P(-len, -w * 0.52));
-  fill(ctx, [pts], color, 1, 41); stroke(ctx, [pts], { w: 1.7, seed: 41, double: false });
-  let d = []; for (let i = 1; i < 6; i++) { const v = -w * 0.46 + (i / 6) * w * 0.92; const a = P(-len * 0.92, v), b = P(len * 0.02, v * 0.85); d.push([a[0], a[1], b[0], b[1]]); }
+  const A = [P(-len, -w * 0.52), P(-len * 0.1, -w * 0.5), P(len * 0.08, -w * 0.38)], F = P(len * 0.12, 0), B = [P(len * 0.08, w * 0.38), P(-len * 0.1, w * 0.5), P(-len, w * 0.52)];
+  const flat = (a) => a.flat();
+  return { poly: flat([...A, F, ...B, A[0]]), sides: [flat(A), flat(B)], front: flat([A[2], F, B[0]]), seam: flat([B[2], A[0]]), P };
+}
+/** Poignet de pull côtelé (la manche s'arrête là) : x, y = bord de la manche, ang = direction de l'avant-bras.
+ *  Seuls ses deux bords (la silhouette du bras) gardent le liseré doré ; la couture avec la manche et le bord posé
+ *  sur la main sont des traits fins et sombres, comme dessinés à la main. o.own : voir rimUnder. */
+export function cuff(ctx, x, y, ang, w, len, color = '#2a2350', o = {}) {
+  const K = cuffShape(x, y, ang, w, len); const m = o.m ?? 1;
+  if (!o.noRim) rimUnder(ctx, K.sides, { own: o.own, w: 1.7, seed: 41, m });
+  const KP = fill(ctx, [K.poly], color, 1, 41); if (o.tint) o.tint(ctx, KP);
+  stroke(ctx, [K.front, K.seam], { w: 1.05, color: innerLine(m), a: 0.62, seed: 42, double: false, halo: 0 });
+  const d = []; for (let i = 1; i < 6; i++) { const v = -w * 0.46 + (i / 6) * w * 0.92; const a = K.P(-len * 0.92, v), b = K.P(len * 0.02, v * 0.85); d.push([a[0], a[1], b[0], b[1]]); }
   stroke(ctx, d, { w: 0.9, a: 0.42, double: false, halo: 0 });
 }
 
