@@ -1110,7 +1110,7 @@ export class Fruits {
   /** Un chat roulé en boule sur la marche du haut : la queue bat doucement, une oreille frémit. */
   drawCat(ctx, t) {
     const x = 146, y = 591; const c = this.napCat || (this.napCat = new Cat('sleep', { dir: -1, eyes: 0, happy: 1, purr: 0.3 })); if (c.life === false) { c.life = true; c.sleepy = 1; } c.update(Math.min(0.05, G.dt || 0.016));
-    c.draw(ctx, x, y, 0.125, { local: 1 });
+    c.draw(ctx, x, y + 1, 0.15, { local: 1 });
     if (Math.sin(t * 0.5) > 0.6) handText(ctx, 'z', x - 22, y - 24 - (t % 2) * 4, { size: 9, font: 'Caveat', color: INK, a: 0.5 * Math.sin((t % 2) * PI / 2) });
   }
   drawBuilding(ctx, b, t) {
