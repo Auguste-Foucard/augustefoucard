@@ -398,7 +398,7 @@ export class Bulles {
     this.wk = lerp(this.wk, want, 1 - Math.exp(-dt0 * (want > this.wk ? 7 : 2.6)));
     // il inspire avant de souffler : la baguette arrive devant la bouche, puis le souffle commence
     if (blowing && !this.blow && !this.dip && this.film > 0.04 && this.wk > 0.82) { this.inhale += dt0; if (this.inhale > 0.12) this.startBlow(); } else if (!blowing) this.inhale = 0;
-    { const hd = h.head(); const e = easeInOut(clamp(this.wk, 0, 1)); const R0 = { x: hd.x + 40, y: hd.y + 44 }, M0 = { x: hd.x + 36, y: hd.y + 16 };
+    { const hd = h.head(); const e = easeInOut(clamp(this.wk, 0, 1)); const R0 = { x: hd.x + 40, y: hd.y + 44 }, M0 = { x: hd.x + 23, y: hd.y + 14 };
       let tx = lerp(R0.x, M0.x, e), ty = lerp(R0.y, M0.y, e), a = lerp(-PI / 2 + 0.06, -PI / 2 - 0.3, e);
       if (W.held) { const sh = h.toWorld(h.J.shB); let fx = W.tx, fy = W.ty; const dx = fx - sh.x, dy = fy - sh.y, l = Math.hypot(dx, dy); const lim = 96; if (l > lim) { fx = sh.x + (dx / l) * lim; fy = sh.y + (dy / l) * lim; } tx = fx; ty = fy; a = -PI / 2 + 0.3 + clamp(W.vx / 2000, -0.3, 0.3); }
       if (this.dipK > 0) { const sw = this.dipK > 0.98 ? G.t * 9 : 0; const bx = B.x + Math.sin(sw) * 2, by = B.y + 6 + Math.cos(sw) * 1.5; const u = this.dipK; tx = lerp(tx, bx, u); ty = lerp(ty, by, u) - Math.sin(u * PI) * 10; a = lerp(a, -PI / 2, u); }
