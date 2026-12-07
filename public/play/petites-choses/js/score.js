@@ -35,14 +35,14 @@ const PAT = {
 // mel : [temps, note, durée, vélocité] ; bell : [temps, note, vélocité, couleur nécessaire] ; pad : cordes douces.
 const BARS = [
   { ch: [['Bm', 0, 4, 'soft']], bpm: [70, 69], lh: 0.2,
-    mel: [[0, 78, 1, 0.42], [1, 76, 0.5, 0.34], [1.5, 74, 0.5, 0.31], [2, 76, 2, 0.37]], bell: [[2.5, 83, 0.2, 0.03]] },
+    mel: [[0, 78, 1, 0.42], [1, 76, 0.5, 0.34], [1.5, 74, 0.5, 0.31], [2, 76, 2, 0.37]], bell: [] },
   { ch: [['G', 0, 4, 'soft']], bpm: [69, 68], lh: 0.2,
-    mel: [[1, 74, 1, 0.32], [2, 71, 1.5, 0.29], [3.5, 69, 0.5, 0.31]], bell: [[0, 86, 0.2, 0.1], [2.5, 90, 0.16, 0.17]] },
+    mel: [[1, 74, 1, 0.32], [2, 71, 1.5, 0.29], [3.5, 69, 0.5, 0.31]], bell: [] },
   { ch: [['DF', 0, 4, 'soft']], bpm: [70, 70], lh: 0.22,
-    mel: [[0, 78, 1, 0.42], [1, 76, 0.5, 0.35], [1.5, 74, 0.5, 0.33], [2, 81, 2, 0.39]], bell: [[0.5, 90, 0.2, 0.22], [2.5, 93, 0.22, 0.28]] },
+    mel: [[0, 78, 1, 0.42], [1, 76, 0.5, 0.35], [1.5, 74, 0.5, 0.33], [2, 81, 2, 0.39]], bell: [] },
   { ch: [['Asus', 0, 2, 'half'], ['A', 2, 2, 'half']], bpm: [70, 61], lh: 0.22,
     mel: [[0, 79, 1, 0.35], [1, 78, 1, 0.33], [2, 76, 1.5, 0.35], [3.5, 74, 0.5, 0.38]],
-    bell: [[0, 88, 0.24, 0.33], [1, 86, 0.24, 0.37], [2, 85, 0.28, 0.41], [3, 88, 0.2, 0.45]] },
+    bell: [] },
   // le monde a retrouvé ses couleurs : le motif, une quarte plus haut ; la main gauche se met à couler
   { ch: [['G', 0, 4, 'flow']], bpm: [71, 72], lh: 0.27, oct: 1, pad: 1,
     mel: [[0, 83, 1, 0.56], [1, 81, 0.5, 0.47], [1.5, 79, 0.5, 0.45], [2, 81, 2, 0.51]],
@@ -192,3 +192,31 @@ export function motif({ kind = 'piano', vel = 0.26, oct = 0, bpm = 66, delay = 0
     t += d * beat * w;
   });
 }
+
+// ---------- Le rapprochement des mains ----------
+/** Un tintement de cristal (une note de célesta/cloche, plus clair que les cloches du thème), pour les éclats de
+ *  lumière : la scène fait naître l'éclat et sa note au même instant, ils sont donc toujours synchronisés. */
+export function chime(m, { vel = 0.3, pan = 0, delay = 0 } = {}) {
+  if (!audio.live() || !theme.ready()) return; const c = audio.ctx; const out = theme.chOut || (theme.chOut = theme.bus(1)); const t = c.currentTime + 0.004 + delay;
+  theme.bell(m, t, vel, pan, out);
+  // une octave plus haut, à peine : le scintillement
+  const f = mtof(m + 12); const o = c.createOscillator(); o.frequency.value = f; const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * 0.035, t + 0.002); g.gain.setTargetAtTime(0, t + 0.003, 0.35);
+  let n = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); g.connect(p); n = p; } o.connect(g); n.connect(out.b); o.start(t); o.stop(t + 2.2);
+}
+/** Une nappe rêveuse, tout bas (si mineur avec neuvième et onzième, sans basse), pendant que les mains se cherchent.
+ *  open(k) : elle s'éclaire à mesure qu'elles se rapprochent. */
+export const hum = {
+  on: false,
+  start(fade = 3) {
+    if (this.on || !audio.ctx || !theme.ready()) return; const c = audio.ctx; const t = c.currentTime; this.on = true; const out = theme.bus(1);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 0.4; const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + fade); lp.connect(g); g.connect(out.o);
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 0.012; lfo.connect(lg); lg.connect(g.gain); lfo.start(t);
+    const os = [lfo]; for (const m of [59, 66, 69, 73, 76]) for (const [type, d, a] of [['sine', -5, 0.16], ['triangle', 6, 0.1]]) { const o = c.createOscillator(); o.type = type; o.frequency.value = mtof(m); o.detune.value = d + rand(-2, 2); const og = c.createGain(); og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); os.push(o); }
+    this.n = { lp, g, os, out };
+  },
+  open(k) { if (this.on && this.n) this.n.lp.frequency.setTargetAtTime(500 + k * 1700, audio.ctx.currentTime, 0.3); },
+  stop(fade = 3) {
+    if (!this.on) return; this.on = false; const n = this.n; this.n = null; const t = audio.ctx.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t); n.g.gain.linearRampToValueAtTime(0, t + fade);
+    for (const o of n.os) o.stop(t + fade + 0.1); setTimeout(() => n.out.o.disconnect(), fade * 1000 + 600);
+  },
+};
