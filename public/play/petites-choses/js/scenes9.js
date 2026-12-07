@@ -9,7 +9,7 @@ import { swing, BEAT } from './swing.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, POSES } from './hero.js';
-import { obj, wash, plant, floor } from './draw.js';
+import { obj, wash, plant, floor, PAL } from './draw.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
@@ -209,11 +209,15 @@ function bernard(ctx, x, y, o = {}) {
   obj(ctx, 'M-14 -2 L-12 -50 L-1 -50 L-3 -2 Z M3 -2 L2 -50 L13 -50 L15 -2 Z', { w: 1.6, seed: 470, fill: '#3b3446' });
   obj(ctx, 'M-18 0 Q-18 -8 -8 -8 L0 -6 Q2 0 -4 2 Z M2 0 Q2 -8 12 -8 L20 -6 Q22 0 16 2 Z', { w: 1.3, seed: 471, fill: '#5a3a46', wash: 'rose', wa: 0.4 });
   // gilet sur une chemise
-  const body = `M-24 ${-46} Q-30 ${-90 + br} -16 ${-108 + br} L16 ${-108 + br} Q30 ${-90 + br} 24 -46 Q0 -40 -24 -46 Z`; stroke(ctx, body, { w: 3.2, seed: 472, double: false, halo: 1.2 }); fill(ctx, body, '#4c4560', 1, 472, 0.8); wash(ctx, body, 'sauge', 0.35);
+  const body = `M-24 ${-46} Q-30 ${-90 + br} -16 ${-108 + br} L16 ${-108 + br} Q30 ${-90 + br} 24 -46 Q0 -40 -24 -46 Z`; stroke(ctx, body, { w: 3.2, seed: 472, double: false, halo: 1.2 }); const bp = fill(ctx, body, '#4c4560', 1, 472, 0.8); wash(ctx, body, 'sauge', 0.35);
   stroke(ctx, `M0 ${-104 + br} L0 -44 M-5 -84 l0 0.1 M-5 -70 l0 0.1 M-5 -56 l0 0.1`, { w: 1.8, a: 0.7, double: false, halo: 0 }); stroke(ctx, `M-10 ${-106 + br} L0 ${-92 + br} L10 ${-106 + br}`, { w: 1.2, color: '#e9dcc8', double: false, halo: 0 });
-  // bras : l'un tient la porte, l'autre s'avance pour prendre l'assiette
-  const shA = [-18, -100 + br], shB = [18, -100 + br]; const hA = [lerp(-34, -40, rk), lerp(-64, -112, rk)], hB = [34, -64];
-  for (const [sh, hd, sd] of [[shA, hA, -1], [shB, hB, 1]]) { const el = [(sh[0] + hd[0]) / 2 + sd * 6, (sh[1] + hd[1]) / 2 + 8]; arm(ctx, [sh, el, hd], { w0: 13, w1: 11, pose: sd < 0 && rk > 0.4 ? 'open' : 'relax', hand: 10, seed: 473 + sd, flip: sd < 0, mood: 0.6 }); }
+  // bras : les siens, pas ceux du héros — manches du même gilet (même teinte, même lavis), poignets côtelés plus
+  // sombres, bras un peu plus épais et plus courts (épaules tombantes). L'un pend contre la porte, l'autre vient
+  // se glisser sous le bord de l'assiette. Pas de contour doré à la jonction : il est découpé hors du gilet.
+  const sauge = (c, P) => { const k = (G.color.sauge || 0) * 0.35; if (k < 0.01 || !P) return; const [h, s2, l] = PAL.sauge; c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = k; c.fillStyle = `hsl(${h},${s2}%,${l}%)`; c.fill(P); c.restore(); };
+  const shA = [-19, -97 + br], shB = [19, -97 + br]; const hA = [lerp(-33, -12, rk), lerp(-62, -79, rk)], hB = [32, -62];
+  const elA = [lerp(-30, -33, rk), lerp(-80, -80, rk)], elB = [30, -80 + br * 0.5];
+  for (const [sh, el, hd, sd] of [[shB, elB, hB, 1], [shA, elA, hA, -1]]) arm(ctx, [sh, el, hd], { w0: 15, w1: 12.5, pose: sd < 0 && rk > 0.4 ? 'cup' : 'relax', hand: 10.5, seed: 473 + sd, flip: sd < 0, mood: 0.6, own: [bp], sleeve: '#4c4560', cuffC: '#3a3450', skin: '#e7c2a2', tint: sauge });
   // tête : un mochi un peu plus large, quelques rides, cheveux blancs en nuage sur les côtés
   ctx.save(); ctx.translate(0, -136 + br - jaw * 0.8); ctx.rotate(tilt + talk * Math.sin(t * 3.1) * 0.035);
   for (const sd of [-1, 1]) obj(ctx, [blob(sd * 27, -6, 9, 11, sd + 2, 0.18, 14)], { w: 1.1, seed: 474 + sd, fill: '#e8e4dc' });
@@ -397,8 +401,10 @@ export class Gateau {
     if (this.view === 'door') {
       const kt = (t - this.knockT) / 0.32; const hd = h.hand('b');
       if (kt < 1) { h.grab('b', 226, 584 + Math.sin(kt * PI) * 4, Math.sin(clamp(kt, 0, 1) * PI)); h.setHand('b', 'grip'); } else if (this.step === 'knock' && G.nudge > 0) { h.grab('b', 196 + G.nudge * 18, 590, G.nudge * 0.55 * (0.6 + 0.4 * Math.sin(t * 1.6))); h.setHand('b', 'relax'); } // il lève la main, hésite
-      else if (this.step !== 'offer' && this.step !== 'given') { h.grab('b', null); h.setHand('b', 'hold'); }
-      if (this.step === 'offer' || this.step === 'given' || this.step === null) { const ok = this.step === 'given' ? 1 : this.offerK; h.blend('offer', 'offerFar', easeInOut(ok)); const pl = this.plateAt(); h.grab('a', pl.x - 14, pl.y + 4, 1); h.grab('b', pl.x + 12, pl.y + 4, 1); h.setHand('a', 'hold'); h.setHand('b', 'hold');
+      else if (this.step !== 'offer' && this.step !== 'given') { const pl = this.plateAt(); h.grab('b', pl.x + 1, pl.y + 6, 1); h.setHand('b', 'cup'); }
+      /* l'assiette se porte à deux mains, devant lui, posée sur ses paumes : le bras du dessous passe lui aussi devant le buste */
+      { const pl = this.plateAt(); h.armAFront = true; h.grab('a', pl.x - 19, pl.y + 6, 1); h.setHand('a', 'cup'); h.handAim = { a: -0.05, b: -0.05 }; }
+      if (this.step === 'offer' || this.step === 'given' || this.step === null) { const ok = this.step === 'given' ? 1 : this.offerK; h.blend('offer', 'offerFar', easeInOut(ok)); const pl = this.plateAt(); h.grab('a', pl.x - 19, pl.y + 6, 1); h.grab('b', pl.x + 1, pl.y + 6, 1); h.setHand('a', 'cup'); h.setHand('b', 'cup');
         if (this.step === 'offer' && !this.drag && G.nudge > 0) this.offerK = Math.max(this.offerK, 0.12 * G.nudge * (0.5 + 0.5 * Math.sin(t * 2.4))); }
       void hd; h.update(dt);
       const B = this.bern; B.tilt = lerp(B.tilt, this.step === 'given' ? 0.08 : 0, 1 - Math.exp(-dt * 2));
@@ -440,7 +446,7 @@ export class Gateau {
     return pts;
   }
   potLip() { const P = this.pot; const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const lx = 17, ly = -44; return { x: P.x + lx * c - ly * s, y: P.y + lx * s + ly * c }; }
-  plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(188, 222, easeInOut(k)), y: lerp(572, 566, k) }; }
+  plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(194, 224, easeInOut(k)), y: lerp(610, 602, k) }; } // devant lui, portée à deux mains
   down(p) {
     const E = this.eggs[this.ei];
     if (this.step === 'egg' && dist(p.x, p.y, E.x, E.y - 8) < 46) { this.drag = { kind: 'egg', ox: E.x - p.x, oy: E.y - p.y }; E.st = 'held'; audio.thock(300, 0.06); haptic('tick'); }
@@ -686,7 +692,8 @@ export class Gateau {
     obj(ctx, `M${dx0 - 6} ${FL - 2} L${dx1 + 6} ${FL - 2} L${dx1 + 16} ${FL + 12} L${dx0 - 16} ${FL + 12} Z`, { w: 1.1, seed: 547, fill: '#4a3048', wash: 'rose', wa: 0.3 });
     plant(ctx, 352, FL - 22, 0.9, Math.sin(t * 0.6) * 0.04);
     ctx.fillStyle = 'rgba(5,8,30,0.35)'; ctx.beginPath(); ctx.ellipse(this.hero.x, FL + 2, 30, 5, 0, 0, TAU); ctx.fill();
-    const pl = this.plateAt(); this.hero.draw(ctx, (c) => { obj(c, ellP(pl.x, pl.y, 26, 7), { w: 1.2, seed: 548, fill: '#d8d2c8' }); this.drawSlice(c, pl.x, pl.y - 8, 0.62); });
+    // l'assiette posée sur ses deux paumes : dessinée par-dessus ses mains (on voit ses doigts dessous)
+    const pl = this.plateAt(); this.hero.draw(ctx); obj(ctx, ellP(pl.x, pl.y, 26, 7), { w: 1.2, seed: 548, fill: '#d8d2c8' }); this.drawSlice(ctx, pl.x, pl.y - 8, 0.62);
   }
   draw(ctx) {
     if (this.view === 'counter') this.drawCounter(ctx);
@@ -886,7 +893,7 @@ export class Vinyle {
     h.lookX = 0.5; await sleep(1.2); h.lookX = -0.2; await sleep(0.8); h.lookX = 0.2;
     if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
     // 4. danser : toucher en rythme
-    this.step = 'dance'; this.hint = { kind: 'tap', x: 196, y: 560, label: 'Touche en rythme', pace: 0.8, any: true };
+    this.step = 'dance'; this.hint = { kind: 'tap', x: 196, y: 668, label: 'Touche en rythme', pace: 0.8, any: true };
     await until(() => this.vibe >= 1); this.hint = null; this.step = 'peak'; this.peakOn = true; h.closeT = 1; audio.swell(1, 4); await sleep(BEAT * 8);
     const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 }); if (!first) { this.stopMusic(); return; }
     warmTo(0.98); this.peakOn = false; this.step = 'after'; h.closeT = 0; await sleep(BEAT * 4);

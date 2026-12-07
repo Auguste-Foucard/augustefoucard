@@ -8,7 +8,7 @@ import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, tube, POSES } from './hero.js';
-import { drawHand } from './hand.js';
+import { drawHand, clipOut, innerLine } from './hand.js';
 import { obj, wash } from './draw.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
@@ -174,15 +174,18 @@ function drawFolk(ctx, f) {
     const sb = blob(fx + 2.5, -2.5 - lift, 5.6, 3.6, seed, 0.05, 14); stroke(ctx, [sb], { w: 2, double: false, halo: 0.8, seed }); fill(ctx, [sb], P.shoe, 1, seed, 0.4); };
   const shA = isR ? [-9, sh + 5] : [-7, sh + 4], shB = isR ? [9, sh + 5] : [7, sh + 4];
   const ha = f.ha || [-9, hipY + 2], hb = f.hb || [9, hipY + 2];
-  const limb = (S, H, seed) => { const mx = (S[0] + H[0]) / 2, my = (S[1] + H[1]) / 2; const dx = H[0] - S[0], dy = H[1] - S[1]; const l = Math.hypot(dx, dy) || 1; const E = [mx - (dy / l) * 3, my + (dx / l) * 3];
-    tube(ctx, [S, E, H], 6.5, 5.5, seed, { color: P.top2, flat: true }); const hb2 = blob(H[0], H[1] + 1, 3.6, 3.6, seed + 2, 0.05, 12); stroke(ctx, [hb2], { w: 1.6, double: false, halo: 0.6, seed }); fill(ctx, [hb2], P.skin, 1, seed, 0.3); };
-  leg(-1, 811);
+  const seam = f.kind !== 'rose'; // la manche sort du haut d'un seul trait (pas de liseré à l'épaule)
+  const limb = (S, H, seed, own) => { const mx = (S[0] + H[0]) / 2, my = (S[1] + H[1]) / 2; const dx = H[0] - S[0], dy = H[1] - S[1]; const l = Math.hypot(dx, dy) || 1; const E = [mx - (dy / l) * 3, my + (dx / l) * 3];
+    const T = tube(ctx, [S, E, H], 6.5, 5.5, seed, { color: P.top2, flat: true, own: seam ? own : undefined, root: 0.4 }); const hb2 = blob(H[0], H[1] + 1, 3.6, 3.6, seed + 2, 0.05, 12); stroke(ctx, [hb2], { w: 1.6, double: false, halo: 0.6, seed }); fill(ctx, [hb2], P.skin, 1, seed, 0.3); return T.path; };
+  leg(-1, 811); let backP = null;
   if (isR) { if (f.caneA) stroke(ctx, `M${N(ha[0] + 0.6)} ${N(ha[1] - 0.6)} L${N(ha[0] - 3.6)} -1 M${N(ha[0] + 0.6)} ${N(ha[1] - 0.6)} Q${N(ha[0] + 1.6)} ${N(ha[1] - 6.2)} ${N(ha[0] + 5)} ${N(ha[1] - 4.6)}`, { w: 1.6, seed: 821 }); roseArm(ctx, shA, ha, 813, { back: true, grip: !!f.caneA }); }
-  else limb(shA, ha, 813);
+  else backP = limb(shA, ha, 813);
   if (f.kind === 'rose') { const sk = `M-15 ${hipY - 2} L-17 ${hipY + 15} Q0 ${hipY + 19} 17 ${hipY + 15} L15 ${hipY - 2} Z`; leg(1, 812); obj(ctx, sk, { w: 1.6, seed: 815, fill: P.legs }); }
   else leg(1, 812);
   const body = f.kind === 'rose' ? `M-11 ${sh} Q-21 ${mid} -19 ${hipY + 2} Q0 ${hipY + 7} 19 ${hipY + 2} Q21 ${mid} 11 ${sh} Q0 ${sh - 4} -11 ${sh} Z` : `M-7 ${sh} Q-15 ${mid} -16 ${hipY + 4} Q0 ${hipY + 8} 16 ${hipY + 4} Q15 ${mid} 7 ${sh} Q0 ${sh - 3} -7 ${sh} Z`;
-  stroke(ctx, body, { w: 2.8, seed: 816, double: false, halo: 1.1 }); fill(ctx, body, P.top, 1, 816, 0.7);
+  if (seam) { stroke(ctx, body, { w: 1.1, color: innerLine(1), a: 0.6, seed: 816, double: false, halo: 0 }); ctx.save(); clipOut(ctx, [backP]); stroke(ctx, body, { w: 2.8, seed: 816, double: false, halo: 1.1 }); ctx.restore(); }
+  else stroke(ctx, body, { w: 2.8, seed: 816, double: false, halo: 1.1 });
+  const bodyP = fill(ctx, body, P.top, 1, 816, 0.7);
   if (f.kind === 'rose') { stroke(ctx, `M0 ${sh} L0 ${hipY + 5}`, { w: 0.9, a: 0.5, double: false, halo: 0 }); for (let i = 0; i < 3; i++) { ctx.fillStyle = '#f3e2c8'; ctx.beginPath(); ctx.arc(2.5, sh + 6 + i * 7, 1.1, 0, TAU); ctx.fill(); }
     // son petit sac à main, en bandoulière : la lanière passe en travers du gilet, le sac pend sur sa hanche
     if (f.purse !== undefined) { const ax = -13.5, ay = hipY - 7; stroke(ctx, `M${N(shB[0] - 1)} ${N(sh + 1.5)} Q${N(-1)} ${N(mid + 3)} ${N(ax)} ${N(ay - 3)}`, { w: 1.5, color: '#e9d39a', double: false, halo: 0.25, seed: 822 }); rosePurse(ctx, ax, ay - 1.5, f.purse, 823); } }
@@ -192,7 +195,8 @@ function drawFolk(ctx, f) {
   const r = P.r, hx = (f.look || 0) * 1.5, hy = sh - r + 3 + (f.lookY || 0) * 1.2; const lk = (f.look || 0) * r * 0.16;
   if (f.kind === 'rose') { const bun = blob(hx - 4, hy - r * 0.98, r * 0.42, r * 0.36, 3, 0.06, 16); stroke(ctx, [bun], { w: 2.2, double: false, halo: 1, seed: 817 }); fill(ctx, [bun], P.hair, 1, 817, 0.4); }
   else for (const sd of [-1, 1]) { const pg = blob(hx + sd * r * 1.02, hy - r * 0.15, r * 0.36, r * 0.4, 5 + sd, 0.06, 14); stroke(ctx, [pg], { w: 2, double: false, halo: 1, seed: 818 + sd }); fill(ctx, [pg], P.hair, 1, 818, 0.4); }
-  const face = blob(hx, hy, r, r * 0.93, 2, 0.025, 28); stroke(ctx, [face], { w: 2.8, double: false, halo: 1.3, seed: 819 }); fill(ctx, [face], P.skin, 1, 819, 0.4);
+  const face = blob(hx, hy, r, r * 0.93, 2, 0.025, 28); stroke(ctx, [face], { w: 2.8, double: false, halo: 1.3, seed: 819 }); const faceP0 = fill(ctx, [face], P.skin, 1, 819, 0.4);
+  const faceP = new Path2D(); if (faceP0) faceP.addPath(faceP0, new DOMMatrix().translate(0, sh).rotate(((f.tilt || 0) * 180) / PI).translate(0, -sh)); // dans le repère du corps
   const hair = `M${N(hx - r * 0.94)} ${N(hy - r * 0.18)} Q${N(hx - r * 0.7)} ${N(hy - r * 1.08)} ${N(hx)} ${N(hy - r * 0.98)} Q${N(hx + r * 0.76)} ${N(hy - r * 1.02)} ${N(hx + r * 0.95)} ${N(hy - r * 0.14)} Q${N(hx + r * 0.5)} ${N(hy - r * 0.5)} ${N(hx + r * 0.05)} ${N(hy - r * 0.42)} Q${N(hx - r * 0.5)} ${N(hy - r * 0.6)} ${N(hx - r * 0.94)} ${N(hy - r * 0.18)} Z`;
   fill(ctx, hair, P.hair, 1, 820, 0.5); stroke(ctx, hair, { w: 1, a: 0.7, double: false, halo: 0.3 });
   const ey = hy + r * 0.08 + (f.lookY || 0) * r * 0.1; const open = 1 - (f.blink || 0);
@@ -205,7 +209,7 @@ function drawFolk(ctx, f) {
   else { const sm = f.smile ?? 0.5; stroke(ctx, `M${N(hx + lk - 3)} ${N(my - sm)} Q${N(hx + lk)} ${N(my + sm * 2.4)} ${N(hx + lk + 3)} ${N(my - sm)}`, { w: 1.2, color: '#5a2a3a', double: false, halo: 0 }); }
   ctx.restore();
   if (f.under) { ctx.save(); ctx.setTransform(M0); ink.local = pl; f.under(); ctx.restore(); ink.local = pl * s; }
-  if (isR) roseArm(ctx, shB, hb, 814, { grip: !!f.gripB }); else limb(shB, hb, 814);
+  if (isR) roseArm(ctx, shB, hb, 814, { grip: !!f.gripB }); else limb(shB, hb, 814, [bodyP, faceP]);
   if (f.cane) stroke(ctx, `M${hb[0] + 1} ${hb[1] - 2} L${hb[0] + 5} ${-1} M${hb[0] + 1} ${hb[1] - 2} Q${hb[0] - 3} ${hb[1] - 6} ${hb[0] - 5} ${hb[1] - 1}`, { w: 1.6, seed: 821 });
   ctx.restore(); ink.local = pl;
   return { a: W(ha[0], ha[1]), b: W(hb[0], hb[1]), head: W(hx, hy) };
