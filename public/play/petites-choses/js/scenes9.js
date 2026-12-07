@@ -200,7 +200,7 @@ function kitchenLight(ctx, t) {
 /** M. Bernard, le voisin du dessous : même petite espèce, mais la tête plus ridée, deux feuilles argentées, une
  *  moustache blanche, de petites lunettes rondes et un gilet. o : smile, open (yeux), blush, look, reach (0..1), leaf. */
 function bernard(ctx, x, y, o = {}) {
-  const t = G.t; const br = Math.sin(t * 1.3) * 1.2; const { smile = 0, open = 1, blush = 0, reach: rk = 0, leaf = 0, tilt = 0 } = o; const s = 1.18;
+  const t = G.t; const br = Math.sin(t * 1.3) * 1.2; const { smile = 0, open = 1, blush = 0, reach: rk = 0, leaf = 0, tilt = 0, talk = 0 } = o; const jaw = talk * (0.5 + 0.5 * Math.sin(t * 13) * Math.sin(t * 4.7 + 1)) ; const s = 1.18;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink.local = s;
   // jambes, pantoufles
   obj(ctx, 'M-14 -2 L-12 -50 L-1 -50 L-3 -2 Z M3 -2 L2 -50 L13 -50 L15 -2 Z', { w: 1.6, seed: 470, fill: '#3b3446' });
@@ -212,7 +212,7 @@ function bernard(ctx, x, y, o = {}) {
   const shA = [-18, -100 + br], shB = [18, -100 + br]; const hA = [lerp(-34, -40, rk), lerp(-64, -112, rk)], hB = [34, -64];
   for (const [sh, hd, sd] of [[shA, hA, -1], [shB, hB, 1]]) { const el = [(sh[0] + hd[0]) / 2 + sd * 6, (sh[1] + hd[1]) / 2 + 8]; arm(ctx, [sh, el, hd], { w0: 13, w1: 11, pose: sd < 0 && rk > 0.4 ? 'open' : 'relax', hand: 10, seed: 473 + sd, flip: sd < 0, mood: 0.6 }); }
   // tête : un mochi un peu plus large, quelques rides, cheveux blancs en nuage sur les côtés
-  ctx.save(); ctx.translate(0, -136 + br); ctx.rotate(tilt);
+  ctx.save(); ctx.translate(0, -136 + br - jaw * 0.8); ctx.rotate(tilt + talk * Math.sin(t * 3.1) * 0.035);
   for (const sd of [-1, 1]) obj(ctx, [blob(sd * 27, -6, 9, 11, sd + 2, 0.18, 14)], { w: 1.1, seed: 474 + sd, fill: '#e8e4dc' });
   const face = blob(0, 0, 30, 27, 5, 0.03, 34); stroke(ctx, [face], { w: 3.4, seed: 475, double: false, halo: 1.3 }); fill(ctx, [face], '#e7c2a2', 1, 475, 0.45);
   // feuilles argentées : elles se redressent un peu quand il est touché
@@ -225,9 +225,34 @@ function bernard(ctx, x, y, o = {}) {
   stroke(ctx, 'M-2.6 1 L2.6 1', { w: 0.9, color: '#d8c7a0', a: 0.7, double: false, halo: 0 });
   const bl = 0.25 + blush * 0.6; for (const bx of [-17, 17]) { const gr = ctx.createRadialGradient(bx, 11, 0, bx, 11, 6); gr.addColorStop(0, `rgba(238,140,130,${0.5 * bl})`); gr.addColorStop(1, 'rgba(238,140,130,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - 7, 5, 14, 12); }
   // moustache blanche et bouche
-  obj(ctx, 'M0 9 Q-6 6 -12 10 Q-8 15 -1 12 Q0 13 1 12 Q8 15 12 10 Q6 6 0 9 Z', { w: 0.9, seed: 477, fill: '#efe9df' });
-  stroke(ctx, `M-4 ${N(16 - smile)} Q0 ${N(16 + smile * 3)} 4 ${N(16 - smile)}`, { w: 1.1, color: '#5a2a3a', double: false, halo: 0 });
+  if (jaw > 0.05) { ctx.fillStyle = '#5a2a3a'; ctx.beginPath(); ctx.ellipse(0, 15.5 + jaw * 1.2, 3.4 + smile, 0.8 + jaw * 2.8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#d0707a'; ctx.beginPath(); ctx.ellipse(0, 16.5 + jaw * 2.2, 2, 0.6 + jaw, 0, 0, PI); ctx.fill(); }
+  ctx.save(); ctx.translate(0, -jaw * 1.2); obj(ctx, 'M0 9 Q-6 6 -12 10 Q-8 15 -1 12 Q0 13 1 12 Q8 15 12 10 Q6 6 0 9 Z', { w: 0.9, seed: 477, fill: '#efe9df' }); ctx.restore();
+  if (jaw <= 0.05) stroke(ctx, `M-4 ${N(16 - smile)} Q0 ${N(16 + smile * 3)} 4 ${N(16 - smile)}`, { w: 1.1, color: '#5a2a3a', double: false, halo: 0 });
   ctx.restore(); ctx.restore(); ink.local = 1;
+}
+
+/** Le saladier qu'on penche : la main gauche le soulève par le bord opposé, il pivote autour d'un point sous sa lèvre
+ *  droite. R : du repère du saladier au monde. lip : le point le plus bas de la lèvre une fois penchée (là où la pâte
+ *  déborde : jamais à travers la paroi). */
+function bowlFrame(tb) {
+  const bx = BOWL.x - tb * 10, brim = BOWL.rim - tb * 12, a = tb * 0.55; const px = bx + BOWL.rx, py = brim + 60; const c = Math.cos(a), s = Math.sin(a);
+  const R = (x, y) => [px + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c];
+  const th = Math.atan2(BOWL.ry * c, BOWL.rx * s + 1e-6); const lip = R(bx + Math.cos(th) * BOWL.rx, brim + Math.sin(th) * BOWL.ry);
+  return { bx, brim, a, px, py, R, lip };
+}
+const MOULD = { x: 296, y: 606, rx: 50, ry: 11 };
+/** Le niveau de la pâte dans le moule : elle monte doucement jusque sous le bord. */
+function mouldLevel(m) { return MOULD.y - 9 - m * 8; }
+/** Ruban de pâte : un polygone effilé le long d'une ligne (épais à la lèvre, fin en bas), contour à l'encre. */
+function ribbon(ctx, pts, w0, w1, a = 1) {
+  const n = pts.length; if (n < 2) return; const L = [], Rr = [];
+  for (let i = 0; i < n; i++) { const A = pts[Math.max(0, i - 1)], B = pts[Math.min(n - 1, i + 1)]; const dx = B[0] - A[0], dy = B[1] - A[1]; const l = Math.hypot(dx, dy) || 1; const u = i / (n - 1); const w = lerp(w0, w1, Math.sqrt(u)) / 2; L.push([pts[i][0] - (dy / l) * w, pts[i][1] + (dx / l) * w]); Rr.push([pts[i][0] + (dy / l) * w, pts[i][1] - (dx / l) * w]); }
+  ctx.globalAlpha = a; const g = ctx.createLinearGradient(pts[0][0] - w0, 0, pts[0][0] + w0, 0); g.addColorStop(0, '#f1d29c'); g.addColorStop(0.5, '#e6bf86'); g.addColorStop(1, '#c99a5c');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(L[i][0], L[i][1]); for (let i = n - 1; i >= 0; i--) ctx.lineTo(Rr[i][0], Rr[i][1]); ctx.closePath(); ctx.fill();
+  // reflet : un filet clair le long du bord éclairé
+  ctx.strokeStyle = '#fff3da'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.8, w0 * 0.16); ctx.globalAlpha = 0.55 * a; ctx.beginPath(); for (let i = 0; i < n - 1; i++) { const q = [lerp(pts[i][0], L[i][0], 0.45), lerp(pts[i][1], L[i][1], 0.45)]; if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); } ctx.stroke(); ctx.globalAlpha = 1;
+  let d = `M${N(L[0][0])} ${N(L[0][1])}`; for (let i = 1; i < n; i++) d += ` L${N(L[i][0])} ${N(L[i][1])}`; d += ` M${N(Rr[0][0])} ${N(Rr[0][1])}`; for (let i = 1; i < n; i++) d += ` L${N(Rr[i][0])} ${N(Rr[i][1])}`;
+  stroke(ctx, d, { w: 0.9, a: 0.45 * a, double: false, halo: 0, seed: 485 });
 }
 
 export class Gateau {
@@ -236,7 +261,7 @@ export class Gateau {
     this.eggs = [{ x: 300, y: 586, rot: 0.1, cracks: 0, open: 0, st: 'rest', a: 1 }, { x: 334, y: 588, rot: -0.12, cracks: 0, open: 0, st: 'rest', a: 1 }]; this.ei = 0;
     this.yolks = []; this.fallers = []; this.drops = []; this.flakes = []; this.sugar = 0; this.flour = 0; this.mix = 0; this.turns = 0; this.lastAng = null; this.spin = 0; this.speed = 0;
     this.pot = null; this.pi = 0; this.wh = { x: BOWL.x + 30, y: BOWL.rim + 8, on: false }; this.whK = 0; this.armK = 0; this.lArmK = 0;
-    this.pourK = 0; this.mould = 0; this.tiltB = 0; this.cake = 0; this.dollops = []; this.berries = []; this.berry = null; this.cuts = []; this.knife = null; this.slice = 0;
+    this.pourK = 0; this.mould = 0; this.tiltB = 0; this.beads = []; this.rings = []; this.folds = []; this.pourPeak = 0; this.gluT = 0; this.mStep = 0; this.foldT = 0; this.ringT = 0; this.impact = null; this.cake = 0; this.dollops = []; this.berries = []; this.berry = null; this.cuts = []; this.knife = null; this.slice = 0;
     this.knocks = 0; this.knockT = -9; this.doorK = 0; this.plate = { x: 0, y: 0 }; this.offerK = 0; this.bern = { smile: 0, open: 1, blush: 0, reach: 0, leaf: 0, tilt: 0 };
     this.hero = new Hero({ x: 150, y: FL - 14, s: 1.2, pose: 'hug' }); delete this.hero.pose; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2;
     this.motes = new Motes([40, 400, 206, 400, 330, 606, 90, 606], 40, { hue: 38, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'counter' || this.view === 'deco' ? 0.4 + 0.6 * G.color.or : 0) });
@@ -268,7 +293,7 @@ export class Gateau {
     if (!this.opts.replay) await say('Lisse comme un ruban.', { hold: 1.8 });
     // 4. dans le moule
     this.step = 'mould'; this.hint = { kind: 'drag', x: BOWL.x, y: BOWL.rim + 20, x2: BOWL.x + 40, y2: BOWL.rim + 90, label: 'Penche le saladier' };
-    await until(() => this.mould >= 1); this.hint = null; this.drag = null; await sleep(0.8);
+    await until(() => this.mould >= 1); this.hint = null; this.drag = null; await sleep(1.7);
     // 5. le four : on s'assoit par terre et on regarde
     await this.oven();
     // 6. décorer
@@ -352,9 +377,7 @@ export class Gateau {
     if (this.step === 'whisk' && !this.drag) { const nd = G.nudge; this.wh.x = lerp(this.wh.x, BOWL.x + 30 + Math.cos(t * 3) * 14 * nd, 1 - Math.exp(-dt * 5)); this.wh.y = lerp(this.wh.y, BOWL.rim + 8 + Math.sin(t * 3) * 4 * nd, 1 - Math.exp(-dt * 5)); }
     this.speed = lerp(this.speed, 0, 1 - Math.exp(-dt * 4)); this.spin += dt * (2 + this.speed * 2);
     // ---- verser dans le moule
-    if (this.step === 'mould') { if (this.drag?.kind !== 'tilt') this.tiltB = lerp(this.tiltB, this.mould >= 1 ? 0 : this.tiltB * 0.9, 1 - Math.exp(-dt * 4)); this.pourK = lerp(this.pourK, smooth(0.45, 0.9, this.tiltB), 1 - Math.exp(-dt * 8));
-      if (this.pourK > 0.05 && this.mould < 1) { this.mould = Math.min(1, this.mould + this.pourK * dt * 0.3); if (Math.random() < dt * 6) audio.hiss({ f: 500, q: 0.8, a: 0.03 * this.pourK, dec: 0.2, type: 'lowpass' }); if (this.mould >= 1) { audio.arp([9, 12, 14].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.24, gap: 0.09 }); haptic('soft'); } } }
-    if (this.mould >= 1 && this.step === 'mould') this.tiltB = lerp(this.tiltB, 0, 1 - Math.exp(-dt * 4));
+    if (this.step === 'mould') this.updatePour(dt);
     // ---- éclaboussures
     for (const d of this.drops) { if (d.c === 'puff') { d.vy -= 10 * dt; d.vx *= Math.exp(-dt * 2); } else d.vy += 600 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; }
     this.drops = this.drops.filter((d) => d.life > 0 && (d.c === 'puff' || d.y < BOWL.rim + 80));
@@ -377,6 +400,41 @@ export class Gateau {
       void hd; h.update(dt);
       const B = this.bern; B.tilt = lerp(B.tilt, this.step === 'given' ? 0.08 : 0, 1 - Math.exp(-dt * 2));
     }
+  }
+  /** Verser dans le moule. La pâte reste à plat dans le saladier : elle n'atteint la lèvre qu'une fois le saladier assez
+   *  penché (d'autant plus qu'il se vide), puis déborde en un ruban qui s'affine, s'empile dans le moule et s'y étale.
+   *  Quand on relève le saladier, le filet se rompt et quelques gouttes se détachent de la lèvre. */
+  updatePour(dt) {
+    if (this.drag?.kind !== 'tilt') this.tiltB = lerp(this.tiltB, 0, 1 - Math.exp(-dt * (this.mould >= 1 ? 2.6 : 3.2)));
+    const F = bowlFrame(this.tiltB); const vol = 1 - this.mould; const th = lerp(0.22, 0.46, 1 - vol);
+    const want = this.mould < 1 ? clamp((F.a - th) / 0.11, 0, 1) : 0; this.pourK = lerp(this.pourK, want, 1 - Math.exp(-dt * (want > this.pourK ? 6 : 9)));
+    const lv = mouldLevel(this.mould); const k = this.pourK;
+    if (k > 0.04 && this.mould < 1) {
+      this.mould = Math.min(1, this.mould + k * dt * 0.21); this.pourPeak = Math.max(this.pourPeak, k);
+      const E = this.streamPts(F, k).at(-1); this.impact = E;
+      // glouglou : de petites bulles sourdes, de plus en plus aiguës à mesure que le moule se remplit
+      this.gluT -= dt; if (this.gluT <= 0) { audio.thock(rand(110, 170) * (1 + this.mould * 0.5), 0.035 + 0.06 * k, 0, 0.07); this.gluT = rand(0.08, 0.2) / (0.5 + k); }
+      if (Math.random() < dt * 6) audio.hiss({ f: 420 + this.mould * 200, q: 0.8, a: 0.025 * k, dec: 0.2, type: 'lowpass' });
+      // le ruban se plie en tombant : des plis à la surface, qui se lissent ensuite ; des ronds autour de l'impact
+      this.foldT -= dt; if (this.foldT <= 0) { this.folds.push({ x: E[0] + rand(-5, 5) * (0.4 + this.mould), dy: rand(-1.5, 1.5), t: G.t, w: rand(4, 8) * (0.6 + k * 0.5), r: rand(-0.3, 0.3) }); this.foldT = 0.07; }
+      this.ringT -= dt; if (this.ringT <= 0) { this.rings.push({ x: E[0], t: G.t, a: 0.5 }); this.ringT = 0.22; }
+      const ms = Math.floor(this.mould * 5); if (ms > this.mStep && ms < 5) { this.mStep = ms; audio.note(audio.snap(4 + ms * 2), { kind: 'kalimba', vel: 0.16, pan: 0.3 }); haptic('tick'); }
+      if (this.mould >= 1) { audio.arp([9, 12, 14].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.24, gap: 0.09 }); haptic('soft'); this.mStep = 5; }
+    }
+    // le filet se rompt : trois gouttes perlent à la lèvre puis tombent
+    if (k < 0.12 && this.pourPeak > 0.35) { this.pourPeak = 0; for (let j = 0; j < 3; j++) this.beads.push({ t0: G.t + 0.08 + j * rand(0.35, 0.5), st: 'wait', g: 0, x: 0, y: 0, vy: 0, s: 1 - j * 0.2 }); }
+    for (const b of this.beads) {
+      if (b.st === 'wait' && G.t >= b.t0) b.st = 'grow';
+      if (b.st === 'grow') { b.g = Math.min(1, b.g + dt / 0.32); b.x = F.lip[0] + 1.5; b.y = F.lip[1] + 2 + b.g * 3; if (b.g >= 1) { b.st = 'fall'; b.vy = 20; } }
+      else if (b.st === 'fall') { b.vy += 1100 * dt; b.y += b.vy * dt; if (b.y >= lv) { b.st = 'done'; this.rings.push({ x: b.x, t: G.t, a: 0.7 }); this.folds.push({ x: b.x, dy: 0, t: G.t, w: 3, r: 0 }); audio.thock(rand(420, 520) * b.s, 0.09, 0, 0.05); audio.note(audio.snap(11 + Math.round(b.s * 3)), { kind: 'glass', vel: 0.06, pan: 0.3 }); } }
+    }
+    this.beads = this.beads.filter((b) => b.st !== 'done'); this.rings = this.rings.filter((r) => G.t - r.t < 0.9); this.folds = this.folds.filter((f) => G.t - f.t < 2.6).slice(-60);
+  }
+  /** Le filet de pâte : il passe par-dessus la lèvre puis tombe en parabole jusqu'à la surface du moule. */
+  streamPts(F, k) {
+    const [lx, ly] = F.lip; const lv = mouldLevel(this.mould); const v0 = 14 + 30 * k; const g = 1100; const T = Math.sqrt((2 * Math.max(4, lv - ly)) / g); const pts = [[lx - 9, ly + 1.2], [lx - 3, ly - 0.6]];
+    for (let i = 0; i <= 12; i++) { const u = i / 12, tt = u * T; const wob = Math.sin(G.t * 7.5 - u * 8) * 1.6 * u * (0.5 + k); pts.push([lx + 1.5 + v0 * tt + wob, ly + 0.8 + 0.5 * g * tt * tt]); }
+    return pts;
   }
   potLip() { const P = this.pot; const c = Math.cos(P.tilt), s = Math.sin(P.tilt); const lx = 17, ly = -44; return { x: P.x + lx * c - ly * s, y: P.y + lx * s + ly * c }; }
   plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(188, 222, easeInOut(k)), y: lerp(572, 566, k) }; }
@@ -459,15 +517,17 @@ export class Gateau {
     for (const e of this.eggs) if (e !== E || (!holding && !opening && e.st !== 'toOpen')) if (e.a > 0.02 && e.st !== 'gone') egg(ctx, e.x, e.y - 19, e.rot, { cracks: e.cracks, open: e.open, a: e.a });
     // pot
     if (this.pot && this.pot.lift < 0.3) pot(ctx, this.pot.x, this.pot.y, this.pot.tilt, this.pot.kind, this.pot.fill);
-    const tb = this.tiltB; const bx = BOWL.x - tb * 10, brim = BOWL.rim - tb * 12;
+    const tb = this.tiltB; const F = bowlFrame(tb); const bx = F.bx, brim = F.brim; const level = this.mix >= 1 && (this.step === 'mould' || this.mould > 0);
     if (this.step === 'mould' || this.mould > 0) this.drawMould(ctx);
-    ctx.save(); if (tb > 0.01) { ctx.translate(bx + BOWL.rx, brim + 60); ctx.rotate(tb * 0.55); ctx.translate(-(bx + BOWL.rx), -(brim + 60)); }
-    bowlBack(ctx, bx, brim); this.drawBowlContents(ctx, bx, brim);
+    ctx.save(); if (tb > 0.001) { ctx.translate(F.px, F.py); ctx.rotate(F.a); ctx.translate(-F.px, -F.py); }
+    bowlBack(ctx, bx, brim); if (level) this.drawBatter(ctx, F); else this.drawBowlContents(ctx, bx, brim);
     if (this.whK > 0.02 || this.wh.on) { const ang = clamp((this.wh.x - BOWL.x) / 300, -0.25, 0.25) + 0.3; whisk(ctx, this.wh.x, this.wh.y + (1 - this.whK) * 60, ang, this.spin * 3); }
     bowlLip(ctx, bx, brim); ctx.restore();
-    // la pâte qui coule dans le moule
-    if (this.pourK > 0.04) { const lp = { x: bx + BOWL.rx + 10, y: brim + 34 }; const ty = 606 - 14 - this.mould * 6; ctx.strokeStyle = '#e6bf86'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.95; ctx.lineWidth = 2 + this.pourK * 7; ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.quadraticCurveTo(lp.x + 16, lp.y + 10, 296 + Math.sin(G.t * 6) * 1.5, ty); ctx.stroke(); ctx.globalAlpha = 1;
-      stroke(ctx, `M${N(lp.x)} ${N(lp.y)} Q${N(lp.x + 16)} ${N(lp.y + 10)} ${N(296)} ${N(ty)}`, { w: 0.8, color: '#fff0d0', a: 0.4, double: false, halo: 0 }); }
+    // la pâte qui déborde par la lèvre et tombe dans le moule (par-dessus le bord, jamais à travers la paroi)
+    if (this.pourK > 0.03) { const k = this.pourK; ribbon(ctx, this.streamPts(F, k), 4 + 8 * k, 1.6 + 2.6 * k, Math.min(1, k * 4)); }
+    for (const b of this.beads) { if (b.st === 'wait') continue; const r = 2.6 * b.s * (b.st === 'grow' ? 0.5 + b.g * 0.5 : 1); const sy = b.st === 'fall' ? Math.min(1.8, 1 + b.vy / 900) : 1 + b.g * 0.3;
+      ctx.fillStyle = '#e6bf86'; ctx.beginPath(); ctx.ellipse(b.x, b.y, r / Math.sqrt(sy), r * sy, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,243,218,0.7)'; ctx.beginPath(); ctx.arc(b.x - r * 0.3, b.y - r * 0.3, r * 0.3, 0, TAU); ctx.fill();
+      if (b.st === 'grow') { ctx.strokeStyle = '#e6bf86'; ctx.lineWidth = 1.6 * b.s; ctx.beginPath(); ctx.moveTo(F.lip[0] - 1, F.lip[1]); ctx.lineTo(b.x, b.y - r); ctx.stroke(); } }
     this.drawDrops(ctx);
     // les mains
     const P = this.pot; if (P && P.lift >= 0.3) pot(ctx, P.x, P.y, P.tilt, P.kind, P.fill);
@@ -477,12 +537,57 @@ export class Gateau {
     if (E.st === 'gone' && E.a > 0.02 && this.step === 'open') { egg(ctx, E.x, E.y, E.rot, { cracks: 2, open: 1, a: E.a }); reach(ctx, E.x - 34, E.y + 6, { side: -1, pose: 'hold', hand: 17, seed: 463, k: E.a }); reach(ctx, E.x + 34, E.y + 6, { side: 1, pose: 'hold', hand: 17, seed: 464, k: E.a }); }
     for (const f of this.fallers) yolk(ctx, f.x, f.y, f.st * 0.6);
     if (this.whK > 0.05) { const ang = clamp((this.wh.x - BOWL.x) / 300, -0.25, 0.25) + 0.3; const hx = this.wh.x + Math.sin(ang) * 86, hy = this.wh.y + (1 - this.whK) * 60 - Math.cos(ang) * 86; reach(ctx, hx + 2, hy + 6, { side: 1, pose: 'grip', k: this.whK, seed: 466 }); }
-    if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { const px = bx + BOWL.rx, py = brim + 60, an = tb * 0.55, lx = bx - BOWL.rx + 6 - px, ly = brim + 24 - py; reach(ctx, px + lx * Math.cos(an) - ly * Math.sin(an), py + lx * Math.sin(an) + ly * Math.cos(an), { side: -1, pose: 'hold', seed: 467, k: Math.min(1, 0.4 + this.tiltB * 2) }); }
+    if (this.step === 'mould' && (this.tiltB > 0.02 || this.drag?.kind === 'tilt')) { const k = Math.min(1, 0.4 + this.tiltB * 2); const g = F.R(bx - BOWL.rx + 8, brim + 4); reach(ctx, g[0] - 2, g[1] + 6, { side: -1, pose: 'hold', seed: 467, k }); }
   }
   drawMould(ctx) {
-    const x = 296, y = 606; obj(ctx, `M${x - 50} ${y - 18} L${x - 46} ${y} Q${x} ${y + 6} ${x + 46} ${y} L${x + 50} ${y - 18} Z`, { w: 1.4, seed: 480, fill: '#5a5a7a', wash: 'or', wa: 0.2 });
-    ellFill(ctx, x, y - 18, 50, 11, '#3b3a5c'); if (this.mould > 0) ellFill(ctx, x, y - 14 - this.mould * 3, 47 * Math.min(1, 0.4 + this.mould), 9.5 * Math.min(1, 0.4 + this.mould), '#e6bf86');
-    stroke(ctx, ellP(x, y - 18, 50, 11), { w: 1.3, seed: 481 });
+    const { x, y, rx, ry } = MOULD; const m = this.mould; const rim = y - 18;
+    obj(ctx, `M${x - rx} ${rim} L${x - 46} ${y} Q${x} ${y + 6} ${x + 46} ${y} L${x + rx} ${rim} Z`, { w: 1.4, seed: 480, fill: '#5a5a7a', wash: 'or', wa: 0.2 });
+    ellFill(ctx, x, rim, rx, ry, '#3b3a5c'); ellFill(ctx, x, rim + 2.5, rx - 4, ry - 3, '#2f2e50');
+    const lv = mouldLevel(m); const t = G.t;
+    if (m > 0.002) {
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x, rim, rx - 1.5, ry - 1, 0, 0, TAU); ctx.clip();
+      // la flaque naît sous le filet et s'étale jusqu'aux bords ; le niveau monte
+      const sp = Math.min(1, 0.22 + m * 3); const ix = this.impact ? this.impact[0] : x; const cx = lerp(ix, x, smooth(0, 0.45, m)); const prx = lerp(40, 48, m) * sp;
+      ellFill(ctx, cx, lv, prx, prx * 0.22, '#d9ad72'); ellFill(ctx, cx - 1, lv - 0.8, prx - 2, prx * 0.2, '#e6bf86');
+      ctx.globalAlpha = 0.4; ctx.fillStyle = '#fff1d6'; ctx.beginPath(); ctx.ellipse(cx - prx * 0.35, lv - prx * 0.08, prx * 0.32, prx * 0.045, -0.05, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+      // plis du ruban : ils s'affaissent et la surface se lisse
+      for (const f of this.folds) { const age = (t - f.t) / 2.6; const a = 0.55 * (1 - age) * (1 - age); if (a < 0.02) continue; const fy = lv + f.dy, w = f.w * (1 + age * 0.8);
+        ctx.strokeStyle = '#b98a50'; ctx.globalAlpha = a; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(f.x - w, fy + f.r * w * 0.3); ctx.quadraticCurveTo(f.x, fy - 2.6 * (1 - age), f.x + w, fy - f.r * w * 0.3); ctx.stroke();
+        ctx.strokeStyle = '#fff0d0'; ctx.globalAlpha = a * 0.6; ctx.beginPath(); ctx.moveTo(f.x - w * 0.7, fy - 1); ctx.quadraticCurveTo(f.x, fy - 3 * (1 - age), f.x + w * 0.5, fy - 1.2); ctx.stroke(); }
+      // ronds concentriques autour du point d'impact
+      for (const r of this.rings) { const age = (t - r.t) / 0.9; const R = 2 + easeOut(age) * 20; ctx.globalAlpha = r.a * (1 - age); ctx.strokeStyle = '#fff0d0'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(r.x, lv, R, R * 0.24, 0, 0, TAU); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      // le ruban qui s'empile un instant avant de s'étaler
+      if (this.pourK > 0.05 && this.impact) { const k = this.pourK; const [ex] = this.impact; for (let j = 0; j < 3; j++) { const ox = Math.sin(t * 5.5 + j * 2.1) * 3 * k, w = (7 - j * 2) * (0.5 + k * 0.6); ellFill(ctx, ex + ox, lv - 0.6 - j * 1.4 * k, w, w * 0.32, j % 2 ? '#e6bf86' : '#efcd96', 0.95);
+        stroke(ctx, ellP(ex + ox, lv - 0.6 - j * 1.4 * k, w, w * 0.32, PI * 0.05, PI * 0.95, 8), { w: 0.7, color: '#b98a50', a: 0.5, double: false, halo: 0 }); } }
+      ctx.restore();
+    }
+    stroke(ctx, ellP(x, rim, rx, ry), { w: 1.3, seed: 481 });
+  }
+  /** La pâte dans le saladier penché : sa surface reste horizontale (c'est un liquide). Elle glisse vers la lèvre quand
+   *  on penche, ne l'atteint qu'au-delà d'un certain angle, et baisse à mesure qu'elle s'écoule. Dessinée dans le repère
+   *  du saladier, découpée par l'ouverture, mais la surface est tracée dans celui du monde. */
+  drawBatter(ctx, F) {
+    const vol = 1 - this.mould; const { bx, brim, a, px, py } = F; const th = lerp(0.22, 0.46, 1 - vol); const e = smooth(0, th, a);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(bx, brim + 2.5, BOWL.rx - 5, BOWL.ry - 3.5, 0, 0, TAU); ctx.clip();
+    // un voile de pâte reste accroché aux parois quand le saladier se vide
+    if (vol < 0.98) { const fa = 0.22 * (1 - vol * 0.7); ellFill(ctx, bx, brim + 4, BOWL.rx - 7, BOWL.ry - 5, '#d8ad70', fa);
+      let d = ''; for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7; const x0 = bx - BOWL.rx + 14 + u * (BOWL.rx * 2 - 28); const y0 = brim - Math.sqrt(Math.max(0, 1 - ((x0 - bx) / BOWL.rx) ** 2)) * (BOWL.ry - 5) + 2; d += `M${N(x0)} ${N(y0)} L${N(x0 + 1)} ${N(y0 + 5 + (i % 3) * 3)} `; } stroke(ctx, d, { w: 1.6, color: '#d8ad70', a: 0.45 * (1 - vol), double: false, halo: 0 }); }
+    // retour au repère du monde pour une surface bien horizontale
+    ctx.translate(px, py); ctx.rotate(-a); ctx.translate(-px, -py);
+    const rest = brim + 9 + (1 - vol) * 26; const rx0 = (BOWL.rx - 8) * (0.6 + 0.4 * vol); const rxl = rx0 * lerp(1, 0.78 + 0.22 * vol, e);
+    const Ys = lerp(rest, F.lip[1] + 1.2, e); const cx = lerp(bx, F.lip[0] - rxl * 0.96, e); const ryl = rxl * 0.24;
+    if (vol > 0.03) {
+      ellFill(ctx, cx, Ys + 1, rxl, ryl, '#c48a48'); ellFill(ctx, cx, Ys, rxl - 1.5, ryl - 1, '#e8b874');
+      const sg = ctx.createLinearGradient(cx - rxl, 0, cx + rxl, 0); sg.addColorStop(0, 'rgba(255,236,196,0.35)'); sg.addColorStop(0.6, 'rgba(255,236,196,0)'); sg.addColorStop(1, 'rgba(120,70,30,0.18)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(cx, Ys, rxl - 1.5, ryl - 1, 0, 0, TAU); ctx.fill();
+      stroke(ctx, ellP(cx, Ys, rxl - 0.5, ryl - 0.4, 0, TAU, 30), { w: 0.9, color: '#9a6434', a: 0.5, double: false, halo: 0 });
+      // le reflet de la fenêtre, et quelques rides qui filent vers la lèvre quand ça coule
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff3d8'; ctx.beginPath(); ctx.ellipse(cx - rxl * 0.35, Ys - ryl * 0.35, rxl * 0.3, ryl * 0.16, -0.05, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+      if (this.pourK > 0.05) { let d = ''; for (let i = 0; i < 4; i++) { const u = ((G.t * 0.9 + i / 4) % 1); const ax = lerp(cx - rxl * 0.6, F.lip[0] - 6, u), w = lerp(10, 4, u); d += `M${N(ax - 2)} ${N(Ys - w)} Q${N(ax + 2)} ${N(Ys)} ${N(ax - 2)} ${N(Ys + w * 0.6)} `; } stroke(ctx, d, { w: 0.8, color: '#b98a50', a: 0.35 * this.pourK, double: false, halo: 0 }); }
+      else if (e < 0.6) { // au repos : les traces du fouet s'estompent doucement
+        let d = ''; for (let i = 0; i < 2; i++) { const a0 = this.spin * 0.2 + i * PI; for (let j = 0; j <= 8; j++) { const u = j / 8; const an = a0 + u * 2.2; const r = 8 + u * rxl * 0.7; d += (j ? 'L' : 'M') + N(cx + Math.cos(an) * r) + ' ' + N(Ys + Math.sin(an) * r * 0.24) + ' '; } } stroke(ctx, d, { w: 0.8, color: '#b0854e', a: 0.28 * (1 - e) * vol, double: false, halo: 0 }); }
+    }
+    ctx.restore();
   }
   drawOven(ctx) {
     const v = view(); const t = G.t; const X0 = v.x0 - 20, X1 = v.x1 + 20;
@@ -565,7 +670,7 @@ export class Gateau {
       const ig = ctx.createLinearGradient(0, dy0, 0, dy1); ig.addColorStop(0, '#6a4a5a'); ig.addColorStop(1, '#8a5a4a'); ctx.fillStyle = ig; ctx.fillRect(dx0, dy0, dx1 - dx0, dy1 - dy0); wash(ctx, rect(dx0, dy0, dx1, dy1), 'peche', 0.5);
       stroke(ctx, `M${dx0 + 70} ${dy0 + 40} L${dx0 + 70} ${dy0 + 150} M${dx0 + 60} ${dy0 + 46} L${dx0 + 80} ${dy0 + 46}`, { w: 1, a: 0.6, double: false }); obj(ctx, rect(dx0 + 14, dy0 + 40, dx0 + 44, dy0 + 76), { w: 1, seed: 543, fill: '#4a3a5a', wash: 'or', wa: 0.4 });
       ctx.globalCompositeOperation = 'lighter'; glow(ctx, dx0 + 60, dy0 + 60, 120, 36, 0.35 * this.doorK); ctx.globalCompositeOperation = 'source-over';
-      bernard(ctx, dx0 + 46, dy1, this.bern);
+      this.bern.talk = lerp(this.bern.talk || 0, G.talk?.who === 'other' ? 1 : 0, 0.2); bernard(ctx, dx0 + 46, dy1, this.bern);
       const w = (dx1 - dx0) * Math.cos(this.doorK * 1.4); const leaf = `M${dx1} ${dy0} L${N(dx1 - w)} ${dy0 - 6 * this.doorK} L${N(dx1 - w)} ${dy1 + 4 * this.doorK} L${dx1} ${dy1} Z`;
       obj(ctx, leaf, { w: 1.5, seed: 544, fill: '#3a2c48', wash: 'rose', wa: 0.25 });
     } else {
