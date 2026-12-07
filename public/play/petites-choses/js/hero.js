@@ -218,7 +218,7 @@ export class Hero {
   face() {
     const w = G.warm; const J = this.J;
     return { look: this.look, open: clamp(lerp(0.6, 1, Math.min(1, w * 1.6)) * (1 - this.blink) * (1 - this.close), 0, 1), smile: clamp(lerp(-0.25, 0.5, w) + this.smileX, -1, 1),
-      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * (this.sighMouth ?? 0.7)), tear: this.tear || 0 };
+      worry: clamp(lerp(0.9, 0, Math.min(1, w * 1.5)) + this.worryX, 0, 1), blush: clamp((w - 0.45) * 2 + this.blushX, 0, 1), tuft: this.tuft, mouth: Math.max(this.mouth, J.sighK * (this.sighMouth ?? 0.7), talkMouth(this)), tear: this.tear || 0 };
   }
   chest() { const J = this.J; return this.toWorld([J.ch[0] * 0.66 + J.nx * 4, J.ch[1] * 0.66 + J.ny * 4]); }
   head() { return this.toWorld(this.J.hd); }
@@ -277,4 +277,10 @@ export class Hero {
   }
   /** Humeur propre (forçable : vivid = pleinement vivant, moodX = décalage). */
   moodK() { return this.vivid ? 1 : clamp(moodK() + (this.moodX || 0), 0, 1); }
+}
+
+/** Le personnage dit sa réplique (voir say() dans ui.js) : sa bouche s'anime le temps que les mots arrivent. */
+function talkMouth(h) {
+  const T = G.talk; if (!T || T.who !== 'hero' || G.t > T.until) return 0; const S = G.scene; if (S && S.h !== h && S.hero !== h) return 0;
+  return 0.18 + 0.22 * Math.max(0, Math.sin(G.t * 15.5)) * (0.6 + 0.4 * Math.sin(G.t * 4.3));
 }

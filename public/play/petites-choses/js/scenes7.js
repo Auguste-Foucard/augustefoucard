@@ -289,7 +289,7 @@ class Nelya {
     stroke(ctx, [ring], { w: 2.6, seed: 55, double: false, halo: 1 }); fill(ctx, [ring], NEL.scarf, 1, 55, 0.6);
     stroke(ctx, [[hc[0] + nx * -10 + ux * 5, hc[1] + ny * -10 + uy * 5, hc[0] + nx * -6 + ux * -5, hc[1] + ny * -6 + uy * -5], [hc[0] + nx * 4 + ux * 6, hc[1] + ny * 4 + uy * 6, hc[0] + nx * 8 + ux * -5, hc[1] + ny * 8 + uy * -5]], { w: 0.9, a: 0.4, color: '#6b4a2a', double: false, halo: 0 });
     this.leg(ctx, J.hipB, J.kB, J.fb, 43);
-    nelHead(ctx, J.hd[0], J.hd[1], J.rot, { look: this.lookV, open: (1 - this.blink) * (1 - this.close), smile: this.smile + this.mic.smile, worry: this.worry, mouth: this.mouth, laugh: this.laugh, breath: J.b });
+    nelHead(ctx, J.hd[0], J.hd[1], J.rot, { look: this.lookV, open: (1 - this.blink) * (1 - this.close), smile: this.smile + this.mic.smile, worry: this.worry, mouth: Math.max(this.mouth, G.talk?.who === 'other' && G.t < G.talk.until ? 0.2 + 0.35 * Math.abs(Math.sin(G.t * 14.5)) : 0), laugh: this.laugh, breath: J.b });
     ctx.restore(); ink.local = 1;
   }
 }
