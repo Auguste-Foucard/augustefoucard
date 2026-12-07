@@ -2,12 +2,13 @@
 // le message qu'on n'osait plus envoyer (il s'envole en avion de papier), puis le toit, la nuit : on relie les
 // étoiles du carnet, la caméra s'envole, et c'est un peu être astronaute.
 import { G, SAVE, sleep, until, camTo, camSet, view, warmTo } from './engine.js';
-import { stroke, fill, blob, handText, INK } from './ink.js';
+import { stroke, fill, blob, handText, INK, ink } from './ink.js';
 import { glow, burst, chestLight, hsl, Motes, reflect, shafts, ribbon } from './light.js';
 import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp, carnetButton, pulseCarnet } from './ui.js';
-import { Hero, arm } from './hero.js';
+import { Hero, arm, tube } from './hero.js';
+import { drawHand, cuff, mixPose, HAND_POSES } from './hand.js';
 import { obj, wash, plant } from './draw.js';
 import { GOM, ORDER as GORDER } from './sticker.js';
 import { drawDog, dogState, dogUpdate } from './dog.js';
@@ -22,9 +23,55 @@ function sky(ctx, y0, y1, stops) { const v = view(); const g = ctx.createLinearG
 // ---------- Le parc ----------
 const PG = 700; // le sol
 const HOME = { x: 112, ball: 152 };
+// La maîtresse de Cookie : de la même famille que le personnage (tête ronde de mochi, joues roses, liseré doré), un
+// chignon piqué de deux petites feuilles, un long manteau bleu doux, une grosse écharpe pêche, des bottines.
+// Repère local : semelles en (0, 0), échelle MAI.s. Foulée : longueur d'un cycle (monde), part du pas en l'air, hauteur.
+const MAI = { s: 1.14, skin: '#f5c9a6', hair: '#5a3445', hairHi: '#a57a78', coat: '#6079ad', coatD: '#4a6092', scarf: '#e98a98', scarfD: '#d4728a', legs: '#37325e', shoe: '#c9735f', leaf: '#9fd08f', gap: 7.5, ua: 21, fa: 20 };
+const FOULEE = { len: 58, air: 0.42, h: 7 };
+function maiLoop(P, n = 5) { const out = []; const m = P.length; for (let s = 0; s < m; s++) { const p0 = P[(s - 1 + m) % m], p1 = P[s], p2 = P[(s + 1) % m], p3 = P[(s + 2) % m];
+  for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push(0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3), 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)); } } out.push(out[0], out[1]); return out; }
+function maiIk(r, t, a, b, bend) { const dx = t[0] - r[0], dy = t[1] - r[1]; const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 0.5, a + b - 0.5); const th = Math.atan2(dy, dx); const al = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)); return [r[0] + Math.cos(th + bend * al) * a, r[1] + Math.sin(th + bend * al) * a]; }
+function maiQ(x0, y0, cx, cy, x1, y1, n = 8) { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push(v * v * x0 + 2 * v * u * cx + u * u * x1, v * v * y0 + 2 * v * u * cy + u * u * y1); } return o; }
+function maiLeaf(ox, oy, a, len, w) { const tx = ox + Math.cos(a) * len, ty = oy + Math.sin(a) * len, nx = -Math.sin(a) * w, ny = Math.cos(a) * w, mx = (ox + tx) / 2, my = (oy + ty) / 2; return [...maiQ(ox, oy, mx + nx, my + ny, tx, ty), ...maiQ(tx, ty, mx - nx, my - ny, ox, oy)]; }
+/** Sa tête : le même mochi que lui, coiffé. o : look, open, smile, mouth, happy (yeux en arc), fc (vers où elle se tourne), sway (inertie du chignon). */
+function maiHead(ctx, x, y, rot, o) {
+  const { look = 0, open = 1, smile = 0.4, mouth = 0, happy = false, fc = -1, sway = 0, breath = 0 } = o; const R = 29, RY = 27; const lk = clamp(look, -1, 1); const fx = lk * 7; const t = G.t;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(0.95, 0.95); const pl = ink.local; ink.local = pl * 0.95;
+  // le chignon, posé haut et un peu en arrière, et les deux petites feuilles piquées dedans
+  const bx = -fc * 6 + sway * 0.55, by = -RY - 5.5; const lo = [bx - fc * 5.5, by - 5];
+  for (const sd of [-1, 1]) { const lf = maiLeaf(lo[0], lo[1], -Math.PI / 2 - fc * 0.45 + sd * 0.5 + sway * 0.05 + Math.sin(t * 1.4 + sd) * 0.04, 10.5, 3.6); stroke(ctx, [lf], { w: 2.4, seed: 838 + sd, double: false, halo: 1 }); fill(ctx, [lf], MAI.leaf, 1, 838 + sd, 0.4); }
+  const bun = blob(bx, by, 11, 9.8, 842, 0.05, 20); stroke(ctx, [bun], { w: 3, seed: 842, double: false, halo: 1.1 }); fill(ctx, [bun], MAI.hair, 1, 842, 0.5);
+  stroke(ctx, `M${N(bx - 6.5)} ${N(by + 1)} Q${N(bx - 2)} ${N(by - 7)} ${N(bx + 5)} ${N(by - 4.5)} M${N(bx - 2.5)} ${N(by + 4)} Q${N(bx + 3)} ${N(by - 1.5)} ${N(bx + 7.5)} ${N(by + 0.5)}`, { w: 1, color: MAI.hairHi, a: 0.6, double: false, halo: 0 });
+  // les cheveux derrière le visage : ils dépassent d'un rien sur le dessus et les tempes
+  const E = (a) => 1.075 - 0.115 * smooth(-0.2, 0.35, Math.sin(a)); const back = []; for (let k = 0; k <= 44; k++) { const a = (k / 44) * TAU; back.push(Math.cos(a) * R * E(a), Math.sin(a) * RY * E(a)); }
+  stroke(ctx, [back], { w: 3.4, seed: 843, double: false, halo: 1.3 }); fill(ctx, [back], MAI.hair, 1, 843, 0.5);
+  // visage : le mochi rond, un peu plus large que haut, le bas à peine aplati
+  const face = []; for (let k = 0; k < 40; k++) { const a = (k / 40) * TAU; const cx = Math.cos(a), cy = Math.sin(a); const rr = 1 + 0.025 * Math.sin(a * 3 + 2) - (cy > 0 ? 0.055 * cy * cy : 0); face.push(cx * R * rr * (1 + breath * 0.01), cy * RY * rr * (1 - breath * 0.01)); } face.push(face[0], face[1]);
+  stroke(ctx, [face], { w: 3.6, seed: 844, double: false, halo: 1.4 }); const fp = fill(ctx, [face], MAI.skin, 1, 844, 0.45);
+  ctx.save(); ctx.clip(fp); const g = ctx.createRadialGradient(-8 + fx * 0.5, -12, 2, 0, 2, R * 1.25); g.addColorStop(0, 'rgba(255,246,232,0.3)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(90,50,90,0.3)'); ctx.fillStyle = g; ctx.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8); ctx.restore();
+  // la frange : deux mèches qui s'écartent d'une raie, par-dessus le front (elle recouvre le liseré du visage, le contour du haut est celui des cheveux)
+  const a0 = Math.PI - 0.1, a1 = TAU + 0.1; const top = []; for (let k = 0; k <= 26; k++) { const a = lerp(a0, a1, k / 26); top.push(Math.cos(a) * R * E(a) * 0.985, Math.sin(a) * RY * E(a) * 0.985); }
+  const px = fx * 1.15 - fc * 4.5, py = -15; const line = [...maiQ(top[top.length - 2], top[top.length - 1], 22 + fx * 0.7, -15.5, px, py, 10), ...maiQ(px, py, -21 + fx * 0.7, -17, top[0], top[1], 10).slice(2)];
+  fill(ctx, [[...top, ...line]], MAI.hair, 1, 845, 0.5); stroke(ctx, [line], { w: 1.5, a: 0.75, seed: 845, double: false, halo: 0.6 });
+  stroke(ctx, `M${N(px + 5)} ${N(py - 4)} Q${N(18 + fx * 0.6)} ${N(-21)} ${N(25.5)} ${N(-8)} M${N(px - 5)} ${N(py - 4.5)} Q${N(-17 + fx * 0.6)} ${N(-22)} ${N(-25.5)} ${N(-9)} M${N(px + 1)} ${N(py - 7)} Q${N(px + 4 - fc * 3)} ${N(-26)} ${N(bx + fc * 3)} ${N(-RY - 0.5)}`, { w: 1, color: MAI.hairHi, a: 0.7, double: false, halo: 0 });
+  // joues
+  for (const cx of [-13.5 + fx * 1.1, 13.5 + fx * 0.9]) { const gr = ctx.createRadialGradient(cx, 10, 0, cx, 10, 7); gr.addColorStop(0, `rgba(240,120,130,${0.5 + smile * 0.15})`); gr.addColorStop(1, 'rgba(240,120,130,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - 8, 4, 16, 12); }
+  // yeux : deux petits ovales, un cil ; fermés en arc quand elle fond devant son chien
+  const ey = 3;
+  for (const [i, ex] of [[0, -9 + fx * 1.15], [1, 9 + fx * 0.9]]) { const sc = i === 0 ? 1 - Math.max(0, lk) * 0.18 : 1 - Math.max(0, -lk) * 0.18;
+    if (open < 0.25 || happy) stroke(ctx, happy ? `M${N(ex - 3.4 * sc)} ${ey + 1.4} Q${N(ex)} ${ey - 2.6} ${N(ex + 3.4 * sc)} ${ey + 1.4}` : `M${N(ex - 3.4 * sc)} ${ey} Q${N(ex)} ${ey + 2.6} ${N(ex + 3.4 * sc)} ${ey}`, { w: 1.6, color: '#2b1b2e', double: false, halo: 0 });
+    else { const h = 4.1 * open; ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex + lk * 0.6, ey, 2.7 * sc, h, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,248,236,0.95)'; ctx.beginPath(); ctx.arc(ex + lk * 0.6 + 0.9, ey - h * 0.4, 0.95, 0, TAU); ctx.fill(); }
+    const out = i === 0 ? -1 : 1; stroke(ctx, `M${N(ex + out * 2.5 * sc)} ${ey - 2.6} l${N(out * 2.3)} -2.1`, { w: 1, color: '#2b1b2e', a: 0.8, double: false, halo: 0 }); }
+  // bouche minuscule : un sourire, ou un petit « o » quand elle appelle
+  const mx = fx * 1.05, my = 13;
+  if (mouth > 0.12) { ctx.fillStyle = '#6a2a3a'; ctx.beginPath(); ctx.ellipse(mx, my + mouth * 1.2, 1.4 + mouth * 2.4, 1 + mouth * 3.6, 0, 0, TAU); ctx.fill(); }
+  else { const w = 3.4 + smile * 2.4, c = smile * 2.4; stroke(ctx, `M${N(mx - w / 2)} ${N(my - c * 0.35)} Q${N(mx)} ${N(my + c * 1.5)} ${N(mx + w / 2)} ${N(my - c * 0.35)}`, { w: 1.3, color: '#5a2a3a', double: false, halo: 0 }); }
+  ctx.restore(); ink.local = pl;
+}
+
 export class Chien {
   constructor(dir, opts = {}) {
-    this.dir = dir; this.opts = opts; this.dog = { x: 560, dir: -1, st: dogState(), vx: 0, y: 0, vy: 0, mode: 'arrive', t: 0 }; this.dog.st.ball = true; this.dog.st.run = 1;
+    this.dir = dir; this.opts = opts; this.dog = { x: 560, dir: -1, st: dogState(), vx: 0, y: 0, vy: 0, mode: 'hold', t: 0 }; this.dog.st.ball = true; this.dog.st.run = 1; /* il attend hors champ que le carton de chapitre se lève */
     this.ball = { x: 0, y: 0, vx: 0, vy: 0, state: 'mouth', spin: 0 }; this.throws = 0; this.returns = 0; this.drag = null; this.ts = 1; this.hold = 0; this.throwK = 0; this.trail = [];
     this.hero = new Hero({ x: HOME.x, y: PG - 52 * 1.1, s: 1.1, pose: 'stand' }); this.hero.boots = '#e7bf4c'; this.hero.hunchK = 0.2;
     const R = seeded(11); this.tufts = Array.from({ length: 70 }, () => ({ x: R() * 1500 - 200, y: PG - 10 + R() * 150, s: 0.6 + R() * 0.8 }));
@@ -36,7 +83,7 @@ export class Chien {
   async enter() {
     camSet(200, 470, 1); audio.loop('wind', true, 0.45); audio.open(1); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre cinq', 'Le parc', 2.2);
-    stamp('midi'); await sleep(0.6);
+    stamp('midi'); await sleep(0.5); this.dog.mode = 'arrive';
     await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2; await sleep(0.5); audio.bark(1.1); await sleep(0.4);
     if (!this.opts.replay) await say('Salut, toi.', { hold: 1.4 });
     this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 1.6 };
@@ -52,14 +99,13 @@ export class Chien {
     warmTo(0.88); this.pet = 0; this.hero.closeT = 0; await sleep(0.8);
     // quelqu'un l'appelle, de loin : ce n'est pas son chien. Sa maîtresse arrive au bout de l'allée, la laisse à la main.
     this.owner = { x: 470, tx: 368, wave: 0, walk: 1, a: 0 }; await sleep(0.6);
-    audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.3 }); this.owner.wave = 1; say('« Cookie ! Viens ! »', { kind: 'quiet', hold: 2, pos: 'high' }); await sleep(0.5);
+    audio.hiss({ f: 1200, q: 1, a: 0.02, dec: 0.3 }); this.owner.wave = 1; say('« Cookie, ici ! »', { kind: 'quiet', hold: 2, pos: 'high' }); await sleep(0.5);
     this.dog.st.ear = 1.2; this.dog.dir = 1; audio.bark(1.15, true); this.hero.lookX = 0.5; await sleep(0.4); this.dog.mode = 'toOwner';
     await until(() => this.dog.mode === 'withOwner'); this.owner.wave = 0; await sleep(1.4);
     // ils repartent ensemble ; lui reste là, un instant, sans bouger
     this.owner.tx = 900; this.dog.mode = 'leave'; this.hero.smileX = 0; await sleep(2.2);
-    this.hero.lookX = 0.2; await say('Cookie.', { hold: 1.6 }); await sleep(0.4);
-    await say('Il doit s’appeler Cookie !', { kind: 'child', hold: 2.6 });
-    // il comprend la coïncidence, et le sourire vient tout seul
+    this.hero.lookX = 0.2; await say('Oh, c’est marrant comme prénom.', { hold: 2 }); await sleep(0.4);
+    // il a entendu le prénom : inutile de le redire. Le sourire vient tout seul
     this.hero.smileX = 0.5; this.hero.blushX = 0.3; await sleep(0.8); await say('Il n’est pas à moi.', { hold: 1.6 }); await say('C’est pas grave.', { hold: 1.8 });
     this.hero.mouth = 0.6; this.hero.smileX = 0.85; this.hero.blushX = 0.5; this.hero.perkT = 1; this.laugh = G.t; audio.arp([9, 12, 14], { kind: 'keys', vel: 0.2, gap: 0.09 }); await sleep(1.2); this.hero.mouth = 0; this.hero.perkT = 0.5;
     await sleep(1.2); this.dir.next();
@@ -99,8 +145,8 @@ export class Chien {
     else if (D.mode === 'return') { st.happy = 1; if (D.jump) { D.y += D.vy * dt; D.vy -= 900 * dt; st.air = clamp(D.y / 50, 0, 1); if (D.y <= 0) { D.y = 0; D.jump = false; st.air = 0; audio.thock(90, 0.12); } } if (runTo(HOME.ball + 62, 300) && !D.jump) { D.mode = 'drop'; D.t = 0; this.ts = 1; } }
     else if (D.mode === 'toOwner') { st.ball = false; st.sit = lerp(st.sit, 0, 1 - Math.exp(-dt * 8)); if (runTo(this.owner.x - 60, 320)) { D.mode = 'withOwner'; audio.bark(1.2, true); } }
     else if (D.mode === 'withOwner') { st.run = 0; D.dir = 1; st.sit = lerp(st.sit, 1, 1 - Math.exp(-dt * 4)); st.happy = 1; D.x = lerp(D.x, this.owner.x - 60, 1 - Math.exp(-dt * 3)); }
-    else if (D.mode === 'leave') { st.ball = false; st.sit = 0; runTo((this.owner?.x ?? 1400) - 60, 120); D.dir = 1; }
-    if (this.owner) { const O = this.owner; const dx = O.tx - O.x; O.x += clamp(dx * 2, -60, 60) * dt; O.walk = Math.abs(dx) > 2 ? 1 : 0; O.ph = (O.ph || 0) + dt * 7 * O.walk; O.a = Math.min(1, O.a + dt * 1.5); }
+    else if (D.mode === 'leave') { st.ball = false; st.sit = 0; runTo(Math.max(D.x, (this.owner?.x ?? 1400) - 78), 120); D.dir = 1; } /* il la laisse prendre une longueur de laisse d'avance, puis il suit */
+    if (this.owner) this.ownerStep(dt);
     if (this.pet && D.mode === 'wait') { D.x = lerp(D.x, HOME.x + 84, 1 - Math.exp(-dt * 3)); st.sit = 0.6; }
     if (st.ball) Object.assign(B, mouth(), { state: 'mouth' });
     dogUpdate(st, dt, D.vx);
@@ -137,32 +183,108 @@ export class Chien {
     // ombres portées
     ctx.fillStyle = 'rgba(5,8,30,0.35)'; for (const [x, w] of [[this.hero.x, 34], [this.dog.x, 30 - this.dog.y * 0.2]]) { ctx.beginPath(); ctx.ellipse(x, PG + 2, w, 5, 0, 0, TAU); ctx.fill(); }
     const B = this.ball; if (B.state !== 'mouth') { ctx.beginPath(); ctx.ellipse(B.x, PG + 1, 7 * clamp(1 - (PG - B.y) / 400, 0.3, 1), 2, 0, 0, TAU); ctx.fill(); }
-    if (this.owner) this.drawOwner(ctx);
+    if (this.owner) this.drawOwner(ctx, 'back');
     this.hero.draw(ctx);
     drawDog(ctx, this.dog.x, PG - this.dog.y, 0.72, this.dog.st, this.dog.dir);
-    if (this.dog.mode === 'withOwner' || (this.dog.mode === 'leave' && this.owner)) { const O = this.owner; const hx = O.x + 10, hy = PG - 52; stroke(ctx, `M${N(hx)} ${N(hy)} Q${N((hx + this.dog.x) / 2)} ${N(PG - 20)} ${N(this.dog.x + 8)} ${N(PG - 46)}`, { w: 1, a: 0.7, double: false, halo: 0.4 }); }
+    // son collier (on ne le remarque qu'une fois la laisse accrochée), puis le bras de sa maîtresse et la laisse, par-dessus lui
+    if (this.owner) { if (this.owner.clip > 0.5) { const D = this.dog; const c = this.collar(); const s2 = D.st.sit * 1.5; const cd = `M21.5 ${N(-68 + s2)} Q27.5 ${N(-60 + s2)} 30.5 ${N(-49.5 + s2)}`; ctx.save(); ctx.translate(D.x, PG - D.y); ctx.scale(0.72 * D.dir, 0.72); ink.local = 0.72; ctx.translate(0, -c.up); stroke(ctx, cd, { w: 4.6, seed: 835, double: false, halo: 0.8 }); stroke(ctx, cd, { w: 3, color: MAI.scarfD, seed: 835, double: false, halo: 0 }); ctx.restore(); ink.local = 1; }
+      this.drawOwner(ctx, 'front'); }
     // la balle
     if (B.state !== 'mouth') { ctx.save(); ctx.translate(B.x, B.y); ctx.rotate(B.spin); ctx.fillStyle = '#e8d24a'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill(); stroke(ctx, 'M-6 -3 Q0 3 6 -3 M-6 3 Q0 -3 6 3', { w: 0.9, color: '#fff7c8', a: 0.85, double: false, halo: 0 }); ctx.restore(); stroke(ctx, [blob(B.x, B.y, 7, 7, 4, 0.02, 16)], { w: 1.5, double: false, halo: 0.8 }); }
     // l'élastique de visée
     if (this.drag && this.aim) { const A = this.anchor; ctx.setLineDash([3, 6]); ctx.globalAlpha = 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); let x = B.x, y = B.y, vx = Math.max(160, -this.aim.dx * 8.5), vy = Math.min(-200, -this.aim.dy * 8.5); ctx.moveTo(x, y); for (let i = 0; i < 14; i++) { const dt = 0.06; vy += 620 * dt; x += vx * dt; y += vy * dt; ctx.lineTo(x, y); } ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
   }
-  /** La maîtresse de Cookie : un manteau long, une écharpe, un chignon ; elle fait signe de loin. */
-  drawOwner(ctx) {
-    const O = this.owner; const x = O.x, y = PG; const s = 1.18; const st = Math.sin(O.ph || 0) * 5 * O.walk; ctx.save(); ctx.globalAlpha = O.a; ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(5,8,30,0.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 26, 4, 0, 0, TAU); ctx.fill();
-    stroke(ctx, `M-6 -40 L${N(-7 + st)} -2 M6 -40 L${N(7 - st)} -2`, { w: 5, color: '#2a2446', double: false, halo: 0.6 });
-    stroke(ctx, `M${N(-11 + st)} -2 l9 0 M${N(3 - st)} -2 l9 0`, { w: 4, color: '#3a2a3a', double: false, halo: 0 });
-    const coat = 'M-14 -86 Q-22 -60 -20 -36 L20 -36 Q22 -60 14 -86 Q0 -94 -14 -86 Z'; obj(ctx, coat, { w: 1.4, seed: 830, fill: '#4a5a7c', wash: 'sauge', wa: 0.3 });
-    stroke(ctx, 'M0 -86 L0 -40', { w: 0.8, a: 0.4, double: false });
-    obj(ctx, 'M-13 -90 Q0 -82 13 -90 Q14 -84 4 -80 L8 -66 L1 -68 L-2 -80 Q-12 -83 -13 -90 Z', { w: 1.1, seed: 831, fill: '#b85a5a', wash: 'rose', wa: 0.4 });
-    const hd = blob(0, -104, 13, 13, 832, 0.04, 22); fill(ctx, [hd], '#f0c7a2', 1, 832, 0.4); stroke(ctx, [hd], { w: 1.6, double: false });
-    fill(ctx, [blob(0, -112, 13, 8, 833, 0.05, 18)], '#3b2a2e', 1, 833, 0.4); fill(ctx, [blob(2, -122, 6, 6, 834, 0.05, 14)], '#3b2a2e', 1, 834, 0.4); stroke(ctx, [blob(2, -122, 6, 6, 834, 0.05, 14)], { w: 1, double: false, halo: 0 });
-    ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.arc(-4, -103, 1.3, 0, TAU); ctx.arc(4, -103, 1.3, 0, TAU); ctx.fill(); stroke(ctx, 'M-3 -97 Q0 -95 3 -97', { w: 1, color: '#5a2a3a', double: false, halo: 0 });
-    // le bras qui fait signe (ou qui tient la laisse)
-    const wv = O.wave ? Math.sin(G.t * 9) * 0.5 : 0; const ax = O.wave ? -20 + wv * 8 : 12, ay = O.wave ? -122 : -52;
-    stroke(ctx, `M-12 -82 Q${N(-22 + wv * 4)} -100 ${N(ax)} ${N(ay)}`, { w: 5, color: '#4a5a7c', double: false, halo: 0.6 }); fill(ctx, [blob(ax, ay, 3.6, 3.6, 835, 0.05, 12)], '#f0c7a2', 1, 835, 0); 
-    stroke(ctx, 'M12 -82 Q16 -66 12 -52', { w: 5, color: '#4a5a7c', double: false, halo: 0.6 }); fill(ctx, [blob(12, -52, 3.6, 3.6, 836, 0.05, 12)], '#f0c7a2', 1, 836, 0);
-    ctx.restore(); ctx.globalAlpha = 1;
+  /** Là où la laisse s'accroche : le haut du cou de Cookie (monde). */
+  collar() { const D = this.dog; const st = D.st; const k = 0.72; const up = st.run * Math.abs(Math.sin(st.ph)) * 6 + st.air * 10; return { x: D.x + D.dir * 23 * k, y: PG - D.y + (-66 + st.sit * 1.5 - up) * k, up }; }
+  /** La maîtresse marche : ses pieds se posent dans le monde et n'en bougent plus tant qu'ils portent (rien ne glisse) ;
+   *  le pas se règle sur la distance parcourue, et deux petits pas la rangent, pieds joints, quand elle s'arrête. */
+  ownerStep(dt) {
+    const O = this.owner; const S = MAI.s; let dx = O.tx - O.x;
+    if (!O.ft) { Object.assign(O, { v: clamp(dx * 2, -60, 60), face: Math.sign(dx) || -1, faceT: Math.sign(dx) || -1, g: 0, going: 0, wv: 0, br: rand(TAU), blink: 0, nb: rand(1.5, 3), fond: 0, bob: 0, lean: 0, sway: 0, swayV: 0, clip: 0, call: 0 }); O.ft = [-1, 1].map((sd) => ({ sd, x: O.x + sd * MAI.gap * S, x0: 0, tg: 0, u: 0, p0: 0, c0: 0, w: 0, T: 0.3, h: FOULEE.h, sw: 0, lift: 0 })); }
+    O.v = lerp(O.v, clamp(dx * 2, -60, 60), 1 - Math.exp(-dt * 6)); O.x += O.v * dt; dx = O.tx - O.x;
+    O.walk = Math.abs(dx) > 2 ? 1 : 0; O.ph = (O.ph || 0) + dt * 7 * O.walk; O.a = Math.min(1, O.a + dt * 1.5);
+    const d = Math.sign(dx) || 1; if (Math.abs(dx) > 2) O.faceT = d; O.face = lerp(O.face, O.faceT, 1 - Math.exp(-dt * 7));
+    const A = ((1 - FOULEE.air) * FOULEE.len) / 2; const rest = (f) => O.tx + f.sd * MAI.gap * S;
+    if (Math.abs(dx) > 24) {
+      /* elle part : le pied resté en arrière fait le premier pas */
+      if (O.going !== d) { const lead = (O.ft[0].x - O.ft[1].x) * d <= 0 ? 0 : 1; O.g = 0.12 + lead * 0.5; O.going = d; for (const f of O.ft) f.sw = 0; }
+      O.g += (Math.abs(O.v) * dt) / FOULEE.len;
+      O.ft.forEach((f, i) => { const p = (O.g + i * 0.5) % 1;
+        if (!f.sw && p < FOULEE.air) { f.sw = 1; f.x0 = f.x; f.p0 = p; f.tg = f.x; f.h = FOULEE.h; }
+        if (f.sw && p >= FOULEE.air) { f.sw = 0; f.x = f.tg; f.u = 0; }
+        else if (f.sw) { f.tg = O.x + d * ((FOULEE.air - p) * FOULEE.len + A) + f.sd * 3 * S; f.u = (p - f.p0) / (FOULEE.air - f.p0); f.x = lerp(f.x0, f.tg, smooth(0, 1, f.u)); } });
+    } else {
+      /* elle arrive : le pied en l'air va se ranger, puis l'autre le rejoint */
+      O.going = 0; for (const f of O.ft) if (f.sw === 1) Object.assign(f, { sw: 2, x0: f.x, c0: f.u, w: 0, T: 0.26 });
+      if (!O.ft.some((f) => f.sw)) { const e = O.ft.map((f) => Math.abs(f.x - rest(f))); const k = e[0] >= e[1] ? 0 : 1; if (e[k] > 2.5) Object.assign(O.ft[k], { sw: 2, x0: O.ft[k].x, c0: 0, w: 0, T: 0.24 + e[k] * 0.004, h: clamp(2 + e[k] * 0.3, 2.5, FOULEE.h) }); }
+      for (const f of O.ft) if (f.sw === 2) { f.w = Math.min(1, f.w + dt / f.T); f.u = lerp(f.c0, 1, f.w); f.x = lerp(f.x0, rest(f), smooth(0, 1, f.w)); if (f.w >= 1) { f.sw = 0; f.u = 0; } }
+    }
+    for (const f of O.ft) f.lift = lerp(f.lift, f.sw ? Math.sin(Math.PI * f.u) * f.h : 0, 1 - Math.exp(-dt * 28));
+    /* le corps : il descend un peu quand les pieds sont écartés, se penche vers où elle va ; l'écharpe et le chignon traînent derrière */
+    const sep = Math.abs(O.ft[0].x - O.ft[1].x + 6 * S) / S; O.bob = lerp(O.bob, clamp((sep - 10) / 20, 0, 1) ** 2 * 2.6, 1 - Math.exp(-dt * 14)); O.lean = lerp(O.lean, (O.v / 60) * 0.05, 1 - Math.exp(-dt * 5));
+    O.swayV += (((-O.v / 60) * 3.5 - O.sway) * 70 - O.swayV * 8) * dt; O.sway += O.swayV * dt;
+    O.br += (dt * TAU) / 4.2; O.nb -= dt; if (O.nb <= 0) { O.blink = 1; O.nb = rand(2.4, 5); } O.blink = Math.max(0, O.blink - dt * 7);
+    O.wv = lerp(O.wv, O.wave ? 1 : 0, 1 - Math.exp(-dt * 7)); if (O.wave && !O.called) { O.called = true; O.call = 1; } O.call = Math.max(0, O.call - dt / 1.1);
+    const m = this.dog.mode; O.clip = m === 'withOwner' || m === 'leave' ? Math.min(1, O.clip + dt / 0.4) : 0; O.fond = lerp(O.fond, m === 'withOwner' ? 1 : 0, 1 - Math.exp(-dt * 4));
+  }
+  /** La maîtresse de Cookie. Deux passes : « back » (elle, derrière le chien) et « front » (le bras qui tient la laisse, par-dessus lui). */
+  drawOwner(ctx, layer) {
+    const O = this.owner; if (!O.ft) return;
+    /* elle apparaît en fondu (sur un écran large elle n'entre pas hors champ) : dessinée à part, puis posée d'un seul tenant */
+    if (O.a < 0.999) { if (layer === 'front') return; const c = (this.ownC = this.ownC || document.createElement('canvas')); if (c.width !== ctx.canvas.width || c.height !== ctx.canvas.height) { c.width = ctx.canvas.width; c.height = ctx.canvas.height; }
+      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(ctx.getTransform()); this.ownerBody(g, 'back'); this.ownerBody(g, 'front');
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = O.a; ctx.drawImage(c, 0, 0); ctx.restore(); return; }
+    if (this.ownC) { this.ownC.width = this.ownC.height = 0; this.ownC = null; }
+    this.ownerBody(ctx, layer);
+  }
+  ownerBody(ctx, layer) {
+    const O = this.owner; const S = MAI.s; const t = G.t; const b = Math.sin(O.br); const fc = O.face; const sg = clamp(fc * 3, -1, 1); const ln = O.lean - O.fond * 0.035;
+    const X = (y) => ln * (-y - 30), Y = (y) => y + O.bob; const feet = O.ft.map((f) => [(f.x - O.x) / S, -6.2 - f.lift]);
+    ctx.save(); ctx.translate(O.x, PG + 4); ctx.scale(S, S); const pl = ink.local; ink.local = pl * S;
+    const shL = [X(-106) - 15, Y(-106) - b * 0.4], shR = [X(-106) + 15, Y(-106) - b * 0.4];
+    /* un bras : manche du manteau, revers, main */
+    const limb = (sh, el, wr, ha, pose, flip, seed) => { const tb = tube(ctx, [sh, el, wr], 14.5, 12, seed, { color: MAI.coat, bag: 0.1, folds: true, flat: true }); const wx = tb.end[0], wy = tb.end[1];
+      drawHand(ctx, wx - Math.cos(ha) * 1.2, wy - Math.sin(ha) * 1.2, ha, 10.5, pose, { skin: MAI.skin, mood: 1, seed: seed + 3, flip }); cuff(ctx, wx + Math.cos(tb.ang) * 0.7, wy + Math.sin(tb.ang) * 0.7, tb.ang, 13, 6, MAI.coatD); };
+    if (layer === 'front') {
+      // le bras côté chien : il fait signe, la main ouverte à côté de la tête (la laisse, passée au poignet, se balance), puis il tient la laisse accrochée au collier
+      const up = smooth(0, 1, O.fond), k = smooth(0, 1, O.wv); const hT = [shL[0] - 2.5 + clamp(feet[1][0] * 0.22, -5, 5) * (1 - up) - O.clip * 3 - up * 5, shL[1] + 39.8 - Math.max(up * 14, O.clip * 12)]; const e0 = maiIk(shL, hT, MAI.ua, MAI.fa, sg);
+      const u1 = lerp(Math.atan2(e0[1] - shL[1], e0[0] - shL[0]), Math.PI + 0.22, k), u2 = lerp(Math.atan2(hT[1] - e0[1], hT[0] - e0[0]), Math.PI * 1.5 - 0.42 - Math.sin(t * 9) * 0.32, k);
+      const el = [shL[0] + Math.cos(u1) * MAI.ua, shL[1] + Math.sin(u1) * MAI.ua - k * 1.5], wr = [el[0] + Math.cos(u2) * MAI.fa, el[1] + Math.sin(u2) * MAI.fa]; const ha = u2 + lerp(0.25 * sg, -Math.sin(t * 9 - 0.9) * 0.3, k);
+      const C = this.collar(); const cl = [(C.x - O.x) / S, (C.y - PG - 4) / S]; const hand = [wr[0] + Math.cos(ha) * 6 * (1 - k), wr[1] + Math.sin(ha) * 6 * (1 - k)]; const free = [hand[0] + O.sway * 0.9 + k * Math.sin(t * 9 - 1.7) * 4, hand[1] + 19]; const q = smooth(0, 1, O.clip);
+      const e = [lerp(free[0], cl[0], q), lerp(free[1], cl[1], q)]; const slack = clamp((56 - Math.hypot(cl[0] - hand[0], cl[1] - hand[1])) * 0.5, 0, 20) * q; const mid = [(hand[0] + e[0]) / 2 + (1 - q) * 4, Math.max(hand[1], e[1]) * 0.5 + (hand[1] + e[1]) * 0.25 + slack];
+      const strap = q < 0.02 ? `M${N(hand[0] - 1)} ${N(hand[1])} Q${N(hand[0] - 5.5 + O.sway * 0.5)} ${N(hand[1] + 12)} ${N(free[0])} ${N(free[1])} Q${N(hand[0] + 5.5 + O.sway * 0.5)} ${N(hand[1] + 12)} ${N(hand[0] + 1)} ${N(hand[1])}` : `M${N(hand[0])} ${N(hand[1])} Q${N(mid[0])} ${N(mid[1])} ${N(e[0])} ${N(e[1])}`;
+      const band = `M${N(wr[0] - Math.sin(u2) * 6.6)} ${N(wr[1] + Math.cos(u2) * 6.6)} L${N(wr[0] + Math.sin(u2) * 6.6)} ${N(wr[1] - Math.cos(u2) * 6.6)}`; /* main levée : la dragonne autour du poignet, la laisse pend devant la manche */
+      const lead = (d) => { stroke(ctx, d, { w: 3.2, seed: 836, double: false, halo: 0.8 }); stroke(ctx, d, { w: 1.9, color: MAI.scarfD, seed: 836, double: false, halo: 0 }); };
+      if (k <= 0.5) lead(strap); if (q >= 0.02) { const mq = blob(e[0], e[1], 2.2, 2.2, 837, 0.04, 12); stroke(ctx, [mq], { w: 1.3, double: false, halo: 0.8 }); }
+      limb(shL, el, wr, ha, mixPose(HAND_POSES.hold, HAND_POSES.open, k), k > 0.5, 846); if (k > 0.5) { lead(strap); lead(band); }
+      ctx.restore(); ink.local = pl; return;
+    }
+    // ombre
+    ctx.fillStyle = 'rgba(5,8,30,0.35)'; ctx.beginPath(); ctx.ellipse((feet[0][0] + feet[1][0]) * 0.25, -1.5, 25 + Math.abs(feet[0][0] - feet[1][0]) * 0.2, 4.4, 0, 0, TAU); ctx.fill();
+    // jambes et bottines : le pied se pose à plat, le talon se lève quand il quitte le sol, la pointe quand il revient
+    O.ft.forEach((f, i) => { const an = feet[i]; const hip = [f.sd * 6 + X(-56), Y(-56)]; const kn = maiIk(hip, an, 26.5, 25.5, -sg); tube(ctx, [hip, kn, an], 14, 11.5, 847 + i, { color: MAI.legs, flat: true });
+      ctx.save(); ctx.translate(an[0], an[1]); ctx.rotate(sg * lerp(0.42, -0.3, f.u) * clamp(f.lift / 3, 0, 1)); const R = 6.8 + Math.max(0, fc) * 7.2, L = -6.8 + Math.min(0, fc) * 7.2;
+      const sh = maiLoop([[-5.6, -6.4], [5.6, -6.4], [R * 0.78, -3], [R, 2.2], [R - 2.6, 6.2], [L + 2.6, 6.2], [L, 2.2], [L * 0.78, -3]], 4); stroke(ctx, [sh], { w: 3, seed: 849 + i, double: false, halo: 1.1 }); fill(ctx, [sh], MAI.shoe, 1, 849 + i, 0.6);
+      stroke(ctx, `M${N(L * 0.55)} -1.8 Q${N((L + R) / 2)} -4.6 ${N(R * 0.62)} -0.8`, { w: 0.9, a: 0.5, double: false, halo: 0 }); ctx.restore(); });
+    // le manteau : long, un peu évasé, l'ourlet suit les pas ; trois boutons, deux poches à peine indiquées
+    const hem = O.sway * 0.9 + (feet[0][0] + feet[1][0]) * 0.18; const wide = clamp((Math.abs(feet[0][0] - feet[1][0]) - MAI.gap * 2) * 0.14, 0, 3.5); const side = (sd) => [[X(-113) + sd * 8, Y(-113)], [X(-107) + sd * 16.5, Y(-107.5) - b * 0.4], [X(-93) + sd * (19.5 + b * 0.5), Y(-93)], [X(-72) + sd * 18.5, Y(-72)], [X(-50) + sd * 21.5 + hem * 0.4, Y(-50)], [sd * (25 + wide) + hem, Y(-30)], [sd * 14 + hem, Y(-25.2)]];
+    const coat = maiLoop([...side(-1), [hem, Y(-24.4)], ...side(1).reverse(), [X(-111), Y(-110.5)]], 5); stroke(ctx, [coat], { w: 3.4, seed: 830, double: false, halo: 1.3 }); const cp = fill(ctx, [coat], MAI.coat, 1, 830, 0.8); wash(ctx, [coat], 'ciel', 0.2);
+    ctx.save(); ctx.clip(cp); const g = ctx.createLinearGradient(-22, -106, 22, -30); g.addColorStop(0, 'rgba(255,244,255,0.14)'); g.addColorStop(1, 'rgba(10,5,40,0.28)'); ctx.fillStyle = g; ctx.fillRect(-45, -122, 90, 110);
+    const xo = (y) => X(y) + fc * 4.2; stroke(ctx, `M${N(xo(-108))} ${N(Y(-108))} Q${N(xo(-66) + fc * 1.5)} ${N(Y(-66))} ${N(xo(-25) + hem)} ${N(Y(-25))}`, { w: 1, a: 0.45, double: false, halo: 0 });
+    for (const y of [-70, -57, -44]) { ctx.fillStyle = '#f1e2c4'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(xo(y) - fc * 3.8, Y(y), 1.7, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+    stroke(ctx, `M${N(X(-55) - 16)} ${N(Y(-56))} q4.5 2.2 9 0.4 M${N(X(-55) + 7)} ${N(Y(-55.6))} q4.5 1.8 9 -0.4 M${N(-24 + hem)} ${N(Y(-34))} Q${N(hem)} ${N(Y(-27.6))} ${N(24 + hem)} ${N(Y(-34))}`, { w: 0.9, a: 0.3, double: false, halo: 0 }); ctx.restore();
+    // l'écharpe : un pan qui pend devant (il traîne un peu derrière ses pas), un boudin moelleux autour du cou
+    const t0 = [X(-108) + fc * 2, Y(-106)], t1 = [X(-108) + fc * 3.5 + O.sway * 1.1 + Math.sin(t * 1.3) * 0.7, Y(-79)]; tube(ctx, [t0, [(t0[0] + t1[0]) / 2 + fc * 1.2, (t0[1] + t1[1]) / 2], t1], 12.5, 11.5, 833, { color: MAI.scarfD, flat: true });
+    stroke(ctx, `M${N(t1[0] - 3.4)} ${N(t1[1] + 0.6)} l-0.5 3.2 M${N(t1[0])} ${N(t1[1] + 1.2)} l0 3.4 M${N(t1[0] + 3.4)} ${N(t1[1] + 0.6)} l0.5 3.2`, { w: 1, a: 0.7, double: false, halo: 0 });
+    const hc = [X(-110), Y(-109.5) - b * 0.5]; const ring = []; for (let k = 0; k <= 26; k++) { const a = (k / 26) * TAU; ring.push(hc[0] + Math.cos(a) * 19.5 * (1 + 0.05 * Math.sin(a * 4)), hc[1] + Math.sin(a) * 9.8); }
+    stroke(ctx, [ring], { w: 2.8, seed: 834, double: false, halo: 1 }); fill(ctx, [ring], MAI.scarf, 1, 834, 0.6); wash(ctx, [ring], 'rose', 0.2);
+    stroke(ctx, `M${N(hc[0] - 10)} ${N(hc[1] + 5)} l4 -10 M${N(hc[0] + 4)} ${N(hc[1] + 7)} l4 -11`, { w: 0.9, a: 0.45, color: '#8c3f55', double: false, halo: 0 });
+    // la tête : elle regarde vers où elle va ; devant son chien, elle fond
+    const mo = O.call > 0 ? Math.sin(Math.PI * (1 - O.call)) * (0.35 + 0.2 * Math.abs(Math.sin(t * 11))) : 0;
+    maiHead(ctx, X(-141), Y(-141) - b * 0.7, ln * 0.8 - O.fond * 0.07 + O.wv * 0.035 * Math.sin(t * 4.5), { look: clamp(fc * 0.55 - O.fond * 0.15, -0.8, 0.8), open: 1 - O.blink, smile: 0.45 + O.wv * 0.25 + O.fond * 0.4, mouth: mo, happy: O.fond > 0.55, fc, sway: O.sway, breath: b });
+    // l'autre bras, le long du corps : il balance avec les pas
+    const hR = [shR[0] + 2.5 + clamp(feet[0][0] * 0.4, -8, 8), shR[1] + 39.8]; const eR = maiIk(shR, hR, MAI.ua, MAI.fa, sg); limb(shR, eR, hR, Math.atan2(hR[1] - eR[1], hR[0] - eR[0]) + 0.25 * sg, 'relax', true, 852);
+    ctx.restore(); ink.local = pl;
   }
   light(ctx) {
     parkLight(ctx, view());
@@ -315,7 +437,7 @@ export class Toit {
     G.fadeColor = '#050a1f'; this.dir.next();
   }
   /** Fin provisoire (après le dernier moment écrit) : on se repose sur le toit, le carnet à portée de main. */
-  async suiteCard() { await sleep(1.4); await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
+  async suiteCard() { /* le carton d'abord, sur le noir : sinon le toit apparaît une seconde, disparaît sous le carton, puis revient */ await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
   hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'Relie les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
   update(dt) {
     const h = this.hero; h.update(dt);

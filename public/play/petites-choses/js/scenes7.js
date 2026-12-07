@@ -458,7 +458,7 @@ export class Retrouvailles {
     await say('« Oh ! J’ai retrouvé ça. »', { pos: 'high', hold: 1.3 });
     this.newPhoto(); await until(() => this.photo.k > 0.97); await sleep(1.2);
     T.to(h, 'worryX', 0.4, 0.3); h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
-    n.laugh = 0.35; await say('« La carotte ! »', { pos: 'high', hold: 1.2 });
+    n.laugh = 0.35; await say('« La carotte ! »', { hold: 1.2 }); /* en bas : en haut, la photo couvrirait la phrase */
     this.phase = 'laugh'; T.to(h, 'worryX', 0, 0.5); this.photo.out = true;
     this.hint = { kind: 'hold', x: 200, y: 540, label: 'Garde le doigt posé', pace: 0.7, any: true };
     await until(() => this.L >= 1); this.hint = null; this.phase = 'after';
@@ -527,6 +527,7 @@ export class Retrouvailles {
   insHand(u) { const w = insW(u); return [w[0] + INS.dx * 0.75 * INS.S, w[1] + INS.dy * 0.75 * INS.S]; }
 
   update(dt) {
+    if (G.touching && G.ptr) { if (this.phase === 'answer') this.holding = true; else if (this.phase === 'laugh') this.held = true; } /* un doigt resté posé d'un moment à l'autre compte */
     if (this.dull) this.dullW();
     this.tw.tick(); const h = this.hero, n = this.nel, v = this.v, hv = this.hv; const P0 = POSES.cafe; const Lk = this.L;
     v.veil = Math.max(0, v.veil - dt * 2.6);
@@ -579,8 +580,10 @@ export class Retrouvailles {
     const I = this.ins; if (this.phase !== 'reach' && this.phase !== 'touch') return;
     I.her = lerp(I.her, nud, 1 - Math.exp(-dt * 2)); // elle avance un tout petit peu les doigts, si on tarde
     if (this.phase === 'reach') {
+      if (!I.drag && G.touching && G.ptr) this.down(G.ptr); /* un doigt déjà posé avant le plan compte aussi */
       // la résistance : au milieu du chemin, la main hésite (elle ne passe qu'en insistant un peu) ; lâchée, elle recule un peu
-      const zone = I.u > 0.38 && I.u < 0.62; if (I.drag && zone && I.ut > I.u + 0.04) I.push += dt; const cap = I.push > 0.75 ? 1 : 0.52;
+      if (I.drag) I.ut = Math.min(1, I.ut + dt * 0.1); /* le doigt simplement posé, la main avance quand même, tout doucement */
+      const zone = I.u > 0.38 && I.u < 0.62; if (I.drag && zone && I.ut > I.u + 0.04) I.push += dt; const cap = I.push > 0.75 || (I.tries || 0) > 3 ? 1 : 0.52;
       const tgt = I.drag ? Math.min(I.ut, cap) : Math.max(0, I.u - 0.06); const rate = I.drag ? (zone ? 1.6 : 4.5) : 0.6; I.u = lerp(I.u, tgt, 1 - Math.exp(-dt * rate));
       I.tr = lerp(I.tr, 1 + (zone ? 1.4 : 0) - I.u * 0.6, 1 - Math.exp(-dt * 3));
       if (I.drag) audio.rustle(Math.abs(I.u - (I.pu ?? I.u)) * 30); I.pu = I.u;
@@ -591,7 +594,8 @@ export class Retrouvailles {
   down(p) {
     G.idle = 0;
     if (this.phase === 'answer') { this.holding = true; haptic('soft'); return; }
-    if (this.phase === 'reach') { const I = this.ins; const c = this.insHand(I.u); if (dist(p.x, p.y, c[0], c[1]) < 70) { I.drag = { ox: c[0] - p.x, oy: c[1] - p.y }; I.ut = I.u; haptic('tick'); } return; }
+    if (this.phase === 'reach') { const I = this.ins; const c = this.insHand(I.u); /* où que l'on pose le doigt, c'est sa main que l'on guide : le geste ne peut pas être manqué */
+      I.drag = { ox: c[0] - p.x, oy: c[1] - p.y }; I.ut = I.u; I.tries = (I.tries || 0) + 1; haptic('tick'); return; }
     if (this.phase === 'laugh') { this.held = true; haptic('soft'); }
   }
   move(p) {
@@ -642,11 +646,15 @@ export class Retrouvailles {
   drawPhoto(ctx, P) {
     ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.rot); ctx.scale(P.sc, P.sc); const t = G.t;
     ctx.fillStyle = 'rgba(3,4,20,0.45)'; ctx.beginPath(); ctx.roundRect(-PH_W / 2 + 5, -PH_H / 2 + 7, PH_W, PH_H, 4); ctx.fill();
+    /* c'est Nélya qui la tend, par le coin : sa manche et sa paume passent derrière la photo, son pouce par-dessus */
+    const il = ink.local; ink.local = P.sc; tube(ctx, [[200, 128], [146, 76], [100, 44]], 30, 24, 781, { color: NEL.sw, flat: true }); cuff(ctx, 100, 44, Math.atan2(-32, -46), 27, 12, NEL.swd);
+    const palm = blob(82, 36, 16, 15, 783, 0.05, 18); stroke(ctx, [palm], { w: 2, seed: 783, double: false, halo: 0.8 }); fill(ctx, [palm], NEL.skin, 1, 783, 0.4);
     const fr = rrect(-PH_W / 2, -PH_H / 2, PH_W / 2, PH_H / 2, 3); fill(ctx, [fr], PAPER, 1, 772, 0.35);
     ctx.save(); ctx.beginPath(); ctx.rect(IMG.x0, IMG.y0, 130, 130); ctx.clip(); photoScene(ctx, t);
     const sx = ((t * 0.25) % 1.6) * 220 - 160; const gg = ctx.createLinearGradient(sx, -80, sx + 60, 50); gg.addColorStop(0, 'rgba(255,255,255,0)'); gg.addColorStop(0.5, 'rgba(255,252,240,0.08)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gg; ctx.fillRect(IMG.x0, IMG.y0, 130, 130);
     ctx.restore(); ctx.strokeStyle = 'rgba(60,40,60,0.5)'; ctx.lineWidth = 0.8; ctx.strokeRect(IMG.x0, IMG.y0, 130, 130);
     stroke(ctx, [fr], { w: 1.4, a: 0.9, double: false, halo: 0.8 }); handText(ctx, 'spectacle de fin d’année', -PH_W / 2 + 14, PH_H / 2 - 16, { size: 15, font: 'Caveat', color: '#4a3a52', seed: 2 });
+    ctx.save(); ctx.translate(67, 30); ctx.rotate(-2.75); const th = blob(0, 0, 12, 6.2, 785, 0.04, 16); stroke(ctx, [th], { w: 1.8, seed: 785, double: false, halo: 0.6 }); fill(ctx, [th], NEL.skin, 1, 785, 0.4); ctx.restore(); ink.local = il;
     ctx.restore();
   }
   drawBack(ctx) {

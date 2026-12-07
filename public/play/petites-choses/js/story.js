@@ -57,14 +57,17 @@ export const director = {
   /** Démarrer (depuis l'écran-titre). */
   start(restart = false) {
     audio.unlock();
-    if (restart) { wipe(); Object.assign(SAVE, { beat: null, warm: 0, colors: {}, gom: [], stars: [], done: false, done2: false, done3: false, roomSeen: null, roomN: null }); }
+    if (restart) { wipe(); Object.assign(SAVE, { beat: null, warm: 0, colors: {}, gom: [], stars: [], done: false, done2: false, done3: false, end: null, roomSeen: null, roomN: null }); }
     const beat = SAVE.beat && SCENES[SAVE.beat] ? SAVE.beat : 'wake';
     if (SAVE.beat) { const p = PRE[beat] || PRE.night; // la chaleur ne se garde pas tout à fait d'une fois sur l'autre
       applyWorld(Math.max(p[0], (SAVE.warm || 0) - 0.08), { ...p[1], ...SAVE.colors }); }
     else applyWorld(0.03, {});
     SAVE.sessions = (SAVE.sessions || 0) + 1; this.ended = !!SAVE.done3; carnetButton(SAVE.gom.length > 0, () => this.openCarnet());
     // anciennes sauvegardes : la première partie finie reprend au lendemain, la deuxième aux retrouvailles
-    if (SAVE.done3) this.go('toit', { hub: true });
+    /* partie finie avant l'arrivée de nouveaux moments : on reprend au premier moment encore jamais vu, au lieu de rester sur le toit */
+    const endI = ORDER.indexOf(SAVE.end || 'retour3');
+    if (SAVE.done3 && endI >= 0 && endI < ORDER.length - 1) { SAVE.done3 = false; this.ended = false; save(); this.go(ORDER[endI + 1]); }
+    else if (SAVE.done3) this.go('toit', { hub: true });
     else if (SAVE.done2 && ORDER.indexOf(beat) <= ORDER.indexOf('toit')) this.go('retrouvailles');
     else if (SAVE.done && (beat === 'night' || ORDER.indexOf(beat) < ORDER.indexOf('porte'))) this.go('porte'); else this.go(beat);
   },
@@ -80,7 +83,7 @@ export const director = {
   },
   next(opts) { const i = ORDER.indexOf(G.sceneName); const n = ORDER[i + 1]; if (n) this.go(n, opts); else this.suite(); },
   /** Fin provisoire du contenu écrit : la suite s'écrira plus tard. On se repose sur le toit, le carnet à la main. */
-  async suite() { SAVE.done3 = true; this.ended = true; save(); this.go('toit', { hub: true, suite: true }); },
+  async suite() { SAVE.done3 = true; SAVE.end = ORDER[ORDER.length - 1]; this.ended = true; save(); this.go('toit', { hub: true, suite: true }); },
   /** Après avoir revécu un souvenir, on revient là où on en était. */
   back() { if (SAVE.done3) this.go('toit', { hub: true }); else this.go(SAVE.beat && SCENES[SAVE.beat] ? SAVE.beat : 'wake'); },
   /** Rituel : la gommette apparaît, on la décolle, on la colle. Résout quand le carnet se referme. */
