@@ -231,7 +231,7 @@ export class Flaques {
       const nu = G.touching ? 0 : (G.nudge || 0); let ant = 0; for (const p of this.puddles) { if (p.done) continue; const d = p.x - p.w / 2 - (this.S + HX); if (d > -10 && d < 90) ant = Math.max(ant, Math.sin(clamp(1 - d / 90, 0, 1) * Math.PI) * (0.18 + 0.3 * nu)); }
       if (this.big && this.stopped && !this.big.done) ant = Math.max(ant, nu * 0.35 * (0.5 + 0.5 * Math.sin(G.t * 3)));
       this.antK = lerp(this.antK || 0, ant, 1 - Math.exp(-dt * 8));
-      h.blend('stand', 'crouch', Math.max(lk * 0.8, this.antK)); h.gait = walking ? 1 - lk : 0; if (walking) h.gph = (h.gph || 0) + dt * 7.4;
+      h.blend('stand', 'crouch', Math.max(lk * 0.8, this.antK)); h.gait = walking ? 1 - lk : 0; if (walking) h.gph = (h.gph || 0) + dt * 8.2;
     }
     h.y = GROUND - 52 * h.s + this.jy; h.update(dt);
     // décor qui vit

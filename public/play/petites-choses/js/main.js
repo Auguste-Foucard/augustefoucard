@@ -33,17 +33,22 @@ resize(); setTimeout(resize, 400);
 let ptr = null;
 function mk(e) { const w = toWorld(e.clientX, e.clientY); return { x: w.x, y: w.y, sx: e.clientX, sy: e.clientY, t: G.t, vx: 0, vy: 0, dx: 0, dy: 0, id: e.pointerId }; }
 canvas.addEventListener('pointerdown', (e) => {
-  audio.unlock(); if (ptr) return; ptr = mk(e); try { canvas.setPointerCapture(e.pointerId); } catch { /* rien */ }
-  G.touching = true; director.input('down', ptr);
+  audio.unlock();
+  /* un toucher resté « collé » (iOS avale parfois la fin d'un geste : notification, geste système, retour d'arrière-plan) ne doit jamais bloquer les suivants */
+  if (ptr && (e.isPrimary || performance.now() - (ptr.seen || 0) > 700)) release();
+  if (ptr) return; ptr = mk(e); ptr.seen = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch { /* rien */ }
+  G.touching = true; G.ptr = ptr; director.input('down', ptr);
 });
+function release() { if (!ptr) return; const p = ptr; ptr = null; G.ptr = null; G.touching = false; director.input('up', p); }
 canvas.addEventListener('pointermove', (e) => {
   if (!ptr || e.pointerId !== ptr.id) { const w = toWorld(e.clientX, e.clientY); G.hover = w; return; }
   const n = mk(e); const dt = Math.max(1 / 240, (performance.now() - (ptr.ms || performance.now() - 16)) / 1000);
   n.dx = n.x - ptr.x; n.dy = n.y - ptr.y; n.vx = ptr.vx * 0.6 + (n.dx / dt) * 0.4; n.vy = ptr.vy * 0.6 + (n.dy / dt) * 0.4; n.ms = performance.now(); n.x0 = ptr.x0 ?? ptr.x; n.y0 = ptr.y0 ?? ptr.y;
-  ptr = n; director.input('move', ptr);
+  n.seen = performance.now(); ptr = n; G.ptr = n; director.input('move', ptr);
 });
-const end = (e) => { if (!ptr || e.pointerId !== ptr.id) return; const p = ptr; ptr = null; G.touching = false; director.input('up', p); };
-canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+const end = (e) => { if (!ptr || e.pointerId !== ptr.id) return; release(); };
+canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('lostpointercapture', end);
+addEventListener('blur', release); addEventListener('pagehide', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 

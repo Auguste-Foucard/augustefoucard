@@ -196,18 +196,23 @@ export class Hero {
       this.rw[key] = lerp(this.rw[key], R ? R.w : 0, 1 - Math.exp(-dt * 6)); if (R || this.rw[key] > 0.01) { const tl = R ? this.toLocal(R.x, R.y) : t; this._last = tl; t = [lerp(t[0], tl[0], this.rw[key]), lerp(t[1], tl[1], this.rw[key])]; }
       return [t, ik(sh[0], sh[1], t[0], t[1], L.ua, L.fa, k === 'hb' ? (p.eb ?? 1) : 1)]; }; // eb : coude du bras du dessus (−1 = vers le bas)
     const [hA, eA] = hand('ha', shA), [hB, eB] = hand('hb', shB);
-    const hipA = [-nx * 8 + ux * 4, -ny * 8 + uy * 4], hipB = [nx * 8 + ux * 4, ny * 8 + uy * 4];
+    /* de profil, en marchant, les deux hanches sont presque au même endroit : les jambes passent l'une devant l'autre sans se croiser en X */
+    const hsep = lerp(8, 2.5, Math.min(1, (this.gait || 0) * 1.5)); const hipA = [-nx * hsep + ux * 4, -ny * hsep + uy * 4], hipB = [nx * hsep + ux * 4, ny * hsep + uy * 4];
     // la marche : un pied se lève et passe devant pendant que l'autre pousse ; le corps monte un peu à chaque pas
     const light = clamp((SAVE.gom.length - 3) / 8, 0, 1) * (this.noTraces ? 0 : 1); const bob = -Math.abs(Math.cos(gp)) * (2.4 + light * 1.6) * gait; this.bob = bob;
     // autour de lui, quelques pétales et touches de couleur qui flottent (de plus en plus, à mesure que les bons moments s'accumulent)
-    if (light > 0 && dt > 0 && !this.noAura && Math.random() < dt * 0.5 * light) { const hp = this.toWorld(this.J?.hd || [0, -80]); const g = SAVE.gom[(Math.random() * SAVE.gom.length) | 0]; G.P.add(hp.x + rand(-40, 40) * this.s, hp.y + rand(-10, 50) * this.s, rand(-6, 6), rand(-10, -3), { h: GOM[g.id]?.h ?? 44, life: rand(2.5, 4), k: 3, s: rand(1.2, 2.2), drag: 0.6, grav: -2, tur: 6, a: 0.5 }); } const stride = 13 * gait;
-    const fa = [p.fa[0] + Math.sin(gp) * stride, p.fa[1] - Math.max(0, Math.cos(gp)) * 7 * gait - bob], fb = [p.fb[0] - Math.sin(gp) * stride, p.fb[1] - Math.max(0, -Math.cos(gp)) * 7 * gait - bob];
+    if (light > 0 && dt > 0 && !this.noAura && Math.random() < dt * 0.5 * light) { const hp = this.toWorld(this.J?.hd || [0, -80]); const g = SAVE.gom[(Math.random() * SAVE.gom.length) | 0]; G.P.add(hp.x + rand(-40, 40) * this.s, hp.y + rand(-10, 50) * this.s, rand(-6, 6), rand(-10, -3), { h: GOM[g.id]?.h ?? 44, life: rand(2.5, 4), k: 3, s: rand(1.2, 2.2), drag: 0.6, grav: -2, tur: 6, a: 0.5 }); } const stride = 15 * gait;
+    /* le pas : le pied posé recule à plat, puis le talon se soulève (appui sur la pointe), le pied passe devant en l'air et se repose par le talon.
+       sa, sb : où en est chaque pied (+1 devant, −1 derrière) ; pitch : inclinaison de la chaussure (pointe relevée devant, talon levé derrière). */
+    const gk = Math.min(1, gait * 1.5); const sa = Math.sin(gp), sb = -sa, ca = Math.cos(gp), cb = -ca; const mid = (p.fa[0] + p.fb[0]) / 2;
+    const pitchOf = (sn) => (sn > 0 ? -0.26 * sn * sn * sn : 0.55 * sn * sn) * gk; const pa = pitchOf(sa), pb = pitchOf(sb);
+    const fa = [lerp(p.fa[0], mid - 1.5, gk) + sa * stride, p.fa[1] - Math.max(0, ca) * 10 * gait - Math.max(0, Math.sin(pa)) * 9 - bob], fb = [lerp(p.fb[0], mid + 1.5, gk) + sb * stride, p.fb[1] - Math.max(0, cb) * 10 * gait - Math.max(0, Math.sin(pb)) * 9 - bob];
     const kb = p.kb ?? -1; const kA = ik(hipA[0], hipA[1], fa[0], fa[1], L.th, L.sh, kb), kB = ik(hipB[0], hipB[1], fb[0], fb[1], L.th, L.sh, kb);
     // mèche : un petit ressort qui traîne derrière les mouvements de la tête
     const hw = this.toWorld(hd); if (this.prevHd && dt > 0) { const vx = (hw.x - this.prevHd.x) / dt, vy = (hw.y - this.prevHd.y) / dt;
       for (let i = 0; i < 2; i++) { const target = -(i ? vy : vx) * 0.05; this.tv[i] += ((target - this.tuft[i]) * 90 - this.tv[i] * 7) * dt; this.tuft[i] = clamp(this.tuft[i] + this.tv[i] * dt, -7, 7); } }
     this.prevHd = hw;
-    this.J = { fa, fb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
+    this.J = { fa, fb, pa, pb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
   }
   get look() { return clamp(this.cur.look + this.shift * 0.06 + this.lookX + (this.glance || 0), -1, 1); }
   face() {
@@ -228,16 +233,18 @@ export class Hero {
       // handAim : orientation voulue de la main dans le monde (pour que les doigts passent dans une anse, se posent à plat…) ; le poignet plie au plus de 1,3 rad
       let bend = relax * Math.sign(Math.cos(fa) || 1); const aim = this.handAim?.[k]; if (aim != null) { let d = (aim - fa) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; bend = clamp(d, -1.3, 1.3); }
       arm(ctx, [sh, el, [h[0] + tr[0], h[1] + tr[1]]], { w0: 16, w1: 13, pose: this.hp[k], hand: 11.5, bend, seed, flip: false, mood: m, split: this.armSplit === k || this.armSplit === true }); };
-    const leg = (hip, kn, f, seed) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
-      // petit pied rond, comme un chausson
-      const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = Math.cos(a) > -0.2 ? 1 : -1;
-      const ft = [fx - 7, fy - 6, fx + 5 * dir, fy - 7.5, fx + 13 * dir, fy - 2.5, fx + 14.5 * dir, fy + 3, fx + 9 * dir, fy + 7.5, fx - 3, fy + 7.5, fx - 8, fy + 2.5, fx - 7, fy - 6];
-      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M${N(fx - 6)} ${N(fy - 3)} Q${N(fx + 3 * dir)} ${N(fy - 5)} ${N(fx + 11 * dir)} ${N(fy - 1)}`, { w: 0.9, a: 0.5, double: false, halo: 0 }); };
+    const walking = (this.gait || 0) > 0.05;
+    const leg = (hip, kn, f, seed, pitch = 0) => { tube(ctx, [hip, kn, f], 20, 16, seed, { color: C.pants, folds: false, flat: true });
+      /* petit pied rond, comme un chausson : toujours tourné vers l'avant quand il marche, et incliné selon le moment du pas */
+      const a = Math.atan2(f[1] - kn[1], f[0] - kn[0]); const fx = f[0] + Math.cos(a) * 2, fy = f[1] + Math.sin(a) * 2; const dir = walking || Math.cos(a) > -0.2 ? 1 : -1;
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(pitch);
+      const ft = [-7, -6, 5 * dir, -7.5, 13 * dir, -2.5, 14.5 * dir, 3, 9 * dir, 7.5, -3, 7.5, -8, 2.5, -7, -6];
+      const sp = closedSpline(ft, 4); stroke(ctx, [sp], { w: 3.2, seed, double: false, halo: 1.2 }); fill(ctx, [sp], this.boots || C.foot, 1, seed, 0.6); if (this.boots) stroke(ctx, `M-6 -3 Q${N(3 * dir)} -5 ${N(11 * dir)} -1`, { w: 0.9, a: 0.5, double: false, halo: 0 }); ctx.restore(); };
     enter();
     if (p.arms > 0.5) limb(J.shA, J.eA, J.hA, 'a', 11);
-    if (p.legs > 0.5) leg(J.hipA, J.kA, J.fa, 21);
+    if (p.legs > 0.5) leg(J.hipA, J.kA, J.fa, 21, J.pa);
     /* assis par terre : les deux jambes sortent de sous le sweat (la cuisse ne passe pas par-dessus le ventre) */
-    if (p.legs > 0.5 && this.legsUnder) leg(J.hipB, J.kB, J.fb, 23);
+    if (p.legs > 0.5 && this.legsUnder) leg(J.hipB, J.kB, J.fb, 23, J.pb);
     // corps : un sweat à capuche tout simple, rond comme un haricot (épaules étroites, ventre doux)
     const { ch, ux, uy, nx, ny } = J; const P = (bx, by, n, u) => [+(bx + nx * n + ux * u).toFixed(1), +(by + ny * n + uy * u).toFixed(1)];
     const hunch = (1 - G.warm) * this.hunchK; const br = J.b * 0.6;
@@ -259,7 +266,7 @@ export class Hero {
     marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n, 0); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
       for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + i; ctx.fillStyle = `hsla(${hh},70%,72%,0.9)`; ctx.beginPath(); ctx.arc(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, 1.25, 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
-    if (p.legs > 0.5 && !this.legsUnder) leg(J.hipB, J.kB, J.fb, 23);
+    if (p.legs > 0.5 && !this.legsUnder) leg(J.hipB, J.kB, J.fb, 23, J.pb);
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
     const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath });
     // endormi : le bras du dessus passe sous la couverture (seule la main en dépasse, près du visage)

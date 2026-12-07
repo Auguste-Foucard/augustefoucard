@@ -182,7 +182,7 @@ export class Herbe {
       const left = START + WALK - h.x; let tgt = this.phase === 'stop' ? 0 : this.target; if (left < 140) tgt = Math.min(tgt, Math.max(0, left * 1.2)); if (this.phase === 'walk' && left < 30) tgt = Math.max(tgt, 20);
       this.speed = lerp(this.speed, tgt, 1 - Math.exp(-dt * 3.4)); if (this.speed < 0.5 && this.phase === 'stop') this.speed = 0;
       const v = this.speed; h.x += v * dt; const run = smooth(130, 220, v); h.blend('stand', 'run', run);
-      h.gait = clamp(v / 80, 0, 1.25); if (h.gait > 0.03) h.gph = (h.gph || 0) + dt * (v / (52 * h.gait * h.s)) * TAU;
+      h.gait = clamp(v / 80, 0, 1.25); if (h.gait > 0.03) h.gph = (h.gph || 0) + dt * (v / (60 * h.gait * h.s)) * TAU;
       h.y = GY(h.x) - 52 * h.s; h.perkT = run * 0.8; h.smileX = 0.2 + run * 0.4; h.mouth = run > 0.6 ? 0.3 + Math.abs(Math.sin(G.t * 9)) * 0.25 : 0; h.lookX = 0.4 + run * 0.2;
       if (run > 0.7 && !this.said.run) { this.said.run = 1; audio.arp([9, 12, 14, 16], { kind: 'keys', vel: 0.18, gap: 0.08 }); }
       if (h.x > START + 280 && !this.said.a) { this.said.a = 1; say('Ça chatouille.', { hold: 1.4 }); }
