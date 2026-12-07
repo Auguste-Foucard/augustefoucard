@@ -381,7 +381,8 @@ export class Couchant {
     if (!first) return;
     // il raccroche ; les premières étoiles
     this.phase = 'night'; audio.thock(260, 0.05); await tween((u) => { this.callK = 1 - u; this.phoneK = 1 - u; }, 1.0);
-    warmTo(0.99); const t0 = G.t; await until(() => { this.night = clamp((G.t - t0) / 6, 0, 1); return this.night >= 0.6; });
+    /* la nuit tombe d'un seul mouvement, y compris pendant qu'il parle (sinon elle s'arrêtait à 0,6 et la scène ne passait jamais la main) */
+    warmTo(0.99); const t0 = G.t; until(() => { this.night = clamp((G.t - t0) / 6, 0, 1); return this.night >= 1; }); await until(() => this.night >= 0.6);
     h.lookX = 0.2; await say('Les premières étoiles.', { hold: 1.8 }); await until(() => this.night >= 1); await sleep(1); this.dir.next();
   }
   /** Quand assez de ciel est peint, les couleurs encore humides se rejoignent toutes seules et finissent le ciel. */

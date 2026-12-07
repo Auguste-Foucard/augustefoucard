@@ -1,6 +1,6 @@
 // Interface éditoriale (DOM) : voix intérieure, cartons de chapitre, écran-titre, carnet, réglages.
 // Peu d'éléments, beaucoup de vide ; aucune jauge, aucun score.
-import { sleep } from './engine.js';
+import { G, sleep } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -17,11 +17,14 @@ export async function say(text, { kind = 'inner', hold, keep = false, pos = 'low
   const read = (kind === 'child' ? 0.16 : 0.12) * words.length + 0.6; await sleep(hold ?? read + Math.max(1.6, words.length * 0.24));
   if (!keep && tok === lineTok) { box.classList.remove('on'); await sleep(0.7); }
 }
-export function hush() { lineTok++; root.querySelector('.line').classList.remove('on'); }
+/** Changement de scène : la phrase en cours s'efface ; un carton ou une indication de moment restés affichés (leur attente a été abandonnée avec la scène) s'effacent aussi. */
+export function hush() { lineTok++; for (const k of ['.line', '.card', '.stamp']) root.querySelector(k).classList.remove('on'); }
 
 /** Carton de chapitre : numéro en petites capitales, titre en italique. */
 export async function card(num, title, hold = 2.4) {
-  const c = root.querySelector('.card'); c.innerHTML = `<div class="num">${num}</div><div class="ttl">${title}</div>`; c.classList.add('on');
+  const c = root.querySelector('.card'); c.innerHTML = `<div class="num">${num}</div><div class="ttl">${title}</div>`;
+  /* l'écran est déjà noir (on change de scène) : le carton est là d'emblée, seuls ses mots arrivent ; sinon la scène suivante transparaît un instant derrière lui, le temps qu'il se fonce */
+  if (G.fade > 0.9) { c.style.transition = 'none'; c.classList.add('on'); void c.offsetWidth; c.style.transition = ''; } else c.classList.add('on');
   await sleep(1.2 + hold); c.classList.remove('on'); await sleep(1.1);
 }
 /** Petite indication de moment (« le matin »), en haut de l'écran. */

@@ -437,7 +437,7 @@ export class Toit {
     G.fadeColor = '#050a1f'; this.dir.next();
   }
   /** Fin provisoire (après le dernier moment écrit) : on se repose sur le toit, le carnet à portée de main. */
-  async suiteCard() { await sleep(1.4); await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
+  async suiteCard() { /* le carton d'abord, sur le noir : sinon le toit apparaît une seconde, disparaît sous le carton, puis revient */ await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
   hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'Relie les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
   update(dt) {
     const h = this.hero; h.update(dt);
