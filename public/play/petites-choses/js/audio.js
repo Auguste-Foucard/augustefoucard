@@ -108,6 +108,17 @@ class Audio {
   paper(a = 0.18) { for (let i = 0; i < 3; i++) this.hiss({ f: rand(2500, 6000), q: rand(0.6, 2), a: a * rand(0.5, 1), dec: rand(0.02, 0.08), delay: i * rand(0.02, 0.06) }); }
   /** Froissement continu, piloté par la vitesse du geste. */
   rustle(speed) { if (!this.live()) return; const now = this.t; if (now - (this._rus || 0) < 0.04) return; this._rus = now; if (speed < 0.05) return; this.hiss({ f: rand(1800, 5200), q: rand(0.7, 1.6), a: clamp(speed, 0, 1) * 0.12, dec: rand(0.03, 0.07) }); }
+  /** Tissu qu'on fait glisser (couverture, drap) : un souffle doux et grave, sans grain aigu, qui se fond dans la pièce. */
+  cloth(speed) {
+    if (!this.live()) return; const now = this.t; if (now - (this._clo || 0) < 0.07) return; this._clo = now; if (speed < 0.04) return; const k = clamp(speed, 0, 1);
+    this.hiss({ f: rand(300, 640), q: 0.55, a: 0.02 + k * 0.085, atk: 0.07, dec: 0.2, rate: rand(0.8, 1) }); if (Math.random() < 0.45) this.hiss({ f: rand(900, 1400), q: 0.4, type: 'lowpass', a: 0.012 + k * 0.025, atk: 0.09, dec: 0.16 });
+  }
+  /** La couverture qui retombe ou se pose : un « fouf » rond et feutré (pas un choc), puis un petit souffle d'étoffe. */
+  fwump(a = 0.2) {
+    if (!this.live()) return; const c = this.ctx; const t = c.currentTime + 0.005; const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.22);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * 0.4, t + 0.03); g.gain.setTargetAtTime(0, t + 0.04, 0.09); o.connect(g); g.connect(this.dry); g.connect(this.verbIn); o.start(t); o.stop(t + 0.8);
+    this.hiss({ f: 420, q: 0.5, type: 'lowpass', a: a * 0.5, atk: 0.04, dec: 0.4 }); this.hiss({ f: 1100, q: 0.4, type: 'lowpass', a: a * 0.14, atk: 0.06, dec: 0.3, delay: 0.03 });
+  }
   cardboard(a = 0.3) { this.thock(90, a); this.hiss({ f: 700, q: 0.7, a: a * 0.4, dec: 0.12 }); }
   /** Scotch qu'on tranche : des petits craquements serrés. */
   tape(speed) { if (!this.live()) return; const now = this.t; if (now - (this._tap || 0) < 0.025) return; this._tap = now; this.hiss({ f: rand(3000, 7000), q: 3, a: 0.06 + clamp(speed, 0, 1) * 0.1, dec: 0.012 }); if (Math.random() < 0.3) this.hiss({ f: 900, q: 2, a: 0.05, dec: 0.02 }); }

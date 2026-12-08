@@ -160,7 +160,7 @@ export class Night {
   async sleep() {
     const sl = this.sl; const t1 = G.t; audio.creak(0.4);
     await until(() => { sl.lie = clamp((G.t - t1) / 3.2, 0, 1); return sl.lie >= 1; }); await sleep(0.3);
-    const t2 = G.t; await until(() => { const c = clamp((G.t - t2) / 2.4, 0, 1); audio.rustle((c - sl.cover) * 40); sl.cover = c; return c >= 1; });
+    const t2 = G.t; await until(() => { const c = clamp((G.t - t2) / 2.4, 0, 1); audio.cloth((c - sl.cover) * 40); sl.cover = c; return c >= 1; });
     await sleep(0.6); await this.catHop(); this.hero.closeT = 1; this.sl.watch = false; await sleep(1.2);
     const t4 = G.t; await until(() => { this.lamp = 1 - easeInOut(clamp((G.t - t4) / 2, 0, 1)) * 0.75; return G.t - t4 > 2; }); audio.thock(400, 0.05); await sleep(1.6);
   }
@@ -210,7 +210,7 @@ export class Retour {
     t = G.t; await until(() => { sl.lie = clamp((G.t - t) / 3.2, 0, 1); return sl.lie >= 1; }); await sleep(0.4);
     // à nous : remonter la couverture sur lui
     this.step = 'cover'; this.hint = { kind: 'drag', x: 214, y: 592, x2: 142, y2: 566, label: 'Remonte la couverture', delay: 2, lx: 200, ly: 700 };
-    await until(() => sl.cover >= 1); this.hint = null; this.step = null; haptic('soft'); audio.note(audio.snap(7), { kind: 'keys', vel: 0.18 }); await sleep(1.2);
+    await until(() => sl.cover >= 1); this.hint = null; this.step = null; haptic('soft'); audio.fwump(0.16); audio.note(audio.snap(7), { kind: 'keys', vel: 0.18 }); await sleep(1.2);
     // le chat se réveille dans son panier, s'étire, vient au pied du lit, le regarde, saute, tourne, pétrit et s'endort contre ses jambes (il sourit en le voyant)
     await sl.catJourney('basket'); h.closeT = 1; sl.watch = false; await sleep(1.2);
     // la lampe s'éteint
@@ -227,8 +227,8 @@ export class Retour {
     if (this.lookAt) { const hd = h.head(); h.lookX = lerp(h.lookX, clamp(((this.lookAt[0] + this.lookAt[2]) / 2 - hd.x) / 150, -0.9, 0.9), 1 - Math.exp(-dt * 2.5)); }
   }
   down(p) { const sl = this.sl; if (this.step !== 'cover' || sl.cover >= 1) return; const x0 = sl.x0(); if (dist(p.x, p.y, x0 + 10, ROOM.mat - sl.H(x0 + 10)) < 90 || (p.x > x0 - 30 && p.x < ROOM.bed[1] + 10 && p.y > 520 && p.y < 680)) this.drag = { x0: p.x, y0: p.y, v0: sl.cover }; }
-  move(p) { const d = this.drag; if (!d) return; const v = clamp(d.v0 + ((d.x0 - p.x) * 0.9 + (d.y0 - p.y) * 0.25) / 95, 0, 1); if (Math.abs(v - this.sl.cover) > 0.002) audio.rustle(Math.abs(v - this.sl.cover) * 30); this.sl.cover = v; }
-  up() { if (this.drag && this.sl.cover < 0.85 && this.sl.cover > 0.1) audio.thock(70, 0.15); this.drag = null; }
+  move(p) { const d = this.drag; if (!d) return; const v = clamp(d.v0 + ((d.x0 - p.x) * 0.9 + (d.y0 - p.y) * 0.25) / 95, 0, 1); if (Math.abs(v - this.sl.cover) > 0.002) audio.cloth(Math.abs(v - this.sl.cover) * 30); this.sl.cover = v; }
+  up() { if (this.drag && this.sl.cover < 0.85 && this.sl.cover > 0.1) audio.fwump(0.22); this.drag = null; }
   leave() { this.room.commit(); }
   draw(ctx) { this.room.drawBack(ctx); this.sl.draw(ctx); }
   light(ctx) {

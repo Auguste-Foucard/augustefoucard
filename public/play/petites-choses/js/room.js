@@ -551,7 +551,7 @@ export class Sleeper {
     // 4. le saut : une courbe, puis l'atterrissage qui fait onduler le matelas
     const x0 = this.cx, x1 = 312, y0 = this.cy; const T = 0.8; const t0 = G.t; c.pose('air', 0.15); this.cWig = 0; let landed = false;
     await until(() => { const u = clamp((G.t - t0) / T, 0, 1); const yE = surf(x1); this.cx = lerp(x0, x1, u); this.cy = lerp(y0, yE, u); this.cLift = Math.sin(u * Math.PI) * 52; this.cTilt = lerp(0.55, -0.32, u); if (u > 0.72 && !landed) { landed = true; c.pose('crouch', 0.12); } return u >= 1; });
-    this.cBed = 1; this.cLift = 0; this.cTilt = 0; this.dentV = 46; audio.thock(120, 0.1); haptic('soft'); c.pose('crouch', 0.1); await sleep(0.16); c.pose('stand', 0.35); await sleep(0.5);
+    this.cBed = 1; this.cLift = 0; this.cTilt = 0; this.dentV = 46; audio.fwump(0.12); haptic('soft'); c.pose('crouch', 0.1); await sleep(0.16); c.pose('stand', 0.35); await sleep(0.5);
     // 5. il marche sur la couverture, jusqu'à côté des jambes du personnage
     await walk(240, 44, 0.85);
     // 6. il tourne sur lui-même pour trouver sa place
