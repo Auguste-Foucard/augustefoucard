@@ -165,7 +165,7 @@ function frame(now) {
 
 // ---------- Cycle de vie ----------
 load(); setHaptics(SAVE.vib); audio.on = SAVE.son;
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); audio.suspend(); } else { audio.resume(); last = performance.now(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); audio.suspend(); } else { audio.recover(); last = performance.now(); } });
 addEventListener('pagehide', save);
 initUI();
 document.fonts?.load('20px Schoolbell').catch(() => {}); document.fonts?.load('20px Caveat').catch(() => {}); document.fonts?.load('italic 20px "Cormorant Garamond"').catch(() => {});

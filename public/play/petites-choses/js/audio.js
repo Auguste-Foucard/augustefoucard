@@ -10,15 +10,52 @@ const MASTER = 0.6; const PAD = 0.16;
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 export const degreeToMidi = (d) => { const o = Math.floor(d / 5); const i = ((d % 5) + 5) % 5; return ROOT + o * 12 + PENTA[i]; };
 
+
+const AS = typeof navigator !== 'undefined' && navigator.audioSession ? navigator.audioSession : null;
+const IOSLIKE = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+function playbackSession() { try { if (AS && AS.type !== 'playback') AS.type = 'playback'; } catch { /* API refusée : la solution de secours prend le relais */ } }
+playbackSession(); /* dès le chargement, avant même le premier geste */
+/** Une seconde de silence (WAV 8 bits, 8 kHz), fabriquée ici : rien à télécharger. */
+function silentWav() {
+  const n = 8000, u = new Uint8Array(44 + n), v = new DataView(u.buffer); const w = (o, t) => { for (let i = 0; i < t.length; i++) u[o + i] = t.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); u.fill(128, 44);
+  let bin = ''; for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]); return 'data:audio/wav;base64,' + btoa(bin);
+}
+
 class Audio {
   constructor() { this.ctx = null; this.ok = false; this.on = true; this.warm = 0; this.voices = 0; this.chordIx = 0; this.padNodes = []; this.loops = {}; this.musicOn = false; this.padK = 1; }
 
+  /**
+   * Le son passe comme celui d'un jeu : même quand l'iPhone est en mode silencieux, au volume « média » du téléphone.
+   * navigator.audioSession (Safari 16.4+, Safari installé sur l'écran d'accueil compris) : session « playback ». Les navigateurs qui ne
+   * l'ont pas (iOS plus ancien) reçoivent la solution de secours : un petit élément <audio> muet qui boucle, ce qui fait basculer
+   * iOS en catégorie « lecture » (le son Web Audio n'est alors plus coupé par le bouton silencieux).
+   */
+  session() {
+    playbackSession();
+    if (IOSLIKE && !(AS && AS.type === 'playback')) this.keepAlive(); /* pas d'audioSession (ou refusée) : solution de secours */
+  }
+  keepAlive() {
+    try {
+      if (!this.el) {
+        const e = document.createElement('audio'); e.src = silentWav(); e.loop = true; e.preload = 'auto'; e.setAttribute('playsinline', ''); e.setAttribute('webkit-playsinline', ''); e.setAttribute('x-webkit-airplay', 'deny'); e.disableRemotePlayback = true; e.volume = 1; e.style.display = 'none'; this.el = e;
+      }
+      if (this.el.paused) { const q = this.el.play(); if (q && q.catch) q.catch(() => {}); }
+    } catch { /* tant pis : le son reste celui de Web Audio */ }
+  }
+  /** Premier geste (n'importe où : jeu, menu, boutons) : on crée le contexte, on le réveille, on joue un souffle muet. */
   unlock() {
-    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ctx = new AC({ latencyHint: 'interactive' }); this.build(); }
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
-    if (!this.started) { const b = this.ctx.createBuffer(1, 1, 22050); const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0); this.started = true; }
+    this.session();
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try { this.ctx = new AC({ latencyHint: 'interactive' }); } catch { this.ctx = new AC(); }
+      this.build(); this.ctx.addEventListener?.('statechange', () => { if (this.ctx.state === 'running') { this.lost = false; this.ok = true; } else if (!document.hidden) this.lost = true; });
+    }
+    if (this.ctx.state !== 'running') { const q = this.ctx.resume(); if (q && q.catch) q.catch(() => {}); this.blip(); } /* « interrupted » (appel, Siri, retour d'arrière-plan) compris */
+    else if (!this.started) this.blip();
     this.ok = true;
   }
+  blip() { try { const b = this.ctx.createBuffer(1, 1, 22050); const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0); this.started = true; } catch { /* rien */ } }
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
   live() { return this.ok && this.on && this.ctx && this.ctx.state === 'running'; }
 
@@ -199,7 +236,23 @@ class Audio {
   whoosh(a = 0.08, up = true) { this.hiss({ f: up ? 500 : 2600, f2: up ? 2600 : 500, q: 1.4, a, atk: 0.1, dec: 0.22, dur: 0.45 }); }
   /** Touche de clavier de téléphone. */
   key() { this.hiss({ f: rand(3200, 4600), q: 3, a: 0.045, dec: 0.012 }); this.thock(520, 0.035); }
-  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
-  resume() { if (this.ctx && this.ctx.state !== 'running' && this.ok) this.ctx.resume().catch(() => {}); }
+  suspend() { if (this.el && !this.el.paused) this.el.pause(); if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
+  resume() {
+    if (!this.ctx) return; this.session();
+    if (this.ctx.state !== 'running') { const q = this.ctx.resume(); if (q && q.catch) q.catch(() => {}); this.blip(); }
+  }
+  /** Retour dans le jeu (onglet, appli, écran verrouillé, appel) : on réveille le son, et on réessaie un instant : iOS le rend parfois avec retard. */
+  recover() {
+    if (!this.ctx) return; this.resume(); clearTimeout(this._rc);
+    let n = 0; const again = () => { if (document.hidden || this.ctx.state === 'running') { if (this.ctx.state === 'running') this.lost = false; return; } this.resume(); if (++n < 8) this._rc = setTimeout(again, 250 * n); }; this._rc = setTimeout(again, 150);
+  }
 }
 export const audio = new Audio();
+/* Le son se débloque au premier geste, où qu'il tombe (le jeu, le menu, un bouton), et se rattrape à chaque geste ensuite
+   (iOS le coupe après un appel, un verrouillage ou un retour d'arrière-plan) : on ne retire donc jamais ces écouteurs. */
+if (typeof document !== 'undefined') {
+  const go = () => audio.unlock();
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown']) document.addEventListener(ev, go, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.recover(); });
+  addEventListener('pageshow', () => audio.recover()); addEventListener('focus', () => audio.recover());
+}
