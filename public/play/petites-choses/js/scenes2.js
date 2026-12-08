@@ -8,10 +8,13 @@ import { haptic } from './haptics.js';
 import { say, card, stamp, hush } from './ui.js';
 import { Hero } from './hero.js';
 import { drawSticker } from './sticker.js';
+import { Song } from './song.js';
 import { obj, wash, label, floor, hatch } from './draw.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2 } from './util.js';
 
 const N = (v) => +v.toFixed(1);
+/** « Lettre triste » : le morceau qui monte quand il lit la lettre et comprend qu'il est triste. */
+const sadSong = new Song('lettre-triste', { level: 0.36, verb: 0.12 });
 /** La pièce du déménagement : une ampoule nue au bout de son fil, un sol où sa lumière fait une flaque chaude. */
 const BULB = { x: 150, y: 372 };
 function room(ctx) {
@@ -417,7 +420,8 @@ export class Realize {
   async enter() {
     const h = this.hero; h.update(0); const hp = h.hand('b'); camSet(hp.x - 10, hp.y - 10, 2.3); camTo(150, 585, 1.75, 0.3);
     audio.loop('room', true, 0.12); audio.hush(true, 2); h.tremble = 0.35; h.worryX = 0.3; h.lookX = -0.12; h.closeT = 0.25;
-    await sleep(3.4); // le silence
+    sadSong.load().then(() => sadSong.decode()).catch(() => {});
+    await sleep(1.2); sadSong.decode().then(() => sadSong.start(7)).catch(() => {}); await sleep(2.2); // le silence, puis la musique qui monte à peine
     await say('Heureux.', { hold: 2.6 }); h.tremble = 0.55; await sleep(1.6);
     const t0 = G.t; await until(() => { h.tear = clamp((G.t - t0) / 2.4, 0, 1); return h.tear >= 1; }); // une larme monte, puis coule
     h.closeT = 0.6; h.hunchK = 0.9; await say('Je sais plus trop ce que ça fait.', { hold: 3.2 }); h.sigh(); await sleep(1.2);
@@ -428,10 +432,11 @@ export class Realize {
     h.closeT = 0.5; h.worryX = 0.15; await sleep(1.4); h.closeT = 0; audio.hush(false, 4); await sleep(0.4);
     await this.dir.stick('soleil', { sheet: true });
     // la première couleur : à peine, comme un souvenir qui revient. Pas encore d'éclat.
-    camTo(190, 540, 1.2, 0.3); colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.perkT = 0.15; h.hunchK = 0.45; h.amp = 1.1; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
+    sadSong.level(0.45, 5); camTo(190, 540, 1.2, 0.3); colorOn('or'); warmTo(0.14); this.chestT = 0.22; h.tremble = 0.12; h.perkT = 0.15; h.hunchK = 0.45; h.amp = 1.1; h.smileX = 0.1; h.worryX = 0.1; audio.setWarm(0.14); audio.note(4, { kind: 'piano', vel: 0.18, dur: 2.6 });
     const c = h.chest(); burst(G.P, c.x, c.y, { n: 10, speed: 14, hues: [44, 30], life: 4, k: 3, s: 2.4, drag: 0.8, grav: -8, tur: 6 });
-    await sleep(2.8); h.tear = 0.6; h.lookX = 0.2; await sleep(2.4); this.dir.next();
+    sadSong.stop(7); await sleep(2.8); h.tear = 0.6; h.lookX = 0.2; await sleep(2.4); this.dir.next();
   }
+  leave() { sadSong.stop(3); }
   update(dt) { this.hero.update(dt); this.chest = lerp(this.chest, this.chestT, 1 - Math.exp(-dt * 0.8)); this.fil = this.fil.filter((f) => f.alive(G.t)); }
   draw(ctx) {
     room(ctx); floor(ctx, 660, 0.5); cartons(ctx);
