@@ -1,4 +1,4 @@
-// Chapitre deux — La boîte à souvenirs. Le carton (scotch, rabats), la boîte « trésor », l'enveloppe, la lettre
+// Chapitre deux — Ce qu’on garde (la boîte à souvenirs). Le carton (scotch, rabats), la boîte « trésor », l'enveloppe, la lettre
 // pliée en trois, et le moment où tout s'arrête : « j'espère que t'es heureux, parce que moi oui !! ».
 import { G, SAVE, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, PAPER, ink } from './ink.js';
@@ -48,7 +48,7 @@ export class Carton {
   }
   async enter() {
     camSet(190, 560, 1.3); audio.loop('room', true, 0.5); this.noCarnet = true;
-    await card('Chapitre deux', 'La boîte à souvenirs');
+    await card('Chapitre deux', 'Ce qu’on garde');
     await sleep(0.8); this.hero.lookX = 0.2; await say('Trois mois que j’ai emménagé.', { hold: 2.6 });
     await say('Je les ai même pas ouverts.', { hold: 2.4 });
     camTo(220, 560, 2.1, 1.1); await sleep(1.6); this.step = 'tape';

@@ -200,7 +200,7 @@ export class Herbe {
   }
   async enter() {
     const h = this.hero; camSet(START + 50, 560, 1.12); audio.loop('wind', true, 0.38); audio.open(1); if (!audio.musicOn) audio.startMusic(); audio.setWarm?.(0.95);
-    if (!this.opts.replay) await card('Chapitre treize', 'Pieds nus', 2.2);
+    if (!this.opts.replay) await card('Chapitre treize', 'Une parenthèse', 2.2);
     stamp('à la campagne'); await sleep(0.8);
     h.lookX = 0.5; await sleep(0.8); await say('Personne ne regarde.', { hold: 1.6 });
     h.lookX = 0.7; h.setHand('a', 'relax');
@@ -497,7 +497,7 @@ export class Couchant {
   get sunY() { return lerp(392, 532, easeInOut(this.covK)) + this.night * 60; }
   async enter() {
     const h = this.hero; camSet(200, 440, 1); audio.loop('wind', true, 0.28); audio.open(0.8); if (!audio.musicOn) audio.startMusic();
-    if (!this.opts.replay) await card('Chapitre quatorze', 'Le soir', 2.2);
+    if (!this.opts.replay) await card('Chapitre quatorze', 'Ce qui demeure', 2.2);
     stamp('le même jour, plus tard'); await sleep(0.6);
     await say('Le ciel est tout gris.', { hold: 1.6 }); h.lookX = 0.7; await sleep(0.3); await say('Il manque quelque chose.', { hold: 1.6 });
     // 1. peindre le coucher de soleil

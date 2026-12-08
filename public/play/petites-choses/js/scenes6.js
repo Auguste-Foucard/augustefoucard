@@ -83,7 +83,7 @@ export class Chien {
   get anchor() { return { x: HOME.x + 40, y: PG - 104 }; }
   async enter() {
     camSet(200, 470, 1); audio.loop('wind', true, 0.45); audio.open(1); if (!audio.musicOn) audio.startMusic();
-    if (!this.opts.replay) await card('Chapitre cinq', 'Le parc', 2.2);
+    if (!this.opts.replay) await card('Chapitre cinq', 'Sans raison', 2.2);
     stamp('midi'); await sleep(0.5); this.dog.mode = 'arrive';
     await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2; await sleep(0.5); audio.bark(1.1); await sleep(0.4);
     if (!this.opts.replay) await say('Salut, toi.', { hold: 1.4 });
@@ -444,7 +444,7 @@ export class Toit {
   async enter() {
     camSet(200, 600, 1.1); audio.loop('wind', true, 0.2); audio.open(0.6); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.95);
     if (this.hub) { camSet(200, 420, 0.86); this.hero.smileX = 0.3; carnetButton(true); if (this.opts.suite) { await this.suiteCard(); return; } await sleep(1.2); pulseCarnet(); return; }
-    await card('Chapitre six', 'Astronaute', 2.4); stamp('la nuit, sur le toit');
+    await card('Chapitre six', 'Quelque part', 2.4); stamp('la nuit, sur le toit');
     await sleep(0.6); camTo(200, 420, 1, 0.5); const t0 = G.t; await until(() => { this.reveal = clamp((G.t - t0) / 4, 0, 1); return this.reveal >= 1; });
     await say('Toutes mes petites choses.', { hold: 2 });
     if (this.pts.length > 1) { this.hint = this.hintFor(); await until(() => this.links >= this.pts.length - 1); this.hint = null; }
