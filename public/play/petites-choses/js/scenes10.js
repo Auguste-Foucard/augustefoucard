@@ -53,7 +53,7 @@ function flower(ctx, f, g, t) {
   if (g <= 0.02) return; const s = f.s * g; const sw = Math.sin(t * 1.6 + f.x * 0.05) * 1.6 * g; const tx = f.x + sw, ty = f.y - 10 * s;
   ctx.globalAlpha = 0.75; ctx.strokeStyle = '#8fbf8a'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + sw * 0.3, f.y - 5 * s, tx, ty); ctx.stroke();
   const n = f.n; const r = 3.6 * s; ctx.fillStyle = hsl(f.h, f.l, 0.92, f.sat);
-  for (let i = 0; i < n; i++) { const a = (i / n) * TAU + f.rot + t * 0.1; ctx.beginPath(); ctx.ellipse(tx + Math.cos(a) * r * 0.9, ty + Math.sin(a) * r * 0.9 * 0.8, r * 0.75, r * 0.45, a, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU + f.rot + t * 0.1; ctx.beginPath(); ctx.ellipse(tx + Math.cos(a) * r * 0.9, ty + Math.sin(a) * r * 0.9 * 0.8, r * 0.75, r * 0.45, a, 0, TAU); ctx.fill(); ctx.globalAlpha = 0.5 * g; ctx.strokeStyle = INK; ctx.lineWidth = 0.6; ctx.stroke(); ctx.globalAlpha = 0.75; }
   ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(tx, ty, r * 0.42, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
 }
 const KINDS = [{ h: 40, l: 96, sat: 30, n: 8, c: '#f2c14e' }, { h: 4, l: 62, sat: 82, n: 5, c: '#2b1b2e' }, { h: 218, l: 70, sat: 70, n: 6, c: '#f3e6b8' }, { h: 50, l: 68, sat: 90, n: 5, c: '#f8e7a0' }, { h: 300, l: 76, sat: 50, n: 5, c: '#ffe3a0' }, { h: 340, l: 80, sat: 70, n: 6, c: '#f7d9a0' }];
@@ -166,10 +166,10 @@ function paintCloud(g, p, lobes, { a = 1, hl = 1, warm = 1, line = 0.8, seed = 0
   const sh = g.createLinearGradient(0, B.y0 + h * 0.4, 0, B.y1); sh.addColorStop(0, 'rgba(110,92,168,0)'); sh.addColorStop(1, 'rgba(110,92,168,0.42)'); g.globalAlpha = a; g.fillStyle = sh; g.fillRect(B.x0, B.y0, w, h);
   const rs = g.createLinearGradient(B.x0 + w * 0.45, 0, B.x1, 0); rs.addColorStop(0, 'rgba(255,176,150,0)'); rs.addColorStop(1, `rgba(255,176,150,${0.3 * warm})`); g.fillStyle = rs; g.fillRect(B.x0, B.y0, w, h);
   // quelques arrondis tracés à l'intérieur, comme au crayon
-  if (hl > 0.01) { g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 0.8; for (const l of lobes) { if (l.r < 14 || l.y > B.y0 + h * 0.62) continue; g.globalAlpha = a * hl * 0.22; g.beginPath(); g.arc(l.x, l.y + l.r * 0.15, l.r * 0.78, PI * 1.12, PI * 1.62); g.stroke(); } }
+  if (hl > 0.01) { g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 1.1; for (const l of lobes) { if (l.r < 14 || l.y > B.y0 + h * 0.62) continue; g.globalAlpha = a * hl * 0.42; g.beginPath(); g.arc(l.x, l.y + l.r * 0.15, l.r * 0.78, PI * 1.12, PI * 1.62); g.stroke(); } }
   g.restore();
   g.globalAlpha = a; grain(g, P, 0.32 * a, 0.7);
-  const pts = Array.from(p); pts.push(p[0], p[1], p[2], p[3]); stroke(g, [pts], { w: 1.15, a: a * line, double: false, halo: 0.55, seed });
+  const pts = Array.from(p); pts.push(p[0], p[1], p[2], p[3]); stroke(g, [pts], { w: 2, a: Math.min(1, a * (line + 0.3)), double: true, halo: 0.9, seed });
   g.globalAlpha = 1; return P;
 }
 /** Peint une fois, hors écran, à la résolution de l'écran. */
@@ -359,29 +359,29 @@ export class Herbe {
     // la crête la plus lointaine, noyée dans la brume rose
     ctx.save(); ctx.translate((G.cam.x - 200) * 0.86, 0);
     const ridge = 'M-500 590 Q-420 548 -330 560 Q-250 530 -160 552 Q-60 520 40 548 Q130 516 230 540 Q320 526 410 548 Q520 514 620 544 Q720 528 820 550 Q930 520 1040 548 L1040 620 L-500 620 Z';
-    fill(ctx, ridge, rgb([84, 70, 130], [178, 120, 158], W), 0.85, 1300, 0.3); stroke(ctx, ridge, { w: 0.9, a: 0.3, double: false, halo: 0.3 });
+    fill(ctx, ridge, rgb([84, 70, 130], [178, 120, 158], W), 0.85, 1300, 0.3); stroke(ctx, ridge, { w: 1.5, a: 0.7, double: true, halo: 0.6 });
     ctx.restore();
     const hz = ctx.createLinearGradient(0, 520, 0, 600); hz.addColorStop(0, 'rgba(255,200,160,0)'); hz.addColorStop(1, `rgba(255,196,160,${0.16 + W * 0.1})`); ctx.fillStyle = hz; ctx.fillRect(v.x0 - 30, 520, v.x1 - v.x0 + 60, 80);
     // collines lointaines, champs en patchwork (parallaxe lente)
     ctx.save(); ctx.translate((G.cam.x - 200) * 0.72, 0);
     const far = 'M-500 600 Q-380 540 -240 566 Q-120 520 20 556 Q160 506 300 548 Q440 512 580 554 Q720 520 860 560 Q980 530 1100 566 L1100 660 L-500 660 Z';
-    fill(ctx, far, rgb([40, 48, 96], [86, 84, 130], W), 1, 1301, 0.4); stroke(ctx, far, { w: 1, a: 0.45, double: false, halo: 0.4 });
+    fill(ctx, far, rgb([40, 48, 96], [86, 84, 130], W), 1, 1301, 0.4); stroke(ctx, far, { w: 1.7, a: 0.9, double: true, halo: 0.8 });
     ctx.save(); ctx.clip(new Path2D('M-500 600 Q-380 540 -240 566 Q-120 520 20 556 Q160 506 300 548 Q440 512 580 554 Q720 520 860 560 Q980 530 1100 566 L1100 660 L-500 660 Z'));
-    const FH = [[90, 30, 60], [48, 70, 70], [130, 25, 55], [36, 60, 66], [100, 30, 58]]; for (let i = 0; i < 12; i++) { const x0 = -480 + i * 132; const [hh, ss, ll] = FH[i % 5]; ctx.globalAlpha = 0.18 + W * 0.22; ctx.fillStyle = `hsl(${hh},${ss}%,${ll}%)`; ctx.beginPath(); ctx.moveTo(x0, 660); ctx.lineTo(x0 + 40, 560); ctx.lineTo(x0 + 170, 556); ctx.lineTo(x0 + 140, 660); ctx.fill(); }
-    ctx.globalAlpha = 0.25; ctx.strokeStyle = INK; ctx.lineWidth = 0.6; ctx.beginPath(); for (let i = 0; i < 40; i++) { const x = -480 + i * 40; ctx.moveTo(x, 660); ctx.lineTo(x + 28, 570); } ctx.stroke(); ctx.globalAlpha = 1; ctx.restore();
-    for (const tr of this.farTrees) { const x = tr.x, y = 560 + Math.sin(tr.x * 0.01) * 10; ctx.fillStyle = rgb([30, 40, 80], [58, 80, 90], W); ctx.beginPath(); ctx.ellipse(x, y - 10 * tr.s, 9 * tr.s, 12 * tr.s, 0, 0, TAU); ctx.fill(); }
+    const FH = [[90, 30, 60], [48, 70, 70], [130, 25, 55], [36, 60, 66], [100, 30, 58]]; for (let i = 0; i < 12; i++) { const x0 = -480 + i * 132; const [hh, ss, ll] = FH[i % 5]; ctx.globalAlpha = 0.18 + W * 0.22; ctx.fillStyle = `hsl(${hh},${ss}%,${ll}%)`; ctx.beginPath(); ctx.moveTo(x0, 660); ctx.lineTo(x0 + 40, 560); ctx.lineTo(x0 + 170, 556); ctx.lineTo(x0 + 140, 660); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 0.5 + W * 0.2; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.stroke(); } /* chaque champ a son trait */
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.beginPath(); for (let i = 0; i < 40; i++) { const x = -480 + i * 40; ctx.moveTo(x, 660); ctx.lineTo(x + 28, 570); } ctx.stroke(); ctx.globalAlpha = 1; ctx.restore();
+    for (const tr of this.farTrees) { const x = tr.x, y = 560 + Math.sin(tr.x * 0.01) * 10; ctx.fillStyle = rgb([30, 40, 80], [58, 80, 90], W); ctx.beginPath(); ctx.ellipse(x, y - 10 * tr.s, 9 * tr.s, 12 * tr.s, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 0.7; ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(); ctx.globalAlpha = 1; }
     obj3(ctx, 'M520 556 L520 536 L534 524 L548 536 L548 556 Z', W); ctx.fillStyle = '#f2c27a'; ctx.globalAlpha = 0.8; ctx.fillRect(530, 541, 5, 6); ctx.globalAlpha = 1;
     ctx.restore();
     // haie et peupliers (parallaxe moyenne)
     ctx.save(); ctx.translate((G.cam.x - 200) * 0.42, 0);
     const mid = 'M-500 640 Q-300 600 -100 628 Q100 596 300 624 Q500 598 700 626 Q900 600 1100 630 Q1300 604 1500 632 L1500 700 L-500 700 Z';
-    fill(ctx, mid, rgb([30, 44, 84], [52, 74, 104], W), 1, 1302, 0.5); stroke(ctx, mid, { w: 1.1, a: 0.5, double: false });
-    for (let i = 0; i < 9; i++) { const x = -360 + i * 210 + (i % 2) * 40, y = 620 + Math.sin(i) * 6; const sw = Math.sin(t * 0.9 + i) * 2; const d = `M${x} ${y} Q${x - 9 + sw} ${y - 40} ${x + sw * 1.5} ${y - 78} Q${x + 9 + sw} ${y - 40} ${x} ${y} Z`; fill(ctx, d, rgb([28, 42, 78], [44, 78, 80], W), 1, 1310 + i, 0.4); stroke(ctx, d, { w: 1, a: 0.55, double: false, halo: 0.4 }); }
+    fill(ctx, mid, rgb([30, 44, 84], [52, 74, 104], W), 1, 1302, 0.5); stroke(ctx, mid, { w: 1.7, a: 0.9, double: true });
+    for (let i = 0; i < 9; i++) { const x = -360 + i * 210 + (i % 2) * 40, y = 620 + Math.sin(i) * 6; const sw = Math.sin(t * 0.9 + i) * 2; const d = `M${x} ${y} Q${x - 9 + sw} ${y - 40} ${x + sw * 1.5} ${y - 78} Q${x + 9 + sw} ${y - 40} ${x} ${y} Z`; fill(ctx, d, rgb([28, 42, 78], [44, 78, 80], W), 1, 1310 + i, 0.4); stroke(ctx, d, { w: 1.5, a: 0.9, double: false, halo: 0.6 }); }
     ctx.restore();
     // la prairie
     const gr = ctx.createLinearGradient(0, 600, 0, v.y1); gr.addColorStop(0, rgb([34, 58, 92], [52, 96, 92], W)); gr.addColorStop(0.35, rgb([26, 44, 78], [36, 72, 80], W)); gr.addColorStop(1, '#141d40');
     const gpts = []; for (let x = Math.floor(v.x0 / 20) * 20 - 40; x <= v.x1 + 40; x += 20) gpts.push(x, GY(x)); const gp = [...gpts, v.x1 + 40, v.y1 + 10, v.x0 - 40, v.y1 + 10, gpts[0], gpts[1]];
-    ctx.fillStyle = gr; const P2 = new Path2D(); P2.moveTo(gp[0], gp[1]); for (let i = 2; i < gp.length; i += 2) P2.lineTo(gp[i], gp[i + 1]); ctx.fill(P2); stroke(ctx, [gpts], { w: 1.3, a: 0.6, double: false });
+    ctx.fillStyle = gr; const P2 = new Path2D(); P2.moveTo(gp[0], gp[1]); for (let i = 2; i < gp.length; i += 2) P2.lineTo(gp[i], gp[i + 1]); ctx.fill(P2); stroke(ctx, [gpts], { w: 1.9, a: 1, double: true, halo: 1 });
     // le grand arbre (au départ) et un autre plus loin
     this.tree(ctx, 30, GY(30), 1.15, 1321, true); this.tree(ctx, 1340, GY(1340), 0.95, 1341, false);
     const footY = h.y + 52 * h.s; this.ground(ctx, v, -1e9, footY); h.draw(ctx);
@@ -393,7 +393,7 @@ export class Herbe {
   ground(ctx, v, ya, yb) {
     const t = G.t; const h = this.hero; const fx = [h.toWorld(h.J.fa).x, h.toWorld(h.J.fb).x];
     const polys = []; for (const q of this.tufts) { if (q.y < ya || q.y >= yb || q.x < v.x0 - 20 || q.x > v.x1 + 20) continue; let sw = Math.sin(t * 1.5 + q.x * 0.02) * 2.2 * q.s + noise2(q.x * 0.01, t * 0.3) * 2; if (this.phase !== 'clouds') for (const x of fx) { const d = q.x - x; if (Math.abs(d) < 26 && Math.abs(q.y - GY(x)) < 30) sw += Math.sign(d || 1) * 6 * (1 - Math.abs(d) / 26); } tuftPoly(polys, q.x, q.y, q.s, sw); }
-    stroke(ctx, polys, { w: 1, a: 0.6, double: false, halo: 0.4 });
+    stroke(ctx, polys, { w: 1.3, a: 0.9, double: false, halo: 0.6 });
     for (const f of this.wild) if (f.y >= ya && f.y < yb && f.x > v.x0 - 20 && f.x < v.x1 + 20) flower(ctx, f, 1, t);
     for (const f of this.flowers) if (f.y >= ya && f.y < yb && f.x > v.x0 - 20 && f.x < v.x1 + 20) flower(ctx, f, backOut((t - f.born) / 0.5), t);
   }
@@ -469,7 +469,7 @@ export class Herbe {
     const h = this.hero; const ch = h.chest(); chestLight(ctx, ch.x, ch.y, 0.55 + smooth(130, 220, this.speed) * 0.3, G.t, [118, 44, 212], Math.sin(h.ph));
   }
 }
-function obj3(ctx, d, W) { fill(ctx, d, rgb([36, 40, 80], [80, 70, 100], W), 1, 1305, 0.4); stroke(ctx, d, { w: 1, a: 0.6, double: false }); }
+function obj3(ctx, d, W) { fill(ctx, d, rgb([36, 40, 80], [80, 70, 100], W), 1, 1305, 0.4); stroke(ctx, d, { w: 1.5, a: 0.95, double: true }); }
 
 // =====================================================================================================================
 // ---------- Le soir ----------
