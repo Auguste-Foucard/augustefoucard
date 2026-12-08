@@ -226,14 +226,14 @@ export class Hero {
         else { this.sigh(); this.blink = 1; } } }
     else this.idleN = undefined;
     if (!waiting || G.t > (this.glanceEnd || 0)) this.glanceT = 0; if (!waiting || G.t > (this.nodEnd || 0)) this.nodT = 0;
-    this.glance = lerp(this.glance || 0, this.glanceT || 0, 1 - Math.exp(-dt * 3.5)); this.nod = lerp(this.nod || 0, this.nodT || 0, 1 - Math.exp(-dt * 2.5));
+    this.glance = lerp(this.glance || 0, this.glanceT || 0, 1 - Math.exp(-dt * 3.5)); this.nod = lerp(this.nod || 0, this.nodT || 0, 1 - Math.exp(-dt * 2.5)); this.tiltS = lerp(this.tiltS || 0, this.tilt || 0, 1 - Math.exp(-dt * 2.2)); /* tilt : la tête s'incline de côté (vers un téléphone, une épaule…), en radians */
     const sg = clamp((G.t - this.sighT) / 2.2, 0, 1); const sighK = sg > 0 && sg < 1 ? Math.sin(sg * PI) : 0;
     const hunch = (1 - w) * this.hunchK;
-    const ta = p.ta + hunch * 0.1 + b * 0.012 + this.shift * 0.025 + sighK * 0.06; const na = p.na + hunch * 0.16 + this.shift * 0.04 + sighK * 0.12 + noise2(G.t * 0.21, 3) * 0.05 + this.nod;
+    const ta = p.ta + hunch * 0.1 + b * 0.012 + this.shift * 0.025 + sighK * 0.06; const na = p.na + hunch * 0.16 + this.shift * 0.04 + sighK * 0.12 + noise2(G.t * 0.21, 3) * 0.05 + this.nod + (this.tiltS || 0) * 0.5;
     const ux = Math.cos(ta), uy = Math.sin(ta), nx = -uy, ny = ux;
     const pel = [0, 0]; const ch = [ux * (L.torso + b * 1.2 - sighK * 2), uy * (L.torso + b * 1.2 - sighK * 2)];
     const hd = [ch[0] + Math.cos(ta + na) * L.neck, ch[1] + Math.sin(ta + na) * L.neck + b * 0.4];
-    const rot = ta + na + PI / 2 + p.ht + hunch * 0.06 + noise2(G.t * 0.17, 7) * 0.04;
+    const rot = ta + na + PI / 2 + p.ht + hunch * 0.06 + noise2(G.t * 0.17, 7) * 0.04 + (this.tiltS || 0);
     const shA = [ch[0] - ux * 9 - nx * 11, ch[1] - uy * 9 - ny * 11], shB = [ch[0] - ux * 9 + nx * 10, ch[1] - uy * 9 + ny * 10];
     if (this.shrug) { const [ra, rb] = this.shrug; shA[0] += ux * ra; shA[1] += uy * ra; shB[0] += ux * rb; shB[1] += uy * rb; } // épaules haussées (danse)
     const gait = this.gait || 0; const gp = this.gph || 0; const sw = Math.sin(gp) * 17 * gait;
