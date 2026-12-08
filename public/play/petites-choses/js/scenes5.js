@@ -46,7 +46,7 @@ export class Porte {
   get handle() { const [x, y] = this.onPanel(0.88, 0.53); return { x, y }; }
   async enter() {
     G.fadeColor = null; camSet(176, 540, 1.24); audio.loop('room', true, 0.2); audio.loop('rain', false); audio.loop('wind', true, 0.25); audio.open(0.05); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.78, G.warm));
-    if (!this.opts.replay) await card('Deuxième partie', 'Dehors', 2.6);
+    if (!this.opts.replay) await card('Deuxième partie', 'L’air de rien', 2.6);
     stamp('le lendemain'); await sleep(1.4); this.hero.lookX = -0.1;
     await say('Bon.', { hold: 1.2 });
     this.hint = { kind: 'drag', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 40, y2: this.handle.y + 26, label: 'Tourne la clé', delay: 2, lx: this.handle.x - 44, ly: this.handle.y + 34 };

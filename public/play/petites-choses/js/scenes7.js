@@ -52,7 +52,7 @@ GOM.pousse.icon = (c) => {
 
 
 // =====================================================================================================================
-// Chapitre sept — Retrouvailles
+// Chapitre sept — Malgré tout (Retrouvailles)
 // =====================================================================================================================
 // Mise en scène : un café encore éteint, une conversation à mi-voix, une question (« comment tu vas, vraiment ? »), une
 // réponse que le joueur fait venir, une main tendue sur la table. Quand les deux mains se rejoignent (gros plan, c'est
@@ -509,7 +509,7 @@ export class Retrouvailles {
     camSet(200, 574, 1.34); camTo(200, 588, 1.52, 0.1);
     audio.loop('room', true, 0.5); audio.hush(false, 0.5); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.12);
     reel.load().then(() => reel.decode()).catch(() => {}); // « Les mains » : le morceau du contact, chargé pendant la scène
-    if (!R) await card('Chapitre sept', 'Retrouvailles', 2.2);
+    if (!R) await card('Chapitre sept', 'Malgré tout', 2.2);
     stamp('le lendemain, 10 h');
     // ---- 1. le café encore éteint : ils parlent à mi-voix ----
     await sleep(1.2); await this.drink('nel'); await sleep(0.4);
@@ -965,7 +965,7 @@ export class Retrouvailles {
 }
 
 // =====================================================================================================================
-// Chapitre huit — Un jour gris
+// Chapitre huit — Doucement (un jour gris)
 // =====================================================================================================================
 // Un jour où tout pèse. Il plante quand même la graine de Nélya (déchirer le sachet, verser une graine, l'enfoncer, la
 // recouvrir) ; l'arrosoir est vide, et il pleut. Rien n'est dit au joueur : c'est lui qui ouvre la fenêtre, puis pousse
@@ -1035,7 +1035,7 @@ export class Plante {
   async enter() {
     const R = this.opts.replay; const h = this.hero;
     camSet(200, 530, 1.1); audio.loop('rain', true, 1); audio.loop('room', true, 0.5); audio.hush(true, 2);
-    if (!R) await card('Chapitre huit', 'Un jour gris', 2.2);
+    if (!R) await card('Chapitre huit', 'Doucement', 2.2);
     stamp('quelques jours plus tard');
     if (!R) { await sleep(1); h.sigh(); await sleep(0.8); await say('Aujourd’hui, c’est plus difficile.', { hold: 2.2 }); await sleep(0.8); h.lookX = 0.7; this.glint = 1; await sleep(1.2); await say('Le sachet de Nélya.', { hold: 1.6 }); await say('Pas grave.', { hold: 1.2 }); await say('Je peux au moins faire ça.', { hold: 1.8 }); }
     // plan serré sur le rebord de la fenêtre : sa main entre dans le champ

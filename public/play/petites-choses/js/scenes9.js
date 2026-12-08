@@ -277,7 +277,7 @@ export class Gateau {
   }
   async enter() {
     camSet(200, 500, 1.18); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic();
-    if (!this.opts.replay) await card('Chapitre onze', 'Le gâteau', 2.2);
+    if (!this.opts.replay) await card('Chapitre onze', 'Comme avant', 2.2);
     stamp('dimanche'); await sleep(0.8);
     if (!this.opts.replay) { await say('La recette de Mamie.', { hold: 1.8 }); await say('« Tout se mesure avec le pot de yaourt. »', { kind: 'child', hold: 2.4 }); }
     // 1. les œufs : on les cogne sur le bord du saladier, puis on écarte les deux moitiés
@@ -892,7 +892,7 @@ export class Vinyle {
   get BT() { return this.real ? track.BEAT : BEAT; }
   async enter() {
     camSet(200, 548, 1.1); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic(); const disk = track.load().then(() => track.decode()).catch(() => {}); // le vrai disque, s'il est là
-    if (!this.opts.replay) await card('Chapitre douze', 'Danser', 2.2);
+    if (!this.opts.replay) await card('Chapitre douze', 'Comme ça vient', 2.2);
     stamp('le soir'); await sleep(0.6);
     if (!this.opts.replay) await say('Au fond du carton, il restait ça.', { hold: 2 });
     await sleep(0.4); this.hero.lookX = 0.2; this.hero.smileX = 0.2;

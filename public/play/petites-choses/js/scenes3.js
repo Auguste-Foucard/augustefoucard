@@ -1,4 +1,4 @@
-// Chapitre trois — Les premiers petits bonheurs. Les rideaux, le café (verser, puis savourer), la pluie dans la main.
+// Chapitre trois — Presque rien (les premiers petits bonheurs). Les rideaux, le café (verser, puis savourer), la pluie dans la main.
 import { G, SAVE, save, sleep, until, camTo, camSet, colorOn, warmTo, view } from './engine.js';
 import { stroke, fill, blob, handText, INK, NIGHT, ink } from './ink.js';
 import { glow, burst, chestLight, hsl, Filament, ribbon , rainbowBloom, rainbowArc, FX, Bloom, Motes, reflect, shafts } from './light.js';
@@ -49,7 +49,7 @@ export class Curtains {
   get open() { return (this.k[0] + this.k[1]) / 2; }
   async enter() {
     camSet(...ROOM.cam); audio.loop('room', true, 0.4); audio.loop('rain', false);
-    if (!this.opts.replay) await card('Chapitre trois', 'Les premiers petits bonheurs');
+    if (!this.opts.replay) await card('Chapitre trois', 'Presque rien');
     this.room.reveal(); // ce qui a changé depuis le réveil éclot doucement (le dessin du soleil, au mur)
     stamp('le matin');
     this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Tire les rideaux', delay: 2.5 };

@@ -421,7 +421,7 @@ export class Bulles {
   async enter() {
     camSet(196, 486, 1.1); audio.loop('wind', true, 0.35); audio.loop('room', false); audio.open(1); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.85, G.warm));
     audio.loop('pour', true, 0.32); audio.tune('pour', { f: 2100 });
-    if (!this.opts.replay) await card('Chapitre neuf', 'Les bulles', 2.2);
+    if (!this.opts.replay) await card('Chapitre neuf', 'Un souffle', 2.2);
     stamp('samedi, au parc'); await sleep(0.6);
     // une petite fille arrive en courant, une traînée de bulles derrière elle
     const k = this.kid; k.mode = 'arrive'; await until(() => k.mode === 'stop'); this.hero.lookX = 0.5;
@@ -923,7 +923,7 @@ export class Fruits {
   heroY(x) { return gy(x) - 52 * FS; }
   async enter() {
     const h = this.hero; camSet(372, 478, 1.2); audio.loop('wind', true, 0.25); audio.open(0.9); if (!audio.musicOn) audio.startMusic();
-    if (!this.opts.replay) await card('Chapitre dix', 'Les oranges', 2.2);
+    if (!this.opts.replay) await card('Chapitre dix', 'De bon cœur', 2.2);
     stamp('en rentrant'); this.hx = 292; await until(() => Math.abs(h.x - 292) < 3); await sleep(0.4);
     // elle trébuche sur la marche : le panier bascule, elle se rattrape, mais les oranges roulent
     const r = this.rose; r.look = 0.4; await sleep(0.5); this.rip = G.t; audio.thock(110, 0.16); audio.hiss({ f: 700, q: 0.7, a: 0.08, dec: 0.14, type: 'lowpass' }); audio.creak(0.9); haptic('soft'); r.smile = -0.4; r.mouth = 0.7;
