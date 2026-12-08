@@ -42,6 +42,8 @@ export async function say(text, { kind = 'inner', hold, keep = false, pos = 'low
   box.style.setProperty('--vc', voice ? voice[1] : '#f3d5a9');
   /* la zone reste dans le tiers bas ; si le personnage y est lui-même (allongé dans l'herbe…), elle se pose juste au-dessus de lui */
   let lift = 0; try { const H = G.scene?.h || G.scene?.hero; if (H?.J && H.head) { const hd = H.head(); const top = toScreen(hd.x, hd.y - 46 * (H.s || 1)).y; if (top > G.H * 0.66 && top < G.H) lift = Math.max(0, G.H - top + 2); } } catch (e) { lift = 0; }
+  /* lineAbove (une scène le demande) : la phrase flotte au-dessus de la tête du personnage, loin des herbes et des fleurs du bas */
+  try { const H = G.scene?.h || G.scene?.hero; if (G.scene?.lineAbove && H?.J && H.head) { const hd = H.head(); const top = toScreen(hd.x, hd.y - 50 * (H.s || 1)).y; lift = Math.max(lift, G.H - top + 52); } } catch (e) { /* rien */ }
   box.style.bottom = lift ? `${lift}px` : '';
   if (voice && voice[0]) box.append(el('div', 'who', `<i></i>${voice[0]}`)); else if (hero) box.append(el('div', 'who me', SPROUT));
   const p = el('div', 'txt'); box.append(p);

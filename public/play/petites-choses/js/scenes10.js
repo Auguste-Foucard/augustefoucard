@@ -15,6 +15,7 @@ import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, smooth, noise2 } from
 
 const PI = Math.PI; const N = (v) => +v.toFixed(1);
 function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const MORPH = 2.6; /* l'animal apparaît dans le nuage : durée de la métamorphose (s) */
 const backOut = (u) => { u = clamp(u, 0, 1); const c = 1.7; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
 function skyGrad(ctx, y0, y1, stops) { const v = view(); const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach(([u, c]) => g.addColorStop(u, c)); ctx.fillStyle = g; ctx.fillRect(v.x0 - 30, y0, v.x1 - v.x0 + 60, y1 - y0); }
 const rgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
@@ -27,7 +28,7 @@ Object.assign(POSES, {
   run: { ta: -PI / 2 + 0.2, na: -0.08, ht: -0.04, ha: [-6, -16], hb: [16, -20], fa: [-4, 52], fb: [8, 52], look: 0.5, legs: 1, arms: 1 },
   propElbow: { ta: PI + 0.62, na: -0.5, ht: 0.5, ha: [-34, 10], hb: [-22, 12], fa: [38, 6], fb: [48, 4], look: 0.4, legs: 1, arms: 1 },
   grassLie: { ta: PI + 0.06, na: 0.02, ht: 0.55, ha: [-78, -12], hb: [-14, -6], fa: [36, 6], fb: [46, 3], look: 0.7, legs: 1, arms: 1 },
-  bench: { ta: -PI / 2 + 0.12, na: 0.1, ht: 0.04, ha: [16, 8], hb: [26, 6], fa: [16, 44], fb: [26, 45], look: 0.5, legs: 1, arms: 1 },
+  bench: { ta: -PI / 2 + 0.12, na: 0.1, ht: 0.04, eb: -1, ha: [13, 2], hb: [26, 6], fa: [16, 44], fb: [26, 45], look: 0.5, legs: 1, arms: 1 },
 });
 
 // ---------- Gommettes ----------
@@ -256,7 +257,8 @@ export class Herbe {
     c.A = orient(resample(c.pts, NP)); c.B = align(c.A, cottonize(orient(resample(flatPoly(SHAPES[c.name].d), NP))));
     c.done = G.t; audio.arp([7, 9, 11, 14, 16].map((d) => audio.snap(d)), { kind: 'glass', vel: 0.2, gap: 0.14 }); audio.swell?.(0.5, 2); haptic('soft');
     burst(G.P, c.x, c.y, { n: 22, speed: 70, hues: [44, 330, 40], life: 1.8, k: 3, s: 2.6, grav: -4 });
-    await sleep(1.5); audio.note(audio.snap(14), { kind: 'bell', vel: 0.2 }); audio.note(audio.snap(18), { kind: 'glass', vel: 0.12, delay: 0.06 }); audio.note(audio.snap(21), { kind: 'glass', vel: 0.09, delay: 0.14 }); haptic('tick');
+    await sleep(1); burst(G.P, c.x, c.y, { n: 16, speed: 38, hues: [44, 330, 200], life: 2.2, k: 3, s: 2.2, grav: -10, tur: 8 }); audio.note(audio.snap(16), { kind: 'glass', vel: 0.1 }); /* l'animal se dessine */
+    await sleep(MORPH - 1); audio.note(audio.snap(14), { kind: 'bell', vel: 0.2 }); audio.note(audio.snap(18), { kind: 'glass', vel: 0.12, delay: 0.06 }); audio.note(audio.snap(21), { kind: 'glass', vel: 0.09, delay: 0.14 }); haptic('tick');
     burst(G.P, c.x, c.y - 10 * c.sc, { n: 22, speed: 110, hues: [44, 40, 330], life: 1.4, k: 3, s: 2.6, grav: -2, ring: true });
     await sleep(0.35); c.live = G.t; const t0 = G.t;
     if (c.name === 'baleine') { audio.hiss({ f: 300, f2: 120, q: 2, a: 0.05, atk: 0.3, dec: 1.4, dur: 1.6 }); }
@@ -316,14 +318,27 @@ export class Herbe {
   down(p) {
     if (this.phase === 'shoes') { for (const b of this.boots) { if (!b.on) continue; const q = this.bootPos(b); if (dist(p.x, p.y, q.x, q.y) < 46) { this.drag = { boot: b, x0: p.x, y0: p.y, p0: b.pull }; haptic('tick'); audio.hiss({ f: 1200, q: 0.8, a: 0.03, dec: 0.05 }); return; } } return; }
     if (this.phase === 'walk') { this.lastMove = G.t; this.lastV = 0; return; }
-    if (this.phase === 'clouds' && this.cur >= 0) { const c = this.clouds[this.cur]; const d = this.dotW(c, c.links); if (d && dist(p.x, p.y, d.x, d.y) < 46) { this.drag = { cloud: c, x: p.x, y: p.y }; audio.note(audio.snap(7 + c.links * 2), { kind: 'glass', vel: 0.14 }); } }
+    if (this.phase === 'clouds' && this.cur >= 0) { const c = this.clouds[this.cur]; const d = this.dotW(c, c.links); if (d && dist(p.x, p.y, d.x, d.y) < 84) { this.drag = { cloud: c, x: p.x, y: p.y, px: p.x, py: p.y }; this.trail = [{ x: p.x, y: p.y, t: G.t }]; audio.note(audio.snap(7 + c.links * 2), { kind: 'glass', vel: 0.14 }); haptic('tick'); } }
   }
   move(p) {
     if (this.phase === 'shoes' && this.drag?.boot) { const b = this.drag.boot; const q = this.bootPos(b); const pr = (p.x - this.drag.x0) * q.ux + (p.y - this.drag.y0) * q.uy; const np = clamp(this.drag.p0 + pr * 0.8, 0, 60); if (Math.floor(np / 6) !== Math.floor(b.pull / 6)) { audio.rustle(0.3); haptic('tick'); } b.pull = np; G.idle = 0; if (b.pull > 42) this.off(b); return; }
     if (this.phase === 'walk') { const sp = Math.hypot(p.vx || 0, (p.vy || 0) * 0.6); this.lastV = clamp(sp * 0.55, 0, 260); this.lastMove = G.t; G.idle = 0; if (Math.random() < 0.3) audio.rustle(sp / 400); return; }
-    if (this.drag?.cloud) { const c = this.drag.cloud; this.drag.x = p.x; this.drag.y = p.y; G.idle = 0; if (Math.random() < 0.35) G.P.add(p.x, p.y, rand(-12, 12), rand(-16, 4), { h: rand(38, 50), life: rand(0.5, 0.9), k: 3, s: rand(1.4, 2.4), drag: 2, grav: -6, tur: 4 }); const e = this.dotW(c, c.links + 1); if (e && dist(p.x, p.y, e.x, e.y) < 30) { c.links++; audio.note(audio.snap(9 + c.links * 2), { kind: 'bell', vel: 0.24 }); audio.note(audio.snap(14 + c.links * 2), { kind: 'glass', vel: 0.1, delay: 0.08 }); haptic('tick'); burst(G.P, e.x, e.y, { n: 9, speed: 46, hues: [44, 38], life: 1, k: 3, s: 2.2, grav: -4 }); if (c.links >= SHAPES[c.name].dots.length - 1) this.drag = null; } }
+    if (this.drag?.cloud) {
+      const c = this.drag.cloud; const D = this.drag; D.x = p.x; D.y = p.y; G.idle = 0; this.trail = this.trail || []; this.trail.push({ x: p.x, y: p.y, t: G.t }); if (this.trail.length > 40) this.trail.shift();
+      if (Math.random() < 0.3) G.P.add(p.x, p.y, rand(-12, 12), rand(-16, 4), { h: rand(38, 50), life: rand(0.5, 0.9), k: 3, s: rand(1.4, 2.4), drag: 2, grav: -6, tur: 4 });
+      /* l'étoile suivante est attrapée si le doigt passe près d'elle (le segment parcouru compte, pas seulement le point d'arrivée) */
+      const near = (e) => { const ax = D.px ?? p.x, ay = D.py ?? p.y, bx = p.x, by = p.y; const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; const u = L > 0 ? clamp(((e.x - ax) * dx + (e.y - ay) * dy) / L, 0, 1) : 0; return dist(e.x, e.y, ax + dx * u, ay + dy * u); };
+      let e = this.dotW(c, c.links + 1);
+      while (e && near(e) < 56) {
+        c.links++; const k = c.links; c.hit = G.t;
+        audio.note(audio.snap(11 + k * 2), { kind: 'glass', vel: 0.2 }); audio.note(audio.snap(16 + k * 2), { kind: 'bell', vel: 0.1, delay: 0.07 }); audio.note(audio.snap(21 + k * 2), { kind: 'glass', vel: 0.07, delay: 0.15 }); audio.hiss({ f: 6200, q: 6, a: 0.02, atk: 0.003, dec: 0.18 }); /* un tintement de cristal */
+        haptic('soft'); burst(G.P, e.x, e.y, { n: 10, speed: 46, hues: [44, 38, 280], life: 1.1, k: 3, s: 2.2, grav: -4 });
+        if (c.links >= SHAPES[c.name].dots.length - 1) { this.drag = null; return; } e = this.dotW(c, c.links + 1);
+      }
+      D.px = p.x; D.py = p.y;
+    }
   }
-  up() { if (this.drag?.boot) { const b = this.drag.boot; if (b.on && b.pull > 10 && b.pull < 42) audio.thock(80, 0.08); } this.drag = null; }
+  up() { if (this.drag?.cloud) this.drag = null; if (this.drag?.boot) { const b = this.drag.boot; if (b.on && b.pull > 10 && b.pull < 42) audio.thock(80, 0.08); } this.drag = null; }
   off(b) {
     const h = this.hero; b.on = false; this.drag = null; const q = this.bootPos(b); audio.thock(210, 0.16); audio.hiss({ f: 1800, q: 1, a: 0.05, dec: 0.08 }); haptic('soft');
     this.loose.push({ x: q.x + q.ux * 40, y: q.y + q.uy * 40 - 4, vx: 120 + rand(0, 60), vy: -260, rot: 0, vr: rand(6, 9), a: Math.atan2(q.uy, q.ux) });
@@ -415,12 +430,12 @@ export class Herbe {
   }
   drawCloud(ctx, c, t) {
     const S = SHAPES[c.name]; const bob = c.done ? 0 : Math.sin(t * 0.45 + c.x * 0.01) * 1.4;
-    const u = c.done ? clamp((t - c.done) / 1.5, 0, 1) : 0; const mu = easeInOut(u); const k = smooth(0.55, 1, u);
+    const u = c.done ? clamp((t - c.done) / MORPH, 0, 1) : 0; const mu = easeInOut(u); const k = smooth(0.5, 1, u); const pop = 1 + 0.05 * Math.sin(Math.PI * smooth(0.4, 1, u)); /* le nuage reprend son souffle en devenant l'animal */
     const gone = c.name === 'fusee' && c.live ? clamp((t - c.live - 2.2) / 1, 0, 1) : 0; const fade = c.rest ? clamp((t - c.rest) / 3, 0, 1) : 0; const A = (1 - gone) * (1 - fade * 0.12);
     const ox = c.x + c.off[0], oy = c.y + c.off[1] + bob;
     if (!c.done) { if (!c.spr) c.spr = sprite(c.pts, c.lobes, { seed: 1400 }); blitS(ctx, c.spr, ox, oy, c.sc, c.a); }
     else if (A > 0.01) {
-      ctx.save(); ctx.translate(ox, oy); ctx.scale(c.sc, c.sc); ink.local = c.sc;
+      ctx.save(); ctx.translate(ox, oy); ctx.scale(c.sc * pop, c.sc * pop); ink.local = c.sc;
       const live = c.live ? t - c.live : 0;
       // l'aile du dragon pousse derrière le corps, puis bat
       if (S.wing && k > 0.01) { const [px, py] = S.pivot; ctx.save(); ctx.translate(px, py); ctx.rotate(live ? Math.sin(live * 6) * 0.16 : 0); ctx.scale(k, k * (live ? 1 - Math.abs(Math.sin(live * 6)) * 0.12 : 1)); ctx.translate(-px, -py); if (!c.wingP) c.wingP = flatPoly(S.wing); paintCloud(ctx, c.wingP, [], { a: A, hl: 0, line: 0.95, seed: 1420 }); ctx.restore(); }
@@ -449,21 +464,31 @@ export class Herbe {
       // les liens déjà tracés : un trait d'or
       if (c.links > 0) { const pts = []; for (let i = 0; i <= c.links; i++) pts.push(P[i].x, P[i].y); stroke(ctx, [pts], { w: 1.9, color: '#ffd98e', a: 0.92, double: true, halo: 1.4, seed: 1450 }); }
       if (dragging) { const q = P[c.links]; ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffd98e'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(this.drag.x, this.drag.y); ctx.stroke(); ctx.globalAlpha = 1; }
-      const focus = dragging ? c.links + 1 : c.links;
+      const focus = dragging ? c.links + 1 : c.links; const beat = 0.5 + 0.5 * Math.sin(t * 2.8); /* la prochaine étoile pulse doucement en permanence (un peu plus si on hésite) */
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < D.length; i++) { const p = P[i]; const on = i <= c.links; const tw = 0.7 + 0.3 * Math.sin(t * 3.1 + i * 1.7); const f = i === focus ? hes : 0; const pu = f * (0.5 + 0.5 * Math.sin(t * 4.2)); glow(ctx, p.x, p.y, (on ? 22 : 16) * tw + pu * 14, on ? 44 : 40, app(i) * (on ? 0.45 : 0.25 + pu * 0.35)); }
+      for (let i = 0; i < D.length; i++) { const p = P[i]; const on = i <= c.links; const tw = 0.7 + 0.3 * Math.sin(t * 3.1 + i * 1.7); const f = i === focus ? Math.max(hes, 0.6) : 0; const pu = f * beat; const hit = on && c.hit && i === c.links ? Math.max(0, 1 - (t - c.hit) / 0.7) : 0; glow(ctx, p.x, p.y, (on ? 24 : 18) * tw + pu * 18 + hit * 26, 44, app(i) * (on ? 0.5 : 0.28 + pu * 0.4) + hit * 0.4); }
       ctx.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < D.length; i++) { const p = P[i]; const on = i <= c.links; const a = app(i); if (a <= 0) continue; const f = i === focus ? hes : 0; const tw = 0.85 + 0.15 * Math.sin(t * 3.1 + i * 1.7); const r = (on ? 8 : 6.8) * tw * (1 + f * 0.2 * (0.5 + 0.5 * Math.sin(t * 4.2))) * backOut(a);
-        const dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.3); dg.addColorStop(0, 'rgba(58,44,110,0.55)'); dg.addColorStop(1, 'rgba(58,44,110,0)'); ctx.globalAlpha = a; ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.3, 0, TAU); ctx.fill();
-        ctx.fillStyle = on ? '#ffd27a' : '#fff0c4'; star4(ctx, p.x, p.y, r, Math.sin(t * 0.7 + i) * 0.2); ctx.strokeStyle = 'rgba(120,80,60,0.55)'; ctx.lineWidth = 0.6; ctx.stroke(); ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.24, 0, TAU); ctx.fill();
-        if (f > 0.02) { const T = (t * 0.8 + i * 0.3) % 1; ctx.globalAlpha = a * f * (1 - T) * 0.75; ctx.strokeStyle = '#ffe3a3'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 7 + T * 20, 0, TAU); ctx.stroke(); } }
+      for (let i = 0; i < D.length; i++) { const p = P[i]; const on = i <= c.links; const a = app(i); if (a <= 0) continue; const f = i === focus ? Math.max(hes, 0.6) : 0; const tw = 0.9 + 0.1 * Math.sin(t * 3.1 + i * 1.7); const r = (on ? 10.5 : 9.2) * tw * (1 + f * 0.16 * beat) * backOut(a);
+        /* une étoile violet foncé, cernée d'un trait d'or lumineux : elle ressort sur le nuage clair */
+        const dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.2); dg.addColorStop(0, 'rgba(34,20,84,0.5)'); dg.addColorStop(1, 'rgba(34,20,84,0)'); ctx.globalAlpha = a; ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.2, 0, TAU); ctx.fill();
+        const rot = Math.sin(t * 0.7 + i) * 0.2; ctx.save(); ctx.shadowColor = 'rgba(255,205,110,0.95)'; ctx.shadowBlur = on ? 11 : 8 + f * 6 * beat; ctx.fillStyle = on ? '#5a38a8' : '#35206f'; star4(ctx, p.x, p.y, r, rot); ctx.fill(); ctx.strokeStyle = on ? '#ffe2a0' : '#ffd27a'; ctx.lineWidth = on ? 2 : 1.7; ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore();
+        ctx.globalAlpha = a * 0.7; ctx.fillStyle = on ? '#9a78e6' : '#6a4cb8'; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.2, 0, TAU); ctx.fill(); /* un petit cœur plus clair */
+        if (f > 0.02) { const T = (t * 0.55 + i * 0.3) % 1; ctx.globalAlpha = a * f * (1 - T) * 0.8; ctx.strokeStyle = '#ffe3a3'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + T * 22, 0, TAU); ctx.stroke(); } }
       ctx.globalAlpha = 1;
     }
     else if (c.done && c.links > 0 && u < 1) { const pts = []; for (let i = 0; i <= c.links; i++) { const p = this.dotW(c, i); pts.push(p.x, p.y); } stroke(ctx, [pts], { w: 1.9, color: '#ffd98e', a: 0.92 * (1 - mu), double: false, halo: 1.4, seed: 1450 }); }
   }
+  /** Une petite traînée dorée derrière le doigt : elle s'effile et s'éteint en un instant. */
+  drawTrail(ctx) {
+    const tr = this.trail; if (!tr || !tr.length) return; const now = G.t; while (tr.length && now - tr[0].t > 0.65) tr.shift(); if (tr.length < 2) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = 1; i < tr.length; i++) { const a = 1 - (now - tr[i].t) / 0.65; if (a <= 0) continue; const q = tr[i - 1], r = tr[i]; ctx.strokeStyle = `rgba(255,214,130,${(0.55 * a * a).toFixed(3)})`; ctx.lineWidth = 1 + 5 * a; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(r.x, r.y); ctx.stroke(); ctx.strokeStyle = `rgba(255,246,214,${(0.5 * a * a).toFixed(3)})`; ctx.lineWidth = 0.6 + 1.8 * a; ctx.stroke(); }
+    ctx.restore(); const hd = tr[tr.length - 1]; if (now - hd.t < 0.2) glow(ctx, hd.x, hd.y, 22, 44, 0.45);
+  }
   light(ctx) {
     const S0 = this.sun(), sx = S0.x, sy = S0.y; glow(ctx, sx, sy, 320, 24, 0.13 + G.warm * 0.05); glow(ctx, sx, sy, 110, 32, 0.24); glow(ctx, sx, sy, 38, 42, 0.38);
     shafts(ctx, [sx - 20, sy, sx + 20, sy], [sx - 520, -60, sx + 160, -60], 36, 0.022, G.t, 7, 13);
+    this.drawTrail(ctx);
     for (const f of this.flowers) { const a = clamp(1 - (G.t - f.born) / 1.2, 0, 1); if (a > 0) glow(ctx, f.x, f.y - 10 * f.s, 16, f.h, 0.4 * a); }
     for (const c of this.clouds) if (c.done && !c.rest) glow(ctx, c.x + c.off[0], c.y + c.off[1], 120, 212, 0.12 * clamp((G.t - c.done) / 0.8, 0, 1));
     const h = this.hero; const ch = h.chest(); chestLight(ctx, ch.x, ch.y, 0.55 + smooth(130, 220, this.speed) * 0.3, G.t, [118, 44, 212], Math.sin(h.ph));
@@ -485,13 +510,14 @@ export class Couchant {
     this.dir = dir; this.opts = opts; this.phase = 'intro'; this.blots = []; this.cov = 0; this.covK = 0; this.night = 0; this.flashK = 0; this.callK = 0; this.lastPaint = 0; this.noteT = 0;
     this.cells = new Uint8Array(SKY_CELLS[0] * SKY_CELLS[1]);
     this.paint = document.createElement('canvas'); this.paint.width = 600 * PS; this.paint.height = 600 * PS; this.pg = this.paint.getContext('2d');
-    const h = this.hero = new Hero({ x: 112, y: 676, s: 1.05, pose: 'bench' }); h.flip = 1; h.lookX = 0.6; h.hunchK = 0.15; h.boots = '#e7bf4c'; delete h.pose;
+    const h = this.hero = new Hero({ x: 112, y: 676, s: 1.05, pose: 'bench' }); h.flip = 1; h.lookX = 0.6; h.hunchK = 0.15; h.boots = '#e7bf4c'; delete h.pose; h.armAFront = true; /* l'autre main, posée sur la cuisse, reste visible */
     const R = seeded(1414); this.R = R;
     this.tufts = []; for (let i = 0; i < 120; i++) { const x = R() * 900 - 250; const d = R(); this.tufts.push({ x, y: GND - 6 + d * d * 140, s: 0.7 + d * 0.8 }); } this.tufts.sort((a, b) => a.y - b.y);
     this.wild = []; for (let i = 0; i < 40; i++) { const x = R() * 900 - 250; const d = R(); this.wild.push(mkFlower(R, x, GND + d * d * 130, 0.8 + d * 0.5)); } this.wild.sort((a, b) => a.y - b.y);
     this.town = Array.from({ length: 34 }, () => ({ x: R() * 700 - 150, y: 600 + R() * 26, p: R() * TAU, h: 30 + R() * 20 }));
     this.stars = Array.from({ length: 160 }, () => ({ x: R() * 900 - 250, y: R() * 520 - 40, r: 0.4 + R() * 1.2, p: R() * TAU }));
     this.flies = Array.from({ length: 16 }, () => ({ x: R() * 500 - 50, y: 680 + R() * 120, p: R() * TAU }));
+    this.lineAbove = true; /* les phrases flottent au-dessus du personnage, pas parmi les fleurs */
     this.frame = { x: 238, y: 380, w: 220, h: 156 }; this.snap = null; this.pol = null;
   }
   get sunY() { return lerp(392, 532, easeInOut(this.covK)) + this.night * 60; }
@@ -514,7 +540,7 @@ export class Couchant {
     this.phase = 'call'; const ph = this.phonePos(); this.hint = { kind: 'hold', x: ph.x, y: ph.y, label: 'Garde le doigt sur le téléphone', key: 'call', pace: 0.8 };
     await until(() => this.callK >= 1); this.hint = null; this.phase = 'talk'; haptic('soft');
     for (let i = 0; i < 2; i++) { audio.note(16, { kind: 'glass', vel: 0.12 }); audio.note(14, { kind: 'glass', vel: 0.1, delay: 0.18 }); await sleep(1.2); }
-    audio.thock(300, 0.06); await sleep(0.4);
+    audio.thock(300, 0.06); await sleep(0.4); h.smileX = 0.3; /* un petit sourire attendri, dès qu'elle décroche */
     await say('Maman ?', { hold: 1.2 }); voice(7); await say('« Mon grand ! Tout va bien ? »', { kind: 'quiet', hold: 1.8, pos: 'high' });
     await say('Oui. Oui, ça va.', { hold: 1.4 }); voice(6, 0.95); await say('« Il s’est passé quelque chose ? »', { kind: 'quiet', hold: 1.8, pos: 'high' });
     h.closeT = 0.4; await say('Non. Rien.', { hold: 1.2 }); h.closeT = 0; await say('Je voulais juste t’entendre.', { hold: 2 });
@@ -545,7 +571,20 @@ export class Couchant {
   }
   bake(b, R) { const g = this.pg; const x = (b.x - PX) * PS, y = (b.y - PY) * PS, r = R * PS; const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, `hsla(${b.h},58%,70%,${b.a * 0.75})`); gr.addColorStop(0.7, `hsla(${b.h},52%,64%,${b.a * 0.6})`); gr.addColorStop(0.9, `hsla(${b.h - 6},50%,56%,${b.a * 0.85})`); gr.addColorStop(1, `hsla(${b.h},50%,58%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-  phonePos() { const h = this.hero; const hd = h.head(); const rest = { x: h.x + 34 * h.s, y: h.y - 10 * h.s }; const ear = { x: hd.x + 24 * h.s, y: hd.y + 6 * h.s }; const k = easeInOut(this.callK || 0); return { x: lerp(rest.x, ear.x, k), y: lerp(rest.y, ear.y, k) }; }
+  /** Le téléphone : posé dans la main sur la cuisse, puis monté contre l'oreille (à gauche du visage, vu de trois quarts : jamais devant l'œil). */
+  phonePos() { const h = this.hero; const hd = h.head(); const rest = { x: h.x + 34 * h.s, y: h.y - 10 * h.s }; const ear = { x: hd.x - 13 * h.s, y: hd.y + 9 * h.s }; const k = easeInOut(this.callK || 0); return { x: lerp(rest.x, ear.x, k), y: lerp(rest.y, ear.y, k) }; }
+  /** Inclinaison du téléphone : à plat dans la main, puis vertical, dans le prolongement de la tête qui s'incline vers lui. */
+  phoneAng() { const lk = easeInOut(this.callK || 0); return lerp(-0.5, (this.hero.tiltS || 0) - 0.03, lk); }
+  drawPhone(ctx) {
+    const pk = easeInOut(this.phoneK || 0); if (pk < 0.01) return; const p = this.phonePos(); const lk = easeInOut(this.callK || 0); const sc = this.hero.s;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(this.phoneAng()); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, pk * 1.4);
+    const w = lerp(8, 5.6, lk), hh = lerp(10, 14, lk); const d = `M${-w + 2} ${-hh} L${w - 2} ${-hh} Q${w} ${-hh} ${w} ${-hh + 2} L${w} ${hh - 2} Q${w} ${hh} ${w - 2} ${hh} L${-w + 2} ${hh} Q${-w} ${hh} ${-w} ${hh - 2} L${-w} ${-hh + 2} Q${-w} ${-hh} ${-w + 2} ${-hh} Z`;
+    fill(ctx, d, '#1a1838', 1, 1460, 0); stroke(ctx, d, { w: 1.1, double: false });
+    /* à plat : l'écran s'allume (il sonne) ; contre l'oreille, on ne voit plus que la tranche, et un filet de lumière côté joue */
+    const ring = this.phase === 'call' ? 0.6 + 0.4 * Math.sin(G.t * 5) : 0.5; ctx.fillStyle = `rgba(158,196,255,${0.5 * ring * (1 - lk)})`; ctx.fillRect(-w + 2, -hh + 2, 2 * w - 4, 2 * hh - 4);
+    if (lk > 0.05) { ctx.strokeStyle = `rgba(176,206,255,${0.7 * lk})`; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(w - 0.6, -hh + 3); ctx.lineTo(w - 0.6, hh - 3); ctx.stroke(); ctx.fillStyle = `rgba(20,16,50,${0.9 * lk})`; ctx.beginPath(); ctx.arc(0, -hh + 3.4, 0.9, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
   update(dt) {
     const h = this.hero; this.covK = lerp(this.covK, this.cov, 1 - Math.exp(-dt * 1.2));
     // la peinture sèche : on la fixe dans le calque
@@ -553,9 +592,10 @@ export class Couchant {
     // les gestes du personnage
     const ck = easeInOut(this.camK || 0), pk = easeInOut(this.phoneK || 0), lk = easeInOut(this.callK || 0); const hd = h.head();
     if (ck > 0.01) { const cx = hd.x + 26 * h.s, cy = hd.y + 8 * h.s; h.grab('a', cx - 6, cy + 6, ck); h.grab('b', cx + 6, cy + 8, ck); h.setHand('a', 'grip'); h.setHand('b', 'grip'); h.closeT = ck > 0.8 ? 0.5 : 0; }
-    else if (pk > 0.01) { const p = this.phonePos(); h.grab('b', p.x - 2, p.y + 4, pk); h.setHand('b', 'hold'); h.grab('a', null); h.closeT = lk > 0.9 && this.phase === 'talk' ? h.closeT : 0; }
+    else if (pk > 0.01) { const p = this.phonePos(); const a = this.phoneAng(), co = Math.cos(a), si = Math.sin(a); const ox = lerp(-2, -1 * co - 10.5 * si, lk) * h.s, oy = lerp(4, -1 * si + 10.5 * co, lk) * h.s; h.grab('b', p.x + ox, p.y + oy, pk); h.setHand('b', 'hold'); h.grab('a', null); h.closeT = lk > 0.9 && this.phase === 'talk' ? h.closeT : 0; }
     else { h.grab('a', null); h.grab('b', null); h.setHand('a', 'relax'); h.setHand('b', 'relax');
       if (this.phase === 'paint' && (G.nudge || 0) > 0.2) { h.grab('b', h.x + 70, h.y - 110, (G.nudge || 0) * 0.8); h.setHand('b', 'point'); } }
+    h.tilt = -0.15 * lk; /* la tête s'incline doucement vers le téléphone */
     if (this.phase === 'call') { if (this.holding) this.callK = Math.min(1, this.callK + dt / 1.2); else this.callK = Math.max(0, this.callK - dt * 1.5); }
     h.update(dt);
     if (this.pol) { const P = this.pol; P.t += dt; if (P.t > 6.2 && !P.done) P.done = true; }
@@ -619,7 +659,7 @@ export class Couchant {
     const bench = 'M50 676 L190 676 L190 684 L50 684 Z M60 684 L56 722 M180 684 L184 722 M48 642 L192 642 L192 650 L48 650 Z M60 650 L60 676 M180 650 L180 676';
     fill(ctx, 'M50 676 L190 676 L190 684 L50 684 Z M48 642 L192 642 L192 650 L48 650 Z', '#2a2140', 1, 1430, 0.5); stroke(ctx, bench, { w: 1.4, seed: 1430 });
     this.grass(ctx, v, -1e9, 726);
-    h.draw(ctx); this.props(ctx);
+    h.draw(ctx, (c) => this.drawPhone(c)); this.props(ctx);
     this.grass(ctx, v, 726, 1e9);
     if (nt > 0.1) { ctx.globalCompositeOperation = 'lighter'; for (const f of this.flies) { const x = f.x + Math.sin(t * 0.6 + f.p) * 20, y = f.y + Math.sin(t * 0.9 + f.p * 2) * 12; glow(ctx, x, y, 10, 60, nt * 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + f.p))); } ctx.globalCompositeOperation = 'source-over'; }
   }
@@ -635,8 +675,6 @@ export class Couchant {
       const d = 'M-14 -12 L16 -12 Q20 -12 20 -8 L20 12 Q20 16 16 16 L-14 16 Q-18 16 -18 12 L-18 -8 Q-18 -12 -14 -12 Z'; fill(ctx, d, '#e9e1cf', 1, 1450, 0.4); stroke(ctx, d, { w: 1.4, double: false });
       fill(ctx, [blob(8, 3, 8, 8, 1451, 0.02, 16)], '#2b2846', 1, 1451, 0.2); stroke(ctx, [blob(8, 3, 8, 8, 1451, 0.02, 16)], { w: 1.2, double: false }); ctx.fillStyle = '#9ec4ff'; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(10, 1, 2.4, 0, TAU); ctx.fill();
       ctx.globalAlpha = 1; ctx.fillStyle = '#e25b4b'; ctx.fillRect(-14, -8, 5, 4); ctx.restore(); }
-    if (pk > 0.01) { const p = this.phonePos(); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(lerp(-0.5, -1.2, easeInOut(this.callK || 0))); ctx.globalAlpha = Math.min(1, pk * 1.4); const d = 'M-6 -10 L6 -10 Q8 -10 8 -8 L8 8 Q8 10 6 10 L-6 10 Q-8 10 -8 8 L-8 -8 Q-8 -10 -6 -10 Z'; fill(ctx, d, '#1a1838', 1, 1460, 0); stroke(ctx, d, { w: 1.1, double: false });
-      const ring = this.phase === 'call' ? 0.6 + 0.4 * Math.sin(G.t * 5) : 0.5; ctx.fillStyle = `rgba(158,196,255,${0.5 * ring})`; ctx.fillRect(-6, -8, 12, 16); ctx.restore(); }
   }
   light(ctx) {
     const k = this.covK; const nt = this.night; const sy = this.sunY;
