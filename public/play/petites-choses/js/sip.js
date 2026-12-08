@@ -73,14 +73,19 @@ export function holdCup(o) {
   const want = o.rot + a0; let a = want, r = o.rot, wr = o.prev ? [...o.prev] : null, el, f = 0; /* prev : le poignet de l'image d'avant (pas de saut d'une image à l'autre) */
   /* on cherche le poignet : la main en découle (avant-bras + petit pli borné), la tasse découle de la main, et son bord
      doit être là où on le veut ; on corrige le poignet peu à peu (amorti), quelques passes suffisent */
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 24; i++) {
     const pc = rot(r, pinCup[0] - grip[0], pinCup[1] - grip[1]); const g = [pin[0] - pc[0], pin[1] - pc[1]];
     const hg = rot(a, hand[0], hand[1]); let w = [g[0] - hg[0], g[1] - hg[1]];
     const dx = w[0] - sh[0], dy = w[1] - sh[1], d = Math.hypot(dx, dy); if (d > mx) w = [sh[0] + (dx * mx) / d, sh[1] + (dy * mx) / d];
-    else if (o.minReach && d < o.minReach) w = [sh[0] + (dx * o.minReach) / (d || 1), sh[1] + (dy * o.minReach) / (d || 1)]; /* jamais le poignet replié contre l'épaule */
+    else if (o.minReach && d < o.minReach) { /* jamais le poignet replié contre l'épaule ; près de l'épaule la direction est instable (un rien la
+      fait tourner d'un côté ou de l'autre : la tasse sautait), on la ramène donc vers « en avant et en bas », le pli naturel du coude */
+      const k = smooth(0.35, 1, d / o.minReach), ux = lerp(0.68, dx / (d || 1), k), uy = lerp(0.73, dy / (d || 1), k), l = Math.hypot(ux, uy) || 1;
+      w = [sh[0] + (ux / l) * o.minReach, sh[1] + (uy / l) * o.minReach]; }
     wr = wr ? [lerp(wr[0], w[0], 0.55), lerp(wr[1], w[1], 0.55)] : w;
     el = ikEl(sh[0], sh[1], wr[0], wr[1], ua, fa, bend); const fArm = Math.atan2(wr[1] - el[1], wr[0] - el[0]);
-    let dA = (want - fArm) % (2 * PI); if (dA > PI) dA -= 2 * PI; if (dA < -PI) dA += 2 * PI; f = clamp(dA, -flex, flex); a = fArm + f; r = a - a0;
+    /* le pli du poignet : borné, mais en douceur (tanh) — un butoir sec fait osciller la recherche d'une passe à l'autre,
+       et la tasse tremblait quand elle se redressait contre les lèvres ; la main suit aussi avec un peu d'amorti */
+    let dA = (want - fArm) % (2 * PI); if (dA > PI) dA -= 2 * PI; if (dA < -PI) dA += 2 * PI; f = flex * Math.tanh(dA / flex); a = lerp(a, fArm + f, 0.6); r = a - a0;
   }
   el = ikEl(sh[0], sh[1], wr[0], wr[1], ua, fa, bend);
   const hg = rot(a, hand[0], hand[1]); const g = [wr[0] + hg[0], wr[1] + hg[1]]; const gb = rot(r, -grip[0], -grip[1]);
