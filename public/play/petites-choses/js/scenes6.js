@@ -10,6 +10,7 @@ import { say, card, stamp, carnetButton, pulseCarnet } from './ui.js';
 import { Hero, arm, tube } from './hero.js';
 import { drawHand, cuff, mixPose, HAND_POSES } from './hand.js';
 import { obj, wash, plant } from './draw.js';
+import { smoothFacing, turnHop } from './turn.js';
 import { GOM, ORDER as GORDER } from './sticker.js';
 import { drawDog, dogState, dogUpdate } from './dog.js';
 import { gather, peak } from './scenes3.js';
@@ -71,7 +72,7 @@ function maiHead(ctx, x, y, rot, o) {
 
 export class Chien {
   constructor(dir, opts = {}) {
-    this.dir = dir; this.opts = opts; this.dog = { x: 560, dir: -1, st: dogState(), vx: 0, y: 0, vy: 0, mode: 'hold', t: 0 }; this.dog.st.ball = true; this.dog.st.run = 1; /* il attend hors champ que le carton de chapitre se lève */
+    this.dir = dir; this.opts = opts; this.dog = { x: 560, dir: -1, st: dogState(), vx: 0, y: 0, vy: 0, mode: 'hold', t: 0 }; smoothFacing(this.dog); this.dog.st.ball = true; this.dog.st.run = 1; /* il attend hors champ que le carton de chapitre se lève */
     this.ball = { x: 0, y: 0, vx: 0, vy: 0, state: 'mouth', spin: 0 }; this.throws = 0; this.returns = 0; this.drag = null; this.ts = 1; this.hold = 0; this.throwK = 0; this.trail = [];
     this.hero = new Hero({ x: HOME.x, y: PG - 52 * 1.1, s: 1.1, pose: 'stand' }); this.hero.boots = '#e7bf4c'; this.hero.hunchK = 0.2;
     const R = seeded(11); this.tufts = Array.from({ length: 70 }, () => ({ x: R() * 1500 - 200, y: PG - 10 + R() * 150, s: 0.6 + R() * 0.8 }));

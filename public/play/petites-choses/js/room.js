@@ -8,6 +8,7 @@
 // comme le reste du jeu), repeinte seulement quand l'ensemble des traces change. Ce qui vit (ciel, rideaux, plantes,
 // lumières, personnage, chat) est dessiné à chaque image. Une trace nouvelle depuis la dernière visite éclot sous les
 // yeux du joueur, comme une goutte d'aquarelle qui s'étale.
+import { smoothFacing, turnHop, TURN_T } from './turn.js';
 import { G, SAVE, save, until, sleep, camTo } from './engine.js';
 import { stroke, fill, blob, INK, NIGHT, BODY, ink } from './ink.js';
 import { glow } from './light.js';
@@ -465,7 +466,7 @@ export class Sleeper {
     // le chat (facultatif) : caché tant qu'on ne l'a pas posé (catPlace) ou fait entrer (catJourney). cx, cy : le sol sous son ventre ;
     // cBed : 1 = il marche sur la couverture (il suit son profil), cLift : hauteur du saut, cDir : −1 regarde à gauche, +1 à droite (fractionnaire pendant un demi-tour)
     this.cat = o.cat ? new Cat('sleep', { dir: -1, eyes: 0, happy: 1, purr: 0.25 }) : null; this.catAt = o.catAt || 'foot';
-    Object.assign(this, { catShow: false, cx: 262, cy: 704, cLift: 0, cTilt: 0, cDir: -1, cBed: 0, cS: 0.34, cWig: 0, catW: 0, dent: 0, dentV: 0, watch: false });
+    Object.assign(this, { catShow: false, cx: 262, cy: 704, cLift: 0, cTilt: 0, cDir: -1, cBed: 0, cS: 0.34, cWig: 0, catW: 0, dent: 0, dentV: 0, watch: false }); smoothFacing(this, 'cDir');
   }
   update(dt) {
     const h = this.hero; const E = easeInOut;
@@ -520,7 +521,7 @@ export class Sleeper {
     if (this.cBed > 0) { const x = this.cx; y = M - this.H(x) - 2.2; r = Math.atan2(M - this.H(x + 24) - (M - this.H(x - 24)), 48) * 0.8; }
     const dirS = Math.sign(this.cDir) || -1; r += -dirS * this.cTilt + Math.sin(G.t * 24) * 0.05 * this.cWig; const lift = this.cLift; const b = c.breath;
     if (this.cBed <= 0) { ctx.save(); ctx.fillStyle = 'rgba(4,4,24,0.34)'; ctx.beginPath(); ctx.ellipse(this.cx, y + 1, 30 * s * 1.3 * (1 - Math.min(0.5, lift / 160)), 4.4, 0, 0, TAU); ctx.fill(); ctx.restore(); }
-    ctx.save(); ctx.translate(this.cx, y - lift); ctx.rotate(r); ctx.scale(1 + b * 0.004, 1 + b * 0.012); c.draw(ctx, 0, 0, s, { dir: this.cDir }); ctx.restore();
+    ctx.save(); ctx.translate(this.cx, y - lift - turnHop(this.cDirTurn, 4) * s * 3); ctx.rotate(r + (this.cDirTurn > 0 ? Math.sin(Math.PI * this.cDirTurn) * 0.07 * (Math.sign(this.cDir) || -1) : 0)); ctx.scale(1 + b * 0.004, 1 + b * 0.012); c.draw(ctx, 0, 0, s, { dir: this.cDir }); ctx.restore();
   }
   /** Pose le chat tout de suite : 'foot' (pelotonné au pied du lit), 'legs' (blotti contre ses jambes), 'basket' (endormi dans son panier, par terre). Il se met à vivre (étirements, oreilles…). */
   catPlace(where) {
@@ -537,7 +538,7 @@ export class Sleeper {
     const c = this.cat, h = this.hero; if (!c) return; const FY = 704; this.catShow = true; this.cBed = 0; this.cLift = 0; this.cTilt = 0; this.cWig = 0; c.life = false; c.gait = 0; c.eyes = 1; c.happy = 0; c.sleepy = 0; c.purr = 0.1;
     const dtf = () => Math.min(0.05, G.dt || 0.016); const surf = (x) => M - this.H(x) - 2.2;
     const walk = async (x1, speed = 54, gait = 1) => { const d = x1 < this.cx ? -1 : 1; this.cDir = d; c.gait = gait; await until(() => { this.cx += d * speed * dtf(); return d < 0 ? this.cx <= x1 : this.cx >= x1; }); c.gait = 0; };
-    const turnTo = async (d, secs = 0.7) => { const d0 = Math.sign(this.cDir) || -1; if (d0 === d) { this.cDir = d; return; } const t0 = G.t; await until(() => { const u = clamp((G.t - t0) / secs, 0, 1); const k = Math.cos(u * Math.PI); this.cDir = d0 * Math.sign(k || 1) * Math.max(0.2, Math.abs(k)); return u >= 1; }); this.cDir = d; };
+    const turnTo = async (d, secs = TURN_T) => { if ((Math.sign(this.cDir) || -1) === d) return; this.cDir = d; await sleep(secs + 0.02); }; /* un vrai demi-tour (turn.js), plus un écrasement en carte */
     // 1. il arrive (ou se réveille dans son panier)
     if (from === 'basket') {
       this.cx = this.cx || 262; this.cy = 705; this.cBed = 0; c.eyes = 0.3; c.pose('loaf', 0.01); await sleep(0.4); c.eyes = 1; c.earL = 1; await sleep(0.5);
@@ -555,7 +556,7 @@ export class Sleeper {
     // 5. il marche sur la couverture, jusqu'à côté des jambes du personnage
     await walk(240, 44, 0.85);
     // 6. il tourne sur lui-même pour trouver sa place
-    c.pose('knead', 0.5); c.gait = 0.5; await sleep(0.3); const tc = G.t; await until(() => { const u = clamp((G.t - tc) / 2.6, 0, 1); const k = -Math.cos(u * TAU); this.cDir = (k < 0 ? -1 : 1) * Math.max(0.2, Math.abs(k)); this.cx = 240 - Math.sin(u * Math.PI) * 4; return u >= 1; }); this.cDir = -1; c.gait = 0; await sleep(0.3);
+    c.pose('knead', 0.5); c.gait = 0.5; await sleep(0.3); const tc = G.t; let t1 = false, t2 = false; await until(() => { const u = clamp((G.t - tc) / 2.8, 0, 1); if (u > 0.2 && !t1) { t1 = true; this.cDir = 1; } if (u > 0.62 && !t2) { t2 = true; this.cDir = -1; } this.cx = 240 - Math.sin(u * Math.PI) * 4; return u >= 1; }); this.cDir = -1; c.gait = 0; await sleep(0.3); /* il tourne sur lui-même en deux vrais demi-tours */
     // 7. il pétrit la couverture
     c.eyes = 0.7; c.purr = 0.7; audio.loop('purr', true, 0.35, 1); c.doKnead(3.6); c.sleepy = 0.3; let lastS = 0; await until(() => { const sn = Math.sin(c.knead); if (sn > 0 && lastS <= 0) { haptic('tick'); this.dentV += 6; } lastS = sn; return c.kneadT <= 0; });
     // 8. il se blottit contre lui et ferme les yeux

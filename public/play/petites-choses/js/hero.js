@@ -7,6 +7,7 @@ import { drawHand, cuff, cuffShape, rimUnder, innerLine, clipOut, mixPose, HAND_
 import { moodK, pal } from './mood.js';
 import { TAU, clamp, lerp, rand, noise2, easeInOut } from './util.js';
 import { G, SAVE } from './engine.js';
+import { smoothFacing, turnHop } from './turn.js';
 import { GOM } from './sticker.js';
 
 const L = { torso: 46, neck: 33, ua: 22, fa: 21, th: 27, sh: 25, r: 30 };
@@ -189,7 +190,7 @@ const N = (v) => +v.toFixed(1);
 
 export class Hero {
   constructor(o = {}) {
-    const { pose: p0, ...rest } = o; Object.assign(this, { x: 200, y: 600, s: 1.3, flip: 1 }, rest); this.poseName = p0 || 'hug'; // « pose » est aussi une méthode : on ne l'écrase pas
+    const { pose: p0, ...rest } = o; Object.assign(this, { x: 200, y: 600, s: 1.3, flip: 1 }, rest); this.poseName = p0 || 'hug'; smoothFacing(this, 'flip'); // « pose » est aussi une méthode : on ne l'écrase pas ; flip : demi-tour animé (turn.js)
     this.cur = clone(POSES[o.pose || 'hug']); this.from = null; this.to = null; this.t0 = 0; this.dur = 1;
     this.ph = rand(TAU); this.rate = 1; this.amp = 1; this.blink = 0; this.nextBlink = rand(1.5, 3.5); this.close = 0; this.closeT = 0;
     this.smileX = 0; this.worryX = 0; this.blushX = 0; this.mouth = 0; this.hunchK = 1; this.reach = { a: null, b: null }; this.rw = { a: 0, b: 0 };
@@ -272,7 +273,7 @@ export class Hero {
   /** Pose des mains (relax, hold, grip, pinch, flat, cup, open, reach, point). */
   setHand(k, name) { this.hpT[k] = name; }
   draw(ctx, between) {
-    const J = this.J; const p = this.cur; const enter = () => { ctx.save(); ctx.translate(this.x, this.y + (this.bob || 0) * this.s); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; }; const leave = () => { ctx.restore(); ink.local = 1; };
+    const J = this.J; const p = this.cur; const enter = () => { ctx.save(); ctx.translate(this.x, this.y + ((this.bob || 0) - turnHop(this.flipTurn, 2.5)) * this.s); ctx.scale(this.s * this.flip, this.s); ink.local = this.s; }; const leave = () => { ctx.restore(); ink.local = 1; };
     const dt = Math.min(0.05, G.dt || 0.016); for (const k of ['a', 'b']) { const T = HAND_POSES[this.hpT[k]] || HAND_POSES.relax; this.hp[k] = mixPose(this.hp[k], T, 1 - Math.exp(-dt * 7)); }
     const m = this.moodK(); const C = pal(m); const shake = this.tremble || 0;
     const limb = (sh, el, h, k, seed, own = null) => { const fa = Math.atan2(h[1] - el[1], h[0] - el[0]); const relax = this.hpT[k] === 'relax' ? 0.35 : 0; const tr = shake ? [Math.sin(G.t * 31 + seed) * shake * 0.9, Math.cos(G.t * 27 + seed) * shake * 0.7] : [0, 0];

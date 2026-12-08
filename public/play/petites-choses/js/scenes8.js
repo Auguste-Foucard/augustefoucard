@@ -10,6 +10,7 @@ import { say, card, stamp } from './ui.js';
 import { Hero, arm, tube, POSES } from './hero.js';
 import { drawHand, clipOut, innerLine } from './hand.js';
 import { obj, wash } from './draw.js';
+import { smoothFacing } from './turn.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
 import { Cat } from './cat.js';
@@ -396,7 +397,7 @@ export class Bulles {
     this.bub = []; this.pops = []; this.popped = 0; this.blown = 0; this.swept = 0; this.film = 0; this.hasBottle = false; this.free = false;
     // la baguette : sa position (anneau), son angle (de la main vers l'anneau) ; wk : levée vers la bouche ; dipK : trempée dans le flacon
     this.wand = { x: 0, y: 0, a: -PI / 2, held: false, tx: 0, ty: 0, vx: 0, vy: 0, acc: 0 }; this.wk = 0; this.dipK = 1; this.dip = null; this.blow = null; this.press = null; this.lastBlow = -9; this.inhale = 0;
-    this.kid = { x: 480, y: 0, vy: 0, dir: -1, ph: 0, run: 0, mode: 'off', cd: 2, smile: 0.6, blink: 0, hasB: true, emit: 0, mouth: 0, ha: null, hb: null, look: 0, lookY: 0, tilt: 0, clap: 0, leap: null, talk: 0 };
+    this.kid = { x: 480, y: 0, vy: 0, dir: -1, ph: 0, run: 0, mode: 'off', cd: 2, smile: 0.6, blink: 0, hasB: true, emit: 0, mouth: 0, ha: null, hb: null, look: 0, lookY: 0, tilt: 0, clap: 0, leap: null, talk: 0 }; smoothFacing(this.kid);
     this.petals = new Petals(30, [-140, 120, 540, 780]);
     this.cloudL = [{ x: 40, y: 150, w: 200, h: 20, v: 5, s: 7 }, { x: 460, y: 240, w: 150, h: 14, v: 7, s: 8 }, { x: 760, y: 110, w: 230, h: 18, v: 4, s: 9 }];
     this.flock = null; this.nextFlock = 6;
@@ -896,7 +897,7 @@ export class Fruits {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.ts = 1; this.tsT = 1;
     this.hero = new Hero({ x: 520, y: gy(520) - 52 * FS, s: FS, pose: 'stand' }); this.hero.flip = -1; this.hero.boots = '#e7bf4c'; this.hero.hunchK = 0.15;
-    this.rose = { x: 34, ph: 0, run: 0, dir: 1, smile: 0.4, blink: 0, mouth: 0, look: 0.2, ha: null, hb: null, bag: 'basket', content: SPILL.length, hop: 0, lean: 0, down: false, downK: 0, bk: null, pth: 0, pw: 0 }; this.bagSlot = 0;
+    this.rose = { x: 34, ph: 0, run: 0, dir: 1, smile: 0.4, blink: 0, mouth: 0, look: 0.2, ha: null, hb: null, bag: 'basket', content: SPILL.length, hop: 0, lean: 0, down: false, downK: 0, bk: null, pth: 0, pw: 0 }; smoothFacing(this.rose); this.bagSlot = 0;
     this.fr = []; this.caught = 0; this.goal = null; this.hx = 520; this.step = 'walk'; this.drag = null; this.inBag = 0; this.reachT = -9;
     this.close = false; this.peelK = 0; this.chain = []; this.peelDone = false; this.split = 0; this.share = 0; this.lastA = null;
     this.petals = new Petals(14, [-200, 200, 700, 760], 352);
