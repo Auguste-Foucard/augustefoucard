@@ -441,6 +441,7 @@ function drawSitter(ctx, x, y, dir, f, t) {
 // Les notes des éclats : en rapprochant sa main (un arpège qui monte et redescend, comme une boîte à musique), et
 // les ampoules de la guirlande, de gauche à droite (la gamme pentatonique de ré, du grave à l'aigu).
 const REACH = [71, 74, 78, 74, 81, 78, 83, 86, 85];
+const GLOW = [66, 68, 70, 73, 75, 78, 75, 80, 78]; /* la même courbe, dans la gamme pentatonique de fa dièse du morceau « Les mains » */
 const BULB = [0, 62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86, 88, 90, 93, 95];
 export class Retrouvailles {
   constructor(dir, opts = {}) {
@@ -755,11 +756,12 @@ export class Retrouvailles {
       const zone = I.u > 0.38 && I.u < 0.62; if (I.drag && zone && I.ut > I.u + 0.04) I.push += dt; const cap = I.push > 0.75 || (I.tries || 0) > 3 ? 1 : 0.52;
       const tgt = I.drag ? Math.min(I.ut, cap) : Math.max(0, I.u - 0.06); const rate = I.drag ? (zone ? 1.6 : 4.5) : 0.6; I.u = lerp(I.u, tgt, 1 - Math.exp(-dt * rate));
       I.tr = lerp(I.tr, 1 + (zone ? 1.4 : 0) - I.u * 0.6, 1 - Math.exp(-dt * 3));
-      if (I.drag) audio.rustle(Math.abs(I.u - (I.pu ?? I.u)) * 30); I.pu = I.u;
+      if (I.drag && !this.song) audio.cloth(Math.abs(I.u - (I.pu ?? I.u)) * 12); I.pu = I.u; /* plus de froissement : un souffle d'étoffe à peine, et avec le morceau, rien que de la musique */
       if (this.song) { reel.open(I.u / INS.touch); this.introSparks(I); }
       else hum.open(I.u / INS.touch); const N = REACH.length, step = INS.touch / (N + 1); I.ch = I.ch || 0;
       if (!this.song && I.ch < N && I.u >= (I.ch + 1) * step) { const p = this.insHand(I.u); const tip = [p[0] + INS.dx * INS.S * 0.85, p[1] + INS.dy * INS.S * 0.85 + rand(-4, 4)]; this.chime(tip[0], tip[1], REACH[I.ch], { vel: 0.18 + I.ch * 0.02, size: 1.05 + I.ch * 0.07, h: 44 }); I.ch++; }
-      else if (!this.song && I.ch > 0 && I.u < I.ch * step - 0.06) I.ch--; // elle recule : la note se réarme
+      else if (this.song && I.ch < N && I.u >= (I.ch + 1) * step) { reel.glow(GLOW[I.ch], 0.06 + I.ch * 0.004, clamp((this.insHand(I.u)[0] - 200) / 220, -0.5, 0.5)); I.ch++; } /* avec le morceau : une note douce, dans son ton, à chaque pas */
+      else if (I.ch > 0 && I.u < I.ch * step - 0.06) I.ch--; // elle recule : la note se réarme
       if (I.u >= INS.touch) { I.touch = true; I.drag = null; I.t0 = G.t; I.u0 = I.u; }
     } else { const k = easeInOut(clamp((G.t - I.t0) / 1.1, 0, 1)); I.u = lerp(I.u0, 1, k); I.tr = lerp(I.tr, 0, 1 - Math.exp(-dt * 3)); }
   }

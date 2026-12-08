@@ -160,7 +160,7 @@ export class Wake {
     else if (d.key === 'm') v = d.v0 + (d.y0 - p.y) / 130;
     else if (d.key === 'e') v = d.v0 + ((p.x - d.x0) + (p.y - d.y0) * 0.6) / 110;
     else v = d.v0 + ((d.y0 - p.y) / 150) * (1 - 0.25 * this.u); // se lever : lourd
-    v = clamp(v, 0, 1); if (Math.abs(v - this[d.key]) > 0.002) { if (d.key === 'off') audio.rustle(Math.abs(v - this[d.key]) * 30); else audio.creak(Math.abs(v - this[d.key]) * 12); }
+    v = clamp(v, 0, 1); if (Math.abs(v - this[d.key]) > 0.002) { if (d.key === 'off') audio.cloth(Math.abs(v - this[d.key]) * 30); else audio.creak(Math.abs(v - this[d.key]) * 12); }
     this[d.key] = v;
   }
   up() {

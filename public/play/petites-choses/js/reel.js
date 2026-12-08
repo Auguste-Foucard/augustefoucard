@@ -33,6 +33,16 @@ class Reel extends Track {
     }, 150);
     return true;
   }
+  /** Une note douce et ronde, dans le ton du morceau (fa dièse : on reste sur sa gamme pentatonique), posée sous la musique :
+   *  un sinus feutré à la neuvième près, une octave au-dessus très discrète, une longue traîne dans la réverbération. */
+  glow(m, vel = 0.07, pan = 0) {
+    if (!audio.live()) return; const c = audio.ctx; const t = c.currentTime + 0.01; const f = 440 * Math.pow(2, (m - 69) / 12);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel, t + 0.05); g.gain.setTargetAtTime(0, t + 0.06, 0.6);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.detune.value = 4; const h = c.createOscillator(); h.type = 'sine'; h.frequency.value = f * 2; h.detune.value = 4; const hg = c.createGain(); hg.gain.value = 0.2;
+    o.connect(g); h.connect(hg); hg.connect(g); const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; g.connect(lp);
+    let out = lp; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); lp.connect(p); out = p; } out.connect(audio.dry); const v = c.createGain(); v.gain.value = 0.55; out.connect(v); v.connect(audio.verbIn);
+    o.start(t); h.start(t); o.stop(t + 4); h.stop(t + 4);
+  }
   /** La main qui s'approche (0..1) : l'intro s'ouvre un peu. */
   open(k) { if (!this.on || this.mode !== 'intro') return; k = clamp(k, 0, 1); if (Math.abs(k - this.k) < 0.02) return; this.k = 0.5 + 0.5 * k; this.out.o.gain.setTargetAtTime(trim(this.map) * this.k, this.ctx.currentTime, 0.4); }
   /** Le contact : on saute à l'entrée du groupe (son attaque tombe 30 ms après). */
