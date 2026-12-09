@@ -258,6 +258,8 @@ export class Hero {
     const hw = this.toWorld(hd); if (this.prevHd && dt > 0) { const vx = (hw.x - this.prevHd.x) / dt, vy = (hw.y - this.prevHd.y) / dt;
       for (let i = 0; i < 2; i++) { const target = -(i ? vy : vx) * 0.05; this.tv[i] += ((target - this.tuft[i]) * 90 - this.tv[i] * 7) * dt; this.tuft[i] = clamp(this.tuft[i] + this.tv[i] * dt, -7, 7); } }
     this.prevHd = hw;
+    if (this.jig && dt > 0) { /* ressort amorti sur le mouvement vertical et latéral du buste */ const m = this.mk || (this.mk = [0, 0, 0, 0]); const vy = this._py == null ? 0 : (hw.y - this._py) / dt, vx = this._px == null ? 0 : (hw.x - this._px) / dt; this._py = hw.y; this._px = hw.x;
+      for (const [a, v, tg] of [[0, 1, clamp(vy * 0.03, -2.6, 2.6)], [2, 3, clamp(vx * 0.03, -2, 2)]]) { m[v] += ((tg - m[a]) * 150 - m[v] * 9) * dt; m[a] = clamp(m[a] + m[v] * dt, -3.2, 3.2); } }
     this.J = { fa, fb, pa, pb, pel, ch, hd, rot, ux, uy, nx, ny, shA, shB, hA, eA, hB, eB, hipA, hipB, kA, kB, b, sighK };
     if (this.fixJ) this.fixJ(this.J, b); /* fixJ : une scène redessine elle-même certaines articulations (bras repliés derrière la nuque…) */
   }
@@ -316,7 +318,9 @@ export class Hero {
     const hc = P(ch[0], ch[1], -2, 2); const hood = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; const c = Math.cos(a) * 17 * (1 + 0.03 * Math.sin(a * 3)), sn = Math.sin(a) * 7.5; hood.push(+(hc[0] + nx * c + ux * sn).toFixed(1), +(hc[1] + ny * c + uy * sn).toFixed(1)); } stroke(ctx, [hood], { w: 2.6, seed: 7, double: false, halo: 1 }); const hoodP = fill(ctx, [hood], C.hoodDk, 1, 7, 0.6);
     // les traces des bons moments : de minuscules fleurs brodées sur le pull, une par gommette (les sept premières)
     const marks = this.noTraces ? [] : SAVE.gom.slice(0, 7);
-    marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n, 0); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
+    /* jig : les petites fleurs brodées bougent un peu avec lui (elles suivent le rebond du corps avec un léger retard, chacune à son rythme) */
+    const jg = this.jig || 0; const jy = (i) => jg * (this.mk ? this.mk[0] : 0) * (0.7 + 0.3 * Math.sin(i * 1.9)), jx = (i) => jg * (this.mk ? this.mk[2] : 0) * Math.sin(i * 0.8 + 1);
+    marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n + jx(i), jy(i)); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
       for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + i; ctx.fillStyle = `hsla(${hh},70%,72%,0.9)`; ctx.beginPath(); ctx.arc(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, 1.25, 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
     if (p.legs > 0.5 && !this.legsUnder) legs.push(leg(J.hipB, J.kB, J.fb, 23, J.pb));

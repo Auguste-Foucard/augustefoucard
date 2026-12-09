@@ -7,6 +7,7 @@ import { glow, burst, chestLight, hsl, Motes, reflect, shafts } from './light.js
 import { audio } from './audio.js';
 import { swing, BEAT } from './swing.js';
 import { track } from './track.js';
+import { choreo, END } from './danse.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, POSES } from './hero.js';
@@ -718,6 +719,8 @@ export class Gateau {
 // =====================================================================================================
 const DISC = { x: 186, y: 566, rx: 118, ry: 46 }; const PIVOT = { x: 330, y: 476 }; const ARM_L = 168; const REST_A = 1.92; // angle du bras au repos
 const RF = 700; // sol du salon
+const OMEGA = TAU * 33.33 / 60; // la vitesse du disque : 33 tours et un tiers par minute
+const TITLE = 'Comme ça vient'; // le titre inscrit sur la pochette du vrai disque (le fichier audio n'en porte pas)
 
 /** La pochette : un soleil, la mer, un enfant et son cerf-volant, dessinés comme une affiche des années quatre-vingt. */
 function sleeve(ctx, x, y, s, t, real = false) {
@@ -728,8 +731,8 @@ function sleeve(ctx, x, y, s, t, real = false) {
   stroke(ctx, 'M-110 12 Q-60 4 -20 12 Q30 20 110 10 M-90 34 Q-50 28 -10 34 M10 54 Q50 48 90 54 M-70 78 Q-30 72 10 78', { w: 1.2, color: '#cfe3ff', a: 0.7, double: false, halo: 0 });
   if (real) { // le vrai disque : son titre sur deux lignes, le cerf-volant passe à droite
     ctx.save(); ctx.translate(112, -4); stroke(ctx, 'M-60 -60 L-40 -84 L-22 -62 L-40 -40 Z M-40 -40 Q-50 -10 -64 6', { w: 1.2, color: '#2a2040', a: 0.9, double: false, halo: 0 }); ctx.restore();
-    handText(ctx, 'Deux mots,', -98, -84, { size: 21, font: 'Caveat', color: '#2a1838', seed: 9, jitter: 0.6 }); handText(ctx, 'trois intentions', -98, -62, { size: 21, font: 'Caveat', color: '#2a1838', seed: 11, jitter: 0.6 });
-    handText(ctx, track.artist || 'Swingfolie', 34, 98, { size: 15, font: 'Caveat', color: '#ffe8c0', seed: 3, jitter: 0.5 });
+    handText(ctx, 'Comme ça', -98, -84, { size: 22, font: 'Caveat', color: '#2a1838', seed: 9, jitter: 0.6 }); handText(ctx, 'vient', -98, -62, { size: 22, font: 'Caveat', color: '#2a1838', seed: 11, jitter: 0.6 });
+    if (track.artist) handText(ctx, track.artist, 34, 98, { size: 15, font: 'Caveat', color: '#ffe8c0', seed: 3, jitter: 0.5 });
   } else {
     stroke(ctx, 'M-60 -60 L-40 -84 L-22 -62 L-40 -40 Z M-40 -40 Q-50 -10 -64 6', { w: 1.2, color: '#2a2040', a: 0.9, double: false, halo: 0 });
     handText(ctx, 'Soleil d’été', -96, -80, { size: 22, font: 'Caveat', color: '#2a1838', seed: 9, jitter: 0.6 }); handText(ctx, 'les Petites Ondes', 20, 98, { size: 14, font: 'Caveat', color: '#ffe8c0', seed: 3, jitter: 0.5 });
@@ -775,91 +778,96 @@ const bounce = (b) => Math.pow(0.5 + 0.5 * Math.cos(TAU * b), 2); // le rebond d
 /** Le poids (0 = sur le pied gauche a, 1 = sur le droit b) au fil de la mesure : il part avec le pied qui sort, juste avant le temps. */
 function weightAt(b) { const x = (((b + 0.5) % 4) + 4) % 4; return x < 0.6 ? sm(x / 0.6) : x < 2 ? 1 : x < 2.6 ? 1 - sm((x - 2) / 0.6) : 0; }
 const env = (s, k) => (s === Infinity || s < 0 ? 0 : Math.exp(-s * k)); // enveloppe d'un accent (s : battements depuis)
+const REST_Z = { t: 0, I: 0.1, nod: 1, sway: 0.4, sh: 0, tap: 0, step: 0, grow: 0, wide: 0, up: 0, tender: 0, hop: 0, laugh: 0, fin: 0, rel: 0 }; // la danse « au repos » (hors morceau)
 class Dancer {
   constructor(h, cx, music) { this.h = h; this.cx = cx; this.mu = music; this.feet = { a: { u: HOME.a, mv: null, lift: 0, toe: 0 }, b: { u: HOME.b, mv: null, lift: 0, toe: 0 } };
-    this.b = 0; this.half = null; this.I = 0; this.C = 0; this.Ct = 0; this.lastTravel = -99; this.joy = 0; this.joyT = -99; this.deep = 0; this.deepT = -99; this.acc = -9; this.flour = -9; this.snap = null; this.smile = 0; this.ll = 0; this.lv = 0; this.fig = null; this.grow = 0; this.cur = 0; this.prev = 0; this.phr = null; }
-  /** Un geste du joueur : joy (bras levés), dip (descendre), step (se déplacer d'un côté), tap (relance). */
-  ask(name, dir = 1) {
-    this.acc = G.t; const b = this.b;
-    if (name === 'joy') this.joyT = b; else if (name === 'dip') this.deepT = b;
-    else if (name === 'step') { this.Ct = clamp(this.Ct + dir * 16, -28, 8); /* pas trop près du meuble de la platine */ this.lastTravel = b; } else this.flour = G.t;
-    this.fig = { name, b0: b };
-  }
-  choose() { return 'groove'; }
+    this.b = 0; this.half = null; this.I = 0; this.C = 0; this.Ct = 0; this.lastTravel = -99; this.joy = 0; this.joyT = -99; this.deep = 0; this.deepT = -99; this.acc = -9; this.flour = -9; this.snap = null; this.smile = 0; this.ll = 0; this.lv = 0; this.fig = null; this.face = 1; this.wide = 0; this.grow = 0; this.cur = 0; this.prev = 0; this.phr = null; }
   stepFoot(k, to, h, b0, touch = false) { const f = this.feet[k]; const from = f.mv ? f.mv.to : f.u; if (Math.abs(to - from) < 0.4 && !touch) return; f.mv = { from, to, b0, d: 0.5, h, touch }; }
-  update(dt, beats, playing, target, peak) {
-    this.peak = peak; this.b = playing ? beats : this.b + dt / (this.mu.BEAT || BEAT); const b = this.b; this.I = lerp(this.I, target, 1 - Math.exp(-dt * 1.2)); const I = this.I;
-    const stepping = I > 0.22 && playing;
+  /** Z : les intentions du moment (danse.js) ; tout le reste vient de l'horloge du morceau. */
+  update(dt, beats, playing, Z) {
+    Z = Z || REST_Z; this.Z = Z; this.peak = false; this.b = playing ? beats : this.b + dt / (this.mu.BEAT || BEAT); const b = this.b;
+    this.I = lerp(this.I, Z.I, 1 - Math.exp(-dt * 1.4)); const I = this.I;
+    const stepping = !!Z.step && playing && I > 0.15;
     // les pas : planifiés une demi-pulsation à l'avance, pour tomber pile sur le temps
     const hi = Math.floor(b * 2); if (this.half === null || hi - this.half > 4) this.half = hi - 1;
     while (this.half < hi) { this.half++; if (this.half % 2 === 0) continue; const n = (this.half + 1) / 2; const bb = n - 0.5; const p = ((n % 4) + 4) % 4;
-      if (p === 0) { if (b - this.lastTravel > 8) this.Ct = this.Ct * 0.5; this.C = this.Ct; } // se déplacer : à la mesure, puis revenir peu à peu au milieu du tapis
-      if (stepping) { const W = 6 + 8 * I * (1 - 0.45 * this.deep) * (1 - 0.3 * this.joy); const gap = 12; const C = this.C;
+      if (p === 0) { /* à chaque mesure, le centre de sa danse dérive doucement (un pas de côté, puis il revient) */ const ph = Math.floor(n / 4); const drift = Z.I > 0.55 && !Z.tender ? [0, -9, 0, 7, 0, -6, 4, 0][((ph % 8) + 8) % 8] : 0; this.Ct = drift; this.C = lerp(this.C, this.Ct, 0.7); }
+      if (stepping) { const W = (6 + 8 * I * (1 - 0.45 * this.deep) * (1 - 0.3 * this.joy)) * (1 - 0.35 * (Z.tender || 0)); const gap = 12; const C = this.C;
         if (p === 0) this.stepFoot('b', C + W + 1, 3 + 2 * I, bb); else if (p === 1) this.stepFoot('a', C + W + 1 - gap, 2.2, bb, true);
         else if (p === 2) this.stepFoot('a', C - W - 1, 3 + 2 * I, bb); else this.stepFoot('b', C - W - 1 + gap, 2.2, bb, true); }
       else { for (const k of ['a', 'b']) { const f = this.feet[k]; if (!f.mv && Math.abs(f.u - (HOME[k] + this.C)) > 0.5) { this.stepFoot(k, HOME[k] + this.C, 3, bb); break; } } } }
     for (const k of ['a', 'b']) { const f = this.feet[k]; f.lift = 0; const m = f.mv;
       if (m && b >= m.b0) { const u = clamp((b - m.b0) / m.d, 0, 1); f.u = lerp(m.from, m.to, sm(u)); f.lift = Math.sin(PI * u) * m.h; f.toe = m.touch ? Math.min(1, u * 2) : Math.max(0, f.toe - dt * 6); if (u >= 1) { f.u = m.to; f.mv = null; } }
       else if (!m) f.toe = Math.max(0, f.toe - dt * (stepping ? 0 : 3)); }
+    // le pied qui tape : l'autre porte le poids ; le talon se lève entre les temps et retombe pile sur le temps
+    const fr = b - Math.floor(b); const tapShape = sm(0.3, 0.88, fr) * (1 - sm(0.93, 1, fr)); if (Z.tap > 0.01 && !this.feet.b.mv) { this.feet.b.lift += Z.tap * 2.4 * tapShape; this.feet.b.toe = Math.max(this.feet.b.toe, Z.tap * tapShape); }
     // les accents du morceau
     const sn = env(this.mu.since('snare', b), 5), kk = env(this.mu.since('kick', b), 6), st = env(this.mu.since('stab', b), 3.5);
     const k = clamp(I / 0.5, 0, 1); // l'ampleur : à peine quand il écoute, franche quand il danse
-    /* la joie qui revient : elle monte avec la danse et ne retombe presque pas. Au début il danse « petit » (dos un peu rond,
-     * tête basse, gestes serrés) ; peu à peu les épaules roulent, la tête se relève, les bras osent de nouvelles figures */
-    if (playing) this.grow = Math.max(this.grow - dt * 0.004, lerp(this.grow, clamp((I - 0.25) / 0.62, 0, 1), 1 - Math.exp(-dt * 0.22)));
-    const g = this.grow; const fr = b - Math.floor(b); const and8 = Math.exp(-(((fr - 0.64) / 0.09) ** 2)); // la croche « en l'air », swinguée
-    this.joy = lerp(this.joy, b - this.joyT < 8 || peak ? 1 : 0, 1 - Math.exp(-dt * 4)); this.deep = lerp(this.deep, b - this.deepT < 2 ? Math.sin(PI * clamp((b - this.deepT) / 2, 0, 1)) : 0, 1 - Math.exp(-dt * 10));
-    // le poids : un vrai transfert d'un pied à l'autre quand il fait ses pas ; sinon un simple balancement sur place
-    const w = stepping ? lerp(0.5, weightAt(b), clamp((I - 0.22) / 0.15, 0, 1)) : 0.5 + 0.34 * Math.sin(PI * (b - 0.5)) * (0.4 + 0.6 * k);
+    /* la joie qui gagne : au début il danse « petit » (dos un peu rond, tête basse, gestes serrés) ; peu à peu les épaules roulent,
+     * la tête se relève, les bras osent de nouvelles figures */
+    this.grow = lerp(this.grow, Z.grow, 1 - Math.exp(-dt * 0.5)); const g = this.grow; const and8 = Math.exp(-(((fr - 0.64) / 0.09) ** 2)); // la croche « en l'air », swinguée
+    this.joy = lerp(this.joy, Z.up || 0, 1 - Math.exp(-dt * 2.2)); this.wide = lerp(this.wide || 0, Z.wide || 0, 1 - Math.exp(-dt * 1.8)); this.deep = 0;
+    const J = this.joy, Wd = this.wide;
+    // le poids : un vrai transfert d'un pied à l'autre quand il fait ses pas ; sinon un balancement sur place, qui grandit avec l'envie
+    const swayW = 0.5 + 0.34 * Math.sin(PI * (b - 0.5)) * Z.sway * (0.45 + 0.55 * k);
+    let w = stepping ? lerp(0.5, weightAt(b), clamp((I - 0.15) / 0.15, 0, 1)) : swayW; w = lerp(w, 0.18, Z.tap || 0);
     const side = (w - 0.5) * 2; const bo = bounce(b);
     const P = {};
     P.w = w; P.hipOut = side * (2 + 3 * k) + Math.sign(side || 1) * sn * 2.4 * k; // la hanche sort du côté de l'appui, un peu plus sur la caisse claire
-    P.dip = 0.8 + bo * (0.6 + 2.2 * I) + kk * (0.8 + 1.2 * g) * I + and8 * 0.9 * g * k + this.deep * 6 + (G.t - this.acc < 0.4 ? (1 - (G.t - this.acc) / 0.4) * 2 : 0);
+    const hopP = Math.pow(Math.sin(PI * ((b / 2) % 1)), 1.25); P.hop = (Z.hop || 0) * (1 - 0.7 * (Z.tender || 0)) * hopP * 5.2 * (0.5 + 0.5 * I) * (1 - (Z.fin || 0)); // des rebonds de joie : il décolle sur un temps fort et retombe sur le suivant
+    P.dip = 0.8 + bo * (0.5 + 2.2 * I) + kk * (0.8 + 1.2 * g) * I + and8 * 0.9 * g * k + (Z.rel > 0 ? Math.sin(PI * Math.min(1, Z.rel)) * 2.5 : 0);
     const sway = Math.sin(PI * (b - 0.25)); // le balancement des épaules : une épaule par temps, en avance sur le pas
-    P.lean = -side * 0.07 * k + sway * 0.035 * g * k + this.deep * 0.1 - this.joy * 0.03 - 0.03 * g; // les épaules repartent à l'opposé du bassin ; la poitrine s'ouvre
-    P.na = 0.05 + bo * 0.07 * (0.3 + I) + this.deep * 0.14 - this.joy * 0.1 + 0.09 * (1 - g) * (0.4 + 0.6 * k) - 0.05 * g; // tête basse au début, relevée ensuite
-    P.ht = side * 0.05 * k + Math.sin(PI * b / 2) * 0.03 * k + Math.sign(side || 1) * sn * 0.07 * g; // la tête penche sur la caisse claire
+    P.lean = -side * 0.07 * k + sway * 0.035 * g * k - J * 0.04 - Wd * 0.05 - 0.03 * g; // les épaules repartent à l'opposé du bassin ; la poitrine s'ouvre
+    P.na = 0.05 + bo * (0.04 + 0.07 * I) * (0.4 + 0.6 * Z.nod) + (0.05 + 0.05 * Z.nod) * bo * (1 - k) + 0.09 * (1 - g) * (0.4 + 0.6 * k) - 0.05 * g - J * 0.1 - Wd * 0.12; // tête basse au début, relevée ensuite ; renversée quand les bras s'ouvrent
+    P.ht = side * 0.05 * k + Math.sin(PI * b / 2) * 0.03 * k + Math.sign(side || 1) * sn * 0.07 * g + (Z.tender || 0) * Math.sin(PI * b / 4) * 0.1; // la tête penche sur la caisse claire
     const shim = st * g * Math.sin(TAU * b * 4) * 1.3; // un petit frisson des épaules sur les gros accents
-    P.shA = (side > 0 ? side * 1.6 : 0) * k + (side < 0 ? sn * 1.4 : 0) * k + Math.max(0, sway) * 1.5 * g * k + shim + this.joy * 1.5;
-    P.shB = (side < 0 ? -side * 1.6 : 0) * k + (side > 0 ? sn * 1.4 : 0) * k + Math.max(0, -sway) * 1.5 * g * k - shim + this.joy * 1.5; // l'épaule du côté libre se soulève sur le 2 et le 4
+    const alt = 0.5 + 0.5 * Math.cos(PI * b); const shr = (Z.sh || 0) * (0.6 + 0.6 * k) * 2.1; // une épaule monte à chaque temps, à tour de rôle
+    P.shA = (side > 0 ? side * 1.6 : 0) * k + (side < 0 ? sn * 1.4 : 0) * k + Math.max(0, sway) * 1.5 * g * k + shim + J * 1.5 + shr * alt;
+    P.shB = (side < 0 ? -side * 1.6 : 0) * k + (side > 0 ? sn * 1.4 : 0) * k + Math.max(0, -sway) * 1.5 * g * k - shim + J * 1.5 + shr * (1 - alt); // l'épaule du côté libre se soulève sur le 2 et le 4
     P.heelA = this.feet.a.toe * 0.32 + Math.max(0, side) * 0.12 * k + st * 0.22 * g; P.heelB = this.feet.b.toe * 0.32 + Math.max(0, -side) * 0.12 * k + st * 0.22 * g; // pied touché sur la pointe ; sur la pointe des pieds sur les gros accents
     // les bras : coudes pliés, ils se balancent à l'opposé des pas ; une petite ouverture sur les cuivres
-    const fl = st * clamp((I - 0.4) / 0.3, 0, 1) + (G.t - this.flour < 0.6 ? Math.sin(PI * (G.t - this.flour) / 0.6) : 0);
+    const fl = st * clamp((I - 0.4) / 0.3, 0, 1);
     /* plusieurs façons de porter les bras, qui changent toutes les deux mesures (en fondu sur un temps) :
      * 0 balancier (mains basses, à l'opposé des pas), 1 claquements (la main de devant remonte près de l'épaule),
      * 2 coudes qui marquent le temps ; quand il écoute à peine, les bras pendent et suivent juste le balancement */
     const swA = side * 0.3 * k; const sp = env(this.mu.since('snare', b), 7);
-    const alt = 0.5 + 0.5 * Math.cos(PI * b); const up = sm(((b % 4) + 4) % 4 < 2 ? 1 - Math.abs((((b % 4) + 4) % 4) - 0.95) * 1.2 : 0);
+    const up = sm(((b % 4) + 4) % 4 < 2 ? 1 - Math.abs((((b % 4) + 4) % 4) - 0.95) * 1.2 : 0);
     const style = (id) => id === 1 ? [[0.22 + swA, 0.95 + 0.22 * bo], [0.78 + 0.06 * sp, 1.95 - 0.3 * sp]]
       : id === 2 ? [[0.42 + swA * 0.5, 1.1 + 0.55 * bo], [0.5 - swA * 0.5, 1.15 + 0.55 * bo]]
       : id === 3 ? [[0.62 + 0.2 * alt, 1.45 - 0.22 * alt + 0.12 * bo], [0.66 + 0.2 * (1 - alt), 1.4 - 0.22 * (1 - alt) + 0.12 * bo]] // mains ouvertes qui montent et descendent, une par temps
       : id === 4 ? [[0.24 + swA * 0.6, 1.25 + 0.2 * bo], [lerp(0.55, 2.45, up), lerp(1.25, 0.22, up)]] // le doigt vers le ciel, puis qui redescend en travers
       : [[0.2 + swA, 0.85 + 0.25 * bo], [0.3 - swA, 0.9 + 0.25 * bo]];
     /* la figure des bras change à chaque phrase (deux mesures), en fondu sur un temps ; le répertoire s'agrandit avec la joie */
-    const phr = Math.floor(b / 8); if (phr !== this.phr) { this.prev = this.phr === null ? 0 : this.cur; this.phr = phr; const q = ((phr % 4) + 4) % 4; this.cur = I <= 0.45 ? 0 : g > 0.62 ? [1, 3, 2, 4][q] : [0, 1, 0, 2][q]; }
+    const phr = Math.floor(b / 8); if (phr !== this.phr) { this.prev = this.phr === null ? 0 : this.cur; this.phr = phr; const q = ((phr % 4) + 4) % 4; this.cur = I <= 0.3 ? 0 : g > 0.55 ? [1, 3, 2, 4][q] : [0, 1, 0, 2][q]; }
     const S0 = style(this.prev), S1 = style(this.cur); const xf = sm((b - phr * 8) / 1); const fig = xf > 0.5 ? this.cur : this.prev;
     let aA = [lerp(S0[0][0], S1[0][0], xf), lerp(S0[0][1], S1[0][1], xf)], aB = [lerp(S0[1][0], S1[1][0], xf), lerp(S0[1][1], S1[1][1], xf)];
-    const rest = clamp(1 - I / 0.3, 0, 1); aA = [lerp(aA[0], 0.06 + swA * 0.5, rest), lerp(aA[1], 0.55 + 0.1 * bo, rest)]; aB = [lerp(aB[0], 0.12 - swA * 0.5, rest), lerp(aB[1], 0.6 + 0.1 * bo, rest)];
+    const rest = clamp(1 - I / 0.22, 0, 1); aA = [lerp(aA[0], 0.06 + swA * 0.5, rest), lerp(aA[1], 0.55 + 0.1 * bo, rest)]; aB = [lerp(aB[0], 0.12 - swA * 0.5, rest), lerp(aB[1], 0.6 + 0.1 * bo, rest)];
     aA[0] += fl * 0.4; aA[1] -= fl * 0.2; aB[0] += fl * 0.6; aB[1] -= fl * 0.3; // une petite ouverture sur les cuivres
-    // la joie : la main de devant monte vers l'avant, paume ouverte, et ondule ; l'autre suit plus bas (rien devant le visage)
-    const J = this.joy; const wv = Math.sin(PI * b) * 0.12;
-    aA = [lerp(aA[0], 1.4 - wv * 0.5, J), lerp(aA[1], 0.9 + bo * 0.15, J)]; aB = [lerp(aB[0], 2.0 + wv, J), lerp(aB[1], 0.35 + bo * 0.1, J)];
+    /* les bras grands ouverts (de profil : l'un part devant, haut ; l'autre derrière, haut), qui ondulent comme des algues ; puis les deux en l'air, mains ouvertes */
+    const wv = Math.sin(PI * b / 2) * 0.16, wv2 = Math.sin(PI * b / 2 + 1.2) * 0.14; const tdr = Z.tender || 0;
+    aA = [lerp(aA[0], -1.55 + wv * (1 + tdr) + st * 0.2, Wd), lerp(aA[1], 0.3 + 0.1 * bo, Wd)]; aB = [lerp(aB[0], 1.85 + wv2 * (1 + tdr) + st * 0.2, Wd), lerp(aB[1], 0.28 + 0.1 * bo, Wd)];
+    const lift = Math.sin(PI * b) * 0.12; aA = [lerp(aA[0], -2.55 + lift + kk * 0.1, J), lerp(aA[1], 0.28 + 0.1 * bo, J)]; aB = [lerp(aB[0], 2.2 - lift * 0.8 - kk * 0.1, J), lerp(aB[1], 0.24 + 0.08 * bo, J)]; // en V, de part et d'autre de la tête (jamais devant le visage)
+    if (Z.fin > 0) { const f1 = Z.fin * (1 - (Z.rel || 0)); aA = [lerp(aA[0], -2.75, f1), lerp(aA[1], 0.2, f1)]; aB = [lerp(aB[0], 2.4, f1), lerp(aB[1], 0.2, f1)]; }
     P.aA = aA; P.aB = aB;
     // claquements de doigts sur le 2 et le 4 quand la danse a pris (main du devant), sinon mains souples
-    const snapping = I > 0.45 && J < 0.3 && this.cur === 1 && xf > 0.9; this.snapping = snapping;
-    P.hA = J > 0.5 || (fig === 3 && J < 0.3) ? 'open' : 'relax'; P.hB = J > 0.5 || (fig === 3 && J < 0.3) ? 'open' : fig === 4 && J < 0.3 && up > 0.5 ? 'point' : snapping && this.mu.since('snare', b) < 0.35 ? 'pinch' : 'relax';
+    const snapping = I > 0.45 && J < 0.3 && Wd < 0.3 && this.cur === 1 && xf > 0.9; this.snapping = snapping;
+    const openH = J > 0.35 || Wd > 0.35 || (fig === 3 && J < 0.3 && I > 0.45);
+    P.hA = openH ? 'open' : 'relax'; P.hB = openH ? 'open' : fig === 4 && up > 0.5 && I > 0.45 ? 'point' : snapping && this.mu.since('snare', b) < 0.35 ? 'pinch' : 'relax';
     if (snapping && this.mu.since('snare', b) < 0.06 && this.lastSnap !== Math.floor(b)) { this.lastSnap = Math.floor(b); this.snap = 'b'; }
-    // le visage : un vrai sourire ; les yeux se ferment par moments (une mesure sur quatre quand la danse a pris, au sommet, bras levés)
-    const bar = Math.floor(b / 4); P.close = J > 0.5 || (I > 0.55 && (bar % 4 === 2 || (g > 0.7 && bar % 8 === 5))) ? 1 : 0; P.smile = 0.3 + 0.35 * I + 0.2 * J + 0.2 * g; P.mouth = peak ? st * 0.22 : 0; // un petit « oh ! » sur les cuivres, au sommet ; sinon, un vrai sourire
+    // le visage : les yeux se ferment de plus en plus (une mesure sur quatre, puis presque tout le temps), un vrai sourire, qui devient rire
+    const bar = Math.floor(b / 4); const t = Z.t;
+    const shut = t >= 160 ? bar % 3 !== 2 : t >= 108 ? bar % 8 !== 7 : t >= 70 ? bar % 4 === 2 : 0;
+    P.close = shut && !(Z.rel > 0.2) ? 1 : 0; P.smile = 0.28 + 0.34 * I + 0.16 * J + 0.12 * Wd + 0.2 * g + 0.12 * (Z.laugh || 0); P.mouth = (Z.laugh || 0) * (1 - (Z.rel || 0)) * (0.05 + 0.26 * Math.max(kk, st)); // il rit : la bouche s'ouvre sur les coups
     this.apply(P);
   }
   apply(P) {
     const h = this.h; const c = h.cur; const fa = this.feet.a, fb = this.feet.b; h.to = null;
-    const pelU = lerp(fa.u, fb.u, P.w) + P.hipOut; let pelV = KNEE0 + Math.max(0, P.dip);
+    const pelU = lerp(fa.u, fb.u, P.w) + P.hipOut; let pelV = KNEE0 + Math.max(0, P.dip); const hop = P.hop || 0; const la = fa.lift + hop, lb = fb.lift + hop; pelV -= hop; /* un rebond : le corps monte, les pieds quittent le sol */
     /* jambes jamais tendues au-delà de leur longueur : si un pied est loin, le bassin descend un peu plus */
-    const J0 = h.J; if (J0) for (const [f, hip] of [[fa, J0.hipA], [fb, J0.hipB]]) { const dx = f.u - pelU - hip[0]; const v = Math.sqrt(Math.max(0, 50.6 * 50.6 - dx * dx)); pelV = Math.max(pelV, ANK - hip[1] - f.lift - v); }
-    h.flip = 1; h.x = this.cx + pelU * h.s; h.y = RF - ANK * h.s + pelV * h.s;
-    c.fa[0] = fa.u - pelU; c.fa[1] = ANK - pelV - fa.lift; c.fb[0] = fb.u - pelU; c.fb[1] = ANK - pelV - fb.lift; c.kb = -1; c.legs = 1; c.arms = 1; c.eb = 1;
+    const J0 = h.J; if (J0) for (const [f, hip, lf] of [[fa, J0.hipA, la], [fb, J0.hipB, lb]]) { const dx = f.u - pelU - hip[0]; const v = Math.sqrt(Math.max(0, 50.6 * 50.6 - dx * dx)); pelV = Math.max(pelV, ANK - hip[1] - lf - v); }
+    h.flip = this.face; h.x = this.cx + pelU * h.s; h.y = RF - ANK * h.s + pelV * h.s;
+    c.fa[0] = fa.u - pelU; c.fa[1] = ANK - pelV - la; c.fb[0] = fb.u - pelU; c.fb[1] = ANK - pelV - lb; c.kb = -1; c.legs = 1; c.arms = 1; c.eb = 1;
     c.ta = -PI / 2 + 0.03 + P.lean; c.na = P.na; c.ht = P.ht; c.look = 0.3;
     h.heel = [P.heelA, P.heelB]; h.shrug = [P.shA, P.shB]; h.footDir = 1; h.hunchK = 0.9 * (1 - this.grow); // le dos se redresse avec la joie
     const J = h.J; if (J) { const ha = fkArm(J.shA, P.aA[0], P.aA[1]), hb = fkArm(J.shB, P.aB[0], P.aB[1]); c.ha[0] = ha[0]; c.ha[1] = ha[1]; c.hb[0] = hb[0]; c.hb[1] = hb[1]; }
@@ -881,13 +889,15 @@ export class Vinyle {
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; this.view = 'room'; this.step = null; this.drag = null;
     this.out = 0.08; this.dsc = { x: 240, y: 330, held: true, placed: false, a: 1 }; this.armA = REST_A; this.armLift = 1; this.rpm = 0; this.rot = 0; this.playing = false;
-    this.vibe = 0; this.moves = 0; this.combo = 0; this.mv = null; this.notes = []; this.hop = 0; this.flash = 0; this.step8 = 0; this.peakOn = false;
+    this.vibe = 0; this.Z = null; this.fakeT = null; this.ended = false; this.pk = 99; this.ps = 99; this.spun = {}; this.notes = []; this.hop = 0; this.flash = 0; this.peakOn = false;
     this.hero = new Hero({ x: 96, y: RF - 36, s: 1.22, pose: 'kneel' }); delete this.hero.pose; this.hero.poseName = 'kneel'; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.hero.hunchK = 0.2; this.dz = new Dancer(this.hero, 190, swing); this.mu = swing; this.real = false; this.warmK = 0; this.rvel = 0; this.bar = -1;
     this.lights = Array.from({ length: 14 }, (_, i) => ({ x: 128 + i * 16, y: 176 + Math.sin(i * 0.9) * 6 + (i % 2) * 3, h: [44, 340, 200, 120, 280][i % 5] }));
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }
   /** Position musicale : temps (en battements) depuis le premier temps fort du morceau (voir swing.js, track.js). */
-  get beats() { return this.playing ? this.mu.beats() : 0; }
+  get beats() { if (this.fakeT != null && track.map) return track.beatOf(track.map, this.fakeT); return this.playing ? this.mu.beats() : 0; }
+  /** Où en est le morceau (secondes de lecture) : c'est lui, et lui seul, qui mène le spectacle. Après la dernière note : bien au-delà de la fin. */
+  get songT() { if (this.fakeT != null) return this.fakeT; if (this.ended) return 999; if (!this.playing) return 0; return this.real ? track.pos().t : this.mu.beats() * BEAT; }
   /** La durée d'un temps du morceau qui joue. */
   get BT() { return this.real ? track.BEAT : BEAT; }
   async enter() {
@@ -901,28 +911,29 @@ export class Vinyle {
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'sleeve'; camSet(200, 440, 1); G.fadeT = 0; await sleep(0.8);
     this.step = 'slide'; this.hint = { kind: 'drag', x: 250, y: 440, x2: 340, y2: 440, label: 'Fais glisser le disque' };
     await until(() => this.out >= 1); this.hint = null; this.drag = null; this.step = null; audio.arp([7, 11, 14].map((d) => audio.snap(d)), { kind: 'glass', vel: 0.22, gap: 0.1 }); this.sheenT = G.t;
-    if (!this.opts.replay) { await sleep(0.6); await say(this.real ? '« Deux mots, trois intentions ». J’avais dix ans.' : '« Soleil d’été ». J’avais dix ans.', { hold: 2.2 }); } else await sleep(0.8);
+    if (!this.opts.replay) { await sleep(0.6); await say(this.real ? `« ${TITLE} ». J’avais dix ans.` : '« Soleil d’été ». J’avais dix ans.', { hold: 2.2 }); } else await sleep(0.8);
     // 2. la platine : poser le disque, puis l'aiguille
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'deck'; camSet(200, 470, 1); G.fadeT = 0; await sleep(0.7);
     this.step = 'place'; this.hint = { kind: 'drag', x: this.dsc.x, y: this.dsc.y, x2: DISC.x, y2: DISC.y, label: 'Pose le disque sur la platine' };
     await until(() => this.dsc.placed); this.hint = null; this.step = null; await sleep(0.5);
     this.step = 'needle'; const tip = this.needle(); this.hint = { kind: 'drag', x: tip.x, y: tip.y, x2: DISC.x + 70, y2: DISC.y - 4, label: 'Pose l’aiguille sur le disque' };
     await until(() => this.playing); this.hint = null; this.step = null;
-    await sleep(this.BT * 6);
+    await until(() => this.songT >= 4.4 || !this.playing); // le disque tourne, le diamant a pris : cinq secondes de lancement
     // 3. retour au salon : la musique remplit la pièce
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'room'; const h = this.hero; h.x = 190; h.y = RF - 52 * 1.22; h.flip = 1; h.pose('groove', 0.01); h.update(0); this.danceOn = true; for (let i = 0; i < 2; i++) { this.dz.update(0, this.beats, this.playing, 0.15, false); h.update(0); } camSet(200, 548, 1.1); G.fadeT = 0;
-    await sleep(this.BT * 4); if (!this.opts.replay) await say('Je connaissais toutes les paroles.', { hold: 2.2 });
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'room'; const h = this.hero; h.x = 190; h.y = RF - 52 * 1.22; h.flip = 1; h.pose('groove', 0.01); h.update(0); this.danceOn = true; this.step = 'show'; for (let i = 0; i < 2; i++) { this.dz.update(0, this.beats, this.playing, choreo(this.songT, 0.2)); h.update(0); } camSet(200, 548, 1.1); G.fadeT = 0;
+    // 4. le spectacle : on ne fait rien, on regarde. Le morceau mène tout (voir danse.js) ; le joueur peut seulement poser un doigt pour une étincelle.
+    await until(() => this.songT >= 9 || !this.playing); if (!this.opts.replay) await say('Je connaissais toutes les paroles.', { hold: 2.2 });
     h.lookX = 0.5; await sleep(1.2); h.lookX = -0.2; await sleep(0.8); h.lookX = 0.2;
-    if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
-    // 4. danser : toucher en rythme
-    this.step = 'dance'; this.hint = { kind: 'tap', x: 196, y: 668, label: 'Touche en rythme', pace: 0.8, any: true };
-    await until(() => this.vibe >= 1); this.hint = null; this.step = 'peak'; this.peakOn = true; h.closeT = 1; audio.swell(1, 4); await sleep(this.BT * 8);
-    const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 }); if (!first) { this.stopMusic(); return; }
-    warmTo(0.98); this.peakOn = false; this.step = 'after'; h.closeT = 0; await sleep(this.BT * 4);
-    if (!this.opts.replay) await say('…Tant mieux.', { hold: 2 }); this.stopMusic(); await sleep(2.2); this.dir.next();
+    await until(() => this.songT >= 47 || !this.playing); if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
+    h.lookX = 0.2;
+    await until(() => this.songT >= END.pose + 1.6 || !this.playing); // jusqu'à la dernière note, le corps et l'âme
+    const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 });
+    if (!first) { this.stopMusic(); return; }
+    warmTo(0.98); this.step = 'after'; await until(() => this.songT >= 213.6 || !this.playing); this.ended = true; this.stopMusic(); await sleep(2.4);
+    if (!this.opts.replay) await say('…Tant mieux.', { hold: 2 }); await sleep(1.2); this.dir.next();
   }
   leave() { this.stopMusic(true); }
-  stopMusic(now = false) { if (!this.playing && !this.mu.on) return; this.playing = false; this.mu.stop(now ? 0.6 : 3.2); audio.hush(false); audio.duckPad(1, 4); if (!audio.musicOn) audio.startMusic(); }
+  stopMusic(now = false) { this.stopped = true; if (!this.playing && !this.mu.on) return; this.playing = false; this.mu.stop(now ? 0.6 : 3.2); audio.hush(false); audio.duckPad(1, 4); if (!audio.musicOn) audio.startMusic(); }
   needle() { return { x: PIVOT.x + Math.cos(this.armA) * ARM_L, y: PIVOT.y + Math.sin(this.armA) * ARM_L * 0.62 }; }
   startMusic() {
     this.rot0 = this.rot; this.mu = this.real && track.start() ? track : swing; if (this.mu === swing) { this.real = false; swing.energy = 0.2; swing.peak = false; swing.start(); } this.dz.mu = this.mu; this.playing = true; audio.hush(true, 1.2); audio.duckPad(0, 1.2);
@@ -931,57 +942,70 @@ export class Vinyle {
   /** Le morceau suit la danse : son élan (couches qui entrent), le sommet ; le grésillement du disque ; quelques notes, rares. */
   schedule() {
     if (!this.playing) return; const V = this.vibe;
-    if (!this.real) { swing.energy = this.peakOn ? 1 : this.step === 'dance' ? 0.25 + V * 0.7 : this.step === 'after' ? 0.7 : 0.2; swing.peak = this.peakOn; }
+    if (!this.real) { const I = this.Z ? this.Z.I : 0.15; swing.energy = clamp(I * 1.1, 0, 1); swing.peak = I > 0.95; } /* le swing de secours monte avec le même déroulé */
     if (Math.random() < 0.08) audio.hiss({ f: rand(3000, 7000), q: 2, a: 0.006, dec: 0.005 }); // le grésillement du disque
     const n = Math.floor(this.beats / 4); if (n !== this.bar) { this.bar = n; if (this.view === 'room' && n % 2 === 0 && n > 0) this.spawnNote(304 + rand(-14, 14), 588, rand(-30, -60), rand(-50, -80)); }
   }
   spawnNote(x, y, vx, vy, h) { if (this.notes.length > 9) this.notes.shift(); this.notes.push({ x, y, vx, vy, h: h ?? [44, 340, 200, 120, 280, 20][(Math.random() * 6) | 0], t0: G.t, life: rand(4, 6.5), ph: rand(TAU), kind: (Math.random() * 3) | 0, s: rand(0.8, 1.25) }); }
-  /** Un geste du joueur : jugé par rapport au temps (indulgent), il colore la danse (bras levés, descente, déplacement). */
-  danceMove(kind) {
-    const b = this.beats; const off = (b - Math.round(b)) * this.BT; const on = Math.abs(off) < 0.16; const h = this.hero; G.idle = 0; const dz = this.dz; this.moves++;
-    if (kind === 'up') dz.ask('joy'); else if (kind === 'down') dz.ask('dip'); else if (kind === 'left') dz.ask('step', -1); else if (kind === 'right') dz.ask('step', 1); else dz.ask('tap');
-    this.vibe = Math.min(1, this.vibe + (on ? 0.036 : 0.016)); this.combo = on ? this.combo + 1 : Math.max(0, this.combo - 1);
-    const C = this.combo; const hand = h.hand(this.combo % 2 ? 'a' : 'b');
-    if (on) { this.mu.tap(4 + (C % 6), 0.7); haptic('tick'); burst(G.P, hand.x, hand.y, { n: 4 + Math.min(6, C), speed: 50 + C * 3, hues: [44, 340, 200, 280], life: 1, k: 4, s: 2.2, grav: 10 }); if (C % 2 === 0) this.spawnNote(hand.x, hand.y - 8, rand(-50, 50), rand(-80, -50)); this.flash = 1; }
-    else this.mu.tap(2, 0.35);
-    if (C > 0 && C % 4 === 0) { this.mu.tap(8, 0.6); h.perkT = 0.6; }
-    h.smileX = 0.2 + this.vibe * 0.6; h.blushX = this.vibe * 0.4;
+  /** Un doigt posé pendant le spectacle : une étincelle, une note, rien de plus (aucun jugement, aucun score : on regarde). */
+  touch(p) {
+    G.idle = 0; if (G.t - (this.lastTouch || 0) < 0.35) return; this.lastTouch = G.t; haptic('tick');
+    burst(G.P, p.x, p.y, { n: 6, speed: 46, hues: [44, 340, 200, 280], life: 1.1, k: 4, s: 2, grav: 8 });
+    if (this.playing) audio.note(audio.snap(10 + ((Math.random() * 6) | 0)), { kind: 'glass', vel: 0.05, pan: clamp((p.x - 200) / 260, -0.6, 0.6) });
+    this.spawnNote(p.x, p.y - 8, rand(-40, 40), rand(-70, -40));
   }
   update(dt) {
     const t = G.t; const h = this.hero; this.schedule();
     if (this.fadeOut) { /* les dernières croches s'éteignent toutes seules */ }
     // platine
-    if (this.playing) { /* le disque tourne avec le morceau : un tour par mesure (33 tours et quelque), calé sur le temps ; il prend sa vitesse en un temps */
-      const bb = Math.max(0, this.beats); const ph = bb < 1 ? (bb * bb) / 2 : bb - 0.5; const r = this.rot0 + (TAU * ph) / 4; if (dt > 0) this.rvel = (r - this.rot) / dt; this.rot = r; }
-    else { this.rvel *= Math.exp(-dt * 0.9); this.rot += this.rvel * dt; } this.rpm = clamp(this.rvel / ((TAU / 4) / this.BT), 0, 1);
+    /* le disque : dès qu'il est posé, le moteur le lance (il prend sa vitesse en deux ou trois secondes) ; un tour par mesure environ (33 tours) ; il ralentit quand la musique s'arrête */
+    { const want = this.dsc.placed && !this.stopped ? OMEGA : 0; this.rvel = lerp(this.rvel, want, 1 - Math.exp(-dt * (want ? 1.1 : 0.8))); this.rot += this.rvel * dt; this.rpm = clamp(this.rvel / OMEGA, 0, 1); }
     if (this.view === 'deck') {
       if (this.step === 'place' && !this.drag) { this.dsc.x = lerp(this.dsc.x, 240 + Math.sin(t * 1.4) * 4 * G.nudge, 1 - Math.exp(-dt * 4)); this.dsc.y = lerp(this.dsc.y, 330 - Math.sin(t * 2) * 6 * G.nudge, 1 - Math.exp(-dt * 4)); }
       if (this.dsc.placed) { this.dsc.x = lerp(this.dsc.x, DISC.x, 1 - Math.exp(-dt * 10)); this.dsc.y = lerp(this.dsc.y, DISC.y, 1 - Math.exp(-dt * 10)); }
       if (this.step === 'needle' && !this.drag && G.nudge > 0) this.armA = REST_A - 0.04 * G.nudge * (0.5 + 0.5 * Math.sin(t * 3)); // le bras se soulève un peu, invite
-      if (this.dropT) { const u = clamp((t - this.dropT) / 0.7, 0, 1); this.armLift = 1 - easeInOut(u); if (u >= 1 && !this.playing) { this.dropT = null; audio.thock(340, 0.05); audio.hiss({ f: 5000, q: 2, a: 0.06, dec: 0.02 }); haptic('soft'); this.startMusic(); } }
+      if (this.dropT) { const u = clamp((t - this.dropT) / 1.2, 0, 1); this.armLift = 1 - easeInOut(u) + Math.sin(PI * clamp((u - 0.9) / 0.1, 0, 1)) * 0.05; if (u >= 1 && !this.playing) { this.dropT = null; audio.thock(300, 0.03); audio.hiss({ f: 4200, q: 1.5, a: 0.04, dec: 0.05 }); haptic('soft'); this.startMusic(); } } /* le diamant descend lentement, se pose à peine */
       if (this.playing) this.armA -= dt * 0.0015;
     }
     // notes vivantes : elles dansent, suivent le tempo
     const b = this.beats; const pulse = this.playing ? Math.max(Math.exp(-this.mu.since('kick', b) * 4), 0.7 * Math.exp(-this.mu.since('snare', b) * 4)) : 0; this.pulse = pulse; // les lumières respirent sur la batterie
-    if (this.danceOn) { this.danceT = (this.danceT || 0) + dt; this.warmK = lerp(this.warmK, clamp(this.danceT / 50 + this.vibe * 0.45 + (this.peakOn || this.step === 'after' ? 0.3 : 0), 0, 1), 1 - Math.exp(-dt * 0.5)); } // la pièce se réchauffe peu à peu
+    if (this.danceOn) { const Zw = this.Z || { warm: 0.1, vibe: 0 }; this.warmK = lerp(this.warmK, Zw.warm, 1 - Math.exp(-dt * 0.6)); this.vibe = lerp(this.vibe, Zw.vibe, 1 - Math.exp(-dt * 0.5)); warmTo(lerp(0.5, 0.96, Zw.warm)); } // la pièce se réchauffe peu à peu, la guirlande s'allume
     for (const n of this.notes) { const u = (t - n.t0) / n.life; const a = noise2(n.x * 0.01 + t * 0.2, n.y * 0.01) * TAU; n.vx += Math.cos(a) * 30 * dt; n.vy += (Math.sin(a) * 30 - 8) * dt; n.vx *= Math.exp(-dt * 0.6); n.vy *= Math.exp(-dt * 0.6); n.x += n.vx * dt; n.y += n.vy * dt; n.u = u; }
     this.notes = this.notes.filter((n) => n.u === undefined || n.u < 1);
     this.flash = Math.max(0, this.flash - dt * 3);
     // le personnage
     if (this.view === 'room') {
       if (!this.danceOn) { h.update(dt); return; }
-      // l'élan : il écoute (hoche la tête), puis danse de plus en plus franchement avec le joueur ; tout retombe quand le disque s'arrête
-      const lv = this.real ? track.level(b) : 0.5; // le disque, plus ou moins plein : la danse respire avec lui
-      const tgt = !this.playing ? 0 : this.peakOn ? 1 : this.step === 'dance' ? (0.3 + this.vibe * 0.62) * (0.88 + 0.24 * lv) : this.step === 'after' ? 0.7 : 0.12 + 0.08 * lv;
-      this.dz.update(dt, b, this.playing, tgt, this.peakOn); h.smileX = Math.max(h.smileX * 0.98, this.dz.smile); h.update(dt); if (this.dz.fx(dt) && audio.live()) audio.hiss({ f: 3800, q: 2.5, a: 0.025, dec: 0.02 });
-      if (this.step === 'dance' && G.nudge > 0) h.lookX = 0.2 + Math.sin(t * 2) * 0.1; // il hoche la tête, attend : vas-y
+      // le spectacle : le morceau mène (danse.js) ; le danseur en fait des gestes, la pièce se réchauffe, la lumière respire sur la batterie
+      const lv = this.real ? track.level(b) : 0.5; const T = this.songT; const Z = choreo(T, lv); this.Z = Z; const dz = this.dz;
+      // un tour sur lui-même (demi-tour, puis retour) sur un temps fort, aux grands moments
+      for (const s0 of [172, 189.5, 203]) if (T >= s0 && !this.spun[s0] && this.playing && Math.floor(b) % 4 === 0) { this.spun[s0] = 1; dz.face = -1; this.faceB = Math.floor(b) + 2; }
+      if (dz.face === -1 && b >= this.faceB) dz.face = 1;
+      dz.update(dt, b, this.playing, Z); h.smileX = Math.max(h.smileX * 0.98, dz.smile); h.jig = clamp(Z.I * 1.1, 0, 1); h.update(dt); if (dz.fx(dt) && audio.live()) audio.hiss({ f: 3800, q: 2.5, a: 0.025, dec: 0.02 });
+      this.accents(b, Z, h);
+      this.camera(dt, Z, h, pulse);
     } else h.update(dt);
+  }
+  /** De petites particules colorées sur les accents de la musique : poussière dorée sur la grosse caisse, éclat sur les coups de cuivres. */
+  accents(b, Z, h) {
+    if (!this.playing) { this.pk = this.ps = 99; return; }
+    const k = this.mu.since('kick', b), st = this.mu.since('stab', b), sn = this.mu.since('snare', b);
+    if (k < this.pk - 0.01 && Z.I > 0.3) { const n = 1 + Math.round(2.2 * Z.I); burst(G.P, h.x + rand(-34, 34), RF - rand(0, 26), { n, speed: 20, hues: [44, 30, 340], life: 1.5, k: 3, s: 1.5, grav: -10, tur: 6 }); this.flash = Math.max(this.flash, 0.35 * Z.I); }
+    if (sn < this.ps - 0.01 && Z.I > 0.5 && Math.random() < 0.5) { const c = h.chest(); burst(G.P, c.x + rand(-24, 24), c.y + rand(-30, 20), { n: 2, speed: 30, hues: [340, 200, 280], life: 1.1, k: 4, s: 1.6, grav: -6, tur: 8 }); }
+    if (st < 0.06 && this.lastStab !== Math.round(b) && Z.I > 0.4) { this.lastStab = Math.round(b); const hd = h.head(); burst(G.P, hd.x, hd.y + 20, { n: 14, speed: 78, hues: [44, 340, 200, 280], life: 1.6, k: 3, s: 2.2, grav: -4, ring: true }); this.spawnNote(hd.x + rand(-30, 30), hd.y, rand(-30, 30), rand(-70, -40)); this.flash = 1; haptic('tick'); }
+    this.pk = k; this.ps = sn;
+  }
+  /** La caméra suit l'énergie, très doucement : un peu plus près quand tout monte, un souffle de côté avec lui. Jamais de tremblement. */
+  camera(dt, Z, h, pulse) {
+    const t = G.t; const I = Z.I; const fin = (Z.fin || 0) * (1 - (Z.rel || 0));
+    const z = 1.1 + 0.05 * I + 0.012 * pulse * I + 0.035 * fin; const x = 200 + (h.x - 190) * 0.3 + Math.sin(t * 0.21) * 5 * I; const y = 548 - 12 * I - 8 * fin + Math.sin(t * 0.29) * 3 * I;
+    camTo(x, y, z, 0.9);
   }
   down(p) {
     if (this.step === 'slide' && p.x > 120 && p.x < 380 && p.y > 300 && p.y < 580) { this.drag = { kind: 'slide', x0: p.x, o0: this.out }; audio.hiss({ f: 1800, q: 0.7, a: 0.03, dec: 0.05 }); haptic('tick'); }
     else if (this.step === 'place' && dist(p.x, p.y, this.dsc.x, this.dsc.y) < 110) { this.drag = { kind: 'disc', ox: this.dsc.x - p.x, oy: this.dsc.y - p.y }; haptic('tick'); }
     else if (this.step === 'needle') { const n = this.needle(); if (dist(p.x, p.y, n.x, n.y) < 70) { this.drag = { kind: 'arm' }; audio.thock(500, 0.04); haptic('tick'); } }
-    else if (this.step === 'dance') { this.drag = { kind: 'dance', x0: p.x, y0: p.y, t0: G.t }; }
+    else if (this.view === 'room' && this.danceOn) this.touch(p);
   }
   move(p) {
     const d = this.drag; if (!d) return; G.idle = 0;
@@ -994,7 +1018,6 @@ export class Vinyle {
     if (d.kind === 'slide' && this.out < 1) { if (this.out > 0.85) { this.out = 1; audio.hiss({ f: 3000, q: 1, a: 0.05, dec: 0.08 }); haptic('soft'); } else { const o0 = this.out; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.35, 0, 1); if (this.out >= 1) return; this.out = lerp(o0, 0.08, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); } }
     if (d.kind === 'disc') { if (dist(this.dsc.x, this.dsc.y, DISC.x, DISC.y) < 70) { this.dsc.placed = true; audio.thock(120, 0.25); audio.hiss({ f: 800, q: 0.8, a: 0.04, dec: 0.2, type: 'lowpass' }); haptic('soft'); } }
     if (d.kind === 'arm') { if (this.overDisc) { this.dropT = G.t; this.step = 'dropping'; } else { const a0 = this.armA; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.4, 0, 1); if (this.dropT || this.playing) return; this.armA = lerp(a0, REST_A, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); } }
-    if (d.kind === 'dance') { const dx = p.x - d.x0, dy = p.y - d.y0; const k = Math.hypot(dx, dy) < 34 ? 'tap' : Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right'; this.danceMove(k); }
   }
   // ---------- dessin ----------
   drawRoom(ctx) {
@@ -1087,7 +1110,7 @@ export class Vinyle {
     if (this.playing) glow(ctx, 304, 596, 50 + pulse * 20, 30, 0.1 + pulse * 0.1);
     if (V > 0.05) { const hs = [340, 44, 200, 280, 120]; for (let i = 0; i < 5; i++) { const px = 200 + Math.sin(t * 0.3 + i * 1.7) * 170, py = 420 + Math.cos(t * 0.23 + i * 2.3) * 160; glow(ctx, px, py, 110 + 30 * Math.sin(t + i), hs[i], V * 0.09 * (0.7 + pulse * 0.5)); } }
     for (const n of this.notes) { const u = n.u ?? 0; glow(ctx, n.x, n.y, 16 * n.s, n.h, 0.25 * Math.sin(clamp(u, 0, 1) * PI)); }
-    if (this.view === 'room' && (this.step === 'dance' || this.peakOn || this.step === 'after')) { const hd = this.hero.head(); glow(ctx, hd.x, hd.y + 40, 120 + V * 80, [340, 44, 200][Math.floor(this.beats) % 3], (0.06 + V * 0.1) * (0.6 + pulse * 0.4) + this.flash * 0.1); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.4 + V * 0.6, t, [44, 340], Math.sin(this.hero.ph)); }
+    if (this.view === 'room' && this.danceOn && this.Z) { const hd = this.hero.head(); glow(ctx, hd.x, hd.y + 40, 120 + V * 80, [340, 44, 200][Math.floor(this.beats) % 3], (0.06 + V * 0.1) * (0.6 + pulse * 0.4) + this.flash * 0.1); const c = this.hero.chest(); chestLight(ctx, c.x, c.y, 0.4 + V * 0.6, t, [44, 340], Math.sin(this.hero.ph)); }
   }
 }
 

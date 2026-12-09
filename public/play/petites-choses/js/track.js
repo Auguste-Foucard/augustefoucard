@@ -1,10 +1,11 @@
 // Le vrai disque : un morceau enregistré (fichier audio) et sa carte rythmique (scripts/beatmap.py), lus avec la même
 // interface que swing.js (start, stop, beats, since, tap, BEAT) pour que la danse se cale sur sa batterie à lui.
 // Si le fichier n'est pas là (ou pas encore chargé), la scène garde « Soleil d'été », le swing synthétisé.
+// Le morceau est joué une seule fois, en entier (pas de boucle) : la danse suit son déroulé (voir danse.js).
 import { audio } from './audio.js';
 import { clamp, rand } from './util.js';
 
-export const SONG = 'deux-mots-trois-intentions';
+export const SONG = 'vinyle'; /* audio/vinyle.mp3 + vinyle.json : le morceau du vieux disque (scripts/beatmap.py) */
 /** Le niveau du disque dans le mixage du jeu : un morceau masterisé est bien plus fort que nos sons ; la carte donne son niveau
  * (dB RMS, voir scripts/beatmap.py) et on le ramène à celui du swing synthétisé (un morceau à -18,8 dB → 0,42). */
 export const trim = (m) => clamp(0.42 * Math.pow(10, (-18.8 - (m.loud ?? -18.8)) / 20), 0.15, 1.2);
@@ -64,7 +65,7 @@ export class Track {
     this.on = true; this.out = this.bus(); const s = c.createBufferSource(); s.buffer = this.buf;
     if (m.loop && m.lt1 > m.lt0 + 2) { s.loop = true; s.loopStart = m.lt0; s.loopEnd = m.lt1; }
     s.connect(this.out.in); this.src = s; this.off = m.start || 0; this.t0 = c.currentTime + 0.08; s.start(this.t0, this.off);
-    this.out.o.gain.setValueAtTime(0, this.t0); this.out.o.gain.linearRampToValueAtTime(trim(m), this.t0 + 0.05);
+    this.out.o.gain.setValueAtTime(0, this.t0); this.out.o.gain.linearRampToValueAtTime(trim(m), this.t0 + 0.3);
     return true;
   }
   stop(fade = 2.5) {
