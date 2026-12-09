@@ -8,7 +8,7 @@ import { clamp, rand } from './util.js';
 export const SONG = 'vinyle'; /* audio/vinyle.mp3 + vinyle.json : le morceau du vieux disque (scripts/beatmap.py) */
 /** Le niveau du disque dans le mixage du jeu : un morceau masterisé est bien plus fort que nos sons ; la carte donne son niveau
  * (dB RMS, voir scripts/beatmap.py) et on le ramène à celui du swing synthétisé (un morceau à -18,8 dB → 0,42). */
-export const trim = (m) => clamp(0.42 * Math.pow(10, (-18.8 - (m.loud ?? -18.8)) / 20), 0.15, 1.2);
+export const trim = (m) => clamp(0.42 * Math.pow(10, (-18.8 - (m.loud ?? -18.8)) / 20) * (m.gain ?? 1), 0.1, 1.2); /* gain : un réglage à la main, par morceau */
 
 /** Dernier indice i tel que a[i] <= x (-1 si aucun). */
 function floorIdx(a, x) { let lo = 0, hi = a.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m] <= x) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
@@ -46,6 +46,8 @@ export class Track {
     m.i0 = m.bar0 || 0; // l'indice du temps numéroté 0
     const tb = (t) => this.beatOf(m, t);
     m.kickB = m.kick.map(tb); m.snareB = m.snare.map(tb); m.stabB = (m.accent || []).map(tb);
+    /* segs : un extrait du morceau, des passages [début, fin] (s) mis bout à bout, coupés sur un premier temps ; tau = le temps du spectacle */
+    if (m.segs) { let tau = 0; m.sg = m.segs.map(([a, b]) => { const o = { tau, a, b }; tau += b - a; return o; }); m.total = tau; }
     if (m.loop) { m.lb0 = m.loop[0] - m.i0; m.lb1 = m.loop[1] - m.i0; m.lt0 = B[m.loop[0]]; m.lt1 = B[m.loop[1]]; }
   }
   /** Le temps musical (en battements, 0 = premier temps fort) d'un instant du fichier. */
@@ -62,23 +64,37 @@ export class Track {
   }
   start() {
     this.stop(0.2); if (!this.ready || !this.ctx) return false; const c = this.ctx; const m = this.map;
-    this.on = true; this.out = this.bus(); const s = c.createBufferSource(); s.buffer = this.buf;
-    if (m.loop && m.lt1 > m.lt0 + 2) { s.loop = true; s.loopStart = m.lt0; s.loopEnd = m.lt1; }
-    s.connect(this.out.in); this.src = s; this.off = m.start || 0; this.t0 = c.currentTime + 0.08; s.start(this.t0, this.off);
-    this.out.o.gain.setValueAtTime(0, this.t0); this.out.o.gain.linearRampToValueAtTime(trim(m), this.t0 + 0.3);
+    this.on = true; this.out = this.bus(); this.t0 = c.currentTime + 0.08; this.srcs = [];
+    if (m.sg) { /* l'extrait : chaque passage démarre un souffle avant sa coupe et se fond dans le précédent (la coupe tombe sur un premier temps : le rythme ne bronche pas) */
+      const X = 0.12; this.off = 0;
+      m.sg.forEach((g, i) => { const s = c.createBufferSource(); s.buffer = this.buf; const gn = c.createGain(); s.connect(gn); gn.connect(this.out.in);
+        const pre = i ? X : 0, post = i < m.sg.length - 1 ? X : 0; const at = this.t0 + g.tau - pre; const dur = g.b - g.a + pre + post;
+        gn.gain.setValueAtTime(i ? 0 : 1, at); if (i) gn.gain.linearRampToValueAtTime(1, at + 2 * X); if (post) { gn.gain.setValueAtTime(1, at + dur - 2 * X); gn.gain.linearRampToValueAtTime(0, at + dur); }
+        s.start(at, g.a - pre, dur); this.srcs.push(s); });
+      this.src = this.srcs[0];
+    } else {
+      const s = c.createBufferSource(); s.buffer = this.buf;
+      if (m.loop && m.lt1 > m.lt0 + 2) { s.loop = true; s.loopStart = m.lt0; s.loopEnd = m.lt1; }
+      s.connect(this.out.in); this.src = s; this.srcs = [s]; this.off = m.start || 0; s.start(this.t0, this.off);
+    }
+    this.out.o.gain.setValueAtTime(0, this.t0); this.out.o.gain.linearRampToValueAtTime(trim(m), this.t0 + 0.6);
     return true;
   }
   stop(fade = 2.5) {
     if (!this.on) return; this.on = false; const o = this.out, s = this.src; this.out = null; this.src = null; if (!o || !this.ctx) return; const t = this.ctx.currentTime;
     o.o.gain.cancelScheduledValues(t); o.o.gain.setValueAtTime(o.o.gain.value, t); o.o.gain.setTargetAtTime(0, t, fade / 4);
-    try { s.stop(t + fade + 0.5); } catch (e) { /* déjà arrêté */ } setTimeout(() => { o.o.disconnect(); o.fx.disconnect(); }, fade * 1000 + 1500);
+    for (const x of this.srcs || [s]) { try { x.stop(t + fade + 0.5); } catch (e) { /* déjà arrêté */ } } setTimeout(() => { o.o.disconnect(); o.fx.disconnect(); }, fade * 1000 + 1500);
   }
-  /** L'instant du fichier qu'on entend (boucle comprise) et le nombre de tours de boucle déjà faits. */
+  /** L'instant du fichier qu'on entend (boucle ou extrait compris), le nombre de tours de boucle déjà faits, et tau : le temps écoulé du spectacle. */
   pos() {
-    const m = this.map; let t = this.off + Math.max(-1, this.ctx.currentTime - this.t0); let k = 0;
+    const m = this.map; const el = Math.max(-1, this.ctx.currentTime - this.t0);
+    if (m.sg) return { t: this.fileT(el), k: 0, tau: el };
+    let t = this.off + el; let k = 0;
     if (this.src?.loop && t >= m.lt1) { const L = m.lt1 - m.lt0; k = Math.floor((t - m.lt0) / L); t -= k * L; }
-    return { t, k };
+    return { t, k, tau: el };
   }
+  /** L'instant du fichier qui correspond au temps tau du spectacle (les passages de l'extrait mis bout à bout). */
+  fileT(tau) { const m = this.map; if (!m?.sg) return (m?.start || 0) + tau; let g = m.sg[0]; for (const x of m.sg) if (tau >= x.tau) g = x; return g.a + (tau - g.tau); }
   /** Position musicale : battements depuis le premier temps fort (négatif avant), qui continuent de compter dans la boucle. */
   beats() { if (!this.on || !this.map || !this.ctx) return 0; const { t, k } = this.pos(); const m = this.map; return this.beatOf(m, t) + (k ? k * (m.lb1 - m.lb0) : 0); }
   /** L'énergie du morceau à cet instant (0..1, d'après la carte). */
