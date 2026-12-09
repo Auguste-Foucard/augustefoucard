@@ -56,7 +56,7 @@
     "year": 2026,
     "role": { "fr": "Game Design, Narrative Design, Sound Design", "en": "Game Design, Narrative Design, Sound Design" },
     "status": "prototype",
-    "cover": "/media/games/les-petites-choses/couverture.webp",
+    "cover": "/media/games/les-petites-choses/couverture2.webp",
     "video": null,
     "summary": {
       "fr": "Une petite créature aux deux feuilles sur la tête vit en pilote automatique. Dans un carton jamais ouvert, elle retrouve une lettre écrite enfant à son « moi du futur ». Avec elle, une planche de gommettes.",
@@ -87,12 +87,12 @@
       { "fr": "Version web jouable, installable sur iPhone.", "en": "Playable web version, installable on iPhone." }
     ],
     "gallery": [
-      { "src": "/media/games/les-petites-choses/soleil.webp", "alt": { "fr": "Le soleil du matin sur son visage : les rideaux s’ouvrent et le bonheur éclot", "en": "Morning sun on its face: the curtains open and happiness blooms" } },
-      { "src": "/media/games/les-petites-choses/reveil.webp", "alt": { "fr": "Lundi, neuf heures : la pluie, le réveil, encore cinq minutes", "en": "Monday, nine o’clock: rain, the alarm, five more minutes" } },
-      { "src": "/media/games/les-petites-choses/lettre.webp", "alt": { "fr": "La lettre de l’enfant d’autrefois, une larme, le carton de souvenirs", "en": "The letter from its younger self, a tear, the box of memories" } },
-      { "src": "/media/games/les-petites-choses/cafe.webp", "alt": { "fr": "Le premier café savouré, la lumière qui éclot dans la poitrine", "en": "The first coffee, savoured, light blooming in the chest" } },
-      { "src": "/media/games/les-petites-choses/pluie.webp", "alt": { "fr": "La main tendue sous la pluie, qui recueille des gouttes de lumière", "en": "A hand held out in the rain, gathering drops of light" } },
-      { "src": "/media/games/les-petites-choses/chat.webp", "alt": { "fr": "Le chat qu’on caresse, et qui ronronne en fleurs roses", "en": "The cat being stroked, purring into pink blossoms" } }
+      { "src": "/media/games/les-petites-choses/flaques.webp", "alt": { "fr": "Une rue de Paris au crépuscule : bottes jaunes et flaques où se reflètent les fenêtres allumées", "en": "A Paris street at dusk: yellow boots and puddles reflecting the lit windows" } },
+      { "src": "/media/games/les-petites-choses/danse.webp", "alt": { "fr": "Danser seul dans le salon, un disque sur la platine, la lumière du couchant à la fenêtre", "en": "Dancing alone in the living room, a record on the turntable, sunset light at the window" } },
+      { "src": "/media/games/les-petites-choses/chat2.webp", "alt": { "fr": "Le chat qu’on caresse, et qui ronronne en fleurs roses", "en": "The cat being stroked, purring into pink blossoms" } },
+      { "src": "/media/games/les-petites-choses/bulles.webp", "alt": { "fr": "Des bulles de savon au parc, près de la fontaine, sous les arbres en fleurs", "en": "Soap bubbles in the park, by the fountain, under blossoming trees" } },
+      { "src": "/media/games/les-petites-choses/herbe.webp", "alt": { "fr": "Pieds nus dans l’herbe, un coucher de soleil sur la campagne", "en": "Barefoot in the grass, a sunset over the countryside" } },
+      { "src": "/media/games/les-petites-choses/pluie2.webp", "alt": { "fr": "La main tendue sous la pluie, qui recueille des gouttes de lumière", "en": "A hand held out in the rain, gathering drops of light" } }
     ],
     "play": { "type": "embed", "url": "/play/petites-choses/index.html", "aspect": "16/10", "aspectMobile": "9/16", "orientation": "portrait" },
     "links": [
