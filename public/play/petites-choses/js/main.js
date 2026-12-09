@@ -159,6 +159,8 @@ function frame(now) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); paper(ctx, canvas.width, canvas.height, 1);
   drawVignette();
+  /* si l'écran dépasse un peu le canevas (iOS : barre d'accueil, viewport raccourci), le fond de la page reprend la couleur du bas de l'image : plus de bandeau noir */
+  if (now - (G.__bgT || 0) > 600) { G.__bgT = now; try { const d = ctx.getImageData(Math.floor(canvas.width / 2), canvas.height - 2, 1, 1).data; const c = `rgb(${d[0]},${d[1]},${d[2]})`; document.documentElement.style.background = c; document.body.style.background = c; } catch { /* rien */ } }
   if (G.scene?.hud && !G.overlay && G.fade < 0.9) { ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); G.scene.hud(ctx, G.W, G.H); } // le jeu de la danse : ses cercles sont en pixels de l'écran
   if (G.overlay) { const ks = G.dpr * G.scale; ctx.setTransform(ks, 0, 0, ks, (G.W / 2) * G.dpr - 200 * ks, (G.H / 2) * G.dpr - 430 * ks); ink.scale = G.scale; G.overlay.draw(ctx); }
   if (G.fade > 0.003) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = G.fade; ctx.fillStyle = G.fadeColor || '#050a1f'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; }
