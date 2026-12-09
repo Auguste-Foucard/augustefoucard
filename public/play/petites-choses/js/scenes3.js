@@ -6,7 +6,7 @@ import { audio } from './audio.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, tube , arm } from './hero.js';
-import { mixPose } from './hand.js';
+import { mixPose, fingertips } from './hand.js';
 import { Sip, heroHold } from './sip.js';
 import { GOM } from './sticker.js';
 import { obj, wash, label, floor, hatch, Rain, ROOM, windowView, curtains, bed, pillow, blanket, nightstand, plant } from './draw.js';
@@ -24,7 +24,7 @@ export function peak(at, id) {
 }
 export async function gather(scene, id, at, o = {}) {
   const h = scene.hero; const sc = o.scale ?? 1; const to = o.to || { x: clamp(at.x, 90, 310), y: at.y - 110 * sc };
-  FX.list.push(new Bloom(G.P, at.x, at.y, G.t, id, { scale: sc, to, audio })); haptic('soft');
+  FX.list.push(new Bloom(G.P, at.x, at.y, G.t, id, { scale: sc, to, audio, flowers: o.flowers })); haptic('soft');
   if (h) { h.closeT = 0.5; h.sigh?.(); } await sleep(0.5); if (h) { h.closeT = 1; h.worryX = 0; } // on inspire, les yeux se ferment
   await sleep(0.8); if (h) { h.perkT = 1; h.smileX = Math.max(h.smileX, 0.35); h.blushX = Math.max(h.blushX || 0, 0.25); } // les feuilles se redressent
   await sleep(1.7); haptic('soft'); if (h) h.smileX = Math.max(h.smileX, 0.6); warmTo(G.warmT + 0.04); // l'apogée
@@ -383,33 +383,47 @@ export class Cafe {
 }
 
 // ---------- La pluie dans la main ----------
+// Mini-jeu : la main, paume vers le ciel, glisse de gauche à droite pour recueillir des gouttes lumineuses parmi la pluie.
+// Chaque goutte attrapée : éclaboussure, ondulation, note de piano, et l'eau monte dans la paume. Après dix gouttes, la main
+// se retourne doucement et l'eau coule entre les doigts.
 const WIN = { x0: 40, x1: 360, top: 104, mid: 440, bot: 770 };
-const MEL = [7, 9, 12, 9, 10, 12, 14, 12, 9, 7, 9, 10, 12, 14, 16, 14];
-// La main tendue sous la pluie : paume vers le ciel, doigts légèrement ouverts ; elle se referme sur ce qu'elle a recueilli.
-function rainArm(ctx, x, y, close, dip) {
-  // l'avant-bras arrive en biais depuis le bas à droite et s'enfonce vers la fenêtre ; la main, vue de biais
-  // (raccourcie dans l'axe), creuse sa paume vers le ciel au lieu de se dresser comme un « stop »
-  const size = 52; y += dip; const ex = x + 96, ey = y + 210; const l = Math.hypot(ex - x, ey - y); const ux = (x - ex) / l, uy = (y - ey) / l;
-  const wx = x - ux * size * 0.36, wy = y - uy * size * 0.36 + 6; const pose = mixPose('bowl', 'hold', close);
-  return arm(ctx, [[N(x + 190), 1040], [N(ex), N(ey)], [N(wx), N(wy)]], { w0: 54, w1: 40, pose, hand: size, seed: 180, bend: -0.12, sq: 0.7, trail: { key: 'pluie', rainbow: close * 0.6, k: 0.8 } });
+const HY = 612, GOAL = 10; // hauteur de la main ; nombre de gouttes à recueillir
+const PHRASE = [7, 9, 11, 14, 12, 16, 14, 18, 21, 19]; // une petite phrase de piano qui monte, une note par goutte
+const CATCH = { f: [[-0.06, 0.18, 0.22, 0.15, 0.8], [-0.02, 0.2, 0.24, 0.16, 0.8], [0.03, 0.22, 0.26, 0.17, 0.78], [0.08, 0.26, 0.28, 0.2, 0.74]], t: [-0.62, 0.22, 0.16, 0.88], palm: true }; // paume ouverte vers le ciel, doigts légèrement recourbés
+const SIZE = 64;
+// La main tendue sous la pluie. pk = 0 : la paume est creusée vers le ciel ; pk = 1 : le poignet s'est retourné, doigts pendants.
+function rainArm(ctx, x, y, pk, dip, sway) {
+  const e = easeInOut(pk); y += dip;
+  const ex = lerp(x + 96, x + 112, e), ey = lerp(y + 210, y + 135, e); const l = Math.hypot(ex - x, ey - y); const ux = (x - ex) / l, uy = (y - ey) / l;
+  const wx = x - ux * SIZE * 0.36, wy = y - uy * SIZE * 0.36 + 6; const pose = mixPose(CATCH, 'relax', smooth(0.3, 0.85, pk)); const sq = lerp(0.7, 1, e);
+  const r = arm(ctx, [[N(x + 190), 1040], [N(ex), N(ey)], [N(wx), N(wy)]], { w0: 54, w1: 40, pose, hand: SIZE, seed: 180, bend: lerp(-0.12 + sway, -1.75, e), sq });
+  const ox = r.x - Math.cos(r.ang) * SIZE * 0.12, oy = r.y - Math.sin(r.ang) * SIZE * 0.12; // origine de la main
+  return { ...r, ox, oy, pose, pc: { x: ox + Math.cos(r.ang) * SIZE * 0.5 * sq, y: oy + Math.sin(r.ang) * SIZE * 0.5 * sq } };
 }
+const dropPath = (ctx, x, y, r) => { ctx.beginPath(); ctx.moveTo(x, y - r * 2.3); ctx.bezierCurveTo(x + r * 0.3, y - r * 1.3, x + r, y - r * 0.55, x + r, y + r * 0.25); ctx.arc(x, y + r * 0.25, r, 0, Math.PI, false); ctx.bezierCurveTo(x - r, y - r * 0.55, x - r * 0.3, y - r * 1.3, x, y - r * 2.3); ctx.closePath(); };
 export class Pluie {
   constructor(dir, opts = {}) {
-    this.dir = dir; this.opts = opts; this.sash = 0; this.sashV = 0; this.step = 'open'; this.drag = null; this.hand = { x: 200, y: 980, tx: 200, ty: 980, vx: 0, vy: 0 }; this.close = 0; this.dip = 0; this.caught = 0; this.ripples = []; this.noteI = 0; this.cat = null; this.armOff = 1;
-    this.rain = new Rain(WIN.x0, WIN.top - 40, WIN.x1 + 40, WIN.bot, 46, { a: 0.5, speed: 560, len: 22, wind: 0.08 }); this.drops = [];
-    for (let i = 0; i < 40; i++) this.drops.push({ x: rand(WIN.x0 + 10, WIN.x1 - 10), y: rand(WIN.top + 10, WIN.bot - 10), r: rand(1, 3), run: Math.random() < 0.25 ? rand(10, 40) : 0, v: 0 });
+    this.dir = dir; this.opts = opts; this.sash = 0; this.sashV = 0; this.step = 'open'; this.drag = null; this.hand = { x: 200, y: 1000, tx: 200, vx: 0 }; this.pk = 0; this.dip = 0; this.caught = 0; this.ripples = []; this.cat = null; this.water = 0; this.waterV = 0;
+    this.gd = []; this.nextDrop = 0; this.spawned = 0; this.pc = { x: 200, y: HY + 12 }; this.tips = []; this.t1 = 0; this.sway = 0; this.arm = null; this.sillT = 0;
+    this.rain = new Rain(WIN.x0, WIN.top - 40, WIN.x1 + 40, WIN.bot, 46, { a: 0.5, speed: 560, len: 22, wind: 0.08 });
+    this.drops = []; for (let i = 0; i < 40; i++) this.drops.push({ x: rand(WIN.x0 + 10, WIN.x1 - 10), y: rand(WIN.top + 10, WIN.bot - 10), r: rand(1, 3), run: Math.random() < 0.25 ? rand(10, 40) : 0, v: 0 });
   }
   get openTop() { return WIN.bot - this.sash; }
   async enter() {
     camSet(200, 440, 1); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.7); audio.open(0); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('l’après-midi');
     this.hint = { kind: 'drag', x: 200, y: 740, x2: 200, y2: 520, label: 'Ouvre la fenêtre', delay: 2.5 };
-    await until(() => this.sash > 240); this.hint = null; this.step = 'hand'; audio.thock(130, 0.2); haptic('tick');
-    this.hint = { kind: 'drag', x: 200, y: 780, x2: 200, y2: 620, label: 'Tends la main dehors', delay: 2.2 };
-    await until(() => this.caught >= 24); this.hint = null; this.step = 'close';
-    const t0 = G.t; await until(() => { this.close = easeInOut((G.t - t0) / 0.9); return this.close >= 1; });
-    audio.note(5, { kind: 'bell', vel: 0.3 }); await sleep(0.4);
-    const first = await gather(this, 'pluie', { x: this.hand.x, y: this.hand.y - 10 });
+    await until(() => this.sash > 240); this.hint = null; this.step = 'rise'; audio.thock(130, 0.2); haptic('tick');
+    await sleep(1.5); this.step = 'hand'; this.t1 = G.t; // la main est sortie ; le mot discret s'écrit dans la pluie (voir draw)
+    this.hint = { kind: 'stroke', x: 150, y: HY + 70, x2: 260, y2: HY + 70, key: 'catch', any: true, delay: 5 };
+    await until(() => this.caught >= GOAL); this.hint = null; this.step = 'hold';
+    // un instant : la paume pleine, la lumière dans l'eau, un dernier accord tout doux
+    audio.note(0, { kind: 'piano', vel: 0.2, dur: 2.2 }); audio.note(7, { kind: 'piano', vel: 0.14, dur: 2.2, delay: 0.08 }); await sleep(1.5);
+    // elle retourne délicatement la main : l'eau s'écoule entre les doigts
+    this.step = 'pour'; const t0 = G.t; await until(() => { this.pk = clamp((G.t - t0) / 2.6, 0, 1); return this.pk >= 1; });
+    await until(() => this.water <= 0.01); await sleep(1.2);
+    this.step = 'leave'; await sleep(1.8);
+    const first = await gather(this, 'pluie', { x: 200, y: 600 }, { flowers: false, to: { x: 200, y: 500 } });
     if (!first) return;
     colorOn('ciel'); colorOn('sauge'); warmTo(0.6); audio.setWarm(0.6); this.step = 'after'; await sleep(1.6);
     // un chat trempé, sur le rebord
@@ -418,39 +432,57 @@ export class Pluie {
     await until(() => !this.cat.walk); await sleep(0.5); wc.pose('sit', 0.9); await sleep(1); this.cat.shake = 1.1; audio.thock(90, 0.12); haptic('soft'); await sleep(1.4); wc.turn = -0.6; wc.earL = 1; audio.meow(true, 0.95); await sleep(1.2);
     await say('Toi aussi, t’es trempé.', { hold: 2.2, pos: 'high' }); await sleep(0.4); this.dir.next();
   }
+  spawnDrop(first) {
+    const H = this.hand; const near = first || Math.random() < 0.45; const x = near ? clamp(H.x + rand(-80, 80), WIN.x0 + 24, WIN.x1 - 24) : rand(WIN.x0 + 24, WIN.x1 - 24);
+    this.gd.push({ x, y: first ? HY - 330 : WIN.top + 8, v: rand(175, 205), ph: rand(TAU), age: 0 }); this.spawned++;
+  }
   update(dt) {
     // fenêtre à guillotine : elle colle un peu, puis glisse
     if (!this.drag) { this.sashV *= Math.exp(-dt * 12); this.sash = clamp(this.sash + this.sashV * dt, 0, 300); }
-    // invitations : un courant d'air soulève la vitre d'un rien (elle claque doucement) ; puis la main qui hésite à sortir
+    // invitation : un courant d'air soulève la vitre d'un rien (elle claque doucement)
     const nu = G.touching ? 0 : (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 4; const sn = this.step === 'open' && !this.drag ? nu * 7 : 0;
     this.sash = Math.max(0, this.sash - (this.sashN || 0) + sn); this.sashN = sn; if (sn > 5 && !this.rattled) { this.rattled = true; audio.thock(320, 0.05); audio.thock(300, 0.04, 0.09); } if (sn < 1) this.rattled = false;
     audio.open(this.sash / 300); audio.loop('rain', true, 0.7 + (this.sash / 300) * 0.5, 0.3);
-    const H = this.hand; const want = this.step === 'hand' && G.touching; const tx = want ? H.tx : 200, ty = want ? H.ty : (this.step === 'close' || this.step === 'after' ? H.y + 0 : 980 - (this.step === 'hand' ? nu * 150 : 0));
-    if (this.step === 'after') { H.y = lerp(H.y, 1000, 1 - Math.exp(-dt * 2)); }
-    else { H.vx += ((tx - H.x) * 70 - H.vx * 13) * dt; H.vy += ((ty - H.y) * 70 - H.vy * 13) * dt; H.x += H.vx * dt; H.y += H.vy * dt; }
-    this.dip *= Math.exp(-dt * 10);
-    const inRain = (x, y) => y > this.openTop - 10 || x < 0;
-    this.rain.update(dt, this.step === 'hand' ? (p) => { if (p.y < this.openTop) return false; const dx = (p.x - H.x) / 36, dy = (p.y - (H.y - 4)) / 20; if (dx * dx + dy * dy < 1) { this.hit(p.x, p.y); return true; } if (p.y > WIN.bot - 6 && Math.random() < 0.3) { burst(G.P, p.x, WIN.bot - 4, { n: 2, speed: 40, hues: [200], life: 0.4, k: 1, s: 1, grav: 200, tur: 0 }); } return false; } : null);
-    this.ripples = this.ripples.filter((r) => G.t - r.t < 0.9);
+    // la main : glissement horizontal seulement, un peu de ressort ; elle monte du bas de l'écran, et repart de même
+    const H = this.hand; if (this.step !== 'hand') H.tx = this.step === 'pour' || this.step === 'hold' ? H.x : H.tx;
+    H.vx += ((H.tx - H.x) * 62 - H.vx * 11.5) * dt; H.x += H.vx * dt; this.sway = clamp(-H.vx * 0.0011, -0.2, 0.2);
+    const ty = this.step === 'open' ? 1000 : this.step === 'leave' || this.step === 'after' ? 1060 : HY; H.y = lerp(H.y, ty, 1 - Math.exp(-dt * (this.step === 'leave' ? 1.5 : 2.2)));
+    this.dip *= Math.exp(-dt * 9);
+    // l'eau de la paume : elle monte au rythme des gouttes ; elle se vide quand la main est retournée
+    const target = this.step === 'pour' ? (this.pk > 0.6 ? 0 : this.caught / GOAL) : this.step === 'leave' || this.step === 'after' ? 0 : this.caught / GOAL;
+    this.waterV += ((target - this.water) * (this.step === 'pour' ? 3.2 : 60) - this.waterV * (this.step === 'pour' ? 4 : 12)) * dt; this.water = clamp(this.water + this.waterV * dt, 0, 1);
+    if (this.step === 'pour' && this.pk > 0.6) this.water = Math.max(0, this.water - dt * 0.3);
+    // gouttes lumineuses : une toutes les ~1,1 s, une partie vers la main (jamais de frustration : celles qui passent près sont attirées)
+    if (this.step === 'hand') { this.nextDrop -= dt; const live = this.gd.filter((d) => !d.gone).length; if (this.nextDrop <= 0 && live < 4) { this.spawnDrop(this.spawned === 0); this.nextDrop = rand(0.95, 1.3); } }
+    const PC = this.pc; const catchY = PC.y - 4;
+    for (const d of this.gd) {
+      d.age += dt; const py = d.y; d.y += d.v * dt; d.x += Math.sin(d.age * 3 + d.ph) * 4 * dt;
+      if (this.step === 'hand' && d.y > catchY - 190 && d.y < catchY) { const dx = PC.x - d.x; if (Math.abs(dx) < 64) d.x += dx * Math.min(1, dt * 1.5); } // un léger aimant, discret
+      if (this.step === 'hand' && !d.gone && py < catchY && d.y >= catchY && Math.abs(d.x - PC.x) < 30) { d.gone = true; this.hit(d.x, catchY); }
+      else if (d.y > WIN.bot - 6 && !d.gone) { d.gone = true; burst(G.P, d.x, WIN.bot - 4, { n: 4, speed: 45, hues: [198], life: 0.5, k: 1, s: 1.2, grav: 200, tur: 0 }); }
+    }
+    this.gd = this.gd.filter((d) => !d.gone && d.y < WIN.bot + 40);
+    // la pluie ordinaire passe et s'éteint sur la paume sans rien déclencher
+    this.rain.update(dt, this.step === 'hand' || this.step === 'hold' ? (p) => { if (p.y < this.openTop) return false; const dx = (p.x - PC.x) / 30, dy = (p.y - (PC.y - 2)) / 10; if (dx * dx + dy * dy < 1) { if (Math.random() < 0.2) burst(G.P, p.x, p.y, { n: 1, speed: 25, hues: [200], life: 0.3, k: 1, s: 0.9, grav: 160, tur: 0 }); return true; } if (p.y > WIN.bot - 6 && Math.random() < 0.3) { burst(G.P, p.x, WIN.bot - 4, { n: 2, speed: 40, hues: [200], life: 0.4, k: 1, s: 1, grav: 200, tur: 0 }); } return false; } : null);
+    // l'eau qui coule entre les doigts : des gouttes à l'extrémité du fil, un petit clapotis sur le rebord
+    if (this.step === 'pour' && this.pk > 0.7 && this.water > 0.03) { this.sillT -= dt; if (this.sillT <= 0 && this.tips.length) { this.sillT = rand(0.12, 0.22); const t = this.tips[(Math.random() * this.tips.length) | 0]; burst(G.P, t[0] + rand(-2, 2), WIN.bot - 4, { n: 2, speed: 36, hues: [198, 190], life: 0.5, k: 1, s: 1.1, grav: 220, tur: 0 }); if (Math.random() < 0.5) audio.thock(900 + rand(0, 500), 0.012); } }
+    this.ripples = this.ripples.filter((r) => G.t - r.t < 1.1);
     for (const d of this.drops) if (d.run) { d.v = d.v || rand(8, 30); d.y += d.v * dt; if (d.y > WIN.bot) { d.y = rand(WIN.top, WIN.mid); d.x = rand(WIN.x0 + 10, WIN.x1 - 10); } }
     if (this.cat) { const c = this.cat; const st = c.st; if (c.walk) { const sp = Math.min(1, (c.x - 292) / 40 + 0.15); c.x -= 78 * dt * clamp(sp, 0.2, 1); st.gait = clamp(sp + 0.2, 0.3, 1); if (c.x <= 292) { c.walk = false; st.gait = 0; st.pose('stand', 0.5); } }
       if (c.shake > 0) { c.shake -= dt; st.hx = Math.sin(G.t * 42) * 5 * Math.min(1, c.shake * 3); st.wet = Math.max(0.55, st.wet - dt * 0.5); if (Math.random() < dt * 40) burst(G.P, c.x + rand(-40, 40) * c.s * 1.6, c.y - rand(30, 80) * c.s, { n: 2, speed: 60, hues: [200, 190], life: 0.6, k: 1, s: 1.2, grav: 180, tur: 0 }); }
       st.update(dt); }
   }
   hit(x, y) {
-    this.caught++; const H = this.hand; this.dip = 2.4; const pan = (x - 200) / 200; const k = this.caught / 24; G.colorT.ciel = Math.max(G.colorT.ciel, k * 0.6); G.colorT.sauge = Math.max(G.colorT.sauge, k * 0.4);
-    audio.note(MEL[this.noteI++ % MEL.length], { kind: Math.random() < 0.7 ? 'kalimba' : 'drop', vel: 0.24 + k * 0.1, pan });
-    burst(G.P, x, y, { n: 5, speed: 60, hues: [198, 186, 150], life: 0.6, k: 1, s: 1.4, grav: 160, tur: 0 }); this.ripples.push({ x: x - H.x, y: y - H.y, t: G.t });
-    if (this.caught % 4 === 0) haptic('tick');
+    this.caught++; this.dip = 3; const k = this.caught / GOAL; const pan = clamp((x - 200) / 200, -0.8, 0.8); G.colorT.ciel = Math.max(G.colorT.ciel, k * 0.6); G.colorT.sauge = Math.max(G.colorT.sauge, k * 0.4);
+    audio.note(PHRASE[(this.caught - 1) % PHRASE.length], { kind: 'piano', vel: 0.26 + k * 0.08, pan, dur: 1.2 }); if (this.caught % 3 === 0) audio.note(PHRASE[(this.caught - 1) % PHRASE.length] - 7, { kind: 'piano', vel: 0.1, dur: 1.6, delay: 0.04, pan });
+    burst(G.P, x, y - 2, { n: 9, speed: 85, hues: [198, 186, 210], life: 0.7, k: 1, s: 1.5, grav: 230, tur: 0 }); this.ripples.push({ t: G.t });
+    audio.thock(1300, 0.015); haptic('tick'); this.hint = null; // plus besoin d'aide
   }
-  down(p) {
-    if (this.step === 'open' && p.y > this.openTop - 360 && p.y < this.openTop + 40) { this.drag = { y0: p.y, s0: this.sash, stuck: this.sash < 4 }; audio.creak(0.4); }
-    if (this.step === 'hand') { this.hand.tx = clamp(p.x, WIN.x0 + 30, WIN.x1 - 30); this.hand.ty = clamp(p.y + 40, this.openTop + 40, 900); }
-  }
+  down(p) { if (this.step === 'open' && p.y > this.openTop - 360 && p.y < this.openTop + 40) { this.drag = { y0: p.y, s0: this.sash, stuck: this.sash < 4 }; audio.creak(0.4); } if (this.step === 'hand') this.hand.tx = clamp(p.x, WIN.x0 + 34, WIN.x1 - 34); }
   move(p) {
     if (this.drag) { let pull = this.drag.y0 - p.y; if (this.drag.stuck) { if (pull < 22) { this.sash = Math.max(0, pull * 0.12); return; } this.drag.stuck = false; this.drag.y0 = p.y; this.drag.s0 = this.sash; pull = 0; audio.thock(120, 0.18); haptic('tick'); }
       const s = clamp(this.drag.s0 + pull * 0.9, 0, 300); this.sashV = (s - this.sash) / Math.max(G.dt, 0.008); this.sash = s; audio.creak(Math.abs(this.sashV) / 400); }
-    if (this.step === 'hand') { this.hand.tx = clamp(p.x, WIN.x0 + 30, WIN.x1 - 30); this.hand.ty = clamp(p.y + 40, this.openTop + 40, 900); }
+    if (this.step === 'hand') this.hand.tx = clamp(p.x, WIN.x0 + 34, WIN.x1 - 34);
   }
   up() { this.drag = null; }
   draw(ctx) {
@@ -464,9 +496,11 @@ export class Pluie {
     ctx.fillStyle = '#f2c27a'; for (const [wx, wy] of [[84, 492], [100, 506], [138, 480], [190, 516], [256, 470], [270, 500], [306, 506], [338, 500]]) { ctx.globalAlpha = 0.35 + 0.2 * Math.sin(G.t * 0.4 + wx); ctx.fillRect(wx, wy, 5, 7); } ctx.globalAlpha = 1;
     stroke(ctx, 'M150 470 L150 420 M140 430 L160 430 M144 422 L156 422', { w: 0.9, a: 0.35, double: false });
     this.rain.draw(ctx, [x0, top, x1, bot]);
+    // les gouttes lumineuses : une vraie forme de goutte, un fil de lumière derrière, un anneau doré qui respire
+    for (const d of this.gd) this.drawDrop(ctx, d);
     // vitres : gouttes posées, avec un léger voile
     ctx.save(); ctx.beginPath(); ctx.rect(x0, top, x1 - x0, ot - top); ctx.clip(); ctx.fillStyle = 'rgba(150,180,230,0.05)'; ctx.fillRect(x0, top, x1 - x0, ot - top);
-    ctx.strokeStyle = INK; for (const d of this.drops) { ctx.globalAlpha = 0.45; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.stroke(); if (d.run) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(d.x, d.y - d.r); ctx.lineTo(d.x + Math.sin(d.y * 0.05), d.y - d.run); ctx.stroke(); } } ctx.restore(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = INK; for (const d of this.drops) { ctx.globalAlpha = 0.45; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.stroke(); if (d.run) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(d.x, d.y - d.r); ctx.lineTo(d.x + Math.sin(d.y * 0.05), d.y - d.run); ctx.stroke(); } } ctx.restore();
     // chat sur le rebord (après)
     if (this.cat) this.cat.st.draw(ctx, this.cat.x, this.cat.y, this.cat.s);
     // châssis
@@ -477,14 +511,52 @@ export class Pluie {
     stroke(ctx, `M180 ${N(bot + sy - 14)} L220 ${N(bot + sy - 14)}`, { w: 2.2 });
     // rebord intérieur, le mur
     obj(ctx, `M${N(v.x0 - 10)} ${bot + 6} L${N(v.x1 + 10)} ${bot + 6} L${N(v.x1 + 10)} ${bot + 22} L${N(v.x0 - 10)} ${bot + 22} Z`, { w: 1.5, seed: 173 });
-    // le bras et la main
-    const H = this.hand; if (H.y < 960) rainArm(ctx, H.x, H.y, this.close, this.dip);
+    // l'indication de départ : quelques mots écrits à la main dans la pluie, qui s'effacent dès la première goutte
+    if (this.step === 'hand' || this.step === 'hold') { const a = clamp((G.t - this.t1 - 0.4) / 1.4, 0, 1) * clamp(1 - (this.caught - 0.5) / 1.5, 0, 1); if (a > 0.01) { ctx.font = '27px Caveat, cursive'; const tw = ctx.measureText('Attrape quelques gouttes de pluie…').width; const bob = Math.sin(G.t * 1.5) * 1.5;
+      ctx.save(); ctx.translate(200, 318 + bob); ctx.scale(1, 0.32); const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, tw * 0.62); gr.addColorStop(0, `rgba(6,10,32,${0.62 * a})`); gr.addColorStop(1, 'rgba(6,10,32,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, tw * 0.62, 0, TAU); ctx.fill(); ctx.restore();
+      handText(ctx, 'Attrape quelques gouttes de pluie…', 200 - tw / 2, 326 + bob, { size: 27, font: 'Caveat', color: '#fbf1da', a, seed: 5 }); } }
+    // le bras, la main et l'eau
+    const H = this.hand; this.tips = [];
+    if (H.y < 1040) { const r = rainArm(ctx, H.x, H.y, this.pk, this.dip, this.sway); this.arm = r; this.pc = r.pc; this.drawWater(ctx, r); }
+  }
+  drawDrop(ctx, d) {
+    const r = 5.2 + Math.sin(d.age * 5) * 0.4; ctx.save();
+    // fil de lumière
+    const g = ctx.createLinearGradient(d.x, d.y - 46, d.x, d.y - 8); g.addColorStop(0, 'rgba(190,225,255,0)'); g.addColorStop(1, 'rgba(210,235,255,0.5)'); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(d.x, d.y - 46); ctx.lineTo(d.x, d.y - 9); ctx.stroke();
+    // anneau doré
+    ctx.strokeStyle = 'rgba(255,214,140,0.55)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(d.x, d.y, 13 + Math.sin(d.age * 4) * 1.5, 0, TAU); ctx.stroke();
+    ctx.setLineDash([2, 5]); ctx.strokeStyle = 'rgba(255,226,170,0.35)'; ctx.beginPath(); ctx.arc(d.x, d.y, 18 + Math.sin(d.age * 4 + 1) * 1.5, d.age, d.age + TAU * 0.8); ctx.stroke(); ctx.setLineDash([]);
+    // la goutte
+    dropPath(ctx, d.x, d.y, r); const f = ctx.createLinearGradient(d.x - r, d.y - r * 2, d.x + r, d.y + r); f.addColorStop(0, '#f4fbff'); f.addColorStop(0.55, '#a9d8ff'); f.addColorStop(1, '#6fb2f0'); ctx.fillStyle = f; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.9; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(d.x - r * 0.35, d.y - r * 0.1, r * 0.18, r * 0.38, 0.3, 0, TAU); ctx.fill(); ctx.restore();
+  }
+  /** L'eau recueillie dans la paume (elle suit la main), les ondulations, puis les fils d'eau entre les doigts. */
+  drawWater(ctx, r) {
+    const k = this.water, e = easeInOut(this.pk), pc = r.pc; const t = G.t;
+    // le centre de la flaque : au creux de la paume, qui glisse vers les doigts quand on retourne la main
+    const sh = e * SIZE * 0.5; const cx = pc.x + Math.cos(r.ang) * sh, cy = pc.y + Math.sin(r.ang) * sh;
+    if (k > 0.015) {
+      const rx = (9 + 17 * k) * (1 - e * 0.35), ry = 1.8 + 6.4 * Math.sqrt(k) * (1 - e * 0.5); const surf = cy - 1 - 3.2 * k * (1 - e);
+      ctx.save(); ctx.beginPath(); for (let i = 0; i <= 28; i++) { const a = (i / 28) * TAU; const w = 1 + 0.05 * Math.sin(a * 3 + t * 3) * k; const x = cx + Math.cos(a) * rx * w, y = surf + Math.sin(a) * ry * w; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath();
+      const g = ctx.createLinearGradient(0, surf - ry, 0, surf + ry); g.addColorStop(0, 'rgba(206,236,255,0.78)'); g.addColorStop(1, 'rgba(96,160,235,0.7)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(240,250,255,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx - rx * 0.2, surf - ry * 0.25, rx * 0.45, ry * 0.3, 0, Math.PI * 1.05, Math.PI * 1.85); ctx.stroke();
+      // ondulations : un anneau qui s'élargit à chaque goutte
+      for (const rp of this.ripples) { const u = (t - rp.t) / 1.1; ctx.globalAlpha = (1 - u) * 0.85; ctx.strokeStyle = 'rgba(235,248,255,1)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(cx, surf, rx * (0.25 + u * 0.8), ry * (0.25 + u * 0.8), 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1; ctx.restore();
+    }
+    // les fils d'eau entre les doigts
+    if (this.pk > 0.55) { const tips = fingertips(r.ox, r.oy, r.ang, SIZE, r.pose, false).slice(0, 4); this.tips = tips; const flow = smooth(0.02, 0.2, k) * smooth(0.55, 0.9, this.pk);
+      if (flow > 0.01) { ctx.save(); ctx.lineCap = 'round'; tips.forEach((tp, i) => { const L = Math.min(WIN.bot - 4 - tp[1], 40 + flow * 260); if (L < 4) return; const sw = Math.sin(t * 2.4 + i * 1.7) * 1.2;
+        const g = ctx.createLinearGradient(0, tp[1], 0, tp[1] + L); g.addColorStop(0, 'rgba(225,244,255,0.85)'); g.addColorStop(1, 'rgba(150,205,255,0.35)'); ctx.strokeStyle = g; ctx.lineWidth = 1.5 + flow * 1.1; ctx.beginPath(); ctx.moveTo(tp[0], tp[1] + 1); ctx.quadraticCurveTo(tp[0] + sw, tp[1] + L * 0.5, tp[0] + sw * 1.6, tp[1] + L); ctx.stroke();
+        ctx.setLineDash([3, 11]); ctx.lineDashOffset = -t * 160 - i * 20; ctx.strokeStyle = `rgba(255,255,255,${0.8 * flow})`; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(tp[0], tp[1] + 1); ctx.lineTo(tp[0] + sw * 1.6, tp[1] + L); ctx.stroke(); ctx.setLineDash([]);
+        if (tp[1] + L >= WIN.bot - 8) { const u = ((t * 1.4 + i * 0.27) % 1); ctx.globalAlpha = (1 - u) * 0.6 * flow; ctx.strokeStyle = 'rgba(225,244,255,1)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(tp[0] + sw * 1.6, WIN.bot - 3, 3 + u * 12, 1 + u * 3, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; } }); ctx.restore(); } }
   }
   light(ctx) {
     if (this.step === 'after') { this.arcK = Math.min(1, (this.arcK || 0) + G.dt * 0.35); ctx.save(); ctx.beginPath(); ctx.rect(WIN.x0, WIN.top, WIN.x1 - WIN.x0, WIN.bot - WIN.top); ctx.clip(); rainbowArc(ctx, 200, 640, 300, this.arcK, 40); ctx.restore(); }
-    const H = this.hand; const k = clamp(this.caught / 24, 0, 1);
-    if (H.y < 960) { glow(ctx, H.x, H.y, 30 + k * 70, lerp(198, 160, k), 0.15 + k * 0.45); glow(ctx, H.x, H.y, 12 + k * 14, 190, 0.3 + k * 0.5); }
-    ctx.lineWidth = 0.8; for (const r of this.ripples) { const a = (G.t - r.t) / 0.9; ctx.globalAlpha = (1 - a) * 0.7; ctx.strokeStyle = hsl(195, 85); ctx.beginPath(); ctx.ellipse(H.x + r.x, H.y + r.y + this.dip, 3 + a * 16, 1.5 + a * 6, 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1;
+    // halo des gouttes lumineuses : on les repère tout de suite parmi la pluie
+    for (const d of this.gd) { const p = 0.75 + 0.25 * Math.sin(d.age * 4); glow(ctx, d.x, d.y, 30, 198, 0.4 * p); glow(ctx, d.x, d.y, 11, 190, 0.7); glow(ctx, d.x, d.y - 4, 20, 44, 0.12 * p); }
+    // la paume : un léger éclat bleu qui grandit avec l'eau (jamais de fleurs)
+    const H = this.hand; const k = clamp(this.water, 0, 1);
+    if (H.y < 1000 && k > 0.02) { glow(ctx, this.pc.x, this.pc.y - 2, 24 + k * 30, 200, 0.06 + k * 0.18); glow(ctx, this.pc.x, this.pc.y - 4, 10 + k * 10, 196, 0.1 + k * 0.2); }
     if (this.sash > 10) glow(ctx, 200, this.openTop + this.sash / 2, 160, 205, 0.05);
     for (const [wx, wy] of [[86, 495], [140, 483], [258, 473], [308, 509]]) glow(ctx, wx, wy, 14, 38, 0.12);
     glow(ctx, 0, 820, 220, 36, 0.12); glow(ctx, 400, 820, 160, 36, 0.08); // la lampe de la pièce, hors champ
