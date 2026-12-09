@@ -70,6 +70,7 @@ export class Track {
       m.sg.forEach((g, i) => { const s = c.createBufferSource(); s.buffer = this.buf; const gn = c.createGain(); s.connect(gn); gn.connect(this.out.in);
         const pre = i ? X : 0, post = i < m.sg.length - 1 ? X : 0; const at = this.t0 + g.tau - pre; const dur = g.b - g.a + pre + post;
         gn.gain.setValueAtTime(i ? 0 : 1, at); if (i) gn.gain.linearRampToValueAtTime(1, at + 2 * X); if (post) { gn.gain.setValueAtTime(1, at + dur - 2 * X); gn.gain.linearRampToValueAtTime(0, at + dur); }
+        if (!post && m.fade) { /* la dernière note s'éteint en douceur (courbe en cosinus), jamais coupée */ const n = 48, cv = new Float32Array(n); for (let k = 0; k < n; k++) cv[k] = 0.5 + 0.5 * Math.cos(Math.PI * k / (n - 1)); gn.gain.setValueCurveAtTime(cv, at + dur - m.fade, m.fade); }
         s.start(at, g.a - pre, dur); this.srcs.push(s); });
       this.src = this.srcs[0];
     } else {
@@ -93,6 +94,8 @@ export class Track {
     if (this.src?.loop && t >= m.lt1) { const L = m.lt1 - m.lt0; k = Math.floor((t - m.lt0) / L); t -= k * L; }
     return { t, k, tau: el };
   }
+  /** Le retard entre ce que la machine joue et ce qu'on entend (sortie audio) : on juge le toucher du joueur sur ce qu'il entend. */
+  lat() { const c = this.ctx; return c ? Math.min(0.25, (c.outputLatency || 0) + (c.baseLatency || 0.01) + 0.012) : 0.03; }
   /** L'instant du fichier qui correspond au temps tau du spectacle (les passages de l'extrait mis bout à bout). */
   fileT(tau) { const m = this.map; if (!m?.sg) return (m?.start || 0) + tau; let g = m.sg[0]; for (const x of m.sg) if (tau >= x.tau) g = x; return g.a + (tau - g.tau); }
   /** Position musicale : battements depuis le premier temps fort (négatif avant), qui continuent de compter dans la boucle. */

@@ -614,7 +614,7 @@ export class Bulles {
     if (front) { fill(ctx, d, '#9fd0f0', 0.28, 830, 0); stroke(ctx, d, { w: 1.2, a: 0.75, double: false, seed: 830 }); return; }
     fill(ctx, d, '#2a4a7a', 1, 830, 0.3); const lv = y - 2 + (this.dipK > 0.9 ? Math.sin(G.t * 9) * 0.8 : 0); ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = '#8fd0ee'; ctx.fillRect(x - 9, lv, 18, y + 14 - lv); ctx.restore(); wash(ctx, d, 'ciel', 0.4);
     stroke(ctx, d, { w: 1.4, seed: 830 }); stroke(ctx, `M${x - 6} ${N(lv + 1)} Q${x} ${N(lv + 3)} ${x + 6} ${N(lv + 1)}`, { w: 0.8, a: 0.5, double: false, halo: 0 });
-    ctx.globalAlpha = 0.7; ctx.fillStyle = '#fff'; ctx.fillRect(x - 7, y - 6, 1.6, 14); ctx.globalAlpha = 1; handText(ctx, '✿', x - 4, y + 10, { size: 8, font: 'Caveat', color: '#ffe1ec', a: 0.8 });
+    ctx.globalAlpha = 0.7; ctx.fillStyle = '#fff'; ctx.fillRect(x - 7, y - 6, 1.6, 14); ctx.globalAlpha = 1; { ctx.save(); ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffe1ec'; for (let k = 0; k < 5; k++) { const an = (k / 5) * 6.2832 + 0.4; ctx.beginPath(); ctx.arc(x + Math.cos(an) * 1.9, y + 6 + Math.sin(an) * 1.9, 1.35, 0, 6.2832); ctx.fill(); } ctx.fillStyle = '#f3c26a'; ctx.beginPath(); ctx.arc(x, y + 6, 0.9, 0, 6.2832); ctx.fill(); ctx.restore(); } // une petite fleur dessinée (pas un glyphe du système)
   }
   /** La baguette : le manche (sous le poing), puis l'anneau et sa pellicule de savon, par-dessus le visage. */
   drawStick(ctx) {

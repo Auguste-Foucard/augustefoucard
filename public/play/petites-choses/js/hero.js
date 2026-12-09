@@ -322,7 +322,9 @@ export class Hero {
     const jg = this.jig || 0; const jy = (i) => jg * (this.mk ? this.mk[0] : 0) * (0.7 + 0.3 * Math.sin(i * 1.9)), jx = (i) => jg * (this.mk ? this.mk[2] : 0) * Math.sin(i * 0.8 + 1);
     marks.forEach((g, i) => { const n = (i - 3) * 5.4, u = 0.5 + Math.abs(i - 3) * 0.035; const c = P(ch[0] * u, ch[1] * u, n + jx(i), jy(i)); const hh = GOM[g.id]?.h ?? 44; const rr = 1.7;
       for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + i; ctx.fillStyle = `hsla(${hh},70%,72%,0.9)`; ctx.beginPath(); ctx.arc(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, 1.25, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill(); });
+      ctx.fillStyle = '#ffe9c0'; ctx.beginPath(); ctx.arc(c[0], c[1], 0.8, 0, TAU); ctx.fill();
+      /* mkGlow / mkBase : les petites fleurs brodées s'allument (une réussite de la danse les fait briller, l'une après l'autre) */
+      const gk = Math.max((this.mkGlow || 0) * (0.65 + 0.35 * Math.sin(i * 1.3 + 1)), this.mkBase || 0); if (gk > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const rg = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], 7.5); rg.addColorStop(0, `hsla(${hh},95%,76%,${0.8 * gk})`); rg.addColorStop(1, `hsla(${hh},95%,68%,0)`); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(c[0], c[1], 7.5, 0, TAU); ctx.fill(); ctx.restore(); } });
     if (p.legs > 0.5 && !this.legsUnder) legs.push(leg(J.hipB, J.kB, J.fb, 23, J.pb));
     const bud = this.noTraces ? 0 : clamp((SAVE.gom.length - 7) / 6, 0, 1);
     const f = this.face(); drawHead(ctx, J.hd[0], J.hd[1], J.rot, { ...f, mood: m, perk: this.perk, breath: J.b, seed: 3, bud, leafBreath: this.leafBreath, leafLean: this.leafLean || 0 });
