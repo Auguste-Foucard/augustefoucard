@@ -136,3 +136,23 @@ export function plant(ctx, x, y, s = 1, sway = 0, o = {}) {
     fill(ctx, [blob(fx, fy, 1.8 * f, 1.8 * f, 3, 0.05, 10)], '#f6d27a', 0.9, 99, 0); }
   ctx.restore(); ink.local = 1;
 }
+
+/** Un soleil dessiné à la main (jamais un emoji) : contour fin et un peu irrégulier, aplat pastel doré avec des hachures de crayon, rayons délicats
+ *  (longs et courts, un peu courbes) et un léger halo qui respire. x, y : centre ; r : rayon du disque ; t : le temps (animation) ; seed : change le tremblé. */
+export function sunIcon(ctx, x, y, r, t = 0, { seed = 7, a = 1, rays = 11, halo = 1, face = false } = {}) {
+  const br = 0.5 + 0.5 * Math.sin(t * 1.5 + seed); ctx.save(); ctx.globalAlpha = a;
+  if (halo > 0) { const R = r * (2.6 + 0.25 * br); const g = ctx.createRadialGradient(x, y, r * 0.5, x, y, R); g.addColorStop(0, `hsla(44,100%,74%,${(0.3 + 0.12 * br) * halo})`); g.addColorStop(0.5, `hsla(38,95%,66%,${0.1 * halo})`); g.addColorStop(1, 'hsla(38,95%,66%,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); }
+  // les rayons : alternés long / court, chacun un peu courbe, qui respirent chacun à leur rythme ; le tout tourne à peine
+  const rot = Math.sin(t * 0.35 + seed) * 0.05 + seed; const polys = [];
+  for (let i = 0; i < rays; i++) { const ang = (i / rays) * TAU + rot + noise2(i * 1.7, seed) * 0.08; const long = i % 2 === 0; const br2 = 0.5 + 0.5 * Math.sin(t * 1.5 + i * 0.9 + seed);
+    const r0 = r * (1.28 + 0.04 * noise2(i, seed + 3)), r1 = r * ((long ? 1.82 : 1.55) + 0.06 * br2 + 0.1 * noise2(i + 9, seed)); const bend = 0.07 * (long ? 1 : -1) + noise2(i * 2.1, seed) * 0.05; const m = (r0 + r1) / 2;
+    polys.push([x + Math.cos(ang) * r0, y + Math.sin(ang) * r0, x + Math.cos(ang + bend) * m, y + Math.sin(ang + bend) * m, x + Math.cos(ang + bend * 0.4) * r1, y + Math.sin(ang + bend * 0.4) * r1]); }
+  stroke(ctx, polys, { w: 0.85, color: '#f0b650', seed: seed + 11, double: true, halo: 0 });
+  // l'aplat : un jaune pastel qui devient plus chaud vers le bord, avec le grain du papier
+  const disc = blob(x, y, r, r, seed, 0.045, 22); const g2 = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r); g2.addColorStop(0, '#fff0b8'); g2.addColorStop(0.6, '#f9cf6c'); g2.addColorStop(1, '#eaa24a'); ctx.save(); const dp = new Path2D(); for (let k = 0; k < disc.length; k += 2) k ? dp.lineTo(disc[k], disc[k + 1]) : dp.moveTo(disc[k], disc[k + 1]); dp.closePath(); ctx.fillStyle = g2; ctx.globalAlpha = 0.92 * a; ctx.fill(dp); ctx.clip(dp);
+  // hachures de crayon (quelques traits obliques, à peine)
+  const hat = []; for (let i = -4; i <= 4; i++) { const o = i * r * 0.3; hat.push([x - r + o, y + r * 0.95, x + o * 0.9 + r * 0.45, y - r * 0.95 + noise2(i, seed) * 2]); } ctx.globalAlpha = 0.32 * a; stroke(ctx, hat, { w: 0.5, color: '#d98c3a', seed: seed + 5, double: false, halo: 0 }); ctx.restore();
+  stroke(ctx, [blob(x, y, r, r, seed + 1, 0.04, 26)], { w: 1.1, color: '#c9822c', seed: seed + 2, double: true, halo: 0 }); // le contour, fin, repassé
+  if (face) { ctx.fillStyle = '#9a5a22'; for (const dx of [-0.32, 0.32]) { ctx.beginPath(); ctx.arc(x + dx * r, y - 0.08 * r, r * 0.07, 0, TAU); ctx.fill(); } stroke(ctx, `M${(x - 0.26 * r).toFixed(1)} ${(y + 0.2 * r).toFixed(1)} Q${x.toFixed(1)} ${(y + 0.46 * r).toFixed(1)} ${(x + 0.26 * r).toFixed(1)} ${(y + 0.2 * r).toFixed(1)}`, { w: 0.9, color: '#9a5a22', double: false, halo: 0, seed: seed + 8 }); }
+  ctx.restore();
+}
