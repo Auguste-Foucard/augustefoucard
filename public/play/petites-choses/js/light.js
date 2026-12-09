@@ -177,9 +177,9 @@ const backOut = (u) => { u = clamp(u, 0, 1); const c = 1.9; return 1 + (c + 1) *
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const BT = { rise: 1.3, peak: 3.0, fade: 3.8, gather: 6.0, sticker: 6.9, end: 8.6 };
 export class Bloom {
-  constructor(P, x, y, t, id, { scale = 1, to, audio, sticker = true } = {}) {
+  constructor(P, x, y, t, id, { scale = 1, to, audio, sticker = true, flowers = true } = {}) {
     const S = BLOOM[id] || BLOOM.soleil; Object.assign(this, { P, x, y, born: t, S, scale, to: to || { x, y: y - 96 * scale }, sticker, last: t, popped: new Set(), audio });
-    this.vines = []; const n = S.vines;
+    this.vines = []; const n = flowers === false ? 0 : S.vines; /* flowers: false : de la lumière seulement, pas de fleurs */
     for (let i = 0; i < n; i++) {
       const a0 = -Math.PI / 2 + ((i / (n - 1)) - 0.5) * 2 * S.spread + rand(-0.12, 0.12); const L = rand(64, 118) * scale; const c = rand(0.6, 1.2) * S.curl * (i < n / 2 ? -1 : 1); const ph = rand(TAU);
       const pts = []; let px = x, py = y, a = a0; const N = 30;
@@ -202,7 +202,7 @@ export class Bloom {
       burst(P, px, py, { n: 10, speed: 40, hues: [v.h, v.h + 20], life: 1.6, k: 4, s: 3.5, drag: 1.6, grav: -6, tur: 6 }); } }
     if (e >= BT.peak && !this.peaked) { this.peaked = true; burst(P, x, y - 30 * sc, { n: 26, speed: 120, hues: S.hues, life: 2.8, k: 4, s: 4, drag: 1.4, grav: -4, tur: 10 });
       if (this.audio) { this.audio.arp([7, 11, 14, 18, 21].map((d) => d + (S.notes[1] % 2)), { kind: S.kind === 'glass' ? 'glass' : 'bell', vel: 0.22, gap: 0.07 }); this.audio.note(0, { kind: 'piano', vel: 0.25, dur: 2.5 }); } }
-    if (e > BT.peak && e < BT.gather) { const n = dt * 14; for (let i = 0; i < n; i++) { const v = this.vines[(Math.random() * this.vines.length) | 0]; const [px, py] = this.pt(v, 1); // pétales qui se détachent
+    if (this.vines.length && e > BT.peak && e < BT.gather) { const n = dt * 14; for (let i = 0; i < n; i++) { const v = this.vines[(Math.random() * this.vines.length) | 0]; const [px, py] = this.pt(v, 1); // pétales qui se détachent
       P.add(px + rand(-6, 6), py + rand(-6, 6), rand(-14, 14), rand(-10, 4), { h: v.h + rand(-10, 10), life: rand(2.4, 3.6), k: S.extra === 'puffs' ? 0 : 2, s: rand(3, 5) * sc, drag: 1.2, grav: S.extra === 'steam' ? -14 : 16, tur: 18 }); } }
     if (!this.sticker) return;
     if (e > BT.gather && e < BT.sticker + 0.3) { const n = dt * 70; for (let i = 0; i < n; i++) { const a = rand(TAU), r = rand(40, 170) * sc; const sx = this.to.x + Math.cos(a) * r, sy = this.to.y + Math.sin(a) * r * 0.8; // tout converge
