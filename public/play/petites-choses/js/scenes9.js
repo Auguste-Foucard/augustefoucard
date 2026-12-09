@@ -7,7 +7,7 @@ import { glow, burst, chestLight, hsl, Motes, reflect, shafts } from './light.js
 import { audio } from './audio.js';
 import { swing, BEAT } from './swing.js';
 import { track } from './track.js';
-import { choreo, END } from './danse.js';
+import { choreo, endsOf, TOTAL } from './danse.js';
 import { haptic } from './haptics.js';
 import { say, card, stamp } from './ui.js';
 import { Hero, arm, POSES } from './hero.js';
@@ -857,7 +857,7 @@ class Dancer {
     if (snapping && this.mu.since('snare', b) < 0.06 && this.lastSnap !== Math.floor(b)) { this.lastSnap = Math.floor(b); this.snap = 'b'; }
     // le visage : les yeux se ferment de plus en plus (une mesure sur quatre, puis presque tout le temps), un vrai sourire, qui devient rire
     const bar = Math.floor(b / 4); const t = Z.t;
-    const shut = t >= 160 ? bar % 3 !== 2 : t >= 108 ? bar % 8 !== 7 : t >= 70 ? bar % 4 === 2 : 0;
+    const shut = Z.eyes >= 3 ? bar % 3 !== 2 : Z.eyes === 2 ? bar % 8 !== 7 : Z.eyes === 1 ? bar % 4 === 2 : 0;
     P.close = shut && !(Z.rel > 0.2) ? 1 : 0; P.smile = 0.28 + 0.34 * I + 0.16 * J + 0.12 * Wd + 0.2 * g + 0.12 * (Z.laugh || 0); P.mouth = (Z.laugh || 0) * (1 - (Z.rel || 0)) * (0.05 + 0.26 * Math.max(kk, st)); // il rit : la bouche s'ouvre sur les coups
     this.apply(P);
   }
@@ -895,9 +895,10 @@ export class Vinyle {
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }
   /** Position musicale : temps (en battements) depuis le premier temps fort du morceau (voir swing.js, track.js). */
-  get beats() { if (this.fakeT != null && track.map) return track.beatOf(track.map, this.fakeT); return this.playing ? this.mu.beats() : 0; }
+  get beats() { if (this.fakeT != null && track.map) return track.beatOf(track.map, track.fileT(this.fakeT)); return this.playing ? this.mu.beats() : 0; }
   /** Où en est le morceau (secondes de lecture) : c'est lui, et lui seul, qui mène le spectacle. Après la dernière note : bien au-delà de la fin. */
-  get songT() { if (this.fakeT != null) return this.fakeT; if (this.ended) return 999; if (!this.playing) return 0; return this.real ? track.pos().t : this.mu.beats() * BEAT; }
+  get songT() { if (this.fakeT != null) return this.fakeT; if (this.ended) return 999; if (!this.playing) return 0; return this.real ? track.pos().tau : this.mu.beats() * BEAT; }
+  get total() { return (this.real && track.map?.total) || TOTAL; }
   /** La durée d'un temps du morceau qui joue. */
   get BT() { return this.real ? track.BEAT : BEAT; }
   async enter() {
@@ -924,12 +925,12 @@ export class Vinyle {
     // 4. le spectacle : on ne fait rien, on regarde. Le morceau mène tout (voir danse.js) ; le joueur peut seulement poser un doigt pour une étincelle.
     await until(() => this.songT >= 9 || !this.playing); if (!this.opts.replay) await say('Je connaissais toutes les paroles.', { hold: 2.2 });
     h.lookX = 0.5; await sleep(1.2); h.lookX = -0.2; await sleep(0.8); h.lookX = 0.2;
-    await until(() => this.songT >= 47 || !this.playing); if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
+    await until(() => this.songT >= 27 || !this.playing); if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
     h.lookX = 0.2;
-    await until(() => this.songT >= END.pose + 1.6 || !this.playing); // jusqu'à la dernière note, le corps et l'âme
+    await until(() => this.songT >= endsOf(this.total).pose + 1.6 || !this.playing); // jusqu'à la dernière note, le corps et l'âme
     const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 });
     if (!first) { this.stopMusic(); return; }
-    warmTo(0.98); this.step = 'after'; await until(() => this.songT >= 213.6 || !this.playing); this.ended = true; this.stopMusic(); await sleep(2.4);
+    warmTo(0.98); this.step = 'after'; await until(() => this.songT >= this.total + 0.4 || !this.playing); this.ended = true; this.stopMusic(); await sleep(2.4);
     if (!this.opts.replay) await say('…Tant mieux.', { hold: 2 }); await sleep(1.2); this.dir.next();
   }
   leave() { this.stopMusic(true); }
@@ -977,9 +978,9 @@ export class Vinyle {
     if (this.view === 'room') {
       if (!this.danceOn) { h.update(dt); return; }
       // le spectacle : le morceau mène (danse.js) ; le danseur en fait des gestes, la pièce se réchauffe, la lumière respire sur la batterie
-      const lv = this.real ? track.level(b) : 0.5; const T = this.songT; const Z = choreo(T, lv); this.Z = Z; const dz = this.dz;
+      const lv = this.real ? track.level(b) : 0.5; const T = this.songT; const Z = choreo(T, lv, this.total); this.Z = Z; const dz = this.dz;
       // un tour sur lui-même (demi-tour, puis retour) sur un temps fort, aux grands moments
-      for (const s0 of [172, 189.5, 203]) if (T >= s0 && !this.spun[s0] && this.playing && Math.floor(b) % 4 === 0) { this.spun[s0] = 1; dz.face = -1; this.faceB = Math.floor(b) + 2; }
+      for (const s0 of [90, 104, 116]) if (T >= s0 && !this.spun[s0] && this.playing && Math.floor(b) % 4 === 0) { this.spun[s0] = 1; dz.face = -1; this.faceB = Math.floor(b) + 2; }
       if (dz.face === -1 && b >= this.faceB) dz.face = 1;
       dz.update(dt, b, this.playing, Z); h.smileX = Math.max(h.smileX * 0.98, dz.smile); h.jig = clamp(Z.I * 1.1, 0, 1); h.update(dt); if (dz.fx(dt) && audio.live()) audio.hiss({ f: 3800, q: 2.5, a: 0.025, dec: 0.02 });
       this.accents(b, Z, h);
