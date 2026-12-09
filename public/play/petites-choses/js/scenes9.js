@@ -927,7 +927,8 @@ export class Vinyle {
     await until(() => this.songT >= 47 || !this.playing); if (!this.opts.replay) await say('Personne ne regarde.', { hold: 1.8 });
     h.lookX = 0.2;
     await until(() => this.songT >= END.pose + 1.6 || !this.playing); // jusqu'à la dernière note, le corps et l'âme
-    const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 }); if (!first) { this.stopMusic(); return; }
+    const first = await gather(this, 'danse', { x: h.x, y: h.y - 70 });
+    if (!first) { this.stopMusic(); return; }
     warmTo(0.98); this.step = 'after'; await until(() => this.songT >= 213.6 || !this.playing); this.ended = true; this.stopMusic(); await sleep(2.4);
     if (!this.opts.replay) await say('…Tant mieux.', { hold: 2 }); await sleep(1.2); this.dir.next();
   }
