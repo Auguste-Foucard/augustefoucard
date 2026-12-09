@@ -118,8 +118,8 @@ export class DanceGame {
     const lab = { tap: 'touche', dbl: 'deux fois', hold: 'reste appuyé', brk: 'reste appuyé… puis relâche' }[kind]; if (!lab) return;
     if (this.shown[kind] == null) this.shown[kind] = e.id; if (this.shown[kind] !== e.id) return; // une seule fois par geste
     const dtn = e.t - T; const end = e.k === 'hold' ? e.t2 - 0.3 : e.t2 + 0.1; if (T > end || dtn > 2.0) return;
-    const a = clamp((2.0 - dtn) / 0.5, 0, 1) * clamp((end - T) / 0.4, 0, 1) * A; ctx.font = '17px "Caveat", cursive'; const w = ctx.measureText(lab).width;
-    handText(ctx, lab, x - w / 2, y + 42, { size: 17, font: 'Caveat', color: GOLD(1, 82), a: a * 0.95, seed: 3 });
+    const a = clamp((2.0 - dtn) / 0.5, 0, 1) * clamp((end - T) / 0.4, 0, 1) * A; ctx.font = '20px "Caveat", cursive'; const w = ctx.measureText(lab).width;
+    handText(ctx, lab, x - w / 2, y + 44, { size: 20, font: 'Caveat', color: GOLD(1, 82), a: a * 0.95, seed: 3 });
   }
   node(ctx, x, y, r, col, a, seed, twin) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `hsla(44,100%,86%,${0.85 * a})`); g.addColorStop(0.7, `hsla(38,95%,70%,${0.45 * a})`); g.addColorStop(1, `hsla(32,90%,62%,${0.2 * a})`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
