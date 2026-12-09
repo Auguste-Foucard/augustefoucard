@@ -91,7 +91,7 @@ export class DanceGame {
   }
 
   // ---------- dessin (en pixels de l'écran, au bas de l'écran : le personnage reste entièrement visible) ----------
-  geom(W, H) { const railY = H - Math.max(70, 52 + this.safeB); const tx = W * 0.32; return { railY, tx, sp: (W - 28 - tx) / LOOK }; }
+  geom(W, H) { const railY = H - Math.max(104, 78 + this.safeB); const tx = W * 0.32; return { railY, tx, sp: (W - 28 - tx) / LOOK }; }
   draw(ctx, W, H, T, t) {
     if (this.alpha < 0.02) return; const { railY, tx, sp } = this.geom(W, H); const A = this.alpha; const X = (tt) => tx + (tt - T) * sp;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
