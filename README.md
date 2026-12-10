@@ -153,6 +153,36 @@ Déroulé : titre → réveil → pilote automatique → carton → boîte à so
 - Tests : `/play/petites-choses/?beat=cafe` ouvre directement une scène (`wake`, `autopilot`, `carton`, `tresor`, `letter`, `realize`, `curtains`, `cafe`, `pluie`, `chat`, `night`) ;
   `?beat=night&hub` ouvre la fin avec le carnet ; `?reset` efface la sauvegarde.
 
+### Duel des Nuées (duel 3D en arène, « Jeux à impact »)
+
+Jeu web autonome (aucun build, Three.js embarqué dans `vendor/`) dans `public/play/duel-des-nuees/`. Duel 1 contre 1 sur une île
+suspendue : chaque coup fait monter le pourcentage de l'adversaire, et plus il est haut, plus il vole loin. On gagne en le sortant de l'arène.
+Trois champions : **Ysolde** la Reine des Glaces (contrôle), **Korr** le Berserker de feu (pression), **Sire Bolet** le Chevalier
+Champignon (défense et contre). Chacun a une attaque de base, 3 techniques, une esquive, un ultime et un passif.
+Modes : contre l'ordinateur (3 niveaux), 2 joueurs sur le même clavier ou avec des manettes, entraînement contre un mannequin.
+La direction artistique est décrite dans `docs/duel-des-nuees.md`.
+
+| Fichier | Rôle |
+|---|---|
+| `js/game.js` · `js/main.js` | Écrans (titre, choix des champions, combat, résultats, pause, réglages), boucle de jeu à 60 Hz fixes, réglage automatique de la qualité |
+| `js/world.js` · `js/fighter.js` · `js/moves.js` | Règles du combat : déplacements, coups, projection selon le pourcentage, étourdissement, bords, chutes, réapparition |
+| `js/characters/*.js` | Les champions : modèle 3D, poses, techniques, valeurs d'équilibrage, apparences (skins) |
+| `js/rig.js` · `js/anim.js` · `js/faces.js` · `js/materials.js` · `js/geo.js` | Squelette animé (ressorts, étirement, écrasement), visages peints, matières satinées et contour dessiné |
+| `js/arena.js` · `js/stage.js` | L'île (cascades, végétation, îles lointaines, nuages, 3 ambiances) · caméra et lumières |
+| `js/vfx.js` · `js/audio.js` · `js/input.js` | Effets (traînées, ondes de choc, particules) · sons et musique générés en direct · clavier, manettes, tactile, vibrations |
+| `js/ai.js` | Adversaire ordinateur (temps de réaction, esquives, retour sur l'île) et mannequin d'entraînement |
+| `js/hud.js` · `js/icons.js` · `js/showcase.js` | Interface de combat · icônes des techniques (SVG) · présentoir 3D du choix des champions et portraits |
+| `js/tuning.js` · `js/debug.js` · `js/config.js` | Valeurs d'équilibrage, panneau de réglage en direct, constantes |
+
+- Commandes : `ZQSD`/flèches pour bouger, `J` attaque, `K` `L` `U` techniques, `Espace` esquive, `I` ultime (à 2 : le joueur 2 joue aux flèches et au pavé numérique). Échap ou P : pause.
+- Équilibrage : `F1` (ou `²`) ouvre le panneau, qui règle dégâts, projection, portée, temps de préparation et de récupération, recharges et durées pendant la partie.
+  Les réglages restent dans le navigateur (`ddn.tuning.v1`) et s'exportent ou s'importent en JSON. Pour les rendre définitifs, recopie les valeurs dans le `kit` du champion.
+- Sauvegarde : `localStorage` (`ddn.save.v1`) : victoires, apparences débloquées, réglages.
+- Tests : `/play/duel-des-nuees/?duel=queen,mushroom` lance directement un entraînement (`&mode=cpu|versus|training`, `&level=facile|normal|difficile`). Identifiants : `queen`, `berserker`, `mushroom`.
+- Ajouter un champion : copier un fichier de `js/characters/`, changer `id`, `name`, `build` (le modèle), `kit` (les techniques) et `skins`, puis l'ajouter à `ROSTER` dans `js/game.js`.
+  Ajouter une apparence : une entrée de plus dans `SKINS` du champion (couleurs seulement, et `unlock` pour le nombre de victoires qui la débloque).
+- Le jeu n'est pas encore listé dans `src/content/games.json` : on l'ouvre par son adresse.
+
 ### Ajouter une expérimentation au LAB
 
 - Texte simple ou prototype web : entrée dans `lab.json`, avec `embed` pour une URL à intégrer.

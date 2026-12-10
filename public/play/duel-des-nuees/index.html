@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Duel des Nuées</title>
+  <meta name="description" content="Duel de plateforme en 3D dans le navigateur : trois champions, une île suspendue, repoussez l’adversaire hors de l’arène.">
+  <meta name="theme-color" content="#2a1f45">
+  <meta property="og:title" content="Duel des Nuées">
+  <meta property="og:description" content="Trois champions, une île suspendue : repoussez l’adversaire hors de l’arène. Duel 3D jouable dans le navigateur.">
+  <meta property="og:image" content="/play/duel-des-nuees/key-visual.jpg">
+  <link rel="preload" href="./fonts/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/fraunces-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Arène de combat"></canvas>
+  <div id="ui"></div>
+  <div id="loading"><div class="ld-logo"><span>Duel des</span><b>Nuées</b></div><div class="ld-bar"><i></i></div></div>
+  <noscript><p class="nojs">Ce jeu a besoin de JavaScript et de WebGL.</p></noscript>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
