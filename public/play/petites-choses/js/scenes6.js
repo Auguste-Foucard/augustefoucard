@@ -1,7 +1,7 @@
 // Deuxième partie, suite et fin. Le parc et un chien qui rapporte la balle (il s'appelle Cookie, évidemment),
 // le message qu'on n'osait plus envoyer (il s'envole en avion de papier), puis le toit, la nuit : on relie les
 // étoiles du carnet, la caméra s'envole, et c'est un peu être astronaute.
-import { G, SAVE, sleep, until, camTo, camSet, view, warmTo } from './engine.js';
+import { G, SAVE, sleep, until, camTo, camSet, view, warmTo, toWorld } from './engine.js';
 import { stroke, fill, blob, handText, INK, ink } from './ink.js';
 import { glow, burst, chestLight, hsl, Motes, reflect, shafts, ribbon } from './light.js';
 import { audio } from './audio.js';
@@ -85,13 +85,15 @@ export class Chien {
     camSet(200, 470, 1); audio.loop('wind', true, 0.45); audio.open(1); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre cinq', 'Sans raison', 2.2);
     stamp('midi'); await sleep(0.5); this.dog.mode = 'arrive';
-    await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2; await sleep(0.5); audio.bark(1.1); await sleep(0.4);
-    if (!this.opts.replay) await say('Salut, toi.', { hold: 1.4 });
-    this.hint = { kind: 'drag', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 1.6 };
+    await until(() => this.dog.mode === 'wait'); this.hero.lookX = 0.2; this.hero.smileX = 0.2;
+    /* la balle est à ses pieds : on peut la lancer tout de suite, l'aide le dit tout de suite */
+    if (!this.throws) this.hint = { kind: 'drag', key: 'chien-balle', x: HOME.ball, y: PG - 6, x2: HOME.ball - 70, y2: PG + 50, label: 'Tire la balle, puis lâche' };
+    await sleep(0.5); audio.bark(1.1); await sleep(0.4);
+    if (!this.opts.replay && !this.throws) await say('Salut, toi.', { hold: 1.4 });
     await until(() => this.throws >= 1); this.hint = null;
     // il rapporte, on relance (l'indice revient si on hésite)
     while (this.returns < 3) { await until(() => this.returns >= 3 || (this.dog.mode === 'wait' && this.ball.state === 'feet')); if (this.returns >= 3) break; const n = this.throws;
-      this.hint = { kind: 'drag', x: this.ball.x, y: PG - 6, x2: this.ball.x - 70, y2: PG + 50, label: 'Tire la balle, puis lâche', delay: 3 }; await until(() => this.throws > n); this.hint = null; }
+      this.hint = { kind: 'drag', key: 'chien-balle', x: this.ball.x, y: PG - 6, x2: this.ball.x - 70, y2: PG + 50, label: 'Tire la balle, puis lâche' }; await until(() => this.throws > n); this.hint = null; }
     await sleep(0.4);
     // il se baisse pour le caresser ; c'est là que ça éclot
     this.pet = 1; this.dog.st.happy = 1; this.hero.closeT = 0.5; await sleep(0.8);
@@ -133,15 +135,17 @@ export class Chien {
     else if (D.mode === 'drop') { D.t += dt; st.run = 0; D.dir = -1; if (D.t > 0.35 && st.ball) { st.ball = false; Object.assign(B, { state: 'ground', x: HOME.ball + 34, y: PG - 30, vx: -60, vy: -60 }); audio.thock(170, 0.12); this.returns += this.throws > 0 ? 1 : 0; } if (D.t > 0.9) { D.mode = 'wait'; B.state = B.state === 'ground' && Math.abs(B.vx) < 5 ? 'feet' : B.state; } }
     else if (D.mode === 'wait') { st.run = 0; const bow = this.hint && !G.touching ? (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.4)) ** 2 : 0; /* il s'impatiente : se dresse, s'aplatit en position de jeu, regarde la balle */ st.sit = lerp(st.sit, 1 - bow * 0.8, 1 - Math.exp(-dt * 4)); st.tilt = lerp(st.tilt || 0, bow * 0.22, 1 - Math.exp(-dt * 5)); if (bow > 0.7 && !this.bowed) { this.bowed = true; audio.bark(1.25, true); } if (bow < 0.1) this.bowed = false; st.happy = 0.9; D.dir = -1; if (B.state === 'ground' && Math.abs(B.vx) < 4 && Math.abs(B.x - HOME.ball) < 60) B.state = 'feet'; if (Math.random() < dt * 0.25 && B.state === 'feet') audio.bark(1.1, true); }
     else if (D.mode === 'chase') {
-      st.sit = lerp(st.sit, 0, 1 - Math.exp(-dt * 8));
+      st.sit = lerp(st.sit, 0, 1 - Math.exp(-dt * 8)); D.ct = (D.ct || 0) + dt0;
       // il court là où la balle va tomber, et saute s'il peut l'attraper en l'air
       let tx = B.x; if (B.state === 'air' && B.vy < 0 && this.throws >= 3) tx = B.x + B.vx * 0.6; else if (B.state === 'air') { const T = (-B.vy + Math.sqrt(Math.max(0, B.vy * B.vy + 2 * 620 * (PG - 60 - B.y)))) / 620; tx = B.x + B.vx * T - D.dir * 20; }
       runTo(tx, 400);
       // au troisième lancer, la balle « veut » être attrapée : elle se laisse un peu guider vers sa gueule
       if (this.throws >= 3 && B.state === 'air' && B.vy > 0) { const m = mouth(); if (Math.abs(m.x - B.x) < 200) B.vx += (m.x - B.x) * dt * 3; }
       if (B.state === 'air' && B.vy > 0 && !D.jump) { const m = mouth(); if (Math.abs(B.x - m.x) < 90 && B.y > PG - 210 && B.y < PG - 70) { D.jump = true; D.vy = 330; audio.bark(1.2, true); if (this.throws >= 3) { this.ts = 0.3; audio.swell(1, 3); } } }
-      if (D.jump) { D.y += D.vy * dt; D.vy -= 900 * dt; st.air = clamp(D.y / 50, 0, 1); const m = mouth(); if (B.state === 'air' && dist(B.x, B.y, m.x, m.y) < 34 + (this.throws >= 3 ? 34 : 0)) this.caught(true); if (D.y <= 0) { D.y = 0; D.jump = false; st.air = 0; audio.thock(90, 0.12); } }
-      if (B.state === 'ground' && !D.jump) { const m = mouth(); if (Math.abs(B.x - m.x) < 16) this.caught(false); }
+      if (D.jump) { D.y += D.vy * dt; D.vy -= 900 * dt; st.air = clamp(D.y / 50, 0, 1); const m = mouth(); if (B.state === 'air' && dist(B.x, B.y, m.x, m.y) < 34 + (this.throws >= 3 ? 34 : 0)) this.caught(true); if (D.y <= 0) { D.y = 0; D.jump = false; st.air = 0; audio.thock(90, 0.12); if (D.mode === 'chase') this.ts = 1; /* raté : plus de ralenti */ } }
+      /* au sol : la gueule passe sur la balle, ou il arrive dessus (il court vers la balle, pas vers sa gueule : sans ce second cas il pouvait s'arrêter pile au-dessus, la gueule à côté) */
+      if (D.mode === 'chase' && B.state === 'ground' && !D.jump) { const m = mouth(); if (Math.abs(B.x - m.x) < 16 || Math.abs(B.x - D.x) < 30) this.caught(false); }
+      if (D.mode === 'chase' && D.ct > 4.5 && !D.jump && B.state !== 'air') this.caught(false); /* garde-fou : jamais de poursuite sans fin */
     }
     else if (D.mode === 'return') { st.happy = 1; if (D.jump) { D.y += D.vy * dt; D.vy -= 900 * dt; st.air = clamp(D.y / 50, 0, 1); if (D.y <= 0) { D.y = 0; D.jump = false; st.air = 0; audio.thock(90, 0.12); } } if (runTo(HOME.ball + 62, 300) && !D.jump) { D.mode = 'drop'; D.t = 0; this.ts = 1; } }
     else if (D.mode === 'toOwner') { st.ball = false; st.sit = lerp(st.sit, 0, 1 - Math.exp(-dt * 8)); if (runTo(this.owner.x - 60, 320)) { D.mode = 'withOwner'; audio.bark(1.2, true); } }
@@ -153,7 +157,7 @@ export class Chien {
     dogUpdate(st, dt, D.vx);
     // la caméra suit la balle et le chien quand ils partent loin
     const away = D.mode === 'chase' || (D.mode === 'return' && D.x > 330) || B.state === 'air'; if (this.owner) { G.camT = { x: 236, y: 470, z: 1 }; G.camK = 0.8; if (Math.random() < dt0 * 0.35) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2)); return; }
-    const fx = away ? clamp((Math.max(B.x, D.x) + HOME.x) / 2 + 60, 200, 760) : 200; G.camT = { x: fx, y: 470, z: away ? 0.92 : 1 }; G.camK = 1.6;
+    const far = Math.max(B.x, D.x); const fx = away ? clamp(Math.max((far + HOME.x) / 2 + 60, far - 120), 200, 1100) : 200; /* la balle (et l'attrapé) restent toujours à l'écran */ G.camT = { x: fx, y: 470, z: away ? 0.92 : 1 }; G.camK = 1.6;
     if (Math.random() < dt0 * 0.35) audio.bird(rand(-0.6, 0.6), rand(0.95, 1.2));
   }
   caught(air) {
@@ -162,7 +166,7 @@ export class Chien {
       if (this.throws >= 3) { peak({ x: B.x, y: B.y }, 'chien'); setTimeout(() => { this.ts = 1; }, 700); } }
     else audio.note(audio.snap(9 + this.throws), { kind: 'keys', vel: 0.22 });
   }
-  down(p) { const B = this.ball; if (B.state !== 'feet' || this.dog.mode !== 'wait') return; if (dist(p.x, p.y, B.x, B.y) < 60) { this.drag = { x0: p.x, y0: p.y }; B.state = 'hand'; audio.hiss({ f: 1500, q: 0.7, a: 0.04, dec: 0.08 }); haptic('tick'); this.dog.st.ear = 0.6; } }
+  down(p) { const B = this.ball; if ((B.state !== 'feet' && B.state !== 'ground') || this.dog.mode !== 'wait' || this.returns >= 3 || this.pet || this.owner) return; /* après le troisième retour, on le caresse : plus de lancer */ if (dist(p.x, p.y, B.x, B.y) < 60) { this.drag = { x0: p.x, y0: p.y }; B.state = 'hand'; audio.hiss({ f: 1500, q: 0.7, a: 0.04, dec: 0.08 }); haptic('tick'); this.dog.st.ear = 0.6; } }
   move(p) {
     if (!this.drag) return; G.idle = 0; const A = this.anchor; let dx = p.x - A.x, dy = p.y - A.y; const l = Math.hypot(dx, dy); const max = 70; if (l > max) { dx *= max / l; dy *= max / l; }
     Object.assign(this.ball, { x: A.x + dx, y: A.y + dy }); this.aim = { dx, dy }; this.dog.st.look = clamp(-dx / 60, -1, 1); if (l > 20) this.dog.st.happy = 1;
@@ -171,7 +175,7 @@ export class Chien {
     if (!this.drag) return; this.drag = null; const B = this.ball; const A = this.anchor; const dx = A.x - B.x, dy = A.y - B.y; const pull = Math.hypot(dx, dy);
     let vx = dx * 8.5, vy = dy * 8.5; if (pull < 18) { vx = 260; vy = -380; } // un petit lancer si on a juste touché
     vx = clamp(vx, 160, 430); vy = clamp(vy, -540, -220); Object.assign(B, { state: 'air', vx, vy, x: A.x + 10, y: A.y - 4 });
-    this.throws++; this.throwK = 1; this.dog.mode = 'chase'; this.dog.st.sit = 0; this.dog.dir = 1; audio.whoosh(0.1); haptic('soft'); audio.bark(1.15, true);
+    this.throws++; this.throwK = 1; this.dog.mode = 'chase'; this.dog.ct = 0; this.dog.st.sit = 0; this.dog.dir = 1; audio.whoosh(0.1); haptic('soft'); audio.bark(1.15, true);
   }
   draw(ctx) {
     const v = view();
@@ -309,18 +313,19 @@ export class Message {
   async enter() {
     camSet(200, 430, 1); audio.loop('wind', true, 0.3); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('la fin de l’après-midi');
-    await sleep(this.opts.replay ? 1.2 : 3.4); if (!this.opts.replay) { await say('Ça fait des années.', { hold: 1.8, pos: 'high' }); await say('Elle va trouver ça bizarre.', { hold: 1.8, pos: 'high' }); }
-    this.hint = { kind: 'tap', x: 200, y: 640, label: 'Touche le clavier', delay: 1.4, ly: 780 };
+    /* le clavier répond dès le début : l'aide arrive avec lui, les hésitations passent pendant qu'on écrit */
+    await sleep(this.opts.replay ? 0.6 : 1.2); this.hint = { kind: 'tap', key: 'msg-clavier', x: 200, y: 640, label: 'Touche le clavier', ly: 780 };
+    if (!this.opts.replay) { await say('Ça fait des années.', { hold: 1.8, pos: 'high' }); await say('Elle va trouver ça bizarre.', { hold: 1.8, pos: 'high' }); }
     await until(() => this.typed >= MSG.length); this.hint = null; await sleep(0.4);
-    await sleep(0.6); this.hint = { kind: 'drag', x: 296, y: COMP + 17, x2: 296, y2: COMP - 120, label: 'Glisse vers le haut', ly: 780 };
+    this.hint = { kind: 'drag', key: 'msg-envoi', x: 296, y: COMP + 17, x2: 296, y2: COMP - 120, label: 'Glisse vers le haut', ly: 780 };
     await until(() => this.sent > 0); this.hint = null;
     // le message se plie en avion de papier et s'envole
     await sleep(0.5); this.plane = { t0: G.t, x: 250, y: 520 }; audio.paper(0.2); audio.whoosh(0.12); haptic('soft');
     const t0 = G.t; await until(() => { this.lower = easeInOut((G.t - t0) / 1.6); return this.lower >= 1; }); audio.swell(0.8, 4);
-    await sleep(3.2); this.plane.gone = true;
+    await sleep(2); this.plane.gone = true;
     const t1 = G.t; await until(() => { this.lower = 1 - easeInOut((G.t - t1) / 1.2); return this.lower <= 0; });
     // on attend… elle écrit…
-    this.dots = 1; await sleep(2.4); audio.buzz(0.3); haptic('strong'); this.dots = 0;
+    this.dots = 1; await sleep(1.6); audio.buzz(0.3); haptic('strong'); this.dots = 0;
     for (let i = 0; i < REPLY.length; i++) { this.replies = i + 1; audio.note(audio.snap(12 + i * 2), { kind: 'bell', vel: 0.2 }); await sleep(i === 0 ? 0.7 : 1.1); }
     await sleep(0.6); const first = await gather(this, 'ami', { x: 200, y: 400 });
     if (!first) return;
@@ -335,11 +340,11 @@ export class Message {
     if (Math.random() < dt * 0.4) audio.bird(rand(-0.6, 0.6), 1);
   }
   down(p) {
-    if (this.typed < MSG.length && p.y > 600 && p.y < 700 + this.lower * 600) { // le clavier : chaque touche écrit la suite
+    if (this.typed < MSG.length && p.y > 550 && p.y < 700 + this.lower * 600) { // la zone d'écriture compte aussi // le clavier : chaque touche écrit la suite
       const n = Math.min(MSG.length, this.typed + 3); const added = MSG.slice(this.typed, n); this.typed = n; audio.key(); haptic('tick'); this.keyHit = { x: p.x, y: p.y, t: G.t };
       for (const ch of added) if (ch.trim()) this.letters.push({ ch, x: p.x + rand(-10, 10), y: p.y - 10, vx: rand(-30, 30), vy: rand(-120, -70), t: 0 });
-      if (this.typed >= MSG.length) audio.note(audio.snap(9), { kind: 'keys', vel: 0.2 }); return; }
-    if (this.typed >= MSG.length && !this.sent && dist(p.x, p.y, 296, this.compY() + 17) < 54) this.swipe = { y0: p.y };
+      if (this.typed >= MSG.length) { this.typedAt = G.t; audio.note(audio.snap(9), { kind: 'keys', vel: 0.2 }); } return; }
+    if (this.typed >= MSG.length && !this.sent && G.t - (this.typedAt || 0) > 0.4 && dist(p.x, p.y, 296, this.compY() + 17) < 54) this.swipe = { y0: p.y };
   }
   move(p) { if (this.swipe && this.swipe.y0 - p.y > 60 && !this.sent) { this.sent = G.t; this.swipe = null; audio.whoosh(0.06); } }
   up() { if (this.swipe && !this.sent) { this.sent = G.t; } this.swipe = null; }
@@ -443,18 +448,22 @@ export class Toit {
   }
   async enter() {
     camSet(200, 600, 1.1); audio.loop('wind', true, 0.2); audio.open(0.6); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.95);
-    if (this.hub) { camSet(200, 420, 0.86); this.hero.smileX = 0.3; carnetButton(true); if (this.opts.suite) { await this.suiteCard(); return; } await sleep(1.2); pulseCarnet(); return; }
-    await card('Chapitre six', 'Quelque part', 2.4); stamp('la nuit, sur le toit');
-    await sleep(0.6); camTo(200, 420, 1, 0.5); const t0 = G.t; await until(() => { this.reveal = clamp((G.t - t0) / 4, 0, 1); return this.reveal >= 1; });
+    if (this.hub) { camSet(200, 420, 0.86); this.hero.smileX = 0.3; carnetButton(true); if (this.opts.suite) await this.suiteCard(); else { await sleep(1.2); pulseCarnet(); }
+      /* s'il ne fait rien : l'aide montre le carnet (une fois ouvert, elle ne revient plus) */
+      await until(() => G.idle > 6 || G.overlay || this.hubSeen); if (!G.overlay && !this.hubSeen) this.hint = this.hubHint(); return; }
+    if (!this.opts.replay) await card('Chapitre six', 'Quelque part', 2.4); stamp('la nuit, sur le toit');
+    await sleep(0.6); camTo(200, 420, 1, 0.5); this.revealT = G.t;
+    /* les premières étoiles sont là : on peut déjà les relier, l'aide arrive avec elles (la phrase passe pendant) */
+    if (this.pts.length > 1) { await until(() => this.reveal >= 0.3); this.hint = this.hintFor(); }
     await say('Toutes mes petites choses.', { hold: 2 });
-    if (this.pts.length > 1) { this.hint = this.hintFor(); await until(() => this.links >= this.pts.length - 1); this.hint = null; }
+    if (this.pts.length > 1) { await until(() => this.links >= this.pts.length - 1); this.hint = null; }
     // la dernière étoile reliée, le trait continue tout seul et revient à la première : un cœur se referme
     await until(() => this.tip >= (this.pts[this.links]?.u ?? 0) - 0.002); await sleep(0.5); this.closing = true; audio.note(audio.snap(14), { kind: 'glass', vel: 0.14 });
     await until(() => this.tip >= 1); this.beatT = G.t; audio.note(audio.snap(9), { kind: 'bell', vel: 0.3 }); audio.note(audio.snap(16), { kind: 'bell', vel: 0.2, delay: 0.28 }); haptic('soft');
     const c0 = HEART.at(0); burst(G.P, c0.x, c0.y, { n: 34, speed: 60, hues: [346, 44, 20], life: 2, k: 4, s: 3.4, grav: -3 }); this.hero.smileX = 0.4; await sleep(2.4);
     // la constellation est complète : la caméra s'envole, on est dans les étoiles
     audio.swell(1, 8); audio.arp([2, 4, 7, 9, 11, 14, 16, 18], { kind: 'bell', vel: 0.2, gap: 0.16 }); haptic('soft');
-    const t1 = G.t; camTo(200, 220, 0.64, 0.3); await until(() => { this.fly = easeInOut((G.t - t1) / 6); return this.fly >= 1; });
+    camTo(200, 220, 0.64, 0.3); this.flyT = G.t; this.noWatch = true; await until(() => this.fly >= 0.7); this.noWatch = false; /* la gommette éclot pendant la fin de l'envol */
     this.hero.closeT = 0.4; const first = await gather(this, 'ciel', { x: HEART.c.x, y: HEART.c.y + 40 }, { scale: 1.6 });
     if (!first) return;
     camTo(200, 400, 0.8, 0.4); await sleep(1.2);
@@ -469,12 +478,16 @@ export class Toit {
   }
   /** Fin provisoire (après le dernier moment écrit) : on se repose sur le toit, le carnet à portée de main. */
   async suiteCard() { /* le carton d'abord, sur le noir : sinon le toit apparaît une seconde, disparaît sous le carton, puis revient */ await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
-  hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, label: this.links ? '' : 'Relie les étoiles', delay: this.links ? 2.4 : 1.6, ly: 520 }; }
+  hubHint() { let sx = G.W - 38, sy = 38; try { const r = document.querySelector('.carnet-btn')?.getBoundingClientRect(); if (r?.width) { sx = r.left + r.width / 2; sy = r.top + r.height / 2; } } catch { /* rien */ }
+    const w = toWorld(sx, sy); return { kind: 'tap', key: 'hub', x: w.x, y: w.y, label: 'Ton carnet garde tes petites choses', explore: true, noCue: false }; }
+  hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, key: 'toit-' + this.links, label: this.links ? 'Jusqu’à la suivante' : 'Relie les étoiles', ly: 520 }; }
   /** la couleur du trait en u : celle des petites choses qu'il relie, fondue de l'une à l'autre */
   hueAt(u) { const P = this.pts; if (!P.length) return 346; let i = P.length - 1; while (i > 0 && P[i].u > u) i--; const A = P[i], B = P[i + 1] || { u: 1, h: P[0].h };
     const k = clamp((u - A.u) / Math.max(1e-6, B.u - A.u), 0, 1); let d = B.h - A.h; if (d > 180) d -= 360; if (d < -180) d += 360; return (A.h + d * easeInOut(k) + 360) % 360; }
   update(dt) {
     const h = this.hero; h.update(dt);
+    if (this.revealT != null) this.reveal = clamp((G.t - this.revealT) / 4, 0, 1); if (this.flyT != null) this.fly = easeInOut(clamp((G.t - this.flyT) / 6, 0, 1));
+    if (this.hub && G.overlay) { this.hubSeen = true; this.hint = null; }
     if (Math.random() < dt * (this.done ? 0.5 : 0.15)) this.shoot.push({ x: rand(-200, 600), y: rand(-600, 200), t: G.t, a: rand(0.3, 0.7) });
     this.shoot = this.shoot.filter((s) => G.t - s.t < 1.1);
     // le trait de lumière avance comme une plume, sans sauter : il rattrape l'étoile qu'on vient de relier

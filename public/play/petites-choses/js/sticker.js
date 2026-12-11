@@ -114,6 +114,7 @@ export class Peel {
   constructor(x, y, R, type, o = {}) { Object.assign(this, { x, y, R, type, state: 'stuck', A: null, P: null, back: 0, tick: 0, onFree: null, hintA: -0.75, wob: 0, rot: 0, vx: 0, vy: 0, lift: 0, fx: x, fy: y }, o); this.idleLift = 0; }
   hits(p) { return dist(p.x, p.y, this.x, this.y) < this.R * 1.35; }
   down(p) {
+    if (this.state === 'return' && this.hits(p)) { this.state = 'stuck'; this.tick = 0; } // on la reprend aussitôt, sans attendre qu'elle se recolle
     if (this.state === 'stuck' && this.hits(p)) {
       const d = dist(p.x, p.y, this.x, this.y); const a = d > this.R * 0.45 ? Math.atan2(p.y - this.y, p.x - this.x) : this.hintA;
       this.A = { x: this.x + Math.cos(a) * this.R, y: this.y + Math.sin(a) * this.R }; this.grab = { x: p.x, y: p.y }; this.P = { ...this.A }; this.state = 'peeling'; this.prog = 0; audio.paper(0.06); return true;

@@ -58,7 +58,7 @@ export class Carton {
     await until(() => this.bins.every((b) => b));
     audio.hiss({ f: 2400, q: 1, a: 0.12, dec: 0.15 }); haptic('soft'); this.step = 'flaps'; this.hint = FLAPHINT.L; await sleep(0.4);
     await until(() => this.flap.L.T > 2 && this.flap.R.T > 2 && this.flap.L.th > 2.4 && this.flap.R.th > 2.4);
-    this.hint = null; audio.cardboard(0.2); await sleep(0.5); this.step = 'lid'; camTo(220, 540, 2.3, 1.4);
+    this.hint = null; this.step = 'open'; audio.cardboard(0.2); await sleep(0.5); this.step = 'lid'; camTo(220, 540, 2.3, 1.4);
     this.hint = { kind: 'drag', x: CX, y: 532, x2: CX, y2: 444, label: 'Soulève-la', key: 'lid', ly: 430 };
     await until(() => this.lidPop > 0); this.hint = null;
     await sleep(1.8); this.dir.next();

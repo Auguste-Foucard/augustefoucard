@@ -415,17 +415,17 @@ export class Pluie {
   async enter() {
     camSet(200, 440, 1); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.7); audio.open(0); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('l’après-midi');
-    this.hint = { kind: 'drag', x: 200, y: 740, x2: 200, y2: 520, label: 'Ouvre la fenêtre', delay: 2.5 };
-    await until(() => this.sash > 240); this.hint = null; this.step = 'rise'; audio.thock(130, 0.2); haptic('tick');
+    this.hint = { kind: 'drag', x: 200, y: 740, x2: 200, y2: 520, label: 'Ouvre la fenêtre', key: 'window' }; // il suit le bas de la vitre (voir update)
+    await until(() => this.sash > 150); this.hint = null; this.step = 'rise'; audio.thock(130, 0.2); haptic('tick'); // la vitre finit de glisser seule
     await sleep(1.5); this.step = 'hand'; this.t1 = G.t; // la main est sortie ; le mot discret s'écrit dans la pluie (voir draw)
-    this.hint = { kind: 'stroke', x: 150, y: HY + 70, x2: 260, y2: HY + 70, key: 'catch', any: true, delay: 5 };
+    this.hint = { kind: 'stroke', x: 150, y: HY + 70, x2: 260, y2: HY + 70, label: 'Attrape les gouttes', key: 'catch', any: true }; // jusqu'au premier toucher
     await until(() => this.caught >= GOAL); this.hint = null; this.step = 'hold';
     // un instant : la paume pleine, la lumière dans l'eau, un dernier accord tout doux
     audio.note(0, { kind: 'piano', vel: 0.2, dur: 2.2 }); audio.note(7, { kind: 'piano', vel: 0.14, dur: 2.2, delay: 0.08 }); await sleep(1.5);
     // elle retourne délicatement la main : l'eau s'écoule entre les doigts
     this.step = 'pour'; const t0 = G.t; await until(() => { this.pk = clamp((G.t - t0) / 2.6, 0, 1); return this.pk >= 1; });
-    await until(() => this.water <= 0.01); await sleep(1.2);
-    this.step = 'leave'; await sleep(1.8);
+    await until(() => this.water <= 0.01); await sleep(0.6);
+    this.step = 'leave'; await sleep(1.0);
     const first = await gather(this, 'pluie', { x: 200, y: 600 }, { flowers: false, to: { x: 200, y: 500 } });
     if (!first) return;
     colorOn('ciel'); colorOn('sauge'); warmTo(0.6); audio.setWarm(0.6); this.step = 'after'; await sleep(1.6);
@@ -441,7 +441,8 @@ export class Pluie {
   }
   update(dt) {
     // fenêtre à guillotine : elle colle un peu, puis glisse
-    if (!this.drag) { this.sashV *= Math.exp(-dt * 12); this.sash = clamp(this.sash + this.sashV * dt, 0, 300); }
+    if (!this.drag) { if (this.step !== 'open' && this.sash < 280) this.sashV = Math.max(this.sashV, (280 - this.sash) * 4); /* assez ouverte : elle finit de glisser */ this.sashV *= Math.exp(-dt * 12); this.sash = clamp(this.sash + this.sashV * dt, 0, 300); }
+    if (this.hint?.key === 'window') { const hy = WIN.bot - 30 - this.sash; this.hint.y = hy; this.hint.y2 = hy - 220; }
     // invitation : un courant d'air soulève la vitre d'un rien (elle claque doucement)
     const nu = G.touching ? 0 : (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 4; const sn = this.step === 'open' && !this.drag ? nu * 7 : 0;
     this.sash = Math.max(0, this.sash - (this.sashN || 0) + sn); this.sashN = sn; if (sn > 5 && !this.rattled) { this.rattled = true; audio.thock(320, 0.05); audio.thock(300, 0.04, 0.09); } if (sn < 1) this.rattled = false;
@@ -479,10 +480,12 @@ export class Pluie {
     this.caught++; this.dip = 3; const k = this.caught / GOAL; const pan = clamp((x - 200) / 200, -0.8, 0.8); G.colorT.ciel = Math.max(G.colorT.ciel, k * 0.6); G.colorT.sauge = Math.max(G.colorT.sauge, k * 0.4);
     audio.note(PHRASE[(this.caught - 1) % PHRASE.length], { kind: 'piano', vel: 0.26 + k * 0.08, pan, dur: 1.2 }); if (this.caught % 3 === 0) audio.note(PHRASE[(this.caught - 1) % PHRASE.length] - 7, { kind: 'piano', vel: 0.1, dur: 1.6, delay: 0.04, pan });
     burst(G.P, x, y - 2, { n: 9, speed: 85, hues: [198, 186, 210], life: 0.7, k: 1, s: 1.5, grav: 230, tur: 0 }); this.ripples.push({ t: G.t });
-    audio.thock(1300, 0.015); haptic('tick'); this.hint = null; // plus besoin d'aide
+    audio.thock(1300, 0.015); haptic('tick');
   }
-  down(p) { if (this.step === 'open' && p.y > this.openTop - 360 && p.y < this.openTop + 40) { this.drag = { y0: p.y, s0: this.sash, stuck: this.sash < 4 }; audio.creak(0.4); } if (this.step === 'hand') this.hand.tx = clamp(p.x, WIN.x0 + 34, WIN.x1 - 34); }
+  down(p) { if (this.step === 'open' && p.y > this.openTop - 360 && p.y < WIN.bot + 60) { this.drag = { y0: p.y, s0: this.sash, stuck: this.sash < 4 }; audio.creak(0.4); } /* on peut la saisir n'importe où sous la vitre (l'élan compte, pas l'endroit) */
+    if (this.step === 'hand') { this.hand.tx = clamp(p.x, WIN.x0 + 34, WIN.x1 - 34); this.hint = null; } } // il a compris : la main le suit
   move(p) {
+    if (this.drag && this.step !== 'open') this.drag = null; // un doigt resté posé depuis la fenêtre ne la referme pas
     if (this.drag) { let pull = this.drag.y0 - p.y; if (this.drag.stuck) { if (pull < 22) { this.sash = Math.max(0, pull * 0.12); return; } this.drag.stuck = false; this.drag.y0 = p.y; this.drag.s0 = this.sash; pull = 0; audio.thock(120, 0.18); haptic('tick'); }
       const s = clamp(this.drag.s0 + pull * 0.9, 0, 300); this.sashV = (s - this.sash) / Math.max(G.dt, 0.008); this.sash = s; audio.creak(Math.abs(this.sashV) / 400); }
     if (this.step === 'hand') this.hand.tx = clamp(p.x, WIN.x0 + 34, WIN.x1 - 34);
