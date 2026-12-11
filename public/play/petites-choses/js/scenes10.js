@@ -529,7 +529,7 @@ export class Couchant {
     // 1. peindre le coucher de soleil
     this.phase = 'paint'; this.hint = { kind: 'stroke', x: 120, y: 250, x2: 320, y2: 300, label: 'Peins le ciel du bout du doigt', key: 'paint', any: true };
     /* l'indice reste tant que le ciel n'est pas assez peint, et revient si le doigt s'arrête */
-    const pH = this.hint; await until(() => { this.hint = this.cov < 0.3 && (this.cov < 0.08 || G.idle > 2.5) ? pH : null; if (this.cov > 0.22 && !this.saidA) { this.saidA = 1; say('Un peu de rose, là.', { hold: 1.4 }); } return this.cov >= 0.42 || (this.cov > 0.26 && G.idle > 2.5); });
+    const pH = this.hint; await until(() => { this.hint = this.cov < 0.3 && (this.cov < 0.08 || G.idle > 2.5) ? pH : null; if (this.cov > 0.22 && !this.saidA) { this.saidA = 1; say('Un peu de rose, là.', { hold: 1.4 }); } return this.cov >= 0.42 || (this.cov > 0.26 && G.idle > 2.5) || (this.inked || 0) > 1800; }); /* ou assez de gestes, même au même endroit : les couleurs s'étendent seules */
     this.hint = null; this.phase = 'bleed'; await this.bleed(); h.smileX = 0.4; await say('Voilà.', { hold: 1.2 }); await sleep(0.4);
     // 2. la photo : le vieil appareil instantané
     await say('Il faut garder ça.', { hold: 1.4 }); this.camK = 0; this.phase = 'raise'; await tween((u) => { this.camK = u; }, 1.1);
@@ -611,7 +611,7 @@ export class Couchant {
     if (this.phase === 'call') { const ph = this.phonePos(); if (dist(p.x, p.y, ph.x, ph.y) < 60 || p.y > 560) { this.holding = true; haptic('tick'); audio.thock(240, 0.05); } }
   }
   move(p) {
-    if (this.phase === 'paint' && this.drag) { const d = dist(this.drag.x, this.drag.y, p.x, p.y); const n = Math.ceil(d / 9); for (let i = 1; i <= n; i++) this.paintAt(lerp(this.drag.x, p.x, i / n), lerp(this.drag.y, p.y, i / n), d); this.drag = { x: p.x, y: p.y }; G.idle = 0; return; }
+    if (this.phase === 'paint' && this.drag) { const d = dist(this.drag.x, this.drag.y, p.x, p.y); const n = Math.ceil(d / 9); for (let i = 1; i <= n; i++) this.paintAt(lerp(this.drag.x, p.x, i / n), lerp(this.drag.y, p.y, i / n), d); this.drag = { x: p.x, y: p.y }; this.inked = (this.inked || 0) + d; G.idle = 0; return; }
     if (this.phase === 'frame' && this.drag) { const F = this.frame; F.x = clamp(this.drag.fx + p.x - this.drag.x0, 110, 290); F.y = clamp(this.drag.fy + p.y - this.drag.y0, 120, 500); if (this.hint?.key === 'shoot') { this.hint.x = F.x; this.hint.y = F.y; } this.drag.moved = Math.max(this.drag.moved, dist(p.x, p.y, this.drag.x0, this.drag.y0)); G.idle = 0; }
   }
   up() {

@@ -224,8 +224,8 @@ export class Cafe {
   }
   async enter() {
     camSet(264, 462, 1.85); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
-    this.hint = { kind: 'drag', x: 328, y: 480, x2: 296, y2: 540, label: 'Penche la bouilloire', key: 'kettle', ly: 590 }; // il suit la bouilloire (voir update)
-    await until(() => this.fill >= 0.86); this.hint = null; this.tiltT = 0;
+    this.kHint = this.hint = { kind: 'drag', x: 328, y: 480, x2: 296, y2: 540, label: 'Penche la bouilloire', key: 'kettle', ly: 590 }; // il suit la bouilloire (voir update)
+    await until(() => this.fill >= 0.86); this.hint = this.kHint = null; this.tiltT = 0; this.autoPour = false;
     await until(() => this.perfDone); // la dernière goutte tombe au ralenti, l'anneau doré s'ouvre
     await sleep(0.6); this.step = 'rest'; audio.thock(150, 0.25); haptic('tick'); await sleep(0.4);
     // la main se retire ; un fondu (on change de point de vue) et on le retrouve assis, la tasse devant lui
@@ -248,12 +248,13 @@ export class Cafe {
       this.lift = lerp(this.lift, this.drag ? 1 : this.lift > 0.5 && this.fill > 0.02 ? 1 : 0, 1 - Math.exp(-dt * 7));
       if (!this.drag) { this.tv = (this.tv || 0) + ((this.tiltT - this.tilt) * 110 - (this.tv || 0) * 11) * dt; this.tilt = clamp(this.tilt + this.tv * dt, -0.15, 1.05); } else this.tv = 0;
       const tgt = { x: lerp(KREST.x, KH.x, this.lift), y: lerp(KREST.y, KH.y, easeOut(this.lift)) - Math.sin(this.lift * Math.PI) * 6 }; this.kpos = tgt;
+      if (this.kHint) this.hint = this.autoPour ? null : this.kHint; /* lâchée bien penchée, elle verse d'elle-même : plus rien à montrer */
       if (this.hint) { const hx = tgt.x - 40, hy = tgt.y - 12; Object.assign(this.hint, { x: hx, y: hy, x2: hx - 32, y2: hy + 60 }); } // restée levée après une première verse : l'aide la suit
       // le débit suit l'inclinaison
       this.flow = lerp(this.flow, this.fill < 0.86 ? smooth(0.5, 0.95, this.tilt) : 0, 1 - Math.exp(-dt * 10));
       const ly = PM.rim + (1 - this.fill) * PM.depth; const tp = kettleTip(this.kpos.x, this.kpos.y, this.tilt); const ix = clamp(tp.x - 4 - this.flow * 4, PM.x - PM.rx + 8, PM.x + PM.rx - 8); this.impact = { x: ix, y: ly };
       if (this.flow > 0.02) {
-        const f0 = this.fill; this.fill = Math.min(0.86, this.fill + this.flow * dt * 0.15); this.heat = Math.min(1, this.heat + dt * this.flow * 0.5);
+        const f0 = this.fill; this.fill = Math.min(0.86, this.fill + this.flow * dt * 0.2); this.heat = Math.min(1, this.heat + dt * this.flow * 0.5);
         // éclaboussures et vaguelettes au point d'impact
         if (Math.random() < this.flow * dt * 26) burst(G.P, ix + rand(-3, 3), ly - 1, { n: 2, speed: 30 + this.flow * 30, hues: [32, 26], life: 0.45, k: 1, s: 1.3, grav: 160, tur: 0 });
         if (this.lt - (this.ripT || 0) > 0.16) { this.ripT = this.lt; this.ripples.push({ x: ix, t: this.lt }); if (this.ripples.length > 8) this.ripples.shift(); }
@@ -334,7 +335,8 @@ export class Cafe {
     if (this.step === 'savor') { this.held = true; G.idle = 0; }
   }
   move(p) { const d = this.drag; if (!d) return; this.tilt = clamp(d.t0 + ((p.y - d.y0) - (p.x - d.x0) * 0.6) / 120, 0, 1.05); G.idle = 0; }
-  up() { if (this.drag) { this.drag = null; this.tiltT = 0; } this.held = false; }
+  /* lâchée bien penchée, la bouilloire reste inclinée et finit de verser toute seule : le geste montré (pencher puis lever le doigt) suffit */
+  up() { if (this.drag) { this.drag = null; const keep = this.step === 'pour' && this.tilt > 0.55 && this.fill < 0.86; this.autoPour = keep; this.tiltT = keep ? 0.82 : 0; } this.held = false; }
   draw(ctx) {
     const v = view(); const sit = this.step === 'sit' || this.step === 'savor'; const F = sit ? FLOOR2 : 680, T = sit ? TB : 520; floor(ctx, F);
     // table et chaise (assis, la table arrive à hauteur du ventre et ses pieds touchent le sol)

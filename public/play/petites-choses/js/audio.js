@@ -110,7 +110,7 @@ class Audio {
 
   /** Note pentatonique. kind : keys | harp | piano | bell | glass | drop | kalimba */
   note(degree, { kind = 'keys', vel = 0.5, pan = 0, delay = 0, dur = 1, bus } = {}) {
-    if (!this.live() || this.voices > 16) return; const c = this.ctx; const t = c.currentTime + 0.005 + delay; const f = mtof(degreeToMidi(degree));
+    if (!this.live() || this.voices > 16) return; const c = this.ctx; const t = c.currentTime + 0.005 + delay; let f = mtof(degreeToMidi(degree)); while (f > 3200) f /= 2; /* un degré trop haut (beaucoup de gommettes) se replie d'une octave au lieu de siffler hors de l'audible */
     const out = c.createGain(); out.gain.value = 0; const p = c.createStereoPanner ? c.createStereoPanner() : null; const dest = bus || this.dry;
     if (p) { p.pan.value = clamp(pan, -0.9, 0.9); out.connect(p); p.connect(dest); p.connect(this.verbIn); p.connect(this.delayIn); } else { out.connect(dest); out.connect(this.verbIn); }
     const parts = {

@@ -286,9 +286,9 @@ export class Gateau {
     // 1. les œufs : on les cogne sur le bord du saladier, puis on écarte les deux moitiés
     for (let i = 0; i < 2; i++) {
       this.ei = i; const E = this.eggs[i]; this.step = 'egg';
-      this.hint = { kind: 'drag', x: E.x, y: E.y - 6, x2: BOWL.x + 40, y2: BOWL.rim - 12, label: 'Cogne l’œuf sur le bord', pace: i ? 0.6 : 1 };
+      this.hint = { kind: 'drag', x: E.x, y: E.y - 6, x2: BOWL.x + 40, y2: BOWL.rim - 12, label: 'Cogne l’œuf sur le bord', key: 'egg' + i };
       await until(() => E.cracks >= 2); this.hint = null; this.drag = null; E.st = 'toOpen'; await sleep(0.5);
-      this.step = 'open'; this.hint = { kind: 'drag', x: BOWL.x - 6, y: 466, x2: BOWL.x + 74, y2: 466, label: 'Écarte les deux moitiés', pace: i ? 0.6 : 1 };
+      this.step = 'open'; this.hint = { kind: 'drag', x: BOWL.x - 6, y: 466, x2: BOWL.x + 74, y2: 466, label: 'Écarte les deux moitiés', key: 'open' + i };
       await until(() => E.open >= 1); this.hint = null; this.drag = null; await sleep(1.1);
     }
     // 2. le sucre, puis la farine
@@ -472,7 +472,9 @@ export class Gateau {
     if (d.kind === 'egg') {
       let x = p.x + d.ox, y = p.y + d.oy; const over = Math.abs(x - BOWL.x) < BOWL.rx + 6; const lim = BOWL.rim - 17;
       /* on le cogne d'en haut, ou on l'amène vite contre le bord, de côté */
-      if (over && y > lim) { if ((E.y <= lim + 1 || !d.over) && ((p.vy || 0) > 90 || (!d.over && Math.abs(p.vx || 0) > 120)) && G.t - (this.crackT || 0) > 0.22) { this.crackT = G.t; E.cracks++; audio.thock(520, 0.16); audio.hiss({ f: 3800, q: 2, a: 0.14, dec: 0.025 }); haptic(E.cracks >= 2 ? 'strong' : 'tick');
+      /* chaque fois que l'œuf arrive contre le bord (d'en haut ou de côté, vite ou doucement), il se fêle : le geste montré suffit */
+      const atRim = over && y > lim; const arrive = atRim && !d.atRim; d.atRim = atRim;
+      if (atRim) { if (arrive && G.t - (this.crackT || 0) > 0.22) { this.crackT = G.t; E.cracks++; audio.thock(520, 0.16); audio.hiss({ f: 3800, q: 2, a: 0.14, dec: 0.025 }); haptic(E.cracks >= 2 ? 'strong' : 'tick');
           for (let i = 0; i < 4; i++) this.drops.push({ x, y: lim + 14, vx: rand(-60, 60), vy: rand(-120, -40), c: '#eadcc6', life: 0.5 }); E.bump = G.t; } y = lim; }
       E.x = clamp(x, 30, 370); E.y = Math.min(y, COUNTER - 18 + 18); E.rot = clamp((p.vx || 0) * 0.0006, -0.3, 0.3); d.over = over;
     } else if (d.kind === 'open') { E.open = clamp(d.o0 + Math.abs(p.x - d.x0) / 60, 0, 1); if (Math.random() < 0.3) audio.hiss({ f: 2600, q: 3, a: 0.03, dec: 0.02 });

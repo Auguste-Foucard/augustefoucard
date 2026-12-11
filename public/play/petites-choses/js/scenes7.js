@@ -512,7 +512,7 @@ export class Retrouvailles {
     if (!R) await card('Chapitre sept', 'Malgré tout', 2.2);
     stamp('le lendemain, 10 h');
     // ---- 1. le café encore éteint : ils parlent à mi-voix ----
-    await sleep(1.2);
+    await sleep(0.8);
     T.to(n, 'smile', 0.5, 0.8); await say('« Tu n’as pas changé. »', { pos: 'high', hold: 1.6 });
     T.to(h, 'smileX', 0.15, 0.8); await say('« Toi non plus. »', { hold: 1.3 });
     if (!R) { n.laugh = 0.22; this.giggle = 1; await say('« Menteur. »', { pos: 'high', hold: 1.2 }); n.laugh = 0; this.giggle = 0; T.to(n, 'smile', 0.35, 1); }
@@ -526,12 +526,12 @@ export class Retrouvailles {
     this.cutTo('nel', 4.1, 0.18); T.to(n, 'lookX', 0.35, 0.6); T.to(n, 'smile', 0.22, 1.2); audio.hush(true, 3); await sleep(1.2);
     T.to(n, 'tilt', 0.06, 1); await say('« Et toi… comment tu vas, vraiment ? »', { pos: 'high', hold: 2.7 });
     // ---- 3. lui : il cligne des yeux, les baisse un peu ; un silence ----
-    this.cutTo('hero', 4.3, 0); h.blink = 1; await sleep(0.6); T.to(hv, 'bow', 0.16, 1.4); T.to(h, 'closeT', 0.42, 1.4); T.to(hv, 'look', 0.05, 1.4); T.to(h, 'smileX', -0.05, 1.4); await sleep(2.2);
+    this.cutTo('hero', 4.3, 0); h.blink = 1; await sleep(0.6); T.to(hv, 'bow', 0.16, 1.4); T.to(h, 'closeT', 0.42, 1.4); T.to(hv, 'look', 0.05, 1.4); T.to(h, 'smileX', -0.05, 1.4); await sleep(1.6);
     // ---- 4. sa réponse : c'est le joueur qui la fait venir (garder le doigt posé près de lui) ----
     const hp = h.head(); camTo(hp.x + 38, hp.y + 30, 2.8, 0.6); await sleep(0.6);
     this.ans.x = hp.x + 44; this.ans.y = hp.y + 10; this.phase = 'answer'; this.ans.on = true; this.hint = { kind: 'hold', x: hp.x + 56, y: hp.y + 4, label: 'Reste près de lui', key: 'cafe-answer', pace: 0.8, any: true };
     await until(() => this.ans.p >= 1); this.hint = null; this.phase = 'said'; this.holding = false; haptic('soft'); audio.note(audio.snap(4), { kind: 'piano', vel: 0.12 });
-    await sleep(2.2); T.to(this.ans, 'a', 0, 1); await sleep(0.9); this.ans.on = false;
+    await sleep(1.6); T.to(this.ans, 'a', 0, 1); await sleep(0.9); this.ans.on = false;
     // ---- 5. elle a compris : elle cligne des yeux, son sourire s'efface, elle penche la tête ----
     this.cutTo('nel', 4.4, 0); n.blinkNow(); T.to(n, 'smile', 0.02, 0.9); T.to(n, 'worry', 0.7, 0.9); T.to(n, 'tilt', 0.12, 1.2); T.to(n, 'lookX', 0.4, 0.6); await sleep(1.5);
     // elle pose sa tasse, délicatement, sur la soucoupe (la main tient l'anse jusqu'au bout), puis tend la main vers la sienne
@@ -552,7 +552,7 @@ export class Retrouvailles {
     // ---- 7. le contact : la couleur revient par là ----
     this.contact(); await sleep(3.1);
     this.cutTo('hero', 3.8, 0.12); h.noAura = false; T.to(h, 'closeT', 1, 0.9); T.to(hv, 'bow', 0.08, 2); T.to(hv, 'look', 0.4, 1); T.to(h, 'smileX', 0, 1); await sleep(1.0); h.sigh(); T.to(h, 'hunchK', 0.1, 2.5); h.rate = 0.8;
-    await sleep(1.6); h.perkT = 1; await sleep(1.4); T.to(h, 'closeT', 0, 0.9); await sleep(0.6); T.to(h, 'smileX', 0.6, 1.3); T.to(h, 'blushX', 0.3, 1.3); await sleep(1.7);
+    await sleep(1.2); h.perkT = 1; await sleep(1.1); T.to(h, 'closeT', 0, 0.9); await sleep(0.5); T.to(h, 'smileX', 0.6, 1.3); T.to(h, 'blushX', 0.3, 1.3); await sleep(1.3);
     // le plan large : la couleur gagne le café, puis la rue derrière la vitrine
     this.cut(200, 584, 1.66, 0.25); camTo(200, 568, 1.48, 0.16); T.to(n, 'smile', 0.55, 2); T.to(n, 'worry', 0, 2);
     await until(() => this.lav.done); await sleep(0.3);
@@ -567,7 +567,7 @@ export class Retrouvailles {
     this.steer.hero.go(this.restSpot('hero'), 1.3, 2); T.to(hv, 'lean', 0, 1.3); this.steer.nel.go(this.restSpot('nel'), 1.4, 2); T.to(n, 'lean', 0, 1.4); await sleep(1.6);
     // la photo du spectacle de fin d'année : le fou rire
     await say('« Oh ! J’ai retrouvé ça. »', { pos: 'high', hold: 1.3 });
-    this.newPhoto(); await until(() => this.photo.k > 0.97); await sleep(1.2);
+    this.newPhoto(); await until(() => this.photo.k > 0.97); await sleep(0.8);
     T.to(h, 'worryX', 0.4, 0.3); h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
     n.laugh = 0.35; await say('« La carotte ! »', { hold: 1.2 }); /* en bas : en haut, la photo couvrirait la phrase */
     this.phase = 'laugh'; T.to(h, 'worryX', 0, 0.5); this.photo.out = true;
