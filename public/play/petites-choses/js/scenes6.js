@@ -454,7 +454,7 @@ export class Toit {
     if (!this.opts.replay) await card('Chapitre six', 'Quelque part', 2.4); stamp('la nuit, sur le toit');
     await sleep(0.6); camTo(200, 420, 1, 0.5); this.revealT = G.t;
     /* les premières étoiles sont là : on peut déjà les relier, l'aide arrive avec elles (la phrase passe pendant) */
-    if (this.pts.length > 1) { await until(() => this.reveal >= 0.3); this.hint = this.hintFor(); }
+    if (this.pts.length > 1) { await until(() => this.reveal * this.pts.length >= 2); this.hint = this.hintFor(); }
     await say('Toutes mes petites choses.', { hold: 2 });
     if (this.pts.length > 1) { await until(() => this.links >= this.pts.length - 1); this.hint = null; }
     // la dernière étoile reliée, le trait continue tout seul et revient à la première : un cœur se referme
@@ -479,7 +479,7 @@ export class Toit {
   /** Fin provisoire (après le dernier moment écrit) : on se repose sur le toit, le carnet à portée de main. */
   async suiteCard() { /* le carton d'abord, sur le noir : sinon le toit apparaît une seconde, disparaît sous le carton, puis revient */ await card('à suivre', 'La suite s’écrit encore', 3); pulseCarnet(); }
   hubHint() { let sx = G.W - 38, sy = 38; try { const r = document.querySelector('.carnet-btn')?.getBoundingClientRect(); if (r?.width) { sx = r.left + r.width / 2; sy = r.top + r.height / 2; } } catch { /* rien */ }
-    const w = toWorld(sx, sy); return { kind: 'tap', key: 'hub', x: w.x, y: w.y, label: 'Ton carnet garde tes petites choses', explore: true, noCue: false }; }
+    const w = toWorld(sx, sy); return { kind: 'tap', key: 'hub', x: w.x, y: w.y, label: 'Ton carnet garde tes petites choses', explore: true }; }
   hintFor() { const a = this.pts[this.links], b = this.pts[this.links + 1]; if (!a || !b) return null; return { kind: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y, key: 'toit-' + this.links, label: this.links ? 'Jusqu’à la suivante' : 'Relie les étoiles', ly: 520 }; }
   /** la couleur du trait en u : celle des petites choses qu'il relie, fondue de l'une à l'autre */
   hueAt(u) { const P = this.pts; if (!P.length) return 346; let i = P.length - 1; while (i > 0 && P[i].u > u) i--; const A = P[i], B = P[i + 1] || { u: 1, h: P[0].h };
