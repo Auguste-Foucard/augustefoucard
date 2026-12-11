@@ -119,7 +119,7 @@ class Audio {
     }[kind] || [[1, 1, 1]];
     const decay = { kalimba: 1.4, keys: 2.1, harp: 2.2, piano: 3.2, bell: 4.5, glass: 1.8, drop: 0.45 }[kind] * dur; const atk = kind === 'piano' ? 0.004 : 0.003;
     out.gain.linearRampToValueAtTime(vel * 0.16, t + atk); out.gain.setTargetAtTime(0, t + atk, decay / 4); const os = [];
-    for (const [r, gn, df] of parts) { const o = c.createOscillator(); o.type = kind === 'harp' && r === 1 ? 'triangle' : 'sine'; o.frequency.value = f * r; if (kind === 'drop') { o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); }
+    for (const [r, gn, df] of parts) { if (f * r > 18000 && os.length) continue; const o = c.createOscillator(); o.type = kind === 'harp' && r === 1 ? 'triangle' : 'sine'; o.frequency.value = f * r; if (kind === 'drop') { o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); }
       const g = c.createGain(); g.gain.value = gn; g.gain.setTargetAtTime(0, t, (decay * df) / 4); o.connect(g); g.connect(out); o.start(t); o.stop(t + decay * 1.3 + 0.1); os.push(o); }
     this.voices++; os[0].onended = () => { this.voices--; out.disconnect(); };
   }
