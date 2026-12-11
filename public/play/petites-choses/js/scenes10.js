@@ -203,7 +203,7 @@ export class Herbe {
     const h = this.hero; camSet(START + 50, 560, 1.12); audio.loop('wind', true, 0.38); audio.open(1); if (!audio.musicOn) audio.startMusic(); audio.setWarm?.(0.95);
     if (!this.opts.replay) await card('Chapitre treize', 'Une parenthèse', 2.2);
     stamp('à la campagne'); await sleep(0.8);
-    h.lookX = 0.5; await sleep(0.8); await say('Personne ne regarde.', { hold: 1.6 });
+    h.lookX = 0.5; await sleep(0.5); say('Personne ne regarde.', { hold: 1.6 }); await sleep(1.2);
     h.lookX = 0.7; h.setHand('a', 'relax');
     // 1. les bottes, l'une après l'autre
     for (const b of this.boots) {
@@ -222,19 +222,19 @@ export class Herbe {
       await until(() => this.speed > 30 || h.x >= START + WALK - 20); this.hint = null;
     }
     this.hint = null; this.phase = 'stop'; await until(() => this.speed < 3); h.gait = 0;
-    await sleep(0.5); h.lookX = 0.8; await sleep(0.6); h.sigh(); await sleep(0.8);
+    await sleep(0.3); h.lookX = 0.8; h.sigh(); await sleep(0.5);
     // 3. il s'allonge, doucement : accroupi, assis, sur un coude, puis sur le dos
     this.phase = 'lie'; const gy = GY(h.x);
     h.pose('crouch', 0.8); await tween((u) => { h.y = lerp(gy - 52 * h.s, gy - 40 * h.s, u); }, 0.8);
     h.pose('sitGrass', 1.0); await tween((u) => { h.y = lerp(gy - 40 * h.s, gy - 4 * h.s, u); }, 1.0); audio.hiss({ f: 900, q: 0.6, a: 0.04, atk: 0.1, dec: 0.4 });
     camTo(h.x - 10, 360, 1, 0.55);
-    h.pose('propElbow', 1.1); await sleep(1.1); h.pose('grassLie', 1.4); await tween((u) => { h.y = lerp(gy - 4 * h.s, gy - 10 * h.s, u); }, 1.4); audio.rustle(0.5); h.lookX = 0.2;
-    await sleep(1.2); h.closeT = 0; h.lookX = 0.35; this.phase = 'clouds';
+    h.pose('propElbow', 0.9); await sleep(0.9); h.pose('grassLie', 1.2); await tween((u) => { h.y = lerp(gy - 4 * h.s, gy - 10 * h.s, u); }, 1.2); audio.rustle(0.5); h.lookX = 0.2;
+    await sleep(0.4); h.closeT = 0; h.lookX = 0.35; this.phase = 'clouds';
     // 4. les nuages
     const cx = h.x - 10; const R = seeded(77);
     const L = [['baleine', cx + 70, 150, 1.05], ['dragon', cx - 70, 280, 1.0], ['fusee', cx + 66, 420, 0.95]];
     this.clouds = L.map(([name, x, y, sc]) => { const { lobes, sil } = shapeLobes(name, R); return { name, x, y, sc, lobes, sil, pts: metaContour(lobes), links: 0, done: 0, life: 0, t0: 0, off: [0, 0], a: 0 }; });
-    for (const c of this.clouds) c.a = 0; await tween((u) => { for (const c of this.clouds) c.a = u; }, 2.4);
+    for (const c of this.clouds) c.a = 0; await tween((u) => { for (const c of this.clouds) c.a = u; }, 1.6);
     await say('Celui-là…', { hold: 1.2 });
     for (let i = 0; i < this.clouds.length; i++) {
       const c = this.clouds[i]; this.cur = i; c.active = G.t; await sleep(0.6);
@@ -267,7 +267,7 @@ export class Herbe {
       if (c.name === 'baleine') { c.off = [t * 26, Math.sin(t * 1.6) * 6]; if (Math.random() < 0.25 && (t % 1.6) < 0.5) { const sx = c.x + c.off[0] - 34 * c.sc, sy = c.y + c.off[1] - 42 * c.sc; G.P.add(sx, sy, rand(-14, 14), rand(-90, -60), { h: 200, life: 1.1, k: 1, s: 2.4, drag: 1.2, grav: 90, tur: 0 }); } }
       else if (c.name === 'dragon') { c.off = [Math.sin(t * 2) * 6, Math.sin(t * 3.2) * 5]; if (t > 0.8 && t < 1.8 && Math.random() < 0.7) { const mx = c.x + 94 * c.sc + c.off[0], my = c.y + 2 * c.sc + c.off[1]; G.P.add(mx, my, rand(70, 130), rand(-24, 14), { h: rand(18, 46), life: 1.3, k: 0, s: rand(5, 9), drag: 1.6, grav: -10, tur: 18 }); if (!c.puffed) { c.puffed = 1; audio.whoosh?.(0.1, false); audio.hiss({ f: 500, q: 0.8, a: 0.06, atk: 0.05, dec: 0.8 }); } } }
       else { const lift = Math.max(0, t - 0.7); c.off = [Math.sin(t * 40) * (t < 0.7 ? 1.4 : 0.4), -lift * lift * 160]; const ex = c.x + c.off[0], ey = c.y + c.off[1] + 40 * c.sc; if (t > 0.3) for (let k = 0; k < 2; k++) G.P.add(ex + rand(-6, 6), ey, rand(-20, 20), rand(40, 120), { h: rand(24, 48), life: rand(0.6, 1.4), k: k ? 1 : 0, s: rand(3, 7), drag: 1.4, grav: -20, tur: 20 }); }
-      return t > 3.4; });
+      return t > (c.name === 'fusee' ? 3 : 2.4); });
     c.rest = G.t;
   }
   dotW(c, i) { const d = SHAPES[c.name].dots[i]; if (!d) return null; return { x: c.x + d[0] * c.sc, y: c.y + d[1] * c.sc }; }
@@ -528,7 +528,8 @@ export class Couchant {
     await say('Le ciel est tout gris.', { hold: 1.6 }); h.lookX = 0.7; await sleep(0.3); await say('Il manque quelque chose.', { hold: 1.6 });
     // 1. peindre le coucher de soleil
     this.phase = 'paint'; this.hint = { kind: 'stroke', x: 120, y: 250, x2: 320, y2: 300, label: 'Peins le ciel du bout du doigt', key: 'paint', any: true };
-    await until(() => { if (this.cov > 0.08) this.hint = null; if (this.cov > 0.22 && !this.saidA) { this.saidA = 1; say('Un peu de rose, là.', { hold: 1.4 }); } return this.cov >= 0.5 || (this.cov > 0.3 && G.idle > 6); });
+    /* l'indice reste tant que le ciel n'est pas assez peint, et revient si le doigt s'arrête */
+    const pH = this.hint; await until(() => { this.hint = this.cov < 0.3 && (this.cov < 0.08 || G.idle > 2.5) ? pH : null; if (this.cov > 0.22 && !this.saidA) { this.saidA = 1; say('Un peu de rose, là.', { hold: 1.4 }); } return this.cov >= 0.42 || (this.cov > 0.26 && G.idle > 2.5); });
     this.hint = null; this.phase = 'bleed'; await this.bleed(); h.smileX = 0.4; await say('Voilà.', { hold: 1.2 }); await sleep(0.4);
     // 2. la photo : le vieil appareil instantané
     await say('Il faut garder ça.', { hold: 1.4 }); this.camK = 0; this.phase = 'raise'; await tween((u) => { this.camK = u; }, 1.1);
@@ -598,7 +599,7 @@ export class Couchant {
     h.tilt = -0.15 * lk; /* la tête s'incline doucement vers le téléphone */
     if (this.phase === 'call') { if (this.holding) this.callK = Math.min(1, this.callK + dt / 1.2); else this.callK = Math.max(0, this.callK - dt * 1.5); }
     h.update(dt);
-    if (this.pol) { const P = this.pol; P.t += dt; if (P.t > 6.2 && !P.done) P.done = true; }
+    if (this.pol) { const P = this.pol; P.t += dt; if (P.t > 4.8 && !P.done) P.done = true; }
     this.flashK = Math.max(0, this.flashK - dt * 2.2);
     if (Math.random() < dt * 0.3) audio.bird(rand(-0.6, 0.6), rand(0.9, 1.15));
     if (this.night > 0.3 && Math.random() < dt * 0.5) audio.note(audio.snap(14 + ((Math.random() * 4) | 0)), { kind: 'glass', vel: 0.05 });
@@ -606,12 +607,12 @@ export class Couchant {
   down(p) {
     if (this.phase === 'paint') { this.drag = { x: p.x, y: p.y }; this.paintAt(p.x, p.y, 0); return; }
     if (this.phase === 'frame') { const F = this.frame; this.drag = { x0: p.x, y0: p.y, fx: F.x, fy: F.y, moved: 0 }; return; }
-    if (this.phase === 'photo' && this.pol && this.pol.t > 1.5) { this.pol.t = Math.max(this.pol.t, 5.6); return; }
+    if (this.phase === 'photo' && this.pol && this.pol.t > 1.5) { this.pol.t = Math.max(this.pol.t, 4.2); return; }
     if (this.phase === 'call') { const ph = this.phonePos(); if (dist(p.x, p.y, ph.x, ph.y) < 60 || p.y > 560) { this.holding = true; haptic('tick'); audio.thock(240, 0.05); } }
   }
   move(p) {
     if (this.phase === 'paint' && this.drag) { const d = dist(this.drag.x, this.drag.y, p.x, p.y); const n = Math.ceil(d / 9); for (let i = 1; i <= n; i++) this.paintAt(lerp(this.drag.x, p.x, i / n), lerp(this.drag.y, p.y, i / n), d); this.drag = { x: p.x, y: p.y }; G.idle = 0; return; }
-    if (this.phase === 'frame' && this.drag) { const F = this.frame; F.x = clamp(this.drag.fx + p.x - this.drag.x0, 110, 290); F.y = clamp(this.drag.fy + p.y - this.drag.y0, 120, 500); this.drag.moved = Math.max(this.drag.moved, dist(p.x, p.y, this.drag.x0, this.drag.y0)); G.idle = 0; }
+    if (this.phase === 'frame' && this.drag) { const F = this.frame; F.x = clamp(this.drag.fx + p.x - this.drag.x0, 110, 290); F.y = clamp(this.drag.fy + p.y - this.drag.y0, 120, 500); if (this.hint?.key === 'shoot') { this.hint.x = F.x; this.hint.y = F.y; } this.drag.moved = Math.max(this.drag.moved, dist(p.x, p.y, this.drag.x0, this.drag.y0)); G.idle = 0; }
   }
   up() {
     if (this.phase === 'frame' && this.drag && this.drag.moved < 14 && !this.shot) this.shoot();

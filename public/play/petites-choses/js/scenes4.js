@@ -147,10 +147,10 @@ export class Night {
   async enter() {
     camSet(...ROOM.cam); audio.loop('rain', false); audio.loop('room', true, 0.25); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.7, G.warm));
     if (this.hub) { this.hero.smileX = 0.25; carnetButton(true); await sleep(1.2); pulseCarnet(); return; }
-    stamp('le soir'); await sleep(1.2); this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }, { cam: true }); await sleep(1); this.hero.lookX = 0.2; this.lookUp = 1;
+    stamp('le soir'); await sleep(0.8); this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }, { cam: true }); await sleep(1); this.hero.lookX = 0.2; this.lookUp = 1;
     const t0 = G.t; let last = -1; await until(() => { this.reveal = clamp((G.t - t0) / 6, 0, 1); const n = Math.floor(this.reveal * Math.max(1, SAVE.gom.length + SAVE.stars.length)); if (n > last) { last = n; audio.note(audio.snap(9 + n * 2), { kind: 'bell', vel: 0.22, pan: (n - 2) * 0.2 }); } return this.reveal >= 1; });
-    this.hero.smileX = 0.35; this.hero.blushX = 0.2; await until(() => this.room.done); this.lookAt = null; await sleep(0.6);
-    await say('C’était bien, aujourd’hui.', { hold: 3 }); this.lookUp = 0; await sleep(0.8);
+    this.hero.smileX = 0.35; this.hero.blushX = 0.2; await until(() => this.room.done); this.lookAt = null; await sleep(0.3);
+    await say('C’était bien, aujourd’hui.', { hold: 2.4 }); this.lookUp = 0; await sleep(0.3);
     await this.sleep();
     // il dort ; la nuit passe (les étoiles tournent doucement), et c'est déjà demain
     this.dir.finish(); const t3 = G.t; await until(() => { this.night = clamp((G.t - t3) / 3, 0, 1); return this.night >= 1; });
@@ -159,25 +159,36 @@ export class Night {
   /** Se coucher sur le côté, remonter la couverture, le chat sur les jambes, la lampe qui s'éteint. */
   async sleep() {
     const sl = this.sl; const t1 = G.t; audio.creak(0.4);
-    await until(() => { sl.lie = clamp((G.t - t1) / 3.2, 0, 1); return sl.lie >= 1; }); await sleep(0.3);
-    const t2 = G.t; await until(() => { const c = clamp((G.t - t2) / 2.4, 0, 1); audio.cloth((c - sl.cover) * 40); sl.cover = c; return c >= 1; });
-    await sleep(0.6); await this.catHop(); this.hero.closeT = 1; this.sl.watch = false; await sleep(1.2);
-    const t4 = G.t; await until(() => { this.lamp = 1 - easeInOut(clamp((G.t - t4) / 2, 0, 1)) * 0.75; return G.t - t4 > 2; }); audio.thock(400, 0.05); await sleep(1.6);
+    await until(() => { sl.lie = clamp((G.t - t1) / 2.8, 0, 1); return sl.lie >= 0.65; });
+    // à nous : remonter la couverture (comme dans les retours à la chambre)
+    this.step = 'cover'; this.hint = { kind: 'drag', x: 214, y: 592, x2: 132, y2: 566, label: 'Remonte la couverture', key: 'cover', lx: 200, ly: 700 }; this.grabNow();
+    await until(() => { sl.lie = clamp((G.t - t1) / 2.8, 0, 1); return sl.cover >= 1 && sl.lie >= 1; }); this.hint = null; this.step = null; this.drag = null; haptic('soft'); audio.fwump(0.16);
+    await sleep(0.5); this.step = 'cat'; await this.catHop(); this.hero.closeT = 1; this.sl.watch = false; await sleep(0.8);
+    await this.lampOff(0.75); await sleep(1.2);
   }
   /** Le chat arrive par la droite, le regarde, saute sur le lit, tourne, pétrit et s'endort contre ses jambes (voir Sleeper.catJourney). */
   async catHop() { audio.loop('purr', false, 1, 0.1); await this.sl.catJourney('door'); }
   update(dt) {
-    const h = this.hero; this.room.update(dt); this.sl.update(dt);
+    const h = this.hero; this.room.update(dt); const sl = this.sl;
+    if (this.step === 'cover' && !this.drag) { if (sl.cover < 0.6) sl.cover = Math.max(0, sl.cover - dt * 0.6); else sl.cover = Math.min(1, sl.cover + dt * 1.4);
+      const nu = (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.7)) ** 2; if (nu > 0.001) sl.cover = Math.max(sl.cover, nu * 0.06); }
+    sl.update(dt);
     if (this.lookAt) { const hd = h.head(); h.lookX = lerp(h.lookX, clamp(((this.lookAt[0] + this.lookAt[2]) / 2 - hd.x) / 150, -0.9, 0.9), 1 - Math.exp(-dt * 2.5)); }
     else if (this.lookUp) h.lookX = lerp(h.lookX, 0.35, 1 - Math.exp(-dt * 2));
     if (this.hub && Math.random() < dt * 2) G.P.add(rand(172, 328), rand(240, 420), 0, rand(-2, 2), { h: [44, 26, 200, 346][(Math.random() * 4) | 0], life: rand(3, 5), k: 3, s: rand(1, 2.2), drag: 0.5, grav: -1, tur: 3, a: 0.6 });
   }
   down(p) {
-    if (!this.hub) return;
+    if (!this.hub) { const sl = this.sl; if (this.step === 'lamp') { this.lampTap = true; return; } if (this.step === 'cat') { this.pet(p); return; }
+      if (this.step !== 'cover' || sl.cover >= 1) return; const x0 = sl.x0(); if (dist(p.x, p.y, x0 + 10, ROOM.mat - sl.H(x0 + 10)) < 90 || (p.x > x0 - 30 && p.x < ROOM.bed[1] + 10 && p.y > 520 && p.y < 680)) this.drag = { x0: p.x, y0: p.y, v0: sl.cover }; return; }
     const cs = this.sl.catSpot('foot'); if (dist(p.x, p.y, cs.x, cs.y - 14) < 40) { this.cat.purr = 1; this.cat.earL = 1; audio.loop('purr', true, 0.6, 0.3); setTimeout(() => { audio.loop('purr', false, 1, 1.5); this.cat.purr = 0.3; }, 1800); haptic('soft'); return; }
     const [x0, y0, x1, y1] = ROOM.win; if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) { audio.arp([9, 12, 14, 16].map((d) => audio.snap(d)), { kind: 'bell', vel: 0.2, gap: 0.14 }); burst(G.P, p.x, p.y, { n: 14, speed: 40, hues: [44, 200, 346], life: 1.6, k: 4, s: 4, grav: -2 }); return; }
     const hd = this.hero.head(); if (dist(p.x, p.y, hd.x, hd.y + 30) < 60) { this.hero.blink = 1; this.hero.smileX = 0.5; setTimeout(() => { this.hero.smileX = 0.25; }, 1600); audio.note(audio.snap(7), { kind: 'keys', vel: 0.22 }); }
   }
+  move(p) { Retour.prototype.move.call(this, p); }
+  up() { Retour.prototype.up.call(this); }
+  grabNow() { Retour.prototype.grabNow.call(this); }
+  lampOff(k) { return Retour.prototype.lampOff.call(this, k); }
+  pet(p) { Retour.prototype.pet.call(this, p); }
   leave() { if (!this.hub && !this.opts.replay) this.room.commit(); }
   draw(ctx) { this.room.drawBack(ctx); this.sl.draw(ctx); }
   light(ctx) {
@@ -201,34 +212,48 @@ export class Retour {
   }
   async enter() {
     const h = this.hero; const sl = this.sl; camSet(...ROOM.cam); audio.loop('rain', false); audio.loop('room', true, 0.22); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.8, G.warm));
-    stamp(['tard, à la maison', 'le soir, à la maison', 'le soir, à la maison'][this.v - 1]); await sleep(1.6); h.sigh(); await sleep(1.2);
+    stamp(['tard, à la maison', 'le soir, à la maison', 'le soir, à la maison'][this.v - 1]); await sleep(0.9); h.sigh(); await sleep(0.6);
     // la chambre a changé : chaque nouveauté éclot, il la regarde
     this.room.reveal((t, dir) => { if (dir > 0) this.lookAt = t.box; }, { cam: true }); await until(() => this.room.done); this.lookAt = null; h.lookX = 0;
-    await sleep(0.5); h.smileX = 0.45; h.blushX = 0.25; await sleep(1.4);
+    await sleep(0.3); h.smileX = 0.45; h.blushX = 0.25; await sleep(0.7);
     // il rentre les jambes dans le lit, puis se couche sur le côté
-    let t = G.t; audio.creak(0.5); await until(() => { sl.edge = 1 - clamp((G.t - t) / 1.8, 0, 1); return sl.edge <= 0; }); await sleep(0.4);
-    t = G.t; await until(() => { sl.lie = clamp((G.t - t) / 3.2, 0, 1); return sl.lie >= 1; }); await sleep(0.4);
-    // à nous : remonter la couverture sur lui
-    this.step = 'cover'; this.hint = { kind: 'drag', x: 214, y: 592, x2: 142, y2: 566, label: 'Remonte la couverture', delay: 2, lx: 200, ly: 700 };
-    await until(() => sl.cover >= 1); this.hint = null; this.step = null; haptic('soft'); audio.fwump(0.16); audio.note(audio.snap(7), { kind: 'keys', vel: 0.18 }); await sleep(1.2);
+    let t = G.t; audio.creak(0.5); await until(() => { sl.edge = 1 - clamp((G.t - t) / 1.6, 0, 1); return sl.edge <= 0; }); await sleep(0.2);
+    t = G.t; await until(() => { sl.lie = clamp((G.t - t) / 2.8, 0, 1); return sl.lie >= 0.65; });
+    // à nous : remonter la couverture sur lui (on peut déjà le faire pendant qu'il finit de s'allonger)
+    this.step = 'cover'; this.hint = { kind: 'drag', x: 214, y: 592, x2: 142, y2: 566, label: 'Remonte la couverture', key: 'cover', lx: 200, ly: 700 }; this.grabNow();
+    await until(() => { sl.lie = clamp((G.t - t) / 2.8, 0, 1); return sl.cover >= 1 && sl.lie >= 1; }); this.hint = null; this.step = null; this.drag = null; haptic('soft'); audio.fwump(0.16); audio.note(audio.snap(7), { kind: 'keys', vel: 0.18 }); await sleep(0.8);
     // le chat se réveille dans son panier, s'étire, vient au pied du lit, le regarde, saute, tourne, pétrit et s'endort contre ses jambes (il sourit en le voyant)
-    await sl.catJourney('basket'); h.closeT = 1; sl.watch = false; await sleep(1.2);
-    // la lampe s'éteint
-    await sleep(0.8); t = G.t; audio.thock(420, 0.05); await until(() => { this.lamp = 1 - easeInOut(clamp((G.t - t) / 1.6, 0, 1)) * 0.8; return G.t - t > 1.6; });
+    this.step = 'cat'; await sl.catJourney('basket'); h.closeT = 1; sl.watch = false; await sleep(0.8);
+    // à nous encore : éteindre la lampe
+    await this.lampOff(0.8); this.step = null;
     t = G.t; await until(() => { this.night = clamp((G.t - t) / 3.5, 0, 1); return this.night >= 1; }); audio.loop('purr', false, 1, 2);
     this.dir.next();
   }
   update(dt) {
     const h = this.hero; const sl = this.sl; this.room.update(dt);
     // la couverture : elle redescend doucement si on la lâche avant la fin (sauf une fois presque remontée)
-    if (this.step === 'cover' && !this.drag) { if (sl.cover < 0.85) sl.cover = Math.max(0, sl.cover - dt * 0.6); else sl.cover = Math.min(1, sl.cover + dt * 1.4);
+    if (this.step === 'cover' && !this.drag) { if (sl.cover < 0.6) sl.cover = Math.max(0, sl.cover - dt * 0.6); else sl.cover = Math.min(1, sl.cover + dt * 1.4);
       const nu = (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.7)) ** 2; if (nu > 0.001) sl.cover = Math.max(sl.cover, nu * 0.06); }
     sl.update(dt);
     if (this.lookAt) { const hd = h.head(); h.lookX = lerp(h.lookX, clamp(((this.lookAt[0] + this.lookAt[2]) / 2 - hd.x) / 150, -0.9, 0.9), 1 - Math.exp(-dt * 2.5)); }
   }
-  down(p) { const sl = this.sl; if (this.step !== 'cover' || sl.cover >= 1) return; const x0 = sl.x0(); if (dist(p.x, p.y, x0 + 10, ROOM.mat - sl.H(x0 + 10)) < 90 || (p.x > x0 - 30 && p.x < ROOM.bed[1] + 10 && p.y > 520 && p.y < 680)) this.drag = { x0: p.x, y0: p.y, v0: sl.cover }; }
-  move(p) { const d = this.drag; if (!d) return; const v = clamp(d.v0 + ((d.x0 - p.x) * 0.9 + (d.y0 - p.y) * 0.25) / 95, 0, 1); if (Math.abs(v - this.sl.cover) > 0.002) audio.cloth(Math.abs(v - this.sl.cover) * 30); this.sl.cover = v; }
-  up() { if (this.drag && this.sl.cover < 0.85 && this.sl.cover > 0.1) audio.fwump(0.22); this.drag = null; }
+  /** Le doigt était déjà posé quand la couverture devient à nous : on le prend tel quel. */
+  grabNow() { if (G.touching && G.ptr && !this.drag) this.down(G.ptr); }
+  /** Éteindre la lampe : un toucher (n'importe où) ; la scène finit d'elle-même ensuite. */
+  async lampOff(k) {
+    this.step = 'lamp'; this.lampTap = false; this.hint = { kind: 'tap', x: ROOM.lamp[0], y: ROOM.lamp[1] + 10, label: 'Éteins la lampe', key: 'lamp', any: true, pace: 0.9 };
+    await until(() => this.lampTap); this.hint = null; this.step = null;
+    const t = G.t; audio.thock(420, 0.05); haptic('tick'); await until(() => { this.lamp = 1 - easeInOut(clamp((G.t - t) / 1.4, 0, 1)) * k; return G.t - t > 1.4; });
+  }
+  /** Pendant que le chat fait son chemin : toucher le chat, le personnage ou la chambre répond toujours un peu. */
+  pet(p) {
+    const c = this.cat, sl = this.sl; if (c && sl.catShow && dist(p.x, p.y, sl.cx, sl.cy - 16) < 46) { c.earL = 1; c.purr = Math.max(c.purr || 0, 0.6); audio.meow?.(true, 1.25); haptic('soft'); return; }
+    const hd = this.hero.head(); if (dist(p.x, p.y, hd.x, hd.y + 20) < 60) { this.hero.blink = 1; this.hero.smileX = Math.max(this.hero.smileX, 0.5); audio.note(audio.snap(7), { kind: 'keys', vel: 0.16 }); return; }
+    audio.note(audio.snap(9 + ((Math.random() * 5) | 0)), { kind: 'bell', vel: 0.1 }); burst(G.P, p.x, p.y, { n: 8, speed: 30, hues: [44, 346], life: 1.2, k: 4, s: 3, grav: -2 });
+  }
+  down(p) { const sl = this.sl; if (this.step === 'lamp') { this.lampTap = true; return; } if (this.step === 'cat' || (!this.step && this.lamp > 0.5)) { this.pet(p); return; } if (this.step !== 'cover' || sl.cover >= 1) return; const x0 = sl.x0(); if (dist(p.x, p.y, x0 + 10, ROOM.mat - sl.H(x0 + 10)) < 90 || (p.x > x0 - 30 && p.x < ROOM.bed[1] + 10 && p.y > 520 && p.y < 680)) this.drag = { x0: p.x, y0: p.y, v0: sl.cover }; }
+  move(p) { const d = this.drag; if (!d || this.step !== 'cover') return; const v = clamp(d.v0 + ((d.x0 - p.x) * 0.9 + (d.y0 - p.y) * 0.25) / 95, 0, 1); if (Math.abs(v - this.sl.cover) > 0.002) audio.cloth(Math.abs(v - this.sl.cover) * 30); this.sl.cover = v; }
+  up() { if (this.drag && this.sl.cover < 0.6 && this.sl.cover > 0.1) audio.fwump(0.22); this.drag = null; }
   leave() { this.room.commit(); }
   draw(ctx) { this.room.drawBack(ctx); this.sl.draw(ctx); }
   light(ctx) {

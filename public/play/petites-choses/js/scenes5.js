@@ -47,12 +47,13 @@ export class Porte {
   async enter() {
     G.fadeColor = null; camSet(176, 540, 1.24); audio.loop('room', true, 0.2); audio.loop('rain', false); audio.loop('wind', true, 0.25); audio.open(0.05); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.78, G.warm));
     if (!this.opts.replay) await card('Deuxième partie', 'L’air de rien', 2.6);
-    stamp('le lendemain'); await sleep(1.4); this.hero.lookX = -0.1;
-    await say('Bon.', { hold: 1.2 });
-    this.hint = { kind: 'drag', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 40, y2: this.handle.y + 26, label: 'Tourne la clé', delay: 2, lx: this.handle.x - 44, ly: this.handle.y + 34 };
-    await until(() => this.clicks >= 2); this.hint = null; await sleep(0.4);
-    this.hint = { kind: 'drag', x: this.handle.x, y: this.handle.y, x2: this.handle.x - 90, y2: this.handle.y, label: 'Tire la poignée', delay: 1.6, lx: this.handle.x - 50, ly: this.handle.y + 34 };
-    await until(() => this.open > 0.96); this.hint = null;
+    stamp('le lendemain'); this.hero.lookX = -0.1;
+    /* la clé est là dès que le carton se lève : l'aide aussi (la flèche couvre toute la course : 44 unités pour deux crans) */
+    this.hint = { kind: 'drag', key: 'porte-cle', x: this.handle.x + 4, y: this.handle.y + 26, x2: this.handle.x + 60, y2: this.handle.y + 26, label: 'Tourne la clé', lx: this.handle.x - 44, ly: this.handle.y + 34 };
+    say('Bon.', { hold: 1.2 });
+    await until(() => this.clicks >= 2); this.hint = null; await sleep(0.2);
+    this.hint = { kind: 'drag', key: 'porte-poignee', x: this.handle.x, y: this.handle.y, x2: this.handle.x - 90, y2: this.handle.y, label: 'Tire la poignée', lx: this.handle.x - 50, ly: this.handle.y + 34 };
+    await until(() => this.open > 0.96); this.hint = null; this.opened = true; this.drag = null; /* la porte est ouverte : on ne la referme plus */
     // la lumière entre d'un coup : on ferme les yeux, on respire
     const h = this.hero; h.grab('b', null); audio.swell(1, 6); audio.arp([4, 7, 9, 11, 14, 16], { kind: 'harp', vel: 0.22, gap: 0.12 }); audio.open(0.9); audio.loop('wind', true, 0.6, 3);
     G.flash = 0.9; G.flashAt = { x: 175, y: 520 }; G.flashH = 44; haptic('soft'); camTo(176, 548, 1.18, 0.4);
@@ -77,16 +78,16 @@ export class Porte {
     if (this.nudgeK > 0.05 && this.open < 0.05) { const on = pulse > 0.5; if (on && !this.jigOn) { if (this.clicks < 2) audio.hiss({ f: 5200, q: 4, a: 0.012 + 0.02 * this.nudgeK, dec: 0.02 }); else audio.creak(0.08 * this.nudgeK); } this.jigOn = on; }
   }
   down(p) {
-    const hd = this.handle;
+    if (this.opened || this.walking) return; const hd = this.handle;
     if (this.clicks < 2 && dist(p.x, p.y, hd.x, hd.y + 24) < 50) { this.drag = { kind: 'key', x0: p.x, k0: this.key }; audio.note(16, { kind: 'glass', vel: 0.12 }); audio.note(18, { kind: 'glass', vel: 0.1, delay: 0.05 }); return; }
     if (this.clicks >= 2 && dist(p.x, p.y, hd.x, hd.y) < 70) { this.drag = { kind: 'door', x0: p.x, k0: this.open }; audio.creak(0.5); haptic('tick'); }
   }
   move(p) {
     const d = this.drag; if (!d) return; G.idle = 0;
     if (d.kind === 'key') { const k = clamp(d.k0 + (p.x - d.x0) / 46, 0, 1); this.key = k; const c = k > 0.95 ? 2 : k > 0.45 ? 1 : 0; if (c > this.clicks) { this.clicks = c; audio.thock(c === 2 ? 380 : 300, 0.16); audio.hiss({ f: 5000, q: 3, a: 0.06, dec: 0.02 }); haptic('tick'); } }
-    if (d.kind === 'door') { const k = clamp(d.k0 + (d.x0 - p.x) / 150, 0, 1); this.openV = (k - this.open) / Math.max(G.dt, 0.008); this.open = k; audio.creak(Math.abs(p.vx) / 300); }
+    if (d.kind === 'door' && !this.opened) { const k = clamp(d.k0 + (d.x0 - p.x) / 150, 0, 1); this.openV = (k - this.open) / Math.max(G.dt, 0.008); this.open = k; audio.creak(Math.abs(p.vx) / 300); }
   }
-  up() { const d = this.drag; this.drag = null; if (d?.kind === 'key') this.keyT = this.clicks >= 2 ? 1 : 0; if (d?.kind === 'door' && this.open > 0.3) { audio.whoosh(0.08); haptic('soft'); } }
+  up() { const d = this.drag; this.drag = null; if (d?.kind === 'key') this.keyT = this.clicks / 2; /* le cran gagné reste acquis */ if (d?.kind === 'door' && this.open > 0.3) { audio.whoosh(0.08); haptic('soft'); } }
   outside(ctx) {
     // ce qu'on voit par la porte : en face, la rue mouillée du matin, un café qui ouvre, un cerisier, le ciel qui se dore
     const W = doorWorld(); const v = { x0: D.x0, x1: D.x1, y0: D.y0, y1: D.y1 }; const t = G.t;
@@ -199,19 +200,21 @@ export class Flaques {
   async enter() {
     camSet(200, 470, 1); audio.loop('room', false); audio.loop('wind', true, 0.5); audio.open(1); if (!audio.musicOn) audio.startMusic();
     await until(() => G.fade < 0.02); G.fadeColor = null; stamp('la rue, après la pluie'); this.started = true;
-    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche pour sauter', delay: 3, any: true };
+    this.hint = { kind: 'tap', key: 'flaques-saut', x: 200, y: 600, label: 'Touche pour sauter', any: true };
     await until(() => this.splashes >= 6); this.hint = null; await sleep(0.4); /* l'indice revient s'il s'arrête de sauter */
     // la grande flaque : la piscine
     this.big = { x: this.S + 520, w: 210, done: false, wob: 0 }; this.puddles = this.puddles.filter((p) => p.x < this.big.x - 300);
-    await until(() => this.stopped); this.hero.lookX = 0.3; await sleep(0.5); await say('Oh.', { hold: 1 }); this.hero.smileX = 0.5;
-    this.hint = { kind: 'tap', x: this.big.x - this.S, y: GROUND + 4, label: 'Touche pour plonger', delay: 0.8, any: true };
+    await until(() => this.stopped); this.hero.lookX = 0.3;
+    /* on peut plonger dès l'arrêt : l'aide est là tout de suite, le « Oh. » passe pendant */
+    this.hint = { kind: 'tap', key: 'flaques-plonge', x: this.big.x - this.S, y: GROUND + 4, label: 'Touche pour plonger', any: true };
+    await sleep(0.5); if (!this.big.done) { await say('Oh.', { hold: 1 }); this.hero.smileX = 0.5; }
     await until(() => this.big.done); this.hint = null;
     await sleep(0.6); const first = await gather(this, 'flaque', this.hero.chest());
     if (!first) return;
     warmTo(0.84); await sleep(0.6); await say('Elle est un peu petite, la piscine.', { hold: 2.4 }); this.hero.smileX = 0.6; await say('Mais elle est bien.', { hold: 2 }); await sleep(0.4); this.dir.next();
   }
   jump(bigJump = false) {
-    if (this.air >= 0 || this.landingT > 0) return; this.air = 0; this.airDur = bigJump ? 1.5 : AIR; this.H = bigJump ? 170 : 84; this.bigJ = bigJump; audio.whoosh(0.05); haptic('tick');
+    if (this.air >= 0 || this.landingT > 0) { this.buf = G.t; return; } /* touché un peu tôt : on le garde pour l'atterrissage */ this.buf = 0; this.air = 0; this.airDur = bigJump ? 1.5 : AIR; this.H = bigJump ? 170 : 84; this.bigJ = bigJump; audio.whoosh(0.05); haptic('tick');
     if (bigJump) { this.target = this.big.x; this.from = this.S; }
   }
   update(dt) {
@@ -233,6 +236,7 @@ export class Flaques {
       this.antK = lerp(this.antK || 0, ant, 1 - Math.exp(-dt * 8));
       h.blend('stand', 'crouch', Math.max(lk * 0.8, this.antK)); h.gait = walking ? 1 - lk : 0; if (walking) h.gph = (h.gph || 0) + dt * 8.2;
     }
+    if (this.buf && this.air < 0 && !(this.landingT > 0)) { const b = this.buf; this.buf = 0; if (G.t - b < 0.3 && !this.big?.done) this.jump(!!(this.big && this.stopped)); }
     h.y = GROUND - 52 * h.s + this.jy; h.update(dt);
     // décor qui vit
     while (this.nextP < this.S + 900 && !this.big) this.addPuddle();
@@ -247,6 +251,8 @@ export class Flaques {
   landed() {
     const h = this.hero; this.air = -1; this.jy = 0; this.landingT = 0.22; const fx = this.S + HX + 6;
     const hitP = this.bigJ ? this.big : [...this.puddles].find((p) => !p.done && Math.abs(p.x - fx) < p.w / 2 + 14);
+    if (!hitP && this.big && !this.big.done && Math.abs(this.big.x - fx) < this.big.w / 2 + 14) { /* un petit saut qui retombe déjà dans la grande flaque : une petite gerbe quand même */
+      this.big.wob = 0.6; audio.splash(1, (this.big.x - this.S - 200) / 200); haptic('soft'); this.crowns.push({ x: fx - this.S, y: GROUND + 6, t: G.t, k: 1 }); this.waves.push({ x: fx, w: 60, t: G.t }); return; }
     if (!hitP) { audio.thock(110, 0.15); this.combo = 0; return; }
     hitP.done = true; hitP.wob = 1; const big = this.bigJ; const n = this.splashes++; this.combo++;
     const sx = hitP.x - this.S, sy = GROUND + 6; const k = big ? 2.2 : 1 + Math.min(this.combo, 5) * 0.12;

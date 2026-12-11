@@ -59,29 +59,26 @@ function drawVignette() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(vignette, 0, 0, canvas.width, canvas.height);
 }
 /**
- * Aide invisible et progressive. Rien au début : la mise en scène suggère le geste. Puis, seulement si le joueur
- * semble bloqué (et pas simplement en train de contempler) : un scintillement discret, un halo qui respire, un doigt
- * fantôme qui mime le geste, et en tout dernier recours quelques mots manuscrits. Tout s'efface dès qu'on touche.
- * Paliers (secondes, multipliés par h.pace) : 5 · 10 · 15 · 25. G.nudge (0..1) permet aux scènes d'ajouter leurs
- * propres invitations dans le décor (la sonnerie qui vibre, un coin de papier qui se soulève, une main tendue…).
+ * Aide progressive, toujours discrète, dans le trait du jeu :
+ *  - dès qu'une interaction est possible : un repère léger sur l'élément (une onde qui pulse ; pour un glissé, une petite
+ *    flèche tracée à la craie qui montre le sens) ; il s'efface dès que le joueur commence le bon geste ;
+ *  - 3 s sans rien faire : l'élément scintille et un halo respire ;
+ *  - 6 s : quelques mots manuscrits, tout près ;
+ *  - 10 s : un doigt fantôme mime le geste.
+ * S'il touche au mauvais endroit, toute l'aide arrive dès qu'il relève le doigt. G.nudge (0..1) permet aux scènes
+ * d'ajouter leurs propres invitations dans le décor (la sonnerie qui vibre, un coin de papier qui se soulève…).
  */
-/* Le joueur ne doit jamais rester sans savoir quoi faire : au bout de quelques secondes sans toucher, l'élément
- * scintille (3 s), un halo respire (5 s), un doigt fantôme mime le geste (6,5 s), puis quelques mots manuscrits
- * apparaissent tout près (8 s). S'il touche au mauvais endroit, l'aide complète arrive dès qu'il relève le doigt. */
-export const HINT_STAGES = [3, 5, 6.5, 8];
-/* Lecture du joueur, par interaction :
- *  - il contemple (ne touche rien) : on le laisse tranquille ; les paliers avancent lentement et les mots n'arrivent
- *    qu'après un long moment ;
- *  - il tâtonne (touche à côté) : chaque essai manqué rapproche l'aide d'un cran ;
- *  - il a compris (a commencé le bon geste près de l'élément) : l'aide s'efface et ne revient que plus lentement,
- *    sans jamais de texte.
- * Plus il a résolu d'interactions, plus l'aide se fait discrète : il connaît le langage du jeu. */
+export const HINT_STAGES = [3, 3, 10, 6]; // scintillement, halo, doigt fantôme, mots
+/* Lecture du joueur, par interaction : il tâtonne (touche à côté) → l'aide complète tout de suite ; il a compris (a
+ * commencé le bon geste près de l'élément) → le repère disparaît et l'aide ne revient que s'il s'arrête de nouveau. */
 const HS = { sig: null, age: 0, fumble: 0, tries: 0, solved: 0, fumbleAt: -99 }; G.HS = HS;
-function hintPace(h) { if (!h) return 1; const learned = HS.tries > 0 ? 1.15 : 1; const calm = 1; const xp = 1 + Math.min(0.2, HS.solved * 0.02); return (h.pace ?? 1) * learned * calm * xp; }
+function hintPace(h) { if (!h) return 1; return clamp(h.pace ?? 1, 0.5, 1) * (HS.tries > 0 ? 1.25 : 1); }
 function hintTime(h, dt) {
   const sig = h ? (h.key ?? h.kind + '|' + (h.label || '')) : null;
-  if (sig !== HS.sig) { if (HS.sig && HS.age > 0.5) HS.solved++; HS.sig = sig; HS.age = 0; HS.fumble = 0; HS.tries = 0; HS.fumbleAt = -99; }
-  if (!h) return 0; HS.age += dt; return Math.min(HS.age, G.idle) + Math.min(8, HS.fumble * 2.5);
+  /* même geste mais l'élément a sauté ailleurs (deux glissés « vers le haut » à la suite) : c'est une nouvelle interaction */
+  const jump = h && HS.px != null && Math.hypot(h.x - HS.px, h.y - HS.py) > 90; if (h) { HS.px = h.x; HS.py = h.y; } else HS.px = null;
+  if (sig !== HS.sig || jump) { if (HS.sig && HS.age > 0.5) HS.solved++; HS.sig = sig; HS.age = 0; HS.fumble = 0; HS.tries = 0; HS.fumbleAt = -99; }
+  if (!h) return 0; HS.age += dt; return Math.min(HS.age, G.idle) + Math.min(8, HS.fumble * 3);
 }
 /** Appelé à chaque pression : près de l'élément → essai (il a compris) ; ailleurs → tâtonnement. */
 G.hintTouch = (p) => hintTouch(p);
@@ -89,14 +86,30 @@ export function hintTouch(p) {
   const h = G.scene?.hint; if (!h || !p) return; const z = G.cam?.z || 1;
   let d; if (h.x2 != null) { const vx = h.x2 - h.x, vy = h.y2 - h.y, L = vx * vx + vy * vy || 1; const u = clamp(((p.x - h.x) * vx + (p.y - h.y) * vy) / L, 0, 1); d = Math.hypot(p.x - (h.x + vx * u), p.y - (h.y + vy * u)); } else d = Math.hypot(p.x - h.x, p.y - h.y);
   /* any : le geste se fait n'importe où (sauter, peindre le ciel…) ; explore : toucher ailleurs fait partie du jeu */
-  if (h.any || d < (h.r ?? 70) / Math.sqrt(z)) { HS.tries++; HS.fumble = 0; HS.fumbleAt = -99; } else if (!h.explore) { HS.fumble++; HS.fumbleAt = G.t; }
+  if (h.any || d < (h.r ?? 80) / Math.sqrt(z)) { HS.tries++; HS.fumble = 0; HS.fumbleAt = -99; } else if (!h.explore) { HS.fumble++; HS.fumbleAt = G.t; }
+}
+/** Le repère immédiat : une onde qui pulse sur l'élément, et pour un glissé une petite flèche à la craie dans le sens du geste. */
+function drawCue(h, a) {
+  const z = G.cam.z; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const u = (G.t % 1.8) / 1.8; ctx.globalAlpha = a * 0.5 * (1 - u); ctx.strokeStyle = INK; ctx.lineWidth = 1.3 / z; ctx.beginPath(); ctx.arc(h.x, h.y, (8 + u * 24) / z, 0, TAU); ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter'; glow(ctx, h.x, h.y, 22 / z, 42, a * 0.12 * (0.7 + 0.3 * Math.sin(G.t * 3.4))); ctx.globalCompositeOperation = 'source-over';
+  if ((h.kind === 'drag' || h.kind === 'stroke') && h.x2 != null) {
+    const dx = h.x2 - h.x, dy = h.y2 - h.y, L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L; const nx = -uy, ny = ux;
+    const s0 = Math.min(18 / z, L * 0.2), s1 = Math.max(s0 + 10 / z, L - 10 / z); const bow = Math.min(10 / z, L * 0.08) * Math.sin(G.t * 0.9 + 1);
+    const ax = h.x + ux * s0, ay = h.y + uy * s0, bx = h.x + ux * s1, by = h.y + uy * s1, cx = (ax + bx) / 2 + nx * bow, cy = (ay + by) / 2 + ny * bow;
+    ctx.globalAlpha = a * 0.55; ctx.strokeStyle = INK; ctx.lineWidth = 1.7 / z; ctx.setLineDash([7 / z, 6 / z]); ctx.lineDashOffset = -(G.t * 26) / z;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke(); ctx.setLineDash([]);
+    const ex = bx - cx, ey = by - cy, el = Math.hypot(ex, ey) || 1; const hx = ex / el, hy = ey / el; const hl = 9 / z;
+    ctx.globalAlpha = a * 0.7; ctx.lineWidth = 1.9 / z; ctx.beginPath(); ctx.moveTo(bx - hx * hl - hy * hl * 0.62, by - hy * hl + hx * hl * 0.62); ctx.lineTo(bx + hx * 1.5 / z, by + hy * 1.5 / z); ctx.lineTo(bx - hx * hl + hy * hl * 0.62, by - hy * hl - hx * hl * 0.62); ctx.stroke();
+  } else if (h.kind === 'hold') { const k = (G.t % 2) / 2; ctx.globalAlpha = a * 0.55; ctx.strokeStyle = INK; ctx.lineWidth = 1.6 / z; ctx.beginPath(); ctx.arc(h.x, h.y, 14 / z, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
+  ctx.globalAlpha = 1;
 }
 function drawHint(h, a, ht) {
   const z = G.cam.z; const r = 9 / z; const T = (G.t % 2.6) / 2.6; ctx.lineCap = 'round'; const P = hintPace(h); const S = HINT_STAGES.map((v) => v * P);
   // les mots : seulement si nécessaire (il a tâtonné plusieurs fois, ou il est resté très longtemps sans rien trouver), jamais s'il a déjà compris le geste
   const wrong = HS.fumble >= 1 ? clamp((G.t - HS.fumbleAt - 0.2) / 0.7, 0, 1) : 0; /* il a touché à côté : on lui montre tout de suite */
-  const s4 = h.label ? Math.max(clamp((ht - S[3]) / 1.5, 0, 1), wrong) * a : 0;
-  const st = (i) => Math.max(clamp((ht - S[i]) / 2, 0, 1), wrong) * a; const s1 = st(0), s2 = st(1), s3 = st(2);
+  const s4 = h.label ? Math.max(clamp((ht - S[3]) / 0.8, 0, 1), wrong) * a : 0;
+  const st = (i) => Math.max(clamp((ht - S[i]) / 1.2, 0, 1), wrong) * a; const s1 = st(0), s2 = st(1), s3 = st(2);
   const tx0 = h.x, ty0 = h.y;
   // 1. scintillement : trois éclats qui tournent lentement autour de l'élément
   if (s1 > 0.01) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, tx0, ty0, 30 / z, 42, s1 * 0.12 * (0.7 + 0.3 * Math.sin(G.t * 1.7)));
@@ -135,7 +148,7 @@ function drawHint(h, a, ht) {
   }
   ctx.globalAlpha = 1;
 }
-let last = performance.now(); let hintA = 0;
+let last = performance.now(); let hintA = 0; let cueA = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1; if (dt <= 0) return;
@@ -146,7 +159,7 @@ function frame(now) {
   const k = G.dpr * G.scale * G.cam.z; const sh = G.shake * 3; const ox = sh ? (Math.random() - 0.5) * sh : 0, oy = sh ? (Math.random() - 0.5) * sh : 0;
   ctx.setTransform(k, 0, 0, k, (G.W / 2) * G.dpr - G.cam.x * k + ox, (G.H / 2) * G.dpr - G.cam.y * k + oy); ink.scale = G.scale * G.cam.z;
   const S = G.scene;
-  if (S) {
+  if (S) { try {
     S.draw?.(ctx);
     ctx.globalCompositeOperation = 'lighter'; S.light?.(ctx); if (S.motes) for (const m of [].concat(S.motes)) m.draw(ctx, G.t, dt, S.motesK ?? 1); drawFX(ctx, G.t); G.P.draw(ctx);
     if (G.flash > 0.01) { // l'apogée d'un bonheur : une vague de lumière qui traverse l'écran
@@ -155,12 +168,13 @@ function frame(now) {
       G.flash = Math.max(0, f - dt * 0.7); }
     ctx.globalCompositeOperation = 'source-over';
     S.front?.(ctx);
-    const h = S.hint; const ht = hintTime(h, dt); const want = h && !G.touching && !G.overlay ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 1.6 : 3.5))); const P0 = HINT_STAGES[0] * hintPace(h); G.nudge = h && !G.touching ? clamp((ht - P0) / 3, 0, 1) : Math.max(0, (G.nudge || 0) - dt * 1.6); G.hintT = ht; if (h && hintA > 0.01) drawHint(h, hintA, ht);
+  } catch (e) { if (!G.__drawErr) { G.__drawErr = 1; console.error('draw', G.sceneName, e); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.setLineDash([]); }
+    const h = S.hint; const ht = hintTime(h, dt); const want = h && !G.touching && !G.overlay ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 3 : 4))); const P0 = HINT_STAGES[0] * hintPace(h); G.nudge = h && !G.touching ? clamp((ht - P0) / 3, 0, 1) : Math.max(0, (G.nudge || 0) - dt * 1.6); G.hintT = ht; if (h && hintA > 0.01) { if (HS.tries === 0 && !h.noCue) { cueA = Math.min(1, cueA + dt * 2.5); } else cueA = Math.max(0, cueA - dt * 3); if (cueA > 0.01 && G.fade < 0.5) drawCue(h, cueA * hintA); drawHint(h, hintA, ht); } else cueA = Math.max(0, cueA - dt * 3);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); paper(ctx, canvas.width, canvas.height, 1);
   drawVignette();
   /* si l'écran dépasse un peu le canevas (iOS : barre d'accueil, viewport raccourci), le fond de la page reprend la couleur du bas de l'image : plus de bandeau noir */
-  if (now - (G.__bgT || 0) > 600) { G.__bgT = now; try { const d = ctx.getImageData(Math.floor(canvas.width / 2), canvas.height - 2, 1, 1).data; const c = `rgb(${d[0]},${d[1]},${d[2]})`; document.documentElement.style.background = c; document.body.style.background = c; } catch { /* rien */ } }
+  if (now - (G.__bgT || 0) > 600) { G.__bgT = now; try { if (!G.__px) { const c = document.createElement('canvas'); c.width = c.height = 1; G.__px = c.getContext('2d', { willReadFrequently: true }); } G.__px.drawImage(canvas, Math.floor(canvas.width / 2), canvas.height - 2, 1, 1, 0, 0, 1, 1); const d = G.__px.getImageData(0, 0, 1, 1).data; const c = `rgb(${d[0]},${d[1]},${d[2]})`; document.documentElement.style.background = c; document.body.style.background = c; } catch { /* rien */ } }
   if (G.scene?.hud && !G.overlay && G.fade < 0.9) { ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); G.scene.hud(ctx, G.W, G.H); } // le jeu de la danse : ses cercles sont en pixels de l'écran
   if (G.overlay) { const ks = G.dpr * G.scale; ctx.setTransform(ks, 0, 0, ks, (G.W / 2) * G.dpr - 200 * ks, (G.H / 2) * G.dpr - 430 * ks); ink.scale = G.scale; G.overlay.draw(ctx); }
   if (G.fade > 0.003) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = G.fade; ctx.fillStyle = G.fadeColor || '#050a1f'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; }

@@ -19,12 +19,16 @@ export const G = {
 // ---------- Mise en scène : petites attentes sur l'horloge du jeu ----------
 let timers = [];
 export const sleep = (s) => new Promise((r) => timers.push({ at: G.t + s, r }));
-export const until = (fn) => new Promise((r) => timers.push({ fn, r }));
+export const until = (fn) => new Promise((r) => timers.push({ fn, r, t0: G.t }));
 export function tickTimers() {
   if (!timers.length) return; const keep = []; const done = [];
-  for (const tm of timers) { if (tm.fn ? tm.fn() : G.t >= tm.at) done.push(tm.r); else keep.push(tm); }
+  for (const tm of timers) { let ok; try { ok = tm.fn ? tm.fn() : G.t >= tm.at; } catch (e) { ok = true; console.warn('until: condition en erreur, on continue', e); } if (ok) done.push(tm.r); else keep.push(tm); }
   timers = keep; for (const r of done) r();
 }
+/** Pour le garde-fou du metteur en scène : le script attend-il seulement des conditions (aucune minuterie en cours) ? */
+export function waitState() { let u = 0, s = 0; for (const tm of timers) tm.fn ? u++ : s++; return { untils: u, sleeps: s }; }
+/** Débloque la plus ancienne condition en attente (récupération automatique d'une scène figée). */
+export function forceOldest() { let k = -1; for (let i = 0; i < timers.length; i++) if (timers[i].fn && (k < 0 || timers[i].t0 < timers[k].t0)) k = i; if (k < 0) return false; const [tm] = timers.splice(k, 1); tm.r(); return true; }
 /** Quand on change de scène, les scripts en attente de l'ancienne sont simplement abandonnés. */
 export function clearTimers() { timers = []; }
 

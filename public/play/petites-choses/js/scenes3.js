@@ -29,13 +29,13 @@ export async function gather(scene, id, at, o = {}) {
   await sleep(0.8); if (h) { h.perkT = 1; h.smileX = Math.max(h.smileX, 0.35); h.blushX = Math.max(h.blushX || 0, 0.25); } // les feuilles se redressent
   await sleep(1.7); haptic('soft'); if (h) h.smileX = Math.max(h.smileX, 0.6); warmTo(G.warmT + 0.04); // l'apogée
   peak(at, id);
-  await sleep(2.2); if (h) { h.closeT = 0.3; } await sleep(0.9); if (h) h.closeT = 0; // il rouvre les yeux sur la gommette
+  await sleep(1.4); if (h) { h.closeT = 0.3; } await sleep(0.9); if (h) h.closeT = 0; // il rouvre les yeux sur la gommette
   if (scene.opts?.replay) {
     const [sx, sy] = GOM[id].sky; SAVE.stars.push({ id, x: clamp(sx + rand(-0.3, 0.3), -0.9, 0.9), y: clamp(sy + rand(-0.25, 0.3), -0.85, 0.85), t: Date.now() }); save();
     await sleep(0.8); G.P.add(to.x, to.y, 0, -320, { h: GOM[id].hues[0], life: 2.2, k: 4, s: 9, drag: 0.3, grav: -60, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.3 });
     await sleep(2.2); scene.dir.back(); return false;
   }
-  await sleep(1.2); if (h) h.perkT = 0.6; await scene.dir.stick(id); return true;
+  await sleep(0.5); if (h) h.perkT = 0.6; await scene.dir.stick(id); return true;
 }
 
 // ---------- Les rideaux ----------
@@ -52,9 +52,9 @@ export class Curtains {
     if (!this.opts.replay) await card('Chapitre trois', 'Presque rien');
     this.room.reveal(); // ce qui a changé depuis le réveil éclot doucement (le dessin du soleil, au mur)
     stamp('le matin');
-    this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Tire les rideaux', delay: 2.5 };
+    this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Tire les rideaux', key: 'rideau1' };
     await until(() => this.k[0] > 0.9 || this.k[1] > 0.9);
-    this.hint = this.k[1] > 0.9 ? { kind: 'drag', x: 242, y: 340, x2: 172, y2: 340, label: 'Et l’autre', delay: 1.2 } : { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Et l’autre', delay: 1.2 };
+    this.hint = { kind: 'drag', x: 258, y: 340, x2: 330, y2: 340, label: 'Et l’autre', key: 'rideau2' }; // il suit le rideau encore fermé (voir update)
     await until(() => this.k[0] > 0.9 && this.k[1] > 0.9);
     this.hint = null; audio.startMusic(); audio.swell(1, 5); audio.arp([2, 4, 7, 9, 12], { kind: 'harp', vel: 0.24, gap: 0.16 }); warmTo(0.26); audio.setWarm(0.26);
     this.hero.lookX = 0.3; await sleep(0.6);
@@ -67,6 +67,7 @@ export class Curtains {
   leave() { if (!this.opts.replay) this.room.commit(); }
   update(dt) {
     this.room.update(dt); this.sl.update(dt); this.sway *= Math.exp(-dt * 3);
+    if (this.hint?.key === 'rideau2') Object.assign(this.hint, this.k[0] < this.k[1] ? { x: 242, x2: 172 } : { x: 258, x2: 330 });
     // indice diégétique : un souffle d'air entrouvre le rideau, un trait de soleil passe
     const nu = this.hint && !this.drag ? (G.nudge || 0) * Math.max(0, Math.sin(G.t * 1.6)) ** 2 : 0; this.sway += (nu * 0.5 - this.sway) * Math.min(1, dt * 2) * (nu > 0.01 ? 1 : 0);
     for (let i = 0; i < 2; i++) { if (this.drag?.i === i) continue; const T = this.T[i] < 0.5 ? this.T[i] + nu * 0.13 : this.T[i]; this.v[i] += ((T - this.k[i]) * 70 - this.v[i] * 9) * dt; this.k[i] = clamp(this.k[i] + this.v[i] * dt, 0, 1.04); }
@@ -223,13 +224,13 @@ export class Cafe {
   }
   async enter() {
     camSet(264, 462, 1.85); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
-    this.hint = { kind: 'drag', x: 328, y: 480, x2: 296, y2: 540, label: 'Penche la bouilloire', delay: 2.4, ly: 590 };
+    this.hint = { kind: 'drag', x: 328, y: 480, x2: 296, y2: 540, label: 'Penche la bouilloire', key: 'kettle', ly: 590 }; // il suit la bouilloire (voir update)
     await until(() => this.fill >= 0.86); this.hint = null; this.tiltT = 0;
     await until(() => this.perfDone); // la dernière goutte tombe au ralenti, l'anneau doré s'ouvre
-    await sleep(0.8); this.step = 'rest'; audio.thock(150, 0.25); haptic('tick'); await sleep(0.6);
+    await sleep(0.6); this.step = 'rest'; audio.thock(150, 0.25); haptic('tick'); await sleep(0.4);
     // la main se retire ; un fondu (on change de point de vue) et on le retrouve assis, la tasse devant lui
-    await sleep(0.5); G.fadeT = 1; await until(() => G.fade > 0.97); this.step = 'sit'; this.mugX = MUG.x; camSet(205, 470, 1.32); camTo(190, 470, 1.25, 0.6); G.fadeT = 0; await sleep(1.4);
-    this.step = 'savor'; this.hint = { kind: 'hold', x: MUG.x, y: 500, label: 'Garde le doigt posé', delay: 1.6, ly: 596 };
+    await sleep(0.3); G.fadeT = 1; await until(() => G.fade > 0.97); this.step = 'sit'; this.mugX = MUG.x; camSet(205, 470, 1.32); camTo(190, 470, 1.25, 0.6); G.fadeT = 0; await sleep(1.1);
+    this.step = 'savor'; this.hint = { kind: 'hold', x: MUG.x, y: 500, label: 'Garde le doigt posé', key: 'savor', ly: 596 };
     await until(() => this.prog >= 1); this.hint = null; this.done = true; this.held = false;
     // la lumière se resserre dans la poitrine
     const t0 = G.t; this.hero.closeT = 1; await until(() => { this.conv = clamp((G.t - t0) / 1.5, 0, 1); this.chest = 0.45 + this.conv * 0.6; return this.conv >= 1; });
@@ -247,6 +248,7 @@ export class Cafe {
       this.lift = lerp(this.lift, this.drag ? 1 : this.lift > 0.5 && this.fill > 0.02 ? 1 : 0, 1 - Math.exp(-dt * 7));
       if (!this.drag) { this.tv = (this.tv || 0) + ((this.tiltT - this.tilt) * 110 - (this.tv || 0) * 11) * dt; this.tilt = clamp(this.tilt + this.tv * dt, -0.15, 1.05); } else this.tv = 0;
       const tgt = { x: lerp(KREST.x, KH.x, this.lift), y: lerp(KREST.y, KH.y, easeOut(this.lift)) - Math.sin(this.lift * Math.PI) * 6 }; this.kpos = tgt;
+      if (this.hint) { const hx = tgt.x - 40, hy = tgt.y - 12; Object.assign(this.hint, { x: hx, y: hy, x2: hx - 32, y2: hy + 60 }); } // restée levée après une première verse : l'aide la suit
       // le débit suit l'inclinaison
       this.flow = lerp(this.flow, this.fill < 0.86 ? smooth(0.5, 0.95, this.tilt) : 0, 1 - Math.exp(-dt * 10));
       const ly = PM.rim + (1 - this.fill) * PM.depth; const tp = kettleTip(this.kpos.x, this.kpos.y, this.tilt); const ix = clamp(tp.x - 4 - this.flow * 4, PM.x - PM.rx + 8, PM.x + PM.rx - 8); this.impact = { x: ix, y: ly };
@@ -275,8 +277,9 @@ export class Cafe {
     }
     if (this.step === 'rest') { this.lift = lerp(this.lift, 0, 1 - Math.exp(-dt * 6)); this.tilt = lerp(this.tilt, 0, 1 - Math.exp(-dt * 8)); this.kpos = { x: KREST.x, y: lerp(KREST.y, KH.y, this.lift) }; audio.loop('pour', false); }
     this.armK = lerp(this.armK, this.step === 'pour' && (this.drag || this.lift > 0.05) ? 1 : 0, 1 - Math.exp(-dt * 5));
-    // savourer
-    const holding = this.step === 'savor' && this.held && !this.done; this.hk = lerp(this.hk, holding || (this.done && this.conv < 1) ? 1 : 0, 1 - Math.exp(-dt * (holding ? 2.2 : 3)));
+    // savourer (un doigt déjà posé pendant le fondu compte aussi)
+    if (this.step === 'savor' && !this.done && G.touching && !this.held) this.held = true;
+    const holding =this.step === 'savor' && this.held && !this.done; this.hk = lerp(this.hk, holding || (this.done && this.conv < 1) ? 1 : 0, 1 - Math.exp(-dt * (holding ? 2.2 : 3)));
     if (this.step === 'savor' || this.step === 'sit') {
       // en s'asseyant, il ramène doucement la tasse vers lui (on ne boit pas les bras tendus)
       this.mugX = lerp(this.mugX ?? MUG.x, 206, 1 - Math.exp(-dt * 1.6));
@@ -312,7 +315,7 @@ export class Cafe {
       if (!this.done) { h.closeT = Math.max(v.eyes, holding && !S.on ? 0.3 : 0); h.smileX = lerp(h.smileX, (this.smile0 ?? 0) + v.savor * 0.22, 1 - Math.exp(-dt * 3)); h.sighMouth = 0.28; }
       this.sh = v.sh; h.rate = lerp(1, 0.72, this.hk); h.amp = lerp(1, 1.8, this.hk);
       if (holding && this.hk > 0.6) {
-        this.prog = Math.min(1, this.prog + dt / 7.5); this.chest = lerp(this.chest, 0.4 + this.prog * 0.6, 1 - Math.exp(-dt * 2));
+        this.prog = Math.min(1, this.prog + dt / 5.8); /* une seule gorgée suffit */ this.chest = lerp(this.chest, 0.4 + this.prog * 0.6, 1 - Math.exp(-dt * 2));
         if (false && G.t - this.lastSpawn > 0.85 && this.fil.length < 9) { /* plus de filaments lumineux qui tournent autour de lui : la chaleur passe par la vapeur et la lumière de la poitrine */ this.lastSpawn = G.t; const c = h.chest(); this.fil.push(new Filament({ x0: this.mugP.x, y0: this.mugP.y - 42, cx: c.x + 10, cy: c.y - 34, r: rand(48, 92), ry: rand(0.4, 0.62), turns: rand(0.38, 0.62), len: 40, h: rand(30, 50), born: G.t, life: rand(7, 10), w: rand(0.9, 1.4) })); audio.hiss({ f: 800, q: 0.7, a: 0.03, atk: 0.4, dec: 0.6, type: 'lowpass' }); }
         // une note à chaque haut de respiration
         const s = Math.sin(h.ph), up = Math.cos(h.ph) > 0; if (this.wasUp && !up) { const MEL = [7, 9, 12, 10, 9, 12, 14, 12]; audio.note(audio.snap(MEL[this.noteI++ % MEL.length]), { kind: 'keys', vel: 0.26, pan: -0.2 }); audio.swell(0.4, 2.5); } this.wasUp = up;

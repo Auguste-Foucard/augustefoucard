@@ -22,7 +22,9 @@ const reading = (text) => 1 + text.length * 0.06;
 /** Toucher l'écran pendant une réplique : la fait apparaître d'un coup, ou la congédie si elle était lue.
  *  Renvoie true si le toucher est « consommé » (rien d'autre n'attendait le joueur à ce moment-là). */
 export function lineTap() {
-  const w = waiter; if (!w) return false; const free = !G.scene?.hint;
+  /* seule une réplique qui attend le joueur garde le toucher pour elle ; une pensée qui passe le laisse aussi au geste en cours
+   * (peindre, marcher…), sinon un trait sur deux se perdait quand une pensée apparaissait au milieu du geste */
+  const w = waiter; if (!w) return false; const free = !!w.hard && !G.scene?.hint && !G.scene?.busyHands;
   if (!w.ready) { w.reveal(); return free; }
   waiter = null; w.resolve(); return free;
 }
@@ -49,14 +51,15 @@ export async function say(text, { kind = 'inner', hold, keep = false, pos = 'low
   const p = el('div', 'txt'); box.append(p);
   const step = kind === 'child' ? 0.16 : 0.1; const words = text.split(' ');
   const spans = words.map((w, i) => { const s = el('span', '', w); s.style.animationDelay = `${0.15 + i * step}s`; p.append(s, document.createTextNode(' ')); return s; });
-  box.append(el('div', 'next'));
+  box.append(el('div', 'next'), el('div', 'tapme', 'touche pour continuer'));
   box.classList.add('on');
   const reveal = 0.15 + step * words.length + 0.5;
   G.talk = { who: other ? 'other' : quoted && hero ? 'hero' : spoken ? 'write' : 'think', until: G.t + reveal, name: voice?.[0] };
   const live = () => tok === lineTok;
   /* 1. les mots arrivent (un toucher les montre tous d'un coup) */
   let shown = false; const showAll = () => { if (shown) return; shown = true; spans.forEach((s) => { s.style.animationDelay = '0s'; s.style.animationDuration = '0.25s'; }); if (G.talk) G.talk.until = Math.min(G.talk.until, G.t + 0.3); };
-  await new Promise((r) => { waiter = { ready: false, resolve: r, reveal: () => { showAll(); waiter = null; r(); } }; sleep(reveal).then(() => { if (waiter && !waiter.ready && waiter.resolve === r) { waiter = null; r(); } }); });
+  const hard = !(G.autoLines || wait === false || (wait == null && (!spoken || !!G.scene?.hint)));
+  await new Promise((r) => { waiter = { ready: false, hard, resolve: r, reveal: () => { showAll(); waiter = null; r(); } }; sleep(reveal).then(() => { if (waiter && !waiter.ready && waiter.resolve === r) { waiter = null; r(); } }); });
   if (!live()) return;
   /* 2. le temps de lire */
   const auto = G.autoLines || wait === false || (wait == null && (!spoken || !!G.scene?.hint));
@@ -66,11 +69,15 @@ export async function say(text, { kind = 'inner', hold, keep = false, pos = 'low
     await new Promise((r) => { waiter = { ready: true, resolve: r }; sleep(G.autoLines ? Math.max(0.2, (hold ?? total) - reveal) : Math.max(0.6, total - reveal + 0.3)).then(() => { if (waiter?.resolve === r) { waiter = null; r(); } }); });
   } else {
     await sleep(0.35); if (!live()) return; box.classList.add('wait');
-    await new Promise((r) => { waiter = { ready: true, resolve: r }; });
+    /* jamais bloquant : l'étoile invite à toucher, puis brille davantage (3 s), puis deux mots (6 s) ; la réplique finit par avancer seule (11 s) */
+    await new Promise((r) => { waiter = { ready: true, hard: true, resolve: r }; const w = waiter;
+      sleep(3).then(() => { if (waiter === w) box.classList.add('nudge'); }); sleep(6).then(() => { if (waiter === w) box.classList.add('ask'); });
+      sleep(11).then(() => { if (waiter === w) { waiter = null; r(); } }); });
+    box.classList.remove('nudge', 'ask');
   }
   if (!live()) return;
   if (G.talk) G.talk = null;
-  if (!keep) { box.classList.remove('on', 'wait'); await sleep(0.55); }
+  if (!keep) { box.classList.remove('on', 'wait', 'nudge', 'ask'); await sleep(0.55); }
 }
 /** Changement de scène : la phrase en cours s'efface ; un carton ou une indication de moment restés affichés (leur attente a été abandonnée avec la scène) s'effacent aussi. */
 export function hush() { lineTok++; G.talk = null; if (waiter) { const w = waiter; waiter = null; w.resolve(); } for (const k of ['.line', '.card', '.stamp']) root.querySelector(k).classList.remove('on'); }
