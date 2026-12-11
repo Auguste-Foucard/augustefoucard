@@ -279,15 +279,16 @@ export class Gateau {
   }
   async enter() {
     camSet(200, 500, 1.18); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic();
+    if (!this.opts.replay) track.load(); // le vieux disque du chapitre suivant se charge pendant qu'on cuisine
     if (!this.opts.replay) await card('Chapitre onze', 'Comme avant', 2.2);
     stamp('dimanche'); await sleep(0.8);
     if (!this.opts.replay) { await say('La recette de Mamie.', { hold: 1.8 }); await say('« Tout se mesure avec le pot de yaourt. »', { kind: 'child', hold: 2.4 }); }
     // 1. les œufs : on les cogne sur le bord du saladier, puis on écarte les deux moitiés
     for (let i = 0; i < 2; i++) {
       this.ei = i; const E = this.eggs[i]; this.step = 'egg';
-      this.hint = { kind: 'drag', x: E.x, y: E.y - 6, x2: BOWL.x + 30, y2: BOWL.rim - 30, label: 'Cogne l’œuf sur le bord', pace: i ? 0.6 : 1 };
+      this.hint = { kind: 'drag', x: E.x, y: E.y - 6, x2: BOWL.x + 40, y2: BOWL.rim - 12, label: 'Cogne l’œuf sur le bord', pace: i ? 0.6 : 1 };
       await until(() => E.cracks >= 2); this.hint = null; this.drag = null; E.st = 'toOpen'; await sleep(0.5);
-      this.step = 'open'; this.hint = { kind: 'drag', x: BOWL.x - 6, y: 466, x2: BOWL.x + 60, y2: 466, label: 'Écarte les deux moitiés', pace: i ? 0.6 : 1 };
+      this.step = 'open'; this.hint = { kind: 'drag', x: BOWL.x - 6, y: 466, x2: BOWL.x + 74, y2: 466, label: 'Écarte les deux moitiés', pace: i ? 0.6 : 1 };
       await until(() => E.open >= 1); this.hint = null; this.drag = null; await sleep(1.1);
     }
     // 2. le sucre, puis la farine
@@ -302,7 +303,7 @@ export class Gateau {
     await until(() => this.mix >= 1); this.hint = null; this.wh.on = false; this.drag = null; audio.arp([7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'kalimba', vel: 0.25, gap: 0.08 }); await sleep(0.6);
     if (!this.opts.replay) await say('Lisse comme un ruban.', { hold: 1.8 });
     // 4. dans le moule
-    this.step = 'mould'; this.hint = { kind: 'drag', x: BOWL.x, y: BOWL.rim + 20, x2: BOWL.x + 40, y2: BOWL.rim + 90, label: 'Penche le saladier' };
+    this.step = 'mould'; this.hint = { kind: 'drag', x: BOWL.x, y: BOWL.rim + 20, x2: BOWL.x + 40, y2: BOWL.rim + 130, label: 'Penche le saladier' };
     await until(() => this.mould >= 1); this.hint = null; this.drag = null; await sleep(1.7);
     // 5. le four : on s'assoit par terre et on regarde
     await this.oven();
@@ -315,7 +316,7 @@ export class Gateau {
     await sleep(0.6); if (!this.opts.replay) await say('Il est beau.', { hold: 1.6 });
     // 7. couper une part (deux coups de couteau)
     this.step = 'cut'; this.berry = null; this.knife = { x: 340, y: 540, a: 0, on: false };
-    for (let i = 0; i < 2; i++) { this.hint = { kind: 'drag', x: CAKE.x, y: CAKE.top, x2: CAKE.x + (i ? 70 : 20), y2: CAKE.top + 22, label: 'Coupe une part', pace: i ? 0.5 : 1 }; await until(() => this.cuts.length > i); this.hint = null; await sleep(0.3); }
+    for (let i = 0; i < 2; i++) { this.hint = { kind: 'drag', x: CAKE.x, y: CAKE.top, x2: CAKE.x + (i ? 70 : 34), y2: CAKE.top + (i ? 22 : 40), label: 'Coupe une part', pace: i ? 0.5 : 1 }; await until(() => this.cuts.length > i); this.hint = null; await sleep(0.3); }
     this.knife = null; const t0 = G.t; await until(() => { this.slice = clamp((G.t - t0) / 1.3, 0, 1); return this.slice >= 1; }); audio.thock(260, 0.12); await sleep(0.8);
     // 8. chez le voisin
     await this.door();
@@ -324,8 +325,10 @@ export class Gateau {
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'oven'; camSet(214, 560, 1.08); camTo(200, 560, 1.12, 0.2); G.fadeT = 0; this.ovenT = G.t;
     const h = this.hero; h.x = 150; h.y = FL - 14; h.flip = 1; h.pose('hug', 0.01); h.legsUnder = true; h.lookX = 0.3; h.closeT = 0;
     audio.loop('wind', true, 0.25); audio.tune('wind', { f: 260 }); // le souffle du four
-    await sleep(2.2); if (!this.opts.replay) await say('Ça sent comme chez Mamie.', { hold: 2.4 }); await sleep(1.0);
-    h.closeT = 1; h.perkT = 0.6; h.smileX = 0.3; await sleep(2.6); h.closeT = 0; h.perkT = 0.2; await sleep(1.4);
+    /* on regarde le four : un toucher fait passer le temps (le gâteau monte d'autant), jamais d'attente imposée */
+    const nap = async (s) => { const t0 = G.t; this.skip = false; await until(() => G.t - t0 >= s || this.skip); const left = s - (G.t - t0); if (left > 0) this.ovenT -= left; };
+    await nap(1.6); if (!this.opts.replay) await say('Ça sent comme chez Mamie.', { hold: 2.4 }); await nap(0.8);
+    h.closeT = 1; h.perkT = 0.6; h.smileX = 0.3; await nap(2.6); h.closeT = 0; h.perkT = 0.2; await nap(1.0);
     this.ding = G.t; audio.note(16, { kind: 'bell', vel: 0.4 }); audio.note(16, { kind: 'bell', vel: 0.3, delay: 0.35 }); haptic('soft'); h.lookX = 0.5; h.blink = 1; await sleep(1.2); audio.loop('wind', false);
   }
   async door() {
@@ -340,13 +343,13 @@ export class Gateau {
     this.bern.smile = -0.2; await sleep(0.5);
     await say('« Oui ? »', { kind: 'quiet', hold: 1.4, pos: 'high' });
     await say('Bonjour, monsieur Bernard. J’ai fait un gâteau.', { hold: 2.2 }); await say('J’en ai fait trop.', { hold: 1.6 });
-    this.step = 'offer'; this.hint = { kind: 'drag', x: this.plate.x, y: this.plate.y, x2: 236, y2: this.plate.y - 8, label: 'Tends l’assiette' };
+    this.step = 'offer'; const pl0 = this.plateAt(); this.hint = { kind: 'drag', x: pl0.x, y: pl0.y, x2: pl0.x + 62, y2: pl0.y - 8, label: 'Tends l’assiette' };
     await until(() => this.offerK >= 1); this.hint = null; this.drag = null; this.step = 'given'; audio.thock(300, 0.1); haptic('soft');
     this.bern.reach = 1; await sleep(0.8);
     await say('« Oh… »', { kind: 'quiet', hold: 1.4, pos: 'high' }); this.bern.leaf = 0.6; this.bern.blush = 0.6; this.bern.smile = 0.6;
     await say('« Ma femme en faisait, des gâteaux au yaourt. »', { kind: 'quiet', hold: 2.6, pos: 'high' });
     this.bern.open = 0.2; this.bern.smile = 0.9; this.bern.leaf = 1;
-    const first = await gather(this, 'gateau', { x: 214, y: this.plate.y - 10 }); if (!first) return;
+    const first = await gather(this, 'gateau', { x: 214, y: this.plateAt().y - 10 }); if (!first) return;
     warmTo(0.97); this.bern.open = 1; await sleep(0.6);
     await say('« Entrez donc. Je fais du thé. »', { kind: 'quiet', hold: 2.4, pos: 'high' });
     this.hero.smileX = 0.6; await say('Comme chez Mamie.', { hold: 2 }); await sleep(0.6); this.dir.next();
@@ -392,7 +395,7 @@ export class Gateau {
     for (const d of this.drops) { if (d.c === 'puff') { d.vy -= 10 * dt; d.vx *= Math.exp(-dt * 2); } else d.vy += 600 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; }
     this.drops = this.drops.filter((d) => d.life > 0 && (d.c === 'puff' || d.y < BOWL.rim + 80));
     // ---- four
-    if (this.view === 'oven') { const u = (t - this.ovenT) / 9; this.rise = clamp(u, 0, 1);
+    if (this.view === 'oven') { const u = (t - this.ovenT) / 9; this.rise = clamp(Math.max(u, this.ding ? this.rise + dt * 1.2 : 0), 0, 1); // à la sonnerie, il finit de monter
       if (Math.random() < dt * 1.6) this.aroma.push({ x: 296 + rand(-30, 30), y: 548, t0: t, ph: rand(TAU), h: rand(30, 44) }); this.aroma = this.aroma.filter((a) => t - a.t0 < 6);
       if (Math.floor(t * 2) !== this.tick) { this.tick = Math.floor(t * 2); audio.hiss({ f: 4200, q: 6, a: 0.012, dec: 0.01 }); }
       h.update(dt); }
@@ -418,7 +421,7 @@ export class Gateau {
    *  Quand on relève le saladier, le filet se rompt et quelques gouttes se détachent de la lèvre. */
   updatePour(dt) {
     if (this.drag?.kind !== 'tilt') this.tiltB = lerp(this.tiltB, 0, 1 - Math.exp(-dt * (this.mould >= 1 ? 2.6 : 3.2)));
-    const F = bowlFrame(this.tiltB); const vol = 1 - this.mould; const th = lerp(0.22, 0.46, 1 - vol);
+    const F = bowlFrame(this.tiltB); const vol = 1 - this.mould; const th = lerp(0.22, 0.4, 1 - vol);
     const want = this.mould < 1 ? clamp((F.a - th) / 0.11, 0, 1) : 0; this.pourK = lerp(this.pourK, want, 1 - Math.exp(-dt * (want > this.pourK ? 6 : 9)));
     const lv = mouldLevel(this.mould); const k = this.pourK;
     if (k > 0.04 && this.mould < 1) {
@@ -452,10 +455,11 @@ export class Gateau {
   plateAt() { const k = this.step === 'given' ? 1 : this.offerK; return { x: lerp(194, 224, easeInOut(k)), y: lerp(610, 602, k) }; } // devant lui, portée à deux mains
   down(p) {
     const E = this.eggs[this.ei];
-    if (this.step === 'egg' && dist(p.x, p.y, E.x, E.y - 8) < 46) { this.drag = { kind: 'egg', ox: E.x - p.x, oy: E.y - p.y }; E.st = 'held'; audio.thock(300, 0.06); haptic('tick'); }
+    if (this.view === 'oven') { this.skip = true; this.aroma.push({ x: 296 + rand(-24, 24), y: 548, t0: G.t, ph: rand(TAU), h: rand(30, 44) }); audio.hiss({ f: 900, q: 0.6, a: 0.03, dec: 0.12, type: 'lowpass' }); haptic('tick'); return; } // une bouffée de gâteau
+    if (this.step === 'egg' && E.st === 'rest' && dist(p.x, p.y, E.x, E.y - 8) < 46) { this.drag = { kind: 'egg', ox: E.x - p.x, oy: E.y - p.y }; E.st = 'held'; audio.thock(300, 0.06); haptic('tick'); }
     else if (this.step === 'open' && dist(p.x, p.y, E.x, E.y) < 80) { this.drag = { kind: 'open', x0: p.x, o0: E.open }; }
     else if (this.step === 'pour' && this.pot && dist(p.x, p.y, this.pot.x, this.pot.y - 22) < 70) { this.drag = { kind: 'pot', x0: p.x, y0: p.y, t0: this.pot.tilt }; audio.thock(240, 0.08); haptic('tick'); }
-    else if (this.step === 'whisk') { this.drag = { kind: 'whisk' }; this.lastAng = null; this.move(p); }
+    else if (this.step === 'whisk') { this.drag = { kind: 'whisk' }; this.lastAng = null; this.lastUV = null; this.move(p); }
     else if (this.step === 'mould' && this.mould < 1) { this.drag = { kind: 'tilt', y0: p.y, x0: p.x, t0: this.tiltB }; }
     else if (this.step === 'cream') { this.drag = { kind: 'cream', lx: null, ly: null }; this.move(p); }
     else if (this.step === 'berries' && dist(p.x, p.y, 72, 584) < 60) { this.berry = { x: p.x, y: p.y }; this.drag = { kind: 'berry' }; audio.hiss({ f: 1500, q: 1, a: 0.03, dec: 0.05 }); haptic('tick'); }
@@ -467,16 +471,19 @@ export class Gateau {
     const d = this.drag; if (!d) return; G.idle = 0; const E = this.eggs[this.ei];
     if (d.kind === 'egg') {
       let x = p.x + d.ox, y = p.y + d.oy; const over = Math.abs(x - BOWL.x) < BOWL.rx + 6; const lim = BOWL.rim - 17;
-      if (over && y > lim) { if (E.y <= lim + 1 && (p.vy || 0) > 90 && G.t - (this.crackT || 0) > 0.22) { this.crackT = G.t; E.cracks++; audio.thock(520, 0.16); audio.hiss({ f: 3800, q: 2, a: 0.14, dec: 0.025 }); haptic(E.cracks >= 2 ? 'strong' : 'tick');
+      /* on le cogne d'en haut, ou on l'amène vite contre le bord, de côté */
+      if (over && y > lim) { if ((E.y <= lim + 1 || !d.over) && ((p.vy || 0) > 90 || (!d.over && Math.abs(p.vx || 0) > 120)) && G.t - (this.crackT || 0) > 0.22) { this.crackT = G.t; E.cracks++; audio.thock(520, 0.16); audio.hiss({ f: 3800, q: 2, a: 0.14, dec: 0.025 }); haptic(E.cracks >= 2 ? 'strong' : 'tick');
           for (let i = 0; i < 4; i++) this.drops.push({ x, y: lim + 14, vx: rand(-60, 60), vy: rand(-120, -40), c: '#eadcc6', life: 0.5 }); E.bump = G.t; } y = lim; }
-      E.x = clamp(x, 30, 370); E.y = Math.min(y, COUNTER - 18 + 18); E.rot = clamp((p.vx || 0) * 0.0006, -0.3, 0.3);
-    } else if (d.kind === 'open') { E.open = clamp(d.o0 + Math.abs(p.x - d.x0) / 70, 0, 1); if (Math.random() < 0.3) audio.hiss({ f: 2600, q: 3, a: 0.03, dec: 0.02 });
+      E.x = clamp(x, 30, 370); E.y = Math.min(y, COUNTER - 18 + 18); E.rot = clamp((p.vx || 0) * 0.0006, -0.3, 0.3); d.over = over;
+    } else if (d.kind === 'open') { E.open = clamp(d.o0 + Math.abs(p.x - d.x0) / 60, 0, 1); if (Math.random() < 0.3) audio.hiss({ f: 2600, q: 3, a: 0.03, dec: 0.02 });
       if (E.open >= 1 && E.st !== 'gone') { E.st = 'gone'; E.side = 1; this.fallers.push({ x: BOWL.x + rand(-16, 16), y: E.y + 4, vy: 0, ty: BOWL.rim + 6 + rand(-2, 4), st: 0.6 }); audio.hiss({ f: 1800, q: 1, a: 0.06, dec: 0.08 }); } }
-    else if (d.kind === 'pot') { this.pot.tilt = clamp(d.t0 + ((p.x - d.x0) * 0.7 + (p.y - d.y0) * 0.6) / 90, 0, 1.6); }
+    else if (d.kind === 'pot') { this.pot.tilt = clamp(d.t0 + (Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0)) * 0.75 / 90, 0, 1.6); } // le pot se penche dès qu'on l'emmène, quel que soit le sens
     else if (d.kind === 'whisk') {
       const u = (p.x - BOWL.x) / 74, v = (p.y - (BOWL.rim + 14)) / 36; const r = Math.hypot(u, v); const k = r > 1 ? 1 / r : 1; const wx = BOWL.x + u * k * 58, wy = BOWL.rim + 7 + v * k * 12; this.wh.x = wx; this.wh.y = wy;
+      /* le chemin parcouru compte aussi : des allers-retours fouettent tout autant que des ronds */
+      const tr = this.lastUV ? Math.hypot(u * k - this.lastUV[0], v * k - this.lastUV[1]) : 0; this.lastUV = [u * k, v * k];
       const ang = Math.atan2(v, u); if (this.lastAng !== null && r > 0.15) { let da = ang - this.lastAng; while (da > PI) da -= TAU; while (da < -PI) da += TAU; const dtt = Math.max(1 / 120, G.dt || 1 / 60); const sp = Math.abs(da) / dtt; this.speed = lerp(this.speed, sp, 0.3);
-        this.mix = Math.min(1, this.mix + Math.abs(da) / (TAU * 7)); this.turns += Math.abs(da);
+        this.mix = Math.min(1, this.mix + Math.max(Math.abs(da) / (TAU * 7), tr / 20)); this.turns += Math.max(Math.abs(da), tr);
         if (this.turns > TAU) { this.turns -= TAU; this.turnN = (this.turnN || 0) + 1; const MEL = [4, 7, 9, 7, 9, 12, 11, 14]; audio.note(audio.snap(MEL[(this.turnN - 1) % MEL.length]), { kind: 'kalimba', vel: 0.24 }); haptic('tick'); }
         if (G.t - (this.swT || 0) > 0.07) { this.swT = G.t; audio.hiss({ f: 1200 + Math.min(12, sp) * 260, q: 2.4, a: 0.02 + Math.min(12, sp) * 0.003, dec: 0.06 }); }
         if (sp > 9 && Math.random() < 0.35) this.drops.push({ x: wx + rand(-10, 10), y: wy - 4, vx: rand(-80, 80), vy: rand(-200, -90), c: lerp(0, 1, this.mix) > 0.5 ? '#e8c38a' : '#f3e5c8', life: 0.7 }); }
@@ -486,7 +493,7 @@ export class Gateau {
       const inside = ((p.x - CAKE.x) / (CAKE.rx - 10)) ** 2 + ((p.y - CAKE.top) / (CAKE.ry - 3)) ** 2 < 1; this.bag = { x: p.x, y: p.y };
       if (inside && (d.lx === null || dist(p.x, p.y, d.lx, d.ly) > 9) && this.dollops.length < 64) { d.lx = p.x; d.ly = p.y; this.dollops.push({ x: p.x, y: p.y, r: rand(5.5, 7.5), k: 0, s: this.dollops.length }); audio.hiss({ f: 700, q: 0.8, a: 0.05, dec: 0.06, type: 'lowpass' }); if (this.dollops.length % 5 === 0) { audio.note(audio.snap(7 + (this.dollops.length / 5) % 8), { kind: 'keys', vel: 0.18 }); haptic('tick'); } }
     } else if (d.kind === 'berry') { this.berry.x = p.x; this.berry.y = p.y; }
-    else if (d.kind === 'cut') { this.knife.x = p.x; this.knife.y = p.y; if (Math.random() < 0.4) audio.hiss({ f: 2400, q: 1.4, a: 0.025, dec: 0.03 }); }
+    else if (d.kind === 'cut') { if (!this.knife) return; this.knife.x = p.x; this.knife.y = p.y; if (Math.random() < 0.4) audio.hiss({ f: 2400, q: 1.4, a: 0.025, dec: 0.03 }); }
     else if (d.kind === 'offer') { this.offerK = clamp(d.k0 + (p.x - d.x0) / 60, 0, 1); }
   }
   up(p) {
@@ -495,11 +502,11 @@ export class Gateau {
     if (d.kind === 'whisk') this.wh.on = false;
     if (d.kind === 'berry') { const b = this.berry; const inside = ((b.x - CAKE.x) / (CAKE.rx - 6)) ** 2 + ((b.y - CAKE.top) / (CAKE.ry + 6)) ** 2 < 1;
       if (inside) { this.berries.push({ x: b.x, y: Math.min(b.y, CAKE.top + CAKE.ry - 8), k: 0, r: rand(-0.4, 0.4) }); this.berry = null; audio.thock(180, 0.12); audio.note(audio.snap(9 + this.berries.length * 2), { kind: 'kalimba', vel: 0.28 }); haptic('soft'); burst(G.P, b.x, b.y - 6, { n: 10, speed: 40, hues: [352, 10, 44], life: 1, k: 4, s: 2.4, grav: 10 }); } }
-    if (d.kind === 'cut') { const dx = p.x - d.x0, dy = p.y - d.y0; if (Math.hypot(dx, dy) > 40) { let a = Math.atan2(dy / CAKE.ry, dx / CAKE.rx);
+    if (d.kind === 'cut') { const dx = p.x - d.x0, dy = p.y - d.y0; if (Math.hypot(dx, dy) > 26 && this.cuts.length < 2) { let a = Math.atan2(dy / CAKE.ry, dx / CAKE.rx);
         if (this.cuts.length === 1) { let da = a - this.cuts[0]; while (da > PI) da -= TAU; while (da < -PI) da += TAU; if (Math.abs(da) < 0.45 || Math.abs(da) > 1.4) a = this.cuts[0] + (da >= 0 ? 0.75 : -0.75); }
-        this.cuts.push(a); audio.hiss({ f: 1800, f2: 600, q: 1, a: 0.06, dec: 0.12 }); audio.thock(220, 0.1, 0.1); haptic('soft'); } this.knife.on = false; }
-    if (d.kind === 'offer' && this.offerK < 0.85) { const k0 = this.offerK; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.4, 0, 1); if (this.step !== 'offer') return; this.offerK = lerp(k0, 0, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); }
-    if (d.kind === 'offer' && this.offerK >= 0.85) this.offerK = 1;
+        this.cuts.push(a); audio.hiss({ f: 1800, f2: 600, q: 1, a: 0.06, dec: 0.12 }); audio.thock(220, 0.1, 0.1); haptic('soft'); if (this.cuts.length >= 2) this.step = null; } if (this.knife) this.knife.on = false; }
+    if (d.kind === 'offer' && this.offerK < 0.6) { const k0 = this.offerK; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.4, 0, 1); if (this.step !== 'offer') return; this.offerK = lerp(k0, 0, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); }
+    if (d.kind === 'offer' && this.offerK >= 0.6) this.offerK = 1;
     this.drag = null;
   }
   // ---------- dessin ----------
@@ -932,7 +939,7 @@ export class Vinyle {
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }
   /** Position musicale : temps (en battements) depuis le premier temps fort du morceau (voir swing.js, track.js). */
-  get beats() { if (this.fakeT != null && track.map) return track.beatOf(track.map, track.fileT(this.fakeT)); return this.playing ? this.mu.beats() : 0; }
+  get beats() { if (this.fakeT != null) return this.real && track.map ? track.beatOf(track.map, track.fileT(this.fakeT)) : this.fakeT / BEAT; return this.playing ? this.mu.beats() : 0; }
   /** Où en est le morceau (secondes de lecture) : c'est lui, et lui seul, qui mène le spectacle. Après la dernière note : bien au-delà de la fin. */
   get songT() { if (this.fakeT != null) return this.fakeT; if (this.ended) return 999; if (!this.playing) return 0; return this.real ? track.pos().tau : this.mu.beats() * BEAT; }
   /** L'instant qu'on entend (le son sort de la machine avec un petit retard) : c'est lui qui juge le toucher du joueur et qui dessine les cercles. */
@@ -942,16 +949,16 @@ export class Vinyle {
   /** La durée d'un temps du morceau qui joue. */
   get BT() { return this.real ? track.BEAT : BEAT; }
   async enter() {
-    camSet(200, 548, 1.1); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic(); const disk = track.load().then(() => track.decode()).catch(() => {}); // le vrai disque, s'il est là
+    camSet(200, 548, 1.1); audio.loop('room', true, 0.3); if (!audio.musicOn) audio.startMusic(); const disk = track.load().then(() => track.decode()).catch(() => {}); const t00 = G.t; // le vrai disque, s'il est là (préchargé pendant le gâteau)
     if (!this.opts.replay) await card('Chapitre douze', 'Comme ça vient', 2.2);
     stamp('le soir'); await sleep(0.6);
     if (!this.opts.replay) await say('Au fond du carton, il restait ça.', { hold: 2 });
     await sleep(0.4); this.hero.lookX = 0.2; this.hero.smileX = 0.2;
-    await Promise.race([disk, sleep(4)]); this.real = track.ready; // le disque qu'on a sous la main : le vrai morceau, sinon « Soleil d’été »
+    await Promise.race([disk, sleep(Math.max(0, (this.opts.replay ? 2.5 : 4) - (G.t - t00)))]); this.real = track.ready; /* l'attente compte depuis l'entrée : le titre et la réplique l'ont déjà couverte */ // le disque qu'on a sous la main : le vrai morceau, sinon « Soleil d’été »
     this.game = new DanceGame(this.real && track.map.game ? track.map.game : DanceGame.fallback(BEAT, this.total), this.brk);
     // 1. la pochette : on fait glisser le disque
     G.fadeT = 1; await until(() => G.fade > 0.97); this.view = 'sleeve'; camSet(200, 440, 1); G.fadeT = 0; await sleep(0.8);
-    this.step = 'slide'; this.hint = { kind: 'drag', x: 250, y: 440, x2: 340, y2: 440, label: 'Fais glisser le disque' };
+    this.step = 'slide'; this.hint = { kind: 'drag', x: 250, y: 440, x2: 370, y2: 440, label: 'Fais glisser le disque' };
     await until(() => this.out >= 1); this.hint = null; this.drag = null; this.step = null; audio.arp([7, 11, 14].map((d) => audio.snap(d)), { kind: 'glass', vel: 0.22, gap: 0.1 }); this.sheenT = G.t;
     if (!this.opts.replay) { await sleep(0.6); await say(this.real ? `« ${TITLE} ». J’avais dix ans.` : '« Soleil d’été ». J’avais dix ans.', { hold: 2.2 }); } else await sleep(0.8);
     // 2. la platine : poser le disque, puis l'aiguille
@@ -975,7 +982,7 @@ export class Vinyle {
     if (!this.opts.replay) await say('…Tant mieux.', { hold: 2 }); await sleep(1.2); this.dir.next();
   }
   leave() { this.stopMusic(true); }
-  stopMusic(now = false) { this.stopped = true; if (!this.playing && !this.mu.on) return; this.playing = false; this.mu.stop(now ? 0.6 : 3.2); audio.hush(false); audio.duckPad(1, 4); if (!audio.musicOn) audio.startMusic(); }
+  stopMusic(now = false) { this.stopped = true; this.fakeT = null; this.noWatch = false; this.noCarnet = false; if (this.hint?.key === 'son') this.hint = null; if (!this.playing && !this.mu.on) return; this.playing = false; this.mu.stop(now ? 0.6 : 3.2); audio.hush(false); audio.duckPad(1, 4); if (!audio.musicOn) audio.startMusic(); }
   needle() { return { x: PIVOT.x + Math.cos(this.armA) * ARM_L, y: PIVOT.y + Math.sin(this.armA) * ARM_L * 0.62 }; }
   startMusic() {
     this.rot0 = this.rot; this.mu = this.real && track.start() ? track : swing; if (this.mu === swing) { this.real = false; swing.energy = 0.2; swing.peak = false; swing.start(); } this.dz.mu = this.mu; this.playing = true; audio.hush(true, 1.2); audio.duckPad(0, 1.2);
