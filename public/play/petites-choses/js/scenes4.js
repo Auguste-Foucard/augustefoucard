@@ -43,8 +43,8 @@ export class Chat {
   meow(short, pitch) { audio.meow(short, pitch); this.meowT = G.t; }
   async enter() {
     camSet(206, 540, 0.95); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.2); audio.open(0.2); if (!audio.musicOn) audio.startMusic();
-    await sleep(1.5); /* on attend que l'image soit là (fin du fondu d'entrée) : sinon il s'ébroue dans le noir */ this.shake = 1; audio.hiss({ f: 1800, q: 0.7, a: 0.1, atk: 0.05, dec: 0.5 }); burst(G.P, CAT.x, CAT.y - 80, { n: 40, speed: 160, hues: [200, 190, 210], life: 0.9, k: 1, s: 1.6, grav: 260, tur: 0 }); await sleep(1); this.meow(false, 1.05);
-    this.hint = { kind: 'stroke', x: 140, y: 505, x2: 300, y2: 530, label: 'Caresse-le', delay: 2.4, ly: 690 }; this.hintFix();
+    this.hint = { kind: 'stroke', x: 140, y: 505, x2: 300, y2: 530, label: 'Caresse-le', key: 'chat', ly: 690 }; this.hintFix(); /* le geste est possible dès l'arrivée */
+    await sleep(1.2); /* on attend que l'image soit là (fin du fondu d'entrée) : sinon il s'ébroue dans le noir */ this.shake = 1; audio.hiss({ f: 1800, q: 0.7, a: 0.1, atk: 0.05, dec: 0.5 }); burst(G.P, CAT.x, CAT.y - 80, { n: 40, speed: 160, hues: [200, 190, 210], life: 0.9, k: 1, s: 1.6, grav: 260, tur: 0 }); await sleep(1); this.meow(false, 1.05);
     await until(() => this.prog >= 1); this.hint = null; this.st.happy = 1; audio.swell(1, 4); for (let i = 0; i < 5; i++) this.heart(); await sleep(2.6);
     const first = await gather(this, 'chat', { x: this.A.spine[10][0], y: this.A.spine[10][1] - 14 });
     if (!first) return;
@@ -92,7 +92,7 @@ export class Chat {
   move(p) {
     this.ptr = p; if (this.prog >= 1) return; const st = this.cat; const A = this.A = st.anchors(CAT.x, CAT.y, CAT.s); const sp = A.spine; const n = nearest(sp, p.x, p.y + 6);
     const head = { x: A.head[0], y: A.head[1] }; const dh = dist(p.x, p.y, head.x, head.y);
-    if (n.d < 38) {
+    if (n.d < 55) {
       this.contactT = G.t; if (this.lastU !== null) { const du = n.u - this.lastU;
         if (du > 0) { this.prog = Math.min(1, this.prog + du * 0.2); G.colorT.rose = Math.max(G.colorT.rose, this.prog * 0.7); if (this.startU === null) this.startU = n.u;
           st.ticks.forEach((tk, i) => { const u = 0.06 + (i / (st.ticks.length - 1)) * 0.88; if (Math.abs(u - n.u) < 0.1) tk.v += du * 60; });
