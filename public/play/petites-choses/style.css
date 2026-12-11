@@ -61,6 +61,7 @@ body.ready canvas { opacity: 1; }
 .carnet-btn { position: absolute; top: calc(14px + var(--safe-t)); right: 14px; width: 48px; height: 48px; display: grid; place-items: center; opacity: 0; transform: translateY(-6px); transition: opacity 0.8s, transform 0.8s; pointer-events: none !important; }
 .carnet-btn.on { opacity: 0.85; transform: none; pointer-events: auto !important; }
 .carnet-btn svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.carnet-btn.on.rest { opacity: 0; transform: translateY(-6px); pointer-events: none !important; } /* la scène ne peut pas être interrompue (la danse) */
 .carnet-btn.pulse { animation: pulse 1.6s ease 2; }
 @keyframes pulse { 50% { transform: scale(1.18); opacity: 1; filter: drop-shadow(0 0 8px rgba(255,214,140,0.8)); } }
 .close-x, .gear { position: absolute; opacity: 0; transition: opacity 0.5s; pointer-events: none !important; }

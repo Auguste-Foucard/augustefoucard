@@ -986,6 +986,7 @@ export class Vinyle {
   needle() { return { x: PIVOT.x + Math.cos(this.armA) * ARM_L, y: PIVOT.y + Math.sin(this.armA) * ARM_L * 0.62 }; }
   startMusic() {
     this.rot0 = this.rot; this.mu = this.real && track.start() ? track : swing; if (this.mu === swing) { this.real = false; swing.energy = 0.2; swing.peak = false; swing.start(); } this.dz.mu = this.mu; this.playing = true; audio.hush(true, 1.2); audio.duckPad(0, 1.2);
+    this.fakeT = null; this.rawLast = null; this.rawStill = 0; this.lagging = false; this.noWatch = true; this.noCarnet = true; // le morceau mène, long et sans indication : pas de chien de garde, pas de carnet en plein morceau
     for (let i = 0; i < 6; i++) audio.hiss({ f: rand(3000, 7000), q: 2, a: 0.03, dec: 0.006, delay: rand(0, 0.12) });
   }
   /** Le morceau suit la danse : son élan (couches qui entrent), le sommet ; le grésillement du disque ; quelques notes, rares. */
@@ -994,6 +995,20 @@ export class Vinyle {
     if (!this.real) { const I = this.Z ? this.Z.I : 0.15; swing.energy = clamp(I * 1.1, 0, 1); swing.peak = I > 0.95; } /* le swing de secours monte avec le même déroulé */
     if (Math.random() < 0.08) audio.hiss({ f: rand(3000, 7000), q: 2, a: 0.006, dec: 0.005 }); // le grésillement du disque
     const n = Math.floor(this.beats / 4); if (n !== this.bar) { this.bar = n; if (this.view === 'room' && n % 2 === 0 && n > 0) this.spawnNote(304 + rand(-14, 14), 588, rand(-30, -60), rand(-50, -80)); }
+  }
+  /** L'horloge du spectacle : le son la mène. S'il se fige (contexte audio suspendu, coupé par iOS, fichier muet), le temps du jeu
+   *  prend aussitôt le relais (fakeT) : rien n'attend jamais le son. Quand il revient, le disque reprend là où en est le spectacle. */
+  clock(dt) {
+    if (!this.playing || this.ended) { this.fakeT = null; return; }
+    const raw = this.real ? track.pos().tau : this.mu.beats() * BEAT; const moved = this.rawLast == null || raw !== this.rawLast; this.rawLast = raw;
+    this.rawStill = moved ? 0 : this.rawStill + dt;
+    if (!moved) { this.fakeT = (this.fakeT ?? raw) + dt; if (this.rawStill > 0.5) this.lagging = true; }
+    else if (this.lagging) { const T = this.fakeT ?? raw; this.lagging = false; this.fakeT = null; this.rawLast = null; if (Math.abs(raw - T) > 0.3) { if (this.real) track.start(T); else swing.seek(T); } }
+    else this.fakeT = null;
+    // le son ne revient pas tout seul : un mot discret (un toucher le réveille)
+    const lost = this.lagging && this.rawStill > 1.5 && audio.on;
+    if (lost && !this.hint) { const at = this.view === 'deck' ? { x: DISC.x, y: DISC.y } : { x: this.hero.x, y: RF - 150 }; this.hint = { kind: 'tap', ...at, label: 'Touche pour remettre le son', key: 'son', any: true }; }
+    else if (!lost && this.hint?.key === 'son') this.hint = null;
   }
   spawnNote(x, y, vx, vy, h) { if (this.notes.length > 9) this.notes.shift(); this.notes.push({ x, y, vx, vy, h: h ?? [44, 340, 200, 120, 280, 20][(Math.random() * 6) | 0], t0: G.t, life: rand(4, 6.5), ph: rand(TAU), kind: (Math.random() * 3) | 0, s: rand(0.8, 1.25) }); }
   /** Ce que fait le personnage (et la pièce) quand le joueur l'accompagne : jamais de son de validation, la musique reste la seule voix. */
@@ -1031,7 +1046,7 @@ export class Vinyle {
     this.spawnNote(p.x, p.y - 8, rand(-40, 40), rand(-70, -40));
   }
   update(dt) {
-    const t = G.t; const h = this.hero; this.schedule();
+    const t = G.t; const h = this.hero; this.clock(dt); this.schedule();
     if (this.fadeOut) { /* les dernières croches s'éteignent toutes seules */ }
     // platine
     /* le disque : dès qu'il est posé, le moteur le lance (il prend sa vitesse en deux ou trois secondes) ; un tour par mesure environ (33 tours) ; il ralentit quand la musique s'arrête */
@@ -1039,7 +1054,8 @@ export class Vinyle {
     if (this.view === 'deck') {
       if (this.step === 'place' && !this.drag) { this.dsc.x = lerp(this.dsc.x, 240 + Math.sin(t * 1.4) * 4 * G.nudge, 1 - Math.exp(-dt * 4)); this.dsc.y = lerp(this.dsc.y, 330 - Math.sin(t * 2) * 6 * G.nudge, 1 - Math.exp(-dt * 4)); }
       if (this.dsc.placed) { this.dsc.x = lerp(this.dsc.x, DISC.x, 1 - Math.exp(-dt * 10)); this.dsc.y = lerp(this.dsc.y, DISC.y, 1 - Math.exp(-dt * 10)); }
-      if (this.step === 'needle' && !this.drag && G.nudge > 0) this.armA = REST_A - 0.04 * G.nudge * (0.5 + 0.5 * Math.sin(t * 3)); // le bras se soulève un peu, invite
+      if (this.step === 'needle' && !this.drag && G.nudge > 0) this.armA = REST_A + 0.04 * G.nudge * (0.5 + 0.5 * Math.sin(t * 3)); // le bras se soulève un peu vers le disque, invite
+      if (this.armTo != null && !this.playing) this.armA = lerp(this.armA, this.armTo, 1 - Math.exp(-dt * 6)); // un simple toucher : le bras va tout seul sur le disque
       if (this.dropT) { const u = clamp((t - this.dropT) / 1.2, 0, 1); this.armLift = 1 - easeInOut(u) + Math.sin(PI * clamp((u - 0.9) / 0.1, 0, 1)) * 0.05; if (u >= 1 && !this.playing) { this.dropT = null; audio.thock(300, 0.03); audio.hiss({ f: 4200, q: 1.5, a: 0.04, dec: 0.05 }); haptic('soft'); this.startMusic(); } } /* le diamant descend lentement, se pose à peine */
       if (this.playing) this.armA -= dt * 0.0015;
     }
@@ -1084,21 +1100,21 @@ export class Vinyle {
   down(p) {
     if (this.step === 'slide' && p.x > 120 && p.x < 380 && p.y > 300 && p.y < 580) { this.drag = { kind: 'slide', x0: p.x, o0: this.out }; audio.hiss({ f: 1800, q: 0.7, a: 0.03, dec: 0.05 }); haptic('tick'); }
     else if (this.step === 'place' && dist(p.x, p.y, this.dsc.x, this.dsc.y) < 110) { this.drag = { kind: 'disc', ox: this.dsc.x - p.x, oy: this.dsc.y - p.y }; haptic('tick'); }
-    else if (this.step === 'needle') { const n = this.needle(); if (dist(p.x, p.y, n.x, n.y) < 70) { this.drag = { kind: 'arm' }; audio.thock(500, 0.04); haptic('tick'); } }
+    else if (this.step === 'needle') { const n = this.needle(); if (dist(p.x, p.y, n.x, n.y) < 70) { this.drag = { kind: 'arm', x0: p.x, y0: p.y }; audio.thock(500, 0.04); haptic('tick'); } }
     else if (this.view === 'room' && this.danceOn) { if (this.game && this.playing) this.react(this.game.press(this.heardT, p.x, p.y), p); else this.touch(p); }
   }
   move(p) {
     const d = this.drag; if (!d) return; G.idle = 0;
     if (d.kind === 'slide') { const o = clamp(d.o0 + (p.x - d.x0) / 150, 0, 1); if (Math.random() < 0.5) audio.hiss({ f: 1400 + o * 1600, q: 1.2, a: 0.02, dec: 0.04 }); this.out = o; }
     else if (d.kind === 'disc') { this.dsc.x = p.x + d.ox; this.dsc.y = p.y + d.oy; }
-    else if (d.kind === 'arm') { const a = Math.atan2((p.y - PIVOT.y) / 0.62, p.x - PIVOT.x); this.armA = clamp(a, 1.55, REST_A); const n = this.needle(); this.overDisc = ((n.x - DISC.x) / DISC.rx) ** 2 + ((n.y - DISC.y) / DISC.ry) ** 2 < 0.95 && ((n.x - DISC.x) / DISC.rx) ** 2 + ((n.y - DISC.y) / DISC.ry) ** 2 > 0.2; }
+    else if (d.kind === 'arm') { if (dist(p.x, p.y, d.x0, d.y0) > 10) d.moved = true; const a = Math.atan2((p.y - PIVOT.y) / 0.62, p.x - PIVOT.x); this.armA = clamp(a, 1.55, 2.1); const n = this.needle(); this.overDisc = ((n.x - DISC.x) / DISC.rx) ** 2 + ((n.y - DISC.y) / DISC.ry) ** 2 < 0.95 && ((n.x - DISC.x) / DISC.rx) ** 2 + ((n.y - DISC.y) / DISC.ry) ** 2 > 0.2; }
   }
   up(p) {
     if (this.game?.live) this.react(this.game.release(this.heardT));
     const d = this.drag; if (!d) return; this.drag = null;
-    if (d.kind === 'slide' && this.out < 1) { if (this.out > 0.85) { this.out = 1; audio.hiss({ f: 3000, q: 1, a: 0.05, dec: 0.08 }); haptic('soft'); } else { const o0 = this.out; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.35, 0, 1); if (this.out >= 1) return; this.out = lerp(o0, 0.08, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); } }
+    if (d.kind === 'slide' && this.out < 1) { if (this.out > 0.6) { this.out = 1; audio.hiss({ f: 3000, q: 1, a: 0.05, dec: 0.08 }); haptic('soft'); } else { const o0 = this.out; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.35, 0, 1); if (this.out >= 1) return; this.out = lerp(o0, 0.08, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); } }
     if (d.kind === 'disc') { if (dist(this.dsc.x, this.dsc.y, DISC.x, DISC.y) < 70) { this.dsc.placed = true; audio.thock(120, 0.25); audio.hiss({ f: 800, q: 0.8, a: 0.04, dec: 0.2, type: 'lowpass' }); haptic('soft'); } }
-    if (d.kind === 'arm') { if (this.overDisc) { this.dropT = G.t; this.step = 'dropping'; } else { const a0 = this.armA; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.4, 0, 1); if (this.dropT || this.playing) return; this.armA = lerp(a0, REST_A, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); } }
+    if (d.kind === 'arm') { if (this.overDisc || !d.moved) { if (!d.moved) this.armTo = 2.02; this.dropT = G.t; this.step = 'dropping'; } else { const a0 = this.armA; const t0 = G.t; const back = () => { const u = clamp((G.t - t0) / 0.4, 0, 1); if (this.dropT || this.playing) return; this.armA = lerp(a0, REST_A, easeOut(u)); if (u < 1) requestAnimationFrame(back); }; back(); } }
   }
   // ---------- dessin ----------
   drawRoom(ctx) {

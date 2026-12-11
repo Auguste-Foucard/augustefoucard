@@ -122,6 +122,7 @@ export const director = {
     /* le doigt qui a congédié une réplique est resté posé, et le geste suivant devient possible : il compte tout de suite */
     if (this.swallow && G.touching && G.ptr && G.scene?.hint && !G.overlay && !this.busy) { this.swallow = false; try { G.scene.down?.(G.ptr); } catch (e) { console.error(e); } }
     this.watch(dt);
+    const rest = !!G.scene?.noCarnet; if (rest !== this.cbRest) { this.cbRest = rest; document.querySelector('.carnet-btn')?.classList.toggle('rest', rest); }
   },
   /**
    * Garde-fou : si le script de la scène n'attend plus que des conditions (aucune minuterie, aucune réplique, aucun

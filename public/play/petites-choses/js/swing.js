@@ -138,6 +138,8 @@ class Swing {
     if (!this.on) return; this.on = false; clearInterval(this._tick); const o = this.out; this.out = null; if (!o || !this.ctx) return;
     o.o.gain.cancelScheduledValues(this.ctx.currentTime); o.o.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 4); setTimeout(() => o.o.disconnect(), fade * 1000 + 2500);
   }
+  /** Reprend à l'instant sec du morceau (après un silence imposé : la danse a continué sans le son). */
+  seek(sec) { if (!this.on) return; if (this.live && this.ctx) this.t0 = this.ctx.currentTime - sec; else this.p0 = performance.now() - sec * 1000; }
   /** Position musicale (battements depuis le début ; négatif juste avant). */
   beats() { return this.live && this.ctx ? (this.ctx.currentTime - this.t0) / BEAT : (performance.now() - this.p0) / 1000 / BEAT; }
   /** Battements écoulés depuis le dernier évènement de ce type joué (kick, snare, stab), Infinity sinon. */
