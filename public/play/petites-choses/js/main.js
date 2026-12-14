@@ -179,7 +179,7 @@ function ffTick(rdt) {
 }
 /* La marque de l'accéléré : trois petits chevrons à la craie, en haut à gauche ; les premières fois, trois mots avec. */
 function drawFF() {
-  if (FF.a < 0.02) return; const d = G.dpr; ctx.setTransform(d, 0, 0, d, 0, 0); const x = 22, y = Math.max(62, G.H * 0.085); const t = performance.now() / 1000;
+  if (FF.a < 0.02) return; const d = G.dpr; ctx.setTransform(d, 0, 0, d, 0, 0); const x = 22, y = Math.max(98, G.H * 0.12); const t = performance.now() / 1000;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 1.7;
   for (let i = 0; i < 3; i++) { const u = (t * 1.6 + i / 3) % 1; ctx.globalAlpha = FF.a * (0.3 + 0.6 * Math.sin(u * Math.PI)); const cx = x + i * 8 + u * 3; ctx.beginPath(); ctx.moveTo(cx - 3, y - 5); ctx.lineTo(cx + 2.5, y); ctx.lineTo(cx - 3, y + 5); ctx.stroke(); }
   if ((SAVE.ffN || 0) <= 3) { ctx.font = '17px Caveat, cursive'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const txt = 'en accéléré · relâche pour reprendre'; ctx.globalAlpha = FF.a * 0.5; ctx.fillStyle = '#060a20'; ctx.fillText(txt, x + 31, y + 1.5); ctx.globalAlpha = FF.a * 0.85; ctx.fillStyle = INK; ctx.fillText(txt, x + 30, y + 0.5); ctx.textBaseline = 'alphabetic'; }
@@ -189,7 +189,7 @@ let last = performance.now(); let hintA = 0; let cueA = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1; if (dt <= 0) return;
-  dt = Math.min(0.1, dt * ffTick(dt));
+  dt = Math.min(0.1, dt); dt = Math.min(0.2, dt * ffTick(dt)); // en accéléré, le pas reste borné (appareils lents)
   G.dt = dt; G.t += dt; tickInk(G.t); tickTimers(); tickCam(dt); tickWorld(dt);
   if (!G.touching) G.idle += dt;
   director.update(dt); G.P.update(dt, G.t);
