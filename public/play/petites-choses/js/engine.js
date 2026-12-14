@@ -5,7 +5,7 @@ import { clamp, lerp } from './util.js';
 
 export const STAGE = { w: 400, h: 860 };
 export const G = {
-  t: 0, dt: 0, W: 390, H: 844, dpr: 1, scale: 1,
+  t: 0, dt: 0, W: 390, H: 844, HX: 0, dpr: 1, scale: 1,
   cam: { x: 200, y: 430, z: 1 }, camT: { x: 200, y: 430, z: 1 }, camK: 2,
   shake: 0,
   P: new Particles(2200),
@@ -43,7 +43,11 @@ export const camScale = () => G.scale * G.cam.z;
 export function toWorld(sx, sy) { const k = camScale(); return { x: (sx - G.W / 2) / k + G.cam.x, y: (sy - G.H / 2) / k + G.cam.y }; }
 export function toScreen(wx, wy) { const k = camScale(); return { x: (wx - G.cam.x) * k + G.W / 2, y: (wy - G.cam.y) * k + G.H / 2 }; }
 /** Rectangle du monde visible (pour étendre les décors sur les écrans larges). */
-export function view() { const k = camScale(); const hw = G.W / 2 / k, hh = G.H / 2 / k; return { x0: G.cam.x - hw, x1: G.cam.x + hw, y0: G.cam.y - hh, y1: G.cam.y + hh }; }
+/** Rectangle du monde à couvrir de décor : tout le canevas, y compris la bande du bas qui passe sous les barres de
+ *  Safari et derrière la zone de l'indicateur d'accueil (G.HX pixels sous la zone utile). */
+export function view() { const k = camScale(); const hw = G.W / 2 / k, hh = G.H / 2 / k; return { x0: G.cam.x - hw, x1: G.cam.x + hw, y0: G.cam.y - hh, y1: G.cam.y + hh + (G.HX || 0) / k, ys: G.cam.y + hh }; } /* ys : le bas de la zone lisible */
+/** Rectangle réellement lisible (pour placer des mots, viser un élément) : sans la bande cachée du bas. */
+export function viewSafe() { const k = camScale(); const hw = G.W / 2 / k, hh = G.H / 2 / k; return { x0: G.cam.x - hw, x1: G.cam.x + hw, y0: G.cam.y - hh, y1: G.cam.y + hh, ys: G.cam.y + hh }; }
 
 // ---------- Chaleur et couleurs ----------
 export function warmTo(v) { G.warmT = clamp(Math.max(G.warmT, v), 0, 1); }

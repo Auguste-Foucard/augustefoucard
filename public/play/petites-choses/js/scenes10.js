@@ -199,6 +199,8 @@ export class Herbe {
     this.flies = Array.from({ length: 5 }, (_, i) => ({ x: START + 60 + i * 110, y: 600, ph: R() * TAU, h: [48, 200, 20, 300, 160][i], s: 0.8 + R() * 0.45, bx: START + 60 + i * 110, by: 600 }));
     this.flock = null; this.nextFlock = 4; this.clouds = []; this.cur = -1;
   }
+  /** Pas d'avance rapide quand on marche en caressant l'herbe (l'aide ne revient que si l'on s'arrête), ni devant un nuage à relier (dès qu'il s'offre, jusqu'à ce qu'on le reconnaisse). */
+  get noFF() { return this.phase === 'walk' || (this.cur >= 0 && !this.clouds[this.cur]?.done); }
   async enter() {
     const h = this.hero; camSet(START + 50, 560, 1.12); audio.loop('wind', true, 0.38); audio.open(1); if (!audio.musicOn) audio.startMusic(); audio.setWarm?.(0.95);
     if (!this.opts.replay) await card('Chapitre treize', 'Une parenthèse', 2.2);
@@ -521,6 +523,8 @@ export class Couchant {
     this.frame = { x: 238, y: 380, w: 220, h: 156 }; this.snap = null; this.pol = null;
   }
   get sunY() { return lerp(392, 532, easeInOut(this.covK)) + this.night * 60; }
+  /** Peindre le ciel : l'aide disparaît dès les premiers traits, le doigt peint toujours (pas d'avance rapide). */
+  get noFF() { return this.phase === 'paint'; }
   async enter() {
     const h = this.hero; camSet(200, 440, 1); audio.loop('wind', true, 0.28); audio.open(0.8); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre quatorze', 'Ce qui demeure', 2.2);

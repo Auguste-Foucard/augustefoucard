@@ -196,6 +196,8 @@ export class Flaques {
     this.petals = new Petals(26, { area: [-40, 20, 440, 860], wind: 16 }); this.birdsW = new Birds({ y: [80, 240], every: [6, 13] }); this.lastS = 0;
     for (let i = 0; i < 3; i++) this.addPuddle();
   }
+  /** On saute du début à la grande flaque, même quand l'aide se tait (entre la sixième flaque et le bord de la « piscine ») : pas d'avance rapide. */
+  get noFF() { return this.started && !this.big?.done; }
   addPuddle() { const w = rand(54, 84); this.puddles.push({ x: this.nextP, w, done: false, wob: 0 }); if (Math.random() < 0.45) this.pigeons.push({ x: this.nextP + rand(60, 120), y: GROUND, ph: rand(TAU), fly: 0, vx: 0, vy: 0 }); this.nextP += rand(250, 360); }
   async enter() {
     camSet(200, 470, 1); audio.loop('room', false); audio.loop('wind', true, 0.5); audio.open(1); if (!audio.musicOn) audio.startMusic();

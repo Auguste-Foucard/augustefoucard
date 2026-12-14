@@ -471,7 +471,7 @@ export class Street {
     }, 160);
   }
   drawFront(ctx, S, v = view(), o = {}) {
-    const P = this.period * 1.35; this.each(this.front, S, v, 1.35, P, (f, off) => { const x = f.x + off; if (f.kind === 'bush') drawBush(ctx, x, v.y1 + 18, 1.1, f.seed, G.t); else if (o.branches !== false) drawBlossomBranch(ctx, x - 40, v.y0 - 6, 1.25, 1, G.t, f.seed); }, 160);
+    const P = this.period * 1.35; this.each(this.front, S, v, 1.35, P, (f, off) => { const x = f.x + off; if (f.kind === 'bush') drawBush(ctx, x, (v.ys ?? v.y1) + 18, 1.1, f.seed, G.t); else if (o.branches !== false) drawBlossomBranch(ctx, x - 40, v.y0 - 6, 1.25, 1, G.t, f.seed); }, 160);
   }
   lights(S, v = view()) { const out = []; this.each(this.near, S, v, 1, this.period, (b, o) => { for (const W of b.wins) if (W.lit) out.push({ x: W.x + W.w / 2 + o, h: 38, a: 0.7 }); if (b.shop) out.push({ x: b.x + b.w * 0.4 + o, h: 34, a: 1.2 }); for (const [lx] of b.lamps) out.push({ x: lx + o, h: 40, a: 0.8 }); }); this.each(this.props, S, v, 1, this.period, (p, o) => { if (p.kind === 'lamp') out.push({ x: p.x + o, h: 42, a: 1 }); }); return out; }
   light(ctx, S, v = view(), a = 1) {

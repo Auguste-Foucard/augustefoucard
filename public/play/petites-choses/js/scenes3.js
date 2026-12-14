@@ -222,6 +222,8 @@ export class Cafe {
     this.hero = new Hero({ x: 128, y: 590, s: 1.35, pose: 'table' }); this.hero.hunchK = 0.7; this.hero.setHand('a', 'hold'); this.hero.setHand('b', 'hold'); this.mugP = { x: MUG.x, y: MUG.base };
     this.motes = new Motes([250, 268, 360, 268, 300, 560, 120, 560], 50, { hue: 40, a: 0.9 }); Object.defineProperty(this, 'motesK', { get: () => 0.45 + 0.55 * G.color.or });
   }
+  /** Pas d'avance rapide tant que la bouilloire est en jeu : lâchée bien penchée, elle verse seule (l'aide s'efface) et on peut la reprendre ; puis vient la dernière goutte, au ralenti. */
+  get noFF() { return this.step === 'pour'; }
   async enter() {
     camSet(264, 462, 1.85); audio.loop('room', true, 0.35); if (!audio.musicOn) audio.startMusic();
     this.kHint = this.hint = { kind: 'drag', x: 328, y: 480, x2: 296, y2: 540, label: 'Penche la bouilloire', key: 'kettle', ly: 590 }; // il suit la bouilloire (voir update)
@@ -414,6 +416,8 @@ export class Pluie {
     this.drops = []; for (let i = 0; i < 40; i++) this.drops.push({ x: rand(WIN.x0 + 10, WIN.x1 - 10), y: rand(WIN.top + 10, WIN.bot - 10), r: rand(1, 3), run: Math.random() < 0.25 ? rand(10, 40) : 0, v: 0 });
   }
   get openTop() { return WIN.bot - this.sash; }
+  /** Attraper les gouttes : l'aide s'efface au premier toucher, mais la main suit le doigt jusqu'à la dernière (pas d'avance rapide). */
+  get noFF() { return this.step === 'hand'; }
   async enter() {
     camSet(200, 440, 1); audio.loop('room', true, 0.25); audio.loop('rain', true, 0.7); audio.open(0); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) stamp('l’après-midi');

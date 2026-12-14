@@ -10,6 +10,8 @@
 :root { --ink: #f1e6cf; --night: #12153a; --deep: #050a1f; --vh: 100vh; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--deep); overflow: hidden; overscroll-behavior: none; }
+/* iOS, app installée (barre d'état translucide) : sans cela la page s'arrête avant le bas de l'écran, d'où une bande */
+html { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 body { color: var(--ink); font-family: 'Jost', system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
 canvas { position: fixed; inset: 0; display: block; touch-action: none; opacity: 0; transition: opacity 1.2s ease; }
 body.ready canvas { opacity: 1; }

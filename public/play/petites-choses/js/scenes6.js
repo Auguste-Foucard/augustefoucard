@@ -81,6 +81,8 @@ export class Chien {
     this.motes = new Motes([-100, 200, 600, 200, 600, 760, -100, 760], 46, { hue: 46, a: 0.8 });
   }
   get anchor() { return { x: HOME.x + 40, y: PG - 104 }; }
+  /** Le jeu de balle : entre deux lancers l'aide se tait, mais la partie continue (la poursuite, l'attrapé au ralenti, la balle à reprendre) : pas d'avance rapide. */
+  get noFF() { return this.throws > 0 && this.returns < 3; }
   async enter() {
     camSet(200, 470, 1); audio.loop('wind', true, 0.45); audio.open(1); if (!audio.musicOn) audio.startMusic();
     if (!this.opts.replay) await card('Chapitre cinq', 'Sans raison', 2.2);
@@ -446,6 +448,8 @@ export class Toit {
     // tip : jusqu'où le trait de lumière s'est déjà dessiné le long du cœur (0 → 1) ; closing : il revient seul à son départ
     this.tip = this.hub ? 1 : 0; this.closing = this.hub; this.beatT = this.hub ? -10 : null;
   }
+  /** Pas d'avance rapide tant qu'il reste des étoiles à relier (on peut le faire dès qu'elles paraissent, avant l'aide), ni sur le toit en libre visite. */
+  get noFF() { return this.hub || (this.revealT != null && this.links < this.pts.length - 1); }
   async enter() {
     camSet(200, 600, 1.1); audio.loop('wind', true, 0.2); audio.open(0.6); if (!audio.musicOn) audio.startMusic(); audio.setWarm(0.95);
     if (this.hub) { camSet(200, 420, 0.86); this.hero.smileX = 0.3; carnetButton(true); if (this.opts.suite) await this.suiteCard(); else { await sleep(1.2); pulseCarnet(); }

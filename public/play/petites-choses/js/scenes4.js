@@ -144,6 +144,8 @@ export class Night {
     this.sl = new Sleeper(this.room, { cat: true, pull: true }); this.hero = this.sl.hero; this.hero.hunchK = 0.3; this.cat = this.sl.cat; if (this.hub) this.sl.catPlace('foot');
     this.motes = new Motes([340, 540, 392, 540, 430, 660, 300, 660], 22, { hue: 40, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => this.lamp });
   }
+  /** La chambre en libre visite : aucun récit à accélérer, on touche ce qu'on veut. */
+  get noFF() { return this.hub; }
   async enter() {
     camSet(...ROOM.cam); audio.loop('rain', false); audio.loop('room', true, 0.25); if (!audio.musicOn) audio.startMusic(); audio.setWarm(Math.max(0.7, G.warm));
     if (this.hub) { this.hero.smileX = 0.25; carnetButton(true); await sleep(1.2); pulseCarnet(); return; }

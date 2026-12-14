@@ -409,6 +409,8 @@ export class Bulles {
     this.moths = [0, 1].map((i) => ({ ph: rand(TAU), r: 10 + i * 6, sp: 2.2 + i * 0.8 }));
     this.hero.update(0); this.place();
   }
+  /** Du flacon reçu à la grande bulle : un doigt posé souffle, un toucher éclate, même entre deux aides (pas d'avance rapide). */
+  get noFF() { return this.hasBottle && !this.finalB; }
   get B() { const h = this.hero; return { x: h.x + 22 * HS, y: h.y - 20 * HS }; }
   /** L'anneau au repos (main à hauteur de poitrine) et devant la bouche (prêt à souffler). */
   get R0() { const hd = this.hero.head(); return { x: hd.x + 40, y: hd.y + 44 }; }
@@ -441,7 +443,7 @@ export class Bulles {
     // 2. jouer : on souffle, on agite la baguette, on fait éclater (une fois qu'il sait souffler, l'aide montre une bulle à éclater)
     this.free = true; const tp = G.t; const hB = { kind: 'hold', x: W.x + 4, y: W.y - 6, label: 'Souffle encore', any: true, pace: 1, key: 'free' }; const hP = { kind: 'tap', x: W.x, y: W.y, label: 'Fais éclater les bulles', r: 60, explore: true, key: 'pop' }; /* explore : souffler ailleurs n'est pas une erreur */ this.hint = hB;
     await until(() => {
-      const v = view(); const ok = (b) => b && this.bub.includes(b) && !b.final && !b.nose && b.R >= 4 && b.x > v.x0 + 20 && b.x < v.x1 - 20 && b.y > v.y0 + 60 && b.y < v.y1 - 40;
+      const v = view(); const ok = (b) => b && this.bub.includes(b) && !b.final && !b.nose && b.R >= 4 && b.x > v.x0 + 20 && b.x < v.x1 - 20 && b.y > v.y0 + 60 && b.y < v.ys - 40;
       if (!ok(this.popT)) { this.popT = null; let bd = 1e9; for (const b of this.bub) if (ok(b)) { const d = dist(b.x, b.y, W.x, W.y - 60); if (d < bd) { bd = d; this.popT = b; } } } /* la cible reste la même tant qu'elle vit : l'aide ne saute pas d'une bulle à l'autre */
       if (this.popped < 6 && (this.blown >= 2 || this.swept >= 6) && this.popT) { hP.x = this.popT.x; hP.y = this.popT.y; this.hint = hP; } else this.hint = hB;
       return (this.popped >= 6 && (this.blown >= 3 || this.swept >= 10)) || G.t - tp > 40 || (G.t - tp > 25 && this.popped >= 3); });
@@ -731,9 +733,9 @@ export class Bulles {
   }
   /** Premier plan : un massif fleuri au bas de l'image, herbes hautes qui ondulent, fleurs qui se balancent. */
   fore(ctx, t) {
-    const v = view(); const y = v.y1; const x0 = v.x0 - 20, x1 = v.x1 + 20;
+    const v = view(); const y = v.ys; const x0 = v.x0 - 20, x1 = v.x1 + 20;
     if (!this.fg || Math.abs(this.fg.y - y) > 2) { const R = seeded(77); this.fg = { y, x0, x1, grass: Array.from({ length: 48 }, () => ({ x: x0 + R() * (x1 - x0), h: 40 + R() * 70, b: R() * 2 - 1 })), fl: Array.from({ length: 24 }, () => ({ x: x0 + R() * (x1 - x0), y: y - 30 - R() * 56, s: 0.9 + R() * 0.9, h: [346, 340, 44, 290, 12, 204][Math.floor(R() * 6)], ph: R() * TAU })) }; }
-    const F = this.fg; pBlit(ctx, pLayer('bed' + Math.round(F.y), F.x0, F.y - 106, F.x1 - F.x0, 118, (g) => paintBed(g, F.x0, F.x1, F.y)));
+    const F = this.fg; if (v.y1 > y + 4) { ctx.fillStyle = '#1a2348'; ctx.fillRect(x0, y + 4, x1 - x0, v.y1 - y + 6); } /* sous la zone lisible, la terre continue */ pBlit(ctx, pLayer('bed' + Math.round(F.y), F.x0, F.y - 106, F.x1 - F.x0, 118, (g) => paintBed(g, F.x0, F.x1, F.y)));
     let gs = ''; for (const g of F.grass) { const sw = Math.sin(t * 1.3 + g.x * 0.03) * 5 + g.b * 4 + Math.sin(t * 3.1 + g.x) * 0.8; gs += `M${N(g.x)} ${N(y + 4)} Q${N(g.x + sw * 0.4)} ${N(y - g.h * 0.6)} ${N(g.x + sw)} ${N(y - g.h)} `; } stroke(ctx, gs, { w: 1.1, a: 0.8, double: false, halo: 0.4, seed: 879 });
     for (const f of F.fl) { const sw = Math.sin(t * 1.3 + f.x * 0.03) * 3; const fx = f.x + sw, fy = f.y; stroke(ctx, `M${N(f.x)} ${N(y)} Q${N(f.x + sw * 0.5)} ${N((fy + y) / 2)} ${N(fx)} ${N(fy)}`, { w: 1, a: 0.7, double: false, halo: 0.3 });
       ctx.globalAlpha = 0.5 + 0.5 * (G.color.rose ?? 1); ctx.fillStyle = hsl(f.h, 78, 1, 74); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + f.ph + sw * 0.05; ctx.beginPath(); ctx.ellipse(fx + Math.cos(a) * 3.6 * f.s, fy + Math.sin(a) * 3.6 * f.s, 2.8 * f.s, 1.9 * f.s, a, 0, TAU); ctx.fill(); } ctx.fillStyle = '#f8e2a0'; ctx.beginPath(); ctx.arc(fx, fy, 1.6 * f.s, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
@@ -916,6 +918,8 @@ export class Fruits {
     this.buildings();
     const R = seeded(99); this.dimples = Array.from({ length: 70 }, () => { const a = R() * TAU, r = Math.sqrt(R()); return [Math.cos(a) * r, Math.sin(a) * r]; });
   }
+  /** Le gros plan sur l'orange, tant qu'elle n'est pas ouverte : on l'épluche, puis on peut l'ouvrir avant même que l'aide revienne (pas d'avance rapide). */
+  get noFF() { return this.close && !this.split; }
   buildings() {
     const R = seeded(4242); this.bld = []; let x = 96;
     const cols = ['#2c2b5c', '#33305f', '#2a3460', '#3a2f5e'];
@@ -946,7 +950,7 @@ export class Fruits {
     this.goal = null; this.tsT = 1; await sleep(0.5); h.lookX = -0.5; await say('Et la dernière…', { hold: 1.4 });
     this.hx = 372; await until(() => Math.abs(h.x - 372) < 3); h.flip = 1; this.step = 'fish';
     const sl = this.fr.find((o) => o.slip); this.hint = { kind: 'drag', x: sl.x, y: sl.y, x2: 380, y2: sl.y, label: 'Fais-la rouler vers toi', ly: 760, key: 'fish' }; await sleep(0.4);
-    await until(() => sl.state === 'fly' || sl.state === 'held'); this.hint = null; this.step = 'carry'; await sleep(0.5);
+    await until(() => { if (this.hint) { this.hint.x = sl.x; this.hint.y = sl.y; this.hint.y2 = sl.y; } /* l'aide suit l'orange (on peut l'avoir lâchée à mi-chemin) */ return sl.state === 'fly' || sl.state === 'held'; }); this.hint = null; this.step = 'carry'; await sleep(0.5);
     // on remonte jusqu'à elle
     h.flip = -1; this.hx = 108; await until(() => Math.abs(h.x - 108) < 3); await sleep(0.3);
     r.smile = 0.8; await say('« Oh, merci… merci beaucoup. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
@@ -1251,7 +1255,7 @@ export class Fruits {
   }
   /** Premier plan : une rambarde de fer, des pots de géraniums, une glycine qui pend d'en haut. */
   fore(ctx, t) {
-    const v = view(); const y = v.y1 - 26; const x0 = v.x0 - 20, x1 = v.x1 + 20;
+    const v = view(); const y = v.ys - 26; const x0 = v.x0 - 20, x1 = v.x1 + 20;
     const wall = `M${N(x0)} ${N(v.y1 + 10)} L${N(x0)} ${N(y)} L${N(x1)} ${N(y - 8)} L${N(x1)} ${N(v.y1 + 10)} Z`; fill(ctx, wall, '#1a1840', 1, 960, 0.6); wash(ctx, wall, 'peche', 0.1); stroke(ctx, `M${N(x0)} ${N(y)} L${N(x1)} ${N(y - 8)}`, { w: 1.5, seed: 960 });
     let rail = `M${N(x0)} ${N(y - 54)} L${N(x1)} ${N(y - 62)} `; for (let x = Math.floor(x0 / 22) * 22; x < x1; x += 22) { const yt = y - 54 - ((x - x0) / (x1 - x0)) * 8, yb = y - ((x - x0) / (x1 - x0)) * 8; rail += `M${N(x)} ${N(yt)} L${N(x)} ${N(yb)} M${N(x + 11)} ${N(yt + 14)} q4 -6 0 -10 q-4 4 0 10 `; } stroke(ctx, rail, { w: 1.3, a: 0.9, seed: 961 });
     for (const [px, ps] of [[x0 + 50, 1.1], [x1 - 70, 1.3]]) { const py = y - ((px - x0) / (x1 - x0)) * 8; obj(ctx, `M${N(px - 18 * ps)} ${N(py)} L${N(px - 22 * ps)} ${N(py - 26 * ps)} L${N(px + 22 * ps)} ${N(py - 26 * ps)} L${N(px + 18 * ps)} ${N(py)} Z`, { w: 1.3, seed: 962, fill: '#7a3e3a', wash: 'peche', wa: 0.4 });
@@ -1328,7 +1332,7 @@ export class Fruits {
   }
   up() {
     if (this.close) { this.lastA = null; return; }
-    if (this.step === 'fish') { if (this.drag) { const sl = this.fr.find((o) => o.slip); if (sl.state === 'fish') sl.state = 'trap'; } this.drag = null; return; }
+    if (this.step === 'fish') { if (this.drag) { const sl = this.fr.find((o) => o.slip); if (sl.state === 'fish') { if (sl.x < BENCH.x0 + 8) sl.x = BENCH.x0 - 9; /* presque sortie : elle finit de rouler toute seule */ else sl.state = 'trap'; } } this.drag = null; return; }
     if (this.step === 'give' && this.drag?.o) { const o = this.drag.o; const B = this.bag(); const toward = this.drag.vx < -150; o.fx = o.x; o.fy = o.y; o.t0 = G.t;
       if (dist(o.x, o.y, B.x, B.y) < 70 || toward) { o.state = 'toBag'; o.bslot = this.bagSlot++; o.r0 = o.r; o.inB = false; const sl = BSLOT[o.bslot % BSLOT.length]; const T = this.bkPt(sl[0], BK.HH + sl[1]); o.T = 0.4 + dist(o.x, o.y, T.x, T.y) * 0.0011; o.H = clamp(14 + (o.y - T.y) * 0.25, 5, 32); }
       else { o.state = 'back'; audio.thock(140, 0.05); } this.drag = null; }

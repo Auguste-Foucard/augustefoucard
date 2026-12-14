@@ -303,8 +303,8 @@ export class Room {
     curtains(ctx, o.curtains ?? this.curtK, o.sway ?? (this.shut ? Math.sin(G.t * 0.37) * 0.3 : 0), { wash: 'peche', breeze: o.breeze ?? 0.5 });
   }
   drawStatic(ctx) {
-    const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
-    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), Math.ceil(ROOM.cam[1] + hh + 30)]; C.keys = sig.split('|')[0].split(','); }
+    const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}+${G.HX || 0}@${G.dpr}`;
+    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), Math.ceil(ROOM.cam[1] + hh + 30 + (G.HX || 0) / (G.scale * cz))]; C.keys = sig.split('|')[0].split(','); }
     const j = ink.frame % 3; if (!C.ok[j]) this.renderCache(j);
     const R = C.R; ctx.globalAlpha = 1; ctx.drawImage(C.cv[j], R[0], R[1], R[2] - R[0], R[3] - R[1]);
   }
@@ -319,7 +319,7 @@ export class Room {
   /** Petite toile en cache (3 variantes d'encre qui « bouillent »), repeinte seulement quand sa signature change.
    *  Elle est posée avec une légère rotation autour de piv (le balancement), et une opacité a. */
   sprite(ctx, key, box, sig, fn, piv, rot = 0, a = 1) {
-    const S = this.spr[key] || (this.spr[key] = { sig: '', cv: [], ok: [] }); sig += `|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((c) => Math.round((G.color[c] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
+    const S = this.spr[key] || (this.spr[key] = { sig: '', cv: [], ok: [] }); sig += `|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((c) => Math.round((G.color[c] || 0) * 8)).join('')}|${G.W}x${G.H}+${G.HX || 0}@${G.dpr}`;
     if (S.sig !== sig) { S.sig = sig; S.ok = []; }
     const [x0, y0, x1, y1] = box; const j = ink.frame % 3;
     if (!S.ok[j]) { const k = Math.min(2.6, G.dpr * G.scale * ROOM.cam[2]); const c = S.cv[j] || (S.cv[j] = document.createElement('canvas')); const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }

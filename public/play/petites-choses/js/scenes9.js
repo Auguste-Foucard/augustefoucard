@@ -940,6 +940,9 @@ export class Vinyle {
     this.lights = Array.from({ length: 14 }, (_, i) => ({ x: 128 + i * 16, y: 176 + Math.sin(i * 0.9) * 6 + (i % 2) * 3, h: [44, 340, 200, 120, 280][i % 5] }));
     this.motes = new Motes([120, 200, 330, 200, 360, 700, 60, 700], 50, { hue: 30, a: 0.8 }); Object.defineProperty(this, 'motesK', { get: () => (this.view === 'room' ? 0.4 + this.vibe * 0.6 : 0) });
   }
+  /** Le disque mène : tant qu'il joue (lancement, danse, jusqu'à la dernière note), le temps du jeu ne s'accélère pas, sinon l'image quitterait la musique ;
+   *  ni au tout début, tant que le vrai morceau se charge encore (cette attente-là est comptée en temps de jeu : l'accélérer ferait retomber sur le morceau de secours). */
+  get noFF() { return this.playing || (!this.game && !track.ready); }
   /** Position musicale : temps (en battements) depuis le premier temps fort du morceau (voir swing.js, track.js). */
   get beats() { if (this.fakeT != null) return this.real && track.map ? track.beatOf(track.map, track.fileT(this.fakeT)) : this.fakeT / BEAT; return this.playing ? this.mu.beats() : 0; }
   /** Où en est le morceau (secondes de lecture) : c'est lui, et lui seul, qui mène le spectacle. Après la dernière note : bien au-delà de la fin. */

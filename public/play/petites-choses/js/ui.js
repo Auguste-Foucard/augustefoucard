@@ -1,6 +1,6 @@
 // Interface éditoriale (DOM) : voix intérieure, cartons de chapitre, écran-titre, carnet, réglages.
 // Peu d'éléments, beaucoup de vide ; aucune jauge, aucun score.
-import { G, sleep, toScreen } from './engine.js';
+import { G, sleep, until, toScreen } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -72,7 +72,9 @@ export async function say(text, { kind = 'inner', hold, keep = false, pos = 'low
     /* jamais bloquant : l'étoile invite à toucher, puis brille davantage (3 s), puis deux mots (6 s) ; la réplique finit par avancer seule (11 s) */
     await new Promise((r) => { waiter = { ready: true, hard: true, resolve: r }; const w = waiter;
       sleep(3).then(() => { if (waiter === w) box.classList.add('nudge'); }); sleep(6).then(() => { if (waiter === w) box.classList.add('ask'); });
-      sleep(11).then(() => { if (waiter === w) { waiter = null; r(); } }); });
+      sleep(11).then(() => { if (waiter === w) { waiter = null; r(); } });
+      /* en accéléré (doigt resté posé), la réplique avance d'elle-même, une fois lue : au moins une seconde de vraie lecture */
+      const r0 = performance.now(), g0 = G.t; until(() => waiter !== w || ((G.ff || 1) > 1.4 && G.t - g0 >= Math.max(0.5, total - reveal) && performance.now() - r0 > 1000)).then(() => { if (waiter === w) { waiter = null; r(); } }); });
     box.classList.remove('nudge', 'ask');
   }
   if (!live()) return;

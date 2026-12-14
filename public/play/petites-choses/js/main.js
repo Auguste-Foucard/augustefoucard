@@ -1,5 +1,5 @@
 // Démarrage : écran, boucle, gestes, rendu en couches (encre, lumière, interface), mises à jour de l'app installée.
-import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save, SAVE, view } from './engine.js';
+import { G, STAGE, tickTimers, tickCam, tickWorld, toWorld, toScreen, load, save, SAVE, view, viewSafe } from './engine.js';
 import { drawFX, glow } from './light.js';
 import { ink, tickInk, NIGHT, INK, paper } from './ink.js';
 import { audio } from './audio.js';
@@ -10,7 +10,7 @@ import { clamp, TAU, easeInOut } from './util.js';
 import { director } from './story.js';
 
 const canvas = document.getElementById('c'); const ctx = canvas.getContext('2d', { alpha: false });
-const DEMO = new URLSearchParams(location.search);
+const DEMO = new URLSearchParams(location.search); const HOLE = DEMO.get('hole') ? '#ff00ff' : null; /* (test : rend visible tout pixel qu'aucun décor ne couvre) */
 
 // ---------- Écran ----------
 let vignette = null;
@@ -20,10 +20,21 @@ function viewport() {
   if (standalone && screen && screen.width && screen.height) { const portrait = h >= w; const sw = portrait ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); const sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); if (Math.abs(sw - w) < 2 && sh > h && sh - h < 140) h = sh; }
   return { w: Math.round(w), h: Math.round(h) };
 }
+/* La plus grande hauteur que l'écran puisse montrer : sous les barres de Safari (translucides : on voit à travers),
+   derrière l'indicateur d'accueil. Le canevas la couvre toujours ; la mise en page, elle, reste dans la zone visible. */
+let probe = null;
+function largeH() {
+  try { if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100vh;visibility:hidden;pointer-events:none;'; probe.style.height = 'calc(100lvh + env(safe-area-inset-bottom, 0px))'; if (!probe.style.height) probe.style.height = '100lvh'; if (!probe.style.height) probe.style.height = '100vh'; document.body.appendChild(probe); }
+    return probe.getBoundingClientRect().height || 0; } catch { return 0; }
+}
 function resize() {
   const { w, h } = viewport(); G.dpr = Math.min(devicePixelRatio || 1, 2); document.documentElement.style.setProperty('--vh', h + 'px'); scrollTo(0, 0);
-  canvas.width = Math.round(w * G.dpr); canvas.height = Math.round(h * G.dpr); canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-  G.W = w; G.H = h; G.scale = Math.min(w / STAGE.w, h / STAGE.h); if (w > h) G.scale = Math.min(h / STAGE.h * 1.02, w / STAGE.w);
+  let full = Math.max(h, Math.round(largeH())); const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  if (standalone && screen?.height && h >= w) full = Math.max(full, Math.max(screen.width, screen.height)); /* l'app installée : tout l'écran, quoi que dise innerHeight */
+  const XH = DEMO.get('padb'); if (XH) full = h + +XH; /* (test : simule une bande cachée sous la zone utile) */
+  full = Math.min(full, h + 260);
+  canvas.width = Math.round(w * G.dpr); canvas.height = Math.round(full * G.dpr); canvas.style.width = w + 'px'; canvas.style.height = full + 'px';
+  G.W = w; G.H = h; G.HX = full - h; G.scale = Math.min(w / STAGE.w, h / STAGE.h); if (w > h) G.scale = Math.min(h / STAGE.h * 1.02, w / STAGE.w);
   vignette = null;
 }
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));
@@ -37,7 +48,7 @@ canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   /* un toucher resté « collé » (iOS avale parfois la fin d'un geste : notification, geste système, retour d'arrière-plan) ne doit jamais bloquer les suivants */
   if (ptr && (e.isPrimary || performance.now() - (ptr.seen || 0) > 700)) release();
-  if (ptr) return; ptr = mk(e); ptr.seen = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch { /* rien */ }
+  if (ptr) return; ptr = mk(e); ptr.seen = performance.now(); ptr.sx0 = ptr.sx; ptr.sy0 = ptr.sy; ptr.game = !ffFree(); /* un toucher né pendant une interaction lui appartient jusqu'au bout */ try { canvas.setPointerCapture(e.pointerId); } catch { /* rien */ }
   G.touching = true; G.ptr = ptr; director.input('down', ptr);
 });
 function release() { if (!ptr) return; const p = ptr; ptr = null; G.ptr = null; G.touching = false; director.input('up', p); }
@@ -45,6 +56,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!ptr || e.pointerId !== ptr.id) { const w = toWorld(e.clientX, e.clientY); G.hover = w; return; }
   const n = mk(e); const dt = Math.max(1 / 240, (performance.now() - (ptr.ms || performance.now() - 16)) / 1000);
   n.dx = n.x - ptr.x; n.dy = n.y - ptr.y; n.vx = ptr.vx * 0.6 + (n.dx / dt) * 0.4; n.vy = ptr.vy * 0.6 + (n.dy / dt) * 0.4; n.ms = performance.now(); n.x0 = ptr.x0 ?? ptr.x; n.y0 = ptr.y0 ?? ptr.y;
+  n.sx0 = ptr.sx0; n.sy0 = ptr.sy0; n.game = ptr.game || Math.hypot(n.sx - n.sx0, n.sy - n.sy0) > 18; /* le doigt a glissé : c'est un geste, pas une attente */
   n.seen = performance.now(); ptr = n; G.ptr = n; director.input('move', ptr);
 });
 const end = (e) => { if (!ptr || e.pointerId !== ptr.id) return; release(); };
@@ -134,7 +146,7 @@ function drawHint(h, a, ht) {
   }
   // 4. quelques mots, écrits à la main, sans cadre, tout près de l'élément (jamais hors de l'écran)
   if (s4 > 0.01) {
-    const txt = h.label; ctx.font = `${22 / z}px Caveat, cursive`; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width; const V = view(); const m = 14 / z;
+    const txt = h.label; ctx.font = `${22 / z}px Caveat, cursive`; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width; const V = viewSafe(); const m = 14 / z;
     const ex = h.kind === 'drag' || h.kind === 'stroke' ? (h.x + h.x2) / 2 : h.x; const near = ly + 38 / z;
     let tx = h.lx ?? ex, ty = h.ly != null && Math.abs(h.ly - near) < 130 / z ? h.ly : near; /* un ly réglé à la main n'est gardé que s'il reste près de l'élément */
     if (ty > V.y1 - 96 / z) ty = Math.min(h.y, h.y2 ?? h.y) - 30 / z; /* pas de place dessous : on écrit au-dessus */
@@ -148,14 +160,40 @@ function drawHint(h, a, ht) {
   }
   ctx.globalAlpha = 1;
 }
+// ---------- Avance rapide ----------
+/* Garder le doigt posé, sans bouger, pendant un passage où le jeu n'attend rien du joueur : après une demi-seconde le
+ * temps du jeu s'accélère peu à peu, jusqu'à trois fois ; on relâche, tout reprend son pas. Rien n'est sauté (les
+ * répliques restent le temps d'être lues, chaque geste demandé attend toujours le joueur) et la musique, qui suit sa
+ * propre horloge, ne change pas de vitesse. Dès qu'une interaction arrive, l'accéléré s'arrête et le doigt est
+ * « relevé » : le geste suivant est toujours un geste voulu. Une scène peut s'y soustraire (scene.noFF) : mini-jeux
+ * où l'on garde le doigt posé, passages réglés sur un morceau enregistré. */
+const FF = { k: 1, held: 0, a: 0, on: false };
+function ffFree() { const S = G.scene; return !!S && G.sceneName !== 'title' && !S.hint && !S.noFF && !S.busyHands && !G.overlay && !director.calm(); }
+function ffTick(rdt) {
+  const free = ffFree(); const flow = free && !director.busy && G.fade < 0.5;
+  if (ptr && !ptr.game && flow) FF.held += rdt;
+  else { if (ptr && !ptr.game && !free && FF.k > 1.25) release(); /* une interaction commence : le doigt qui accélérait ne compte pas pour elle */ else if (ptr && !free) ptr.game = true; FF.held = 0; }
+  const want = FF.held > 0.5 ? 3 : 1; FF.k += (want - FF.k) * (1 - Math.exp(-rdt * (want > FF.k ? 2.4 : 14))); if (Math.abs(FF.k - want) < 0.01) FF.k = want;
+  if (FF.k > 1.5 && !FF.on) { FF.on = true; SAVE.ffN = (SAVE.ffN || 0) + 1; } else if (FF.k < 1.05 && FF.on) { FF.on = false; if ((SAVE.ffN || 0) <= 4) save(); }
+  FF.a += ((FF.k > 1.12 ? 1 : 0) - FF.a) * (1 - Math.exp(-rdt * 7)); G.ff = FF.k; return FF.k;
+}
+/* La marque de l'accéléré : trois petits chevrons à la craie, en haut à gauche ; les premières fois, trois mots avec. */
+function drawFF() {
+  if (FF.a < 0.02) return; const d = G.dpr; ctx.setTransform(d, 0, 0, d, 0, 0); const x = 22, y = Math.max(62, G.H * 0.085); const t = performance.now() / 1000;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 1.7;
+  for (let i = 0; i < 3; i++) { const u = (t * 1.6 + i / 3) % 1; ctx.globalAlpha = FF.a * (0.3 + 0.6 * Math.sin(u * Math.PI)); const cx = x + i * 8 + u * 3; ctx.beginPath(); ctx.moveTo(cx - 3, y - 5); ctx.lineTo(cx + 2.5, y); ctx.lineTo(cx - 3, y + 5); ctx.stroke(); }
+  if ((SAVE.ffN || 0) <= 3) { ctx.font = '17px Caveat, cursive'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const txt = 'en accéléré · relâche pour reprendre'; ctx.globalAlpha = FF.a * 0.5; ctx.fillStyle = '#060a20'; ctx.fillText(txt, x + 31, y + 1.5); ctx.globalAlpha = FF.a * 0.85; ctx.fillStyle = INK; ctx.fillText(txt, x + 30, y + 0.5); ctx.textBaseline = 'alphabetic'; }
+  ctx.globalAlpha = 1;
+}
 let last = performance.now(); let hintA = 0; let cueA = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1; if (dt <= 0) return;
+  dt = Math.min(0.1, dt * ffTick(dt));
   G.dt = dt; G.t += dt; tickInk(G.t); tickTimers(); tickCam(dt); tickWorld(dt);
   if (!G.touching) G.idle += dt;
   director.update(dt); G.P.update(dt, G.t);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = HOLE || NIGHT; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const k = G.dpr * G.scale * G.cam.z; const sh = G.shake * 3; const ox = sh ? (Math.random() - 0.5) * sh : 0, oy = sh ? (Math.random() - 0.5) * sh : 0;
   ctx.setTransform(k, 0, 0, k, (G.W / 2) * G.dpr - G.cam.x * k + ox, (G.H / 2) * G.dpr - G.cam.y * k + oy); ink.scale = G.scale * G.cam.z;
   const S = G.scene;
@@ -176,6 +214,7 @@ function frame(now) {
   /* si l'écran dépasse un peu le canevas (iOS : barre d'accueil, viewport raccourci), le fond de la page reprend la couleur du bas de l'image : plus de bandeau noir */
   if (now - (G.__bgT || 0) > 600) { G.__bgT = now; try { if (!G.__px) { const c = document.createElement('canvas'); c.width = c.height = 1; G.__px = c.getContext('2d', { willReadFrequently: true }); } G.__px.drawImage(canvas, Math.floor(canvas.width / 2), canvas.height - 2, 1, 1, 0, 0, 1, 1); const d = G.__px.getImageData(0, 0, 1, 1).data; const c = `rgb(${d[0]},${d[1]},${d[2]})`; document.documentElement.style.background = c; document.body.style.background = c; } catch { /* rien */ } }
   if (G.scene?.hud && !G.overlay && G.fade < 0.9) { ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); G.scene.hud(ctx, G.W, G.H); } // le jeu de la danse : ses cercles sont en pixels de l'écran
+  drawFF();
   if (G.overlay) { const ks = G.dpr * G.scale; ctx.setTransform(ks, 0, 0, ks, (G.W / 2) * G.dpr - 200 * ks, (G.H / 2) * G.dpr - 430 * ks); ink.scale = G.scale; G.overlay.draw(ctx); }
   if (G.fade > 0.003) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = G.fade; ctx.fillStyle = G.fadeColor || '#050a1f'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; }
 }
