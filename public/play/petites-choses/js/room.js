@@ -19,6 +19,7 @@ import { haptic } from './haptics.js';
 import { GOM, ORDER as GOM_ORDER } from './sticker.js';
 import { audio } from './audio.js';
 import { TAU, clamp, lerp, rand, smooth, easeInOut, easeOut, noise2 } from './util.js';
+import { Backdrop, coverBox, gouache, shadow, windowLight } from './vie.js';
 
 const N = (v) => +v.toFixed(1);
 const M = ROOM.mat, F = ROOM.floor;
@@ -289,11 +290,7 @@ export class Room {
   // ----- dessin -----
   /** Fond de la chambre : sol, mur, fenêtre (o.sky dessine le dehors), traces, plantes, rideaux. */
   drawBack(ctx, o = {}) {
-    const L = this.L; floor(ctx, F);
-    // le mur : bleu froid et lourd au début, puis une lumière plus chaude ; un papier peint très discret quand la vie revient
-    const v = { x0: -200, x1: 600 }; const g = ctx.createLinearGradient(0, 100, 0, F); const c0 = [lerp(70, 150, L), lerp(90, 110, L), lerp(150, 120, L)];
-    g.addColorStop(0, `rgba(${c0.map(Math.round)},${N(0.07 - 0.02 * L)})`); g.addColorStop(0.7, `rgba(${c0.map(Math.round)},${N(0.03 + 0.05 * L)})`); g.addColorStop(1, `rgba(10,10,30,${N(0.12 * (1 - L))})`);
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(v.x0, 60, v.x1 - v.x0, F - 60);
+    const L = this.L; this._curt = o.curtains ?? this.curtK; this.shell(ctx);
     const wp = smooth(6, 12, this.lv); if (wp > 0.01) { ctx.save(); ctx.globalAlpha = 0.08 * wp; ctx.strokeStyle = INK; ctx.lineWidth = 0.7; ctx.lineCap = 'round'; ctx.stroke(wallpaper()); ctx.restore(); }
     this.window(ctx, o.sky);
     this.drawStatic(ctx);
@@ -301,6 +298,44 @@ export class Room {
     for (const t of this.liveSet) { const a = this.a[t.key]; if (a <= 0.001) continue; if (this.anim[t.key] && a < 1) this.bloom(ctx, t, a); else t.draw(ctx, this); }
     this.plants(ctx);
     curtains(ctx, o.curtains ?? this.curtK, o.sway ?? (this.shut ? Math.sin(G.t * 0.37) * 0.3 : 0), { wash: 'peche', breeze: o.breeze ?? 0.5 });
+  }
+  /** Le mur et le parquet, peints à la gouache (une fois, en cache) : froids et sourds au début, plus chauds et plus clairs
+   *  à mesure que la vie revient. Par-dessus, à chaque image, les lames du parquet et la plinthe, à la craie. */
+  shell(ctx) {
+    const Lq = Math.round(this.L * 30) / 30; const box = coverBox(...ROOM.cam, 60);
+    (this.bd || (this.bd = new Backdrop(0.5))).draw(ctx, `${Lq}|${this.time}|${this.shut ? 1 : 0}`, box, (g) => this.paintShell(g, box, Lq));
+    const X0 = box[0], X1 = box[2], Y1 = box[3]; const a = 0.9; const vx = 200, vy = F - 520; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 0.9 / (ink.scale || 1);
+    ctx.beginPath(); for (let i = -16; i <= 16; i++) { const bx = vx + i * 34; const k = (Y1 - vy) / (F - vy); ctx.moveTo(bx, F + 1); ctx.lineTo(vx + (bx - vx) * k, Y1); } ctx.globalAlpha = (0.07 + 0.04 * this.L) * a; ctx.stroke();
+    // les abouts des lames (en quinconce), de plus en plus espacés vers nous
+    ctx.beginPath(); for (let i = -16; i < 16; i++) { const j = ((i * 7) % 5 + 5) % 5; const yy = F + 14 + j * 9 + (((i * 13) % 3 + 3) % 3) * 46 + j * j * 3; if (yy > Y1) continue; const k = (yy - vy) / (F - vy); const xa = vx + (vx + i * 34 - vx) * k, xb = vx + (vx + (i + 1) * 34 - vx) * k; ctx.moveTo(xa, yy); ctx.lineTo(xb, yy); } ctx.globalAlpha = (0.06 + 0.03 * this.L) * a; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X0, F - 10); ctx.lineTo(X1, F - 10); ctx.globalAlpha = 0.26 * a; ctx.stroke(); ctx.globalAlpha = 1;
+    stroke(ctx, `M${X0} ${F} L${X1} ${F}`, { w: 1.4, a, seed: 2 });
+  }
+  /** La lumière du dehors selon l'heure : [teinte, saturation, force]. */
+  get day() { return { rain: [214, 30, 0.75], morning: [40, 70, 1.5], dusk: [22, 70, 1.15], night: [224, 46, 1] }[this.time] || [224, 46, 1]; }
+  paintShell(g, [X0, Y0, X1, Y1], L) {
+    const [wx0, wy0, wx1, wy1] = ROOM.win; const rgb = (c, a = 1) => `rgba(${c.map((v) => Math.round(v)).join(',')},${a})`; const mix = (p, q) => p.map((v, i) => lerp(v, q[i], L));
+    const [dh, ds, dk] = this.day; const shut = this.shut ? 0.3 : 1;
+    // le mur : un bleu d'ardoise au début (la pièce est froide), puis un violet prune, plus clair près de la fenêtre
+    const wt = mix([15, 18, 52], [30, 24, 70]), wm = mix([25, 30, 74], [56, 42, 98]), wb = mix([19, 22, 60], [44, 32, 80]);
+    let gr = g.createLinearGradient(0, 60, 0, F); gr.addColorStop(0, rgb(wt)); gr.addColorStop(0.58, rgb(wm)); gr.addColorStop(1, rgb(wb)); g.fillStyle = gr; g.fillRect(X0, Y0, X1 - X0, F - Y0);
+    // le jour (ou la lune) qui déborde de la fenêtre sur le mur
+    g.save(); g.translate((wx0 + wx1) / 2, (wy0 + wy1) / 2 + 10); g.scale(1, 1.15); gr = g.createRadialGradient(0, 0, 40, 0, 0, 250); gr.addColorStop(0, `hsla(${dh},${ds}%,74%,${0.15 * dk * shut})`); gr.addColorStop(0.5, `hsla(${dh},${ds}%,66%,${0.05 * dk * shut})`); gr.addColorStop(1, `hsla(${dh},${ds}%,60%,0)`); g.fillStyle = gr; g.fillRect(-300, -300, 600, 600); g.restore();
+    gouache(g, X0, Y0, X1, F, { light: 0.5 + 0.3 * L, dark: 0.62, sc: 1.7 });
+    // l'ombre du plafond et des angles : la lumière reste au milieu de la pièce
+    gr = g.createLinearGradient(0, Y0, 0, 250); gr.addColorStop(0, 'rgba(5,6,24,0.7)'); gr.addColorStop(1, 'rgba(5,6,24,0)'); g.fillStyle = gr; g.fillRect(X0, Y0, X1 - X0, 250 - Y0);
+    for (const [xa, xb] of [[-40, 90], [440, 320]]) { gr = g.createLinearGradient(xa, 0, xb, 0); gr.addColorStop(0, `rgba(5,6,24,${0.5 - 0.2 * L})`); gr.addColorStop(1, 'rgba(5,6,24,0)'); g.fillStyle = gr; g.fillRect(Math.min(xa, xb) - (xa < xb ? 600 : 0), Y0, Math.abs(xb - xa) + 600, F - Y0); }
+    // la plinthe : une bande un peu plus claire que le mur, avec son ombre dessous
+    g.fillStyle = rgb(mix([30, 35, 82], [66, 50, 108]), 0.85); g.fillRect(X0, F - 10, X1 - X0, 10);
+    // le parquet : plus sombre et plus chaud que le mur ; il s'éclaire près du mur et se perd dans l'ombre vers nous
+    const f0 = mix([24, 26, 66], [60, 42, 86]), f1 = mix([17, 18, 50], [42, 30, 70]), f2 = mix([9, 10, 32], [20, 16, 46]);
+    gr = g.createLinearGradient(0, F, 0, Math.max(F + 320, Y1)); gr.addColorStop(0, rgb(f0)); gr.addColorStop(0.3, rgb(f1)); gr.addColorStop(1, rgb(f2)); g.fillStyle = gr; g.fillRect(X0, F, X1 - X0, Y1 - F);
+    // des lames de teintes légèrement différentes (une sur deux, et quelques-unes plus claires)
+    const vx = 200, vy = F - 520; const kk = (Y1 - vy) / (F - vy); for (let i = -16; i < 16; i++) { const tn = ((i * 7) % 5 + 5) % 5; const al = [0.05, 0, 0.09, 0.02, 0.06][tn]; if (!al) continue; const xa = vx + i * 34, xb = xa + 34; g.fillStyle = tn === 2 ? `rgba(255,226,200,${al * (0.5 + 0.5 * L)})` : `rgba(5,5,24,${al * 2.2})`; g.beginPath(); g.moveTo(xa, F); g.lineTo(xb, F); g.lineTo(vx + (xb - vx) * kk, Y1); g.lineTo(vx + (xa - vx) * kk, Y1); g.closePath(); g.fill(); }
+    gouache(g, X0, F, X1, Y1, { light: 0.45 + 0.2 * L, dark: 0.7, sc: 2.4, oy: 40 });
+    gr = g.createLinearGradient(0, F, 0, F + 30); gr.addColorStop(0, 'rgba(4,4,20,0.5)'); gr.addColorStop(1, 'rgba(4,4,20,0)'); g.fillStyle = gr; g.fillRect(X0, F, X1 - X0, 30);
+    // les ombres de contact des meubles qui ne bougent jamais : le lit, la table de nuit
+    shadow(g, 188, F + 5, 196, 15, 0.75); shadow(g, 370, F + 4, 42, 9, 0.6);
   }
   drawStatic(ctx) {
     const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}+${G.HX || 0}@${G.dpr}`;
@@ -400,6 +435,9 @@ export class Room {
       if (Lq > 0.2) { const w = smooth(0.2, 1, Lq); glow(g, 150, 560, 230, 30, 0.075 * w); glow(g, 60, 470, 120, 340, 0.045 * w); glow(g, 340, 560, 180, 36, 0.05 * w); }
       if (Lq > 0.45) { const w = smooth(0.45, 1, Lq); g.save(); g.translate(214, 750); g.scale(1, 0.22); glow(g, 0, 0, 210, 32, 0.07 * w); g.restore(); glow(g, 104, 300, 140, 300, 0.03 * w); } } // la chaleur s'installe : autour du lit, sur les souvenirs
     ctx.globalAlpha = 1; ctx.drawImage(A.cv, B[0], B[1], B[2] - B[0], B[3] - B[1]);
+    // le jour de la fenêtre posé sur le parquet (une simple fente tant que les rideaux sont tirés)
+    { const [wx0, , wx1] = ROOM.win; const [dh, ds, dk] = this.day; const op = o.curtains ?? this._curt ?? this.curtK; const k = (o.day ?? 1) * dk * (op < 0.2 ? 1.5 : 1);
+      windowLight(ctx, [wx0 - 112, wx1 - 76, F + 3], [wx0 - 214, wx1 - 138, F + 178], dh, 0.085 * k, { open: Math.max(op, 0.05), sat: ds + 10, fall: 0.22 }); }
     const la = this.a.lights || 0; if (la > 0.01) { const lit = Math.round(lerp(4, BULBS.length, smooth(5, 15, this.lv))); BULBS.forEach(([x, y, hh], i) => { if ((i * 5) % BULBS.length >= lit) return; const tw = 0.7 + 0.3 * Math.sin(G.t * (0.9 + (i % 3) * 0.3) + i * 1.7); glow(ctx, x, y + 4, 26, hh, (0.12 + 0.08 * L) * tw * la); glow(ctx, x, y + 4, 6, hh, 0.6 * tw * la); }); }
     const l2 = this.a.lights2 || 0; if (l2 > 0.01) BULBS2.forEach(([x, y, hh], i) => { const tw = 0.7 + 0.3 * Math.sin(G.t * (0.8 + (i % 3) * 0.35) + i * 2.3); glow(ctx, x, y + 3, 24, hh, 0.17 * tw * l2); glow(ctx, x, y + 3, 5, hh, 0.65 * tw * l2); });
     const sa = this.a['g:ciel'] || 0; if (sa > 0.01) STARMAP.forEach(([x, y], i) => glow(ctx, x, y, 5, 220, sa * 0.4 * Math.max(0, Math.sin(G.t * 1.3 + i * 2.1))));

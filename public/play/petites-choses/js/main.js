@@ -8,6 +8,7 @@ import { setHaptics } from './haptics.js';
 import { initUI } from './ui.js';
 import { clamp, TAU, easeInOut } from './util.js';
 import { director } from './story.js';
+import { tone } from './vie.js';
 
 const canvas = document.getElementById('c'); const ctx = canvas.getContext('2d', { alpha: false });
 const DEMO = new URLSearchParams(location.search); const HOLE = DEMO.get('hole') ? '#ff00ff' : null; /* (test : rend visible tout pixel qu'aucun décor ne couvre) */
@@ -209,6 +210,7 @@ function frame(now) {
   } catch (e) { if (!G.__drawErr) { G.__drawErr = 1; console.error('draw', G.sceneName, e); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.setLineDash([]); }
     const h = S.hint; const ht = hintTime(h, dt); const want = h && !G.touching && !G.overlay ? 1 : 0; hintA += (want - hintA) * (1 - Math.exp(-dt * (want ? 3 : 4))); const P0 = HINT_STAGES[0] * hintPace(h); G.nudge = h && !G.touching ? clamp((ht - P0) / 3, 0, 1) : Math.max(0, (G.nudge || 0) - dt * 1.6); G.hintT = ht; if (h && hintA > 0.01) { if (HS.tries === 0 && !h.noCue) { cueA = Math.min(1, cueA + dt * 2.5); } else cueA = Math.max(0, cueA - dt * 3); if (cueA > 0.01 && G.fade < 0.5) drawCue(h, cueA * hintA); drawHint(h, hintA, ht); } else cueA = Math.max(0, cueA - dt * 3);
   }
+  tone(ctx, canvas.width, canvas.height);
   ctx.setTransform(1, 0, 0, 1, 0, 0); paper(ctx, canvas.width, canvas.height, 1);
   drawVignette();
   /* si l'écran dépasse un peu le canevas (iOS : barre d'accueil, viewport raccourci), le fond de la page reprend la couleur du bas de l'image : plus de bandeau noir */

@@ -74,7 +74,7 @@ export const director = {
   },
   show(name, opts = {}) {
     clearTimers(); G.P.n = 0; G.P.attractors.length = 0; G.scene?.leave?.(); hush(); camSet(200, 430, 1);
-    G.scene = new SCENES[name](this, opts); G.sceneName = name; G.idle = 0; this.stallT = 0; this.errs = 0;
+    G.tone = null; G.scene = new SCENES[name](this, opts); G.sceneName = name; G.idle = 0; this.stallT = 0; this.errs = 0;
     if (ORDER.includes(name) && !opts.replay) { SAVE.beat = name; save(); }
     if (name !== 'title') carnetButton(SAVE.gom.length > 0, () => this.openCarnet());
     /* un script de scène qui plante ne doit jamais laisser le joueur devant un écran figé : on rejoue la scène une fois, puis on passe à la suite */

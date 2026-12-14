@@ -4,6 +4,7 @@ import { G, view } from './engine.js';
 import { stroke, fill, shape, blob, handText, INK, NIGHT, ink } from './ink.js';
 import { glow, hsl } from './light.js';
 import { TAU, clamp, lerp, rand, noise2 } from './util.js';
+import { gouache } from './vie.js';
 
 export const PAL = { or: [44, 85, 70], peche: [22, 85, 74], ciel: [204, 62, 72], sauge: [140, 30, 64], rose: [348, 72, 80] };
 const N = (v) => +v.toFixed(1);
@@ -22,19 +23,34 @@ export function label(ctx, text, x, y, { size = 12, font = 'Jost', a = 0.8, colo
 }
 /** Ligne de sol qui continue au-delà du cadre sur les écrans larges. */
 /** Le sol : une plinthe, un parquet en perspective qui s'efface dans l'ombre, la ligne du sol à la craie. */
-export function floor(ctx, y, a = 0.9) {
-  const v = view(); const X0 = v.x0 - 20, X1 = v.x1 + 20, Y1 = Math.max(v.y1 + 20, y + 40);
-  // ombre du sol (plus sombre vers le bas, comme si la lumière restait près du mur)
-  const g = ctx.createLinearGradient(0, y, 0, Y1); g.addColorStop(0, 'rgba(40,36,80,0.32)'); g.addColorStop(0.35, 'rgba(14,14,40,0.2)'); g.addColorStop(1, 'rgba(4,4,18,0.55)');
+export function floor(ctx, y, a = 0.9, o = {}) {
+  const v = view(); const X0 = v.x0 - 20, X1 = v.x1 + 20, Y1 = Math.max(v.y1 + 20, y + 40); const w = o.warm ?? (G.warm || 0); const mix = (p, q) => p.map((c, i) => Math.round(lerp(c, q[i], w))); const rgb = (c, al = 1) => `rgba(${c.join(',')},${al})`;
+  // l'aplat du parquet, à la gouache : plus chaud que le mur, clair près de lui, perdu dans l'ombre vers nous
+  const g = ctx.createLinearGradient(0, y, 0, Math.max(y + 300, Y1)); g.addColorStop(0, rgb(o.c0 || mix([24, 26, 66], [58, 42, 84]))); g.addColorStop(0.3, rgb(o.c1 || mix([17, 18, 50], [40, 30, 68]))); g.addColorStop(1, rgb(o.c2 || mix([9, 10, 32], [20, 16, 46])));
   ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(X0, y, X1 - X0, Y1 - y);
-  // lames de parquet : fuyantes vers un point au-dessus de la scène
-  const vx = (v.x0 + v.x1) / 2, vy = y - 520; ctx.strokeStyle = 'rgba(243,213,169,1)'; ctx.lineWidth = 1 / (ink.scale || 1); ctx.beginPath();
-  for (let i = -14; i <= 14; i++) { const bx = vx + i * 34; const k = (Y1 - vy) / (y - vy); ctx.moveTo(bx, y); ctx.lineTo(vx + (bx - vx) * k, Y1); }
-  ctx.globalAlpha = 0.05 * a; ctx.stroke();
-  ctx.beginPath(); for (let j = 1; j < 6; j++) { const yy = y + Math.pow(j / 6, 1.7) * (Y1 - y); ctx.moveTo(X0, yy); ctx.lineTo(X1, yy); } ctx.globalAlpha = 0.035 * a; ctx.stroke();
-  // plinthe (un simple trait, sans grain : elle reste discrète)
-  ctx.beginPath(); ctx.moveTo(X0, y - 9); ctx.lineTo(X1, y - 9); ctx.globalAlpha = 0.22 * a; ctx.stroke(); ctx.globalAlpha = 1;
+  // lames de parquet : fuyantes vers un point au-dessus de la scène ; une sur deux un peu plus sombre, quelques-unes plus claires
+  const vx = (v.x0 + v.x1) / 2, vy = y - 520; const kk = (Y1 - vy) / (y - vy); const i0 = Math.floor((X0 - vx) / 34) - 1, i1 = Math.ceil((X1 - vx) / 34) + 1;
+  for (const [tone, col] of [[0, 'rgba(5,5,24,0.12)'], [2, `rgba(255,226,200,${N(0.035 + 0.03 * w)})`]]) { ctx.beginPath(); for (let i = i0; i < i1; i++) { if ((((i * 7) % 5) + 5) % 5 !== tone) continue; const xa = vx + i * 34, xb = xa + 34; ctx.moveTo(xa, y); ctx.lineTo(xb, y); ctx.lineTo(vx + (xb - vx) * kk, Y1); ctx.lineTo(vx + (xa - vx) * kk, Y1); ctx.closePath(); } ctx.fillStyle = col; ctx.fill(); }
+  gouache(ctx, X0, y, X1, Y1, { light: 0.4, dark: 0.6, sc: 2.4, oy: 40 });
+  const ao = ctx.createLinearGradient(0, y, 0, y + 30); ao.addColorStop(0, 'rgba(4,4,20,0.45)'); ao.addColorStop(1, 'rgba(4,4,20,0)'); ctx.fillStyle = ao; ctx.fillRect(X0, y, X1 - X0, 30);
+  ctx.strokeStyle = 'rgba(243,213,169,1)'; ctx.lineWidth = 1 / (ink.scale || 1); ctx.beginPath();
+  for (let i = i0; i <= i1; i++) { const bx = vx + i * 34; ctx.moveTo(bx, y); ctx.lineTo(vx + (bx - vx) * kk, Y1); }
+  ctx.globalAlpha = (0.07 + 0.04 * w) * a; ctx.stroke();
+  ctx.beginPath(); for (let i = i0; i < i1; i++) { const j = (((i * 7) % 5) + 5) % 5; const yy = y + 14 + j * 9 + ((((i * 13) % 3) + 3) % 3) * 46 + j * j * 3; if (yy > Y1) continue; const k = (yy - vy) / (y - vy); ctx.moveTo(vx + i * 34 * k, yy); ctx.lineTo(vx + (i + 1) * 34 * k, yy); } ctx.globalAlpha = (0.06 + 0.03 * w) * a; ctx.stroke();
+  // plinthe : une bande à peine plus claire que le mur, et son trait
+  if (o.skirt !== false) { ctx.globalAlpha = 0.5 * a; ctx.fillStyle = rgb(mix([30, 35, 82], [66, 50, 108])); ctx.fillRect(X0, y - 9, X1 - X0, 9); ctx.beginPath(); ctx.moveTo(X0, y - 9); ctx.lineTo(X1, y - 9); ctx.globalAlpha = 0.24 * a; ctx.stroke(); }
+  ctx.globalAlpha = 1;
   stroke(ctx, `M${N(X0)} ${y} L${N(X1)} ${y}`, { w: 1.4, a, seed: 2 });
+}
+
+/** Un mur peint à la gouache : dégradé vertical (c0 haut, c1 aux deux tiers, c2 bas ; par défaut selon la chaleur du monde),
+ *  matière du pinceau, ombre du plafond. À poser avant le sol et les meubles (ou dans un Backdrop, pour ne le peindre qu'une fois). */
+export function wall(ctx, x0, y0, x1, y1, o = {}) {
+  const w = o.warm ?? (G.warm || 0); const mix = (p, q) => p.map((c, i) => Math.round(lerp(c, q[i], w))); const rgb = (c) => `rgb(${c.join(',')})`;
+  const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgb(o.c0 || mix([15, 18, 52], [30, 24, 70]))); g.addColorStop(0.6, rgb(o.c1 || mix([25, 30, 74], [56, 42, 98]))); g.addColorStop(1, rgb(o.c2 || mix([19, 22, 60], [44, 32, 80])));
+  ctx.globalAlpha = o.a ?? 1; ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); gouache(ctx, x0, y0, x1, y1, { light: o.light ?? 0.5 + 0.3 * w, dark: o.dark ?? 0.6, sc: o.sc ?? 1.7, a: o.a ?? 1 });
+  if (o.ceil !== 0) { const h = Math.min(190, (y1 - y0) * 0.4); const c = ctx.createLinearGradient(0, y0, 0, y0 + h); c.addColorStop(0, `rgba(5,6,24,${(o.ceil ?? 0.6) * (o.a ?? 1)})`); c.addColorStop(1, 'rgba(5,6,24,0)'); ctx.fillStyle = c; ctx.fillRect(x0, y0, x1 - x0, h); }
+  ctx.globalAlpha = 1;
 }
 
 /** Les toits d'en face, en bas de la fenêtre (même profil que la ligne d'horizon des scènes), et leurs fenêtres. */
