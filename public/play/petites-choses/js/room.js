@@ -303,8 +303,8 @@ export class Room {
     curtains(ctx, o.curtains ?? this.curtK, o.sway ?? (this.shut ? Math.sin(G.t * 0.37) * 0.3 : 0), { wash: 'peche', breeze: o.breeze ?? 0.5 });
   }
   drawStatic(ctx) {
-    const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
-    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), Math.ceil(ROOM.cam[1] + hh + 30)]; C.keys = sig.split('|')[0].split(','); }
+    const cz = ROOM.cam[2]; const sig = TR.filter((t) => !t.live && !this.liveSet.includes(t) && this.a[t.key] >= 1).map((t) => t.key).join(',') + `|${this.n}|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((k) => Math.round((G.color[k] || 0) * 8)).join('')}|${G.W}x${G.H}+${G.HX || 0}@${G.dpr}`;
+    const C = this.cache; if (sig !== C.sig) { C.sig = sig; C.ok = [false, false, false]; const hw = G.W / 2 / (G.scale * cz), hh = G.H / 2 / (G.scale * cz); C.R = [Math.floor(ROOM.cam[0] - hw - 30), Math.floor(Math.max(60, ROOM.cam[1] - hh - 30)), Math.ceil(ROOM.cam[0] + hw + 30), Math.ceil(ROOM.cam[1] + hh + 30 + (G.HX || 0) / (G.scale * cz))]; C.keys = sig.split('|')[0].split(','); }
     const j = ink.frame % 3; if (!C.ok[j]) this.renderCache(j);
     const R = C.R; ctx.globalAlpha = 1; ctx.drawImage(C.cv[j], R[0], R[1], R[2] - R[0], R[3] - R[1]);
   }
@@ -319,7 +319,7 @@ export class Room {
   /** Petite toile en cache (3 variantes d'encre qui « bouillent »), repeinte seulement quand sa signature change.
    *  Elle est posée avec une légère rotation autour de piv (le balancement), et une opacité a. */
   sprite(ctx, key, box, sig, fn, piv, rot = 0, a = 1) {
-    const S = this.spr[key] || (this.spr[key] = { sig: '', cv: [], ok: [] }); sig += `|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((c) => Math.round((G.color[c] || 0) * 8)).join('')}|${G.W}x${G.H}@${G.dpr}`;
+    const S = this.spr[key] || (this.spr[key] = { sig: '', cv: [], ok: [] }); sig += `|${['or', 'peche', 'ciel', 'sauge', 'rose'].map((c) => Math.round((G.color[c] || 0) * 8)).join('')}|${G.W}x${G.H}+${G.HX || 0}@${G.dpr}`;
     if (S.sig !== sig) { S.sig = sig; S.ok = []; }
     const [x0, y0, x1, y1] = box; const j = ink.frame % 3;
     if (!S.ok[j]) { const k = Math.min(2.6, G.dpr * G.scale * ROOM.cam[2]); const c = S.cv[j] || (S.cv[j] = document.createElement('canvas')); const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -542,7 +542,7 @@ export class Sleeper {
     // 1. il arrive (ou se réveille dans son panier)
     if (from === 'basket') {
       this.cx = this.cx || 262; this.cy = 705; this.cBed = 0; c.eyes = 0.3; c.pose('loaf', 0.01); await sleep(0.4); c.eyes = 1; c.earL = 1; await sleep(0.5);
-      c.pose('sit', 0.9); await sleep(1.0); c.yawn(); await sleep(1.8); c.pose('stretch', 1.0); audio.meow(true, 1.1); await sleep(2.0); c.pose('stand', 0.7); await sleep(0.7);
+      c.pose('sit', 0.7); await sleep(0.6); c.yawn(); await sleep(1.3); c.pose('stretch', 0.9); audio.meow(true, 1.1); await sleep(1.4); c.pose('stand', 0.6); await sleep(0.5);
       await walk(352, 50); await turnTo(-1, 0.8);
     } else { this.cx = 432; this.cy = FY; this.cDir = -1; c.pose('stand', 0.01); await sleep(0.2); audio.meow(true, 1.3); await walk(360, 54); }
     // 2. il regarde le personnage ; lui sourit
@@ -558,7 +558,7 @@ export class Sleeper {
     // 6. il tourne sur lui-même pour trouver sa place
     c.pose('knead', 0.5); c.gait = 0.5; await sleep(0.3); const tc = G.t; let t1 = false, t2 = false; await until(() => { const u = clamp((G.t - tc) / 2.8, 0, 1); if (u > 0.2 && !t1) { t1 = true; this.cDir = 1; } if (u > 0.62 && !t2) { t2 = true; this.cDir = -1; } this.cx = 240 - Math.sin(u * Math.PI) * 4; return u >= 1; }); this.cDir = -1; c.gait = 0; await sleep(0.3); /* il tourne sur lui-même en deux vrais demi-tours */
     // 7. il pétrit la couverture
-    c.eyes = 0.7; c.purr = 0.7; audio.loop('purr', true, 0.35, 1); c.doKnead(3.6); c.sleepy = 0.3; let lastS = 0; await until(() => { const sn = Math.sin(c.knead); if (sn > 0 && lastS <= 0) { haptic('tick'); this.dentV += 6; } lastS = sn; return c.kneadT <= 0; });
+    c.eyes = 0.7; c.purr = 0.7; audio.loop('purr', true, 0.35, 1); c.doKnead(2.8); c.sleepy = 0.3; let lastS = 0; await until(() => { const sn = Math.sin(c.knead); if (sn > 0 && lastS <= 0) { haptic('tick'); this.dentV += 6; } lastS = sn; return c.kneadT <= 0; });
     // 8. il se blottit contre lui et ferme les yeux
     c.pose('loaf', 1.0); c.sleepy = 0.6; await sleep(1.1); c.pose('sleep', 1.6); c.eyes = 0; c.happy = 1; c.purr = 0.4; await sleep(1.4); this.watch = false; c.home = 'sleep'; c.life = true;
   }

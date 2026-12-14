@@ -29,7 +29,7 @@ export class Track {
       try {
         const r = await fetch(`${this.base}.json`); if (!r.ok) throw new Error('pas de carte'); const m = await r.json(); this.prep(m);
         const a = await fetch(`${this.base}.mp3`); if (!a.ok) throw new Error('pas de son'); this.raw = await a.arrayBuffer(); this.map = m; await this.decode();
-      } catch (e) { this.state = this.map ? 'map' : 'none'; }
+      } catch (e) { this.state = 'idle'; this.map = null; this.raw = null; } // raté (hors ligne, décodage) : on réessaiera la prochaine fois
       return this.ready;
     })();
     return this._p;
@@ -37,7 +37,7 @@ export class Track {
   async decode() {
     if (this.buf || !this.raw) return; const c = this.ctx; if (!c) return;
     const raw = this.raw; this.raw = null;
-    this.buf = await new Promise((ok, ko) => { const p = c.decodeAudioData(raw, ok, ko); if (p && p.then) p.then(ok, ko); });
+    try { this.buf = await new Promise((ok, ko) => { const p = c.decodeAudioData(raw, ok, ko); if (p && p.then) p.then(ok, ko); }); } catch (e) { this.state = 'idle'; this.map = null; throw e; }
     this.state = 'ready';
   }
   /** Prépare la carte : temps numérotés depuis le premier temps fort (0, 4, 8… = le 1 de chaque mesure), accents en temps. */
@@ -62,23 +62,24 @@ export class Track {
     const o = c.createGain(); o.gain.value = 0; lp.connect(o); o.connect(audio.dry); const v = c.createGain(); v.gain.value = 0.08; o.connect(v); v.connect(audio.verbIn); // à peine de la pièce autour
     const fx = c.createGain(); fx.gain.value = 1; fx.connect(audio.dry); return { in: lp, o, fx };
   }
-  start() {
-    this.stop(0.2); if (!this.ready || !this.ctx) return false; const c = this.ctx; const m = this.map;
-    this.on = true; this.out = this.bus(); this.t0 = c.currentTime + 0.08; this.srcs = [];
+  /** from : l'instant du spectacle (tau, s) où reprendre — 0 au début ; plus loin quand la danse a continué pendant un silence imposé. */
+  start(from = 0) {
+    this.stop(0.2); if (!this.ready || !this.ctx) return false; const c = this.ctx; const m = this.map; const now = c.currentTime + 0.08;
+    this.on = true; this.out = this.bus(); this.t0 = now - from; this.srcs = [];
     if (m.sg) { /* l'extrait : chaque passage démarre un souffle avant sa coupe et se fond dans le précédent (la coupe tombe sur un premier temps : le rythme ne bronche pas) */
       const X = 0.12; this.off = 0;
-      m.sg.forEach((g, i) => { const s = c.createBufferSource(); s.buffer = this.buf; const gn = c.createGain(); s.connect(gn); gn.connect(this.out.in);
-        const pre = i ? X : 0, post = i < m.sg.length - 1 ? X : 0; const at = this.t0 + g.tau - pre; const dur = g.b - g.a + pre + post;
-        gn.gain.setValueAtTime(i ? 0 : 1, at); if (i) gn.gain.linearRampToValueAtTime(1, at + 2 * X); if (post) { gn.gain.setValueAtTime(1, at + dur - 2 * X); gn.gain.linearRampToValueAtTime(0, at + dur); }
-        if (!post && m.fade) { /* la dernière note s'éteint en douceur (courbe en cosinus), jamais coupée */ const n = 48, cv = new Float32Array(n); for (let k = 0; k < n; k++) cv[k] = 0.5 + 0.5 * Math.cos(Math.PI * k / (n - 1)); gn.gain.setValueCurveAtTime(cv, at + dur - m.fade, m.fade); }
-        s.start(at, g.a - pre, dur); this.srcs.push(s); });
+      m.sg.forEach((g, i) => { const pre = i ? X : 0, post = i < m.sg.length - 1 ? X : 0; const at = this.t0 + g.tau - pre; const dur = g.b - g.a + pre + post; const skip = Math.max(0, now - at); if (skip >= dur - 0.02) return; // passage déjà joué
+        const s = c.createBufferSource(); s.buffer = this.buf; const gn = c.createGain(); s.connect(gn); gn.connect(this.out.in);
+        gn.gain.setValueAtTime(i && !skip ? 0 : 1, at + skip); if (i && !skip) gn.gain.linearRampToValueAtTime(1, at + 2 * X); if (post) { gn.gain.setValueAtTime(1, Math.max(at + skip, at + dur - 2 * X)); gn.gain.linearRampToValueAtTime(0, at + dur); }
+        if (!post && m.fade) { /* la dernière note s'éteint en douceur (courbe en cosinus), jamais coupée */ const n = 48, cv = new Float32Array(n); for (let k = 0; k < n; k++) cv[k] = 0.5 + 0.5 * Math.cos(Math.PI * k / (n - 1)); try { gn.gain.setValueCurveAtTime(cv, Math.max(at + skip, at + dur - m.fade), Math.min(m.fade, dur - skip)); } catch (e) { /* tant pis : coupée net */ } }
+        s.start(at + skip, g.a - pre + skip, dur - skip); this.srcs.push(s); });
       this.src = this.srcs[0];
     } else {
       const s = c.createBufferSource(); s.buffer = this.buf;
       if (m.loop && m.lt1 > m.lt0 + 2) { s.loop = true; s.loopStart = m.lt0; s.loopEnd = m.lt1; }
-      s.connect(this.out.in); this.src = s; this.srcs = [s]; this.off = m.start || 0; s.start(this.t0, this.off);
+      s.connect(this.out.in); this.src = s; this.srcs = [s]; this.off = m.start || 0; s.start(now, this.off + from);
     }
-    this.out.o.gain.setValueAtTime(0, this.t0); this.out.o.gain.linearRampToValueAtTime(trim(m), this.t0 + 0.6);
+    this.out.o.gain.setValueAtTime(0, now); this.out.o.gain.linearRampToValueAtTime(trim(m), now + (from ? 0.3 : 0.6));
     return true;
   }
   stop(fade = 2.5) {

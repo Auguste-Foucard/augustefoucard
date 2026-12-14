@@ -16,12 +16,16 @@ export class Carnet {
     this.top = mode === 'stick' ? 330 : 150; const lastG = SAVE.gom[SAVE.gom.length - 1]; this.page = mode === 'stick' ? pageOf(o.type) : lastG ? pageOf(lastG.id) : 0; this.pageK = this.page;
     if (mode === 'stick') {
       this.px = o.sheet ? 94 : 200; this.peel = new Peel(this.px, 200, 40, o.type, { invite: true, hintA: -0.8 });
-      this.peel.onDrop = (x, y, pe) => { if (y > this.top - 40) { const [sx, sy] = slotOf(o.type); pe.flyTo(sx, this.top + sy, () => this.placed()); } };
+      /* posée sur la page : elle file dans son rond ; ailleurs, elle reste à portée de doigt (jamais hors de l'écran) */
+      this.peel.onDrop = (x, y, pe) => { if (y > this.top - 40) this.home(); else { pe.fx = clamp(x, 44, 356); pe.fy = clamp(y, 44, 816); } };
+      this.peel.onFree = () => { this.freeT = G.t; }; this.taps = 0;
       this.writeK[o.type] = 0;
     } else { closeBtn(true, () => this.close()); gearBtn(true, () => o.onGear?.()); }
     audio.paper(0.12); this.t0 = G.t;
   }
   get done() { return this.k <= 0.001 && this.kT === 0; }
+  /** La gommette décollée file se poser dans son rond. */
+  home() { if (this.peel?.state !== 'free') return; const [sx, sy] = slotOf(this.type); this.peel.held = false; this.peel.flyTo(sx, this.top + sy, () => this.placed()); }
   async placed() {
     const [sx, sy] = slotOf(this.type); const x = sx, y = this.top + sy; audio.stick(); haptic('strong');
     burst(this.P, x, y, { n: 40, speed: 120, hues: GOM[this.type].hues, life: 1.6, k: 1, s: 3, drag: 2.4, grav: 0, tur: 6, ring: true });
@@ -32,16 +36,25 @@ export class Carnet {
     const t0 = G.t; this.writing = true; while (G.t - t0 < 1.4) { this.writeK[this.type] = easeInOut((G.t - t0) / 1.4); if (Math.random() < 0.25) audio.rustle(0.15); await sleep(0.03); } this.writeK[this.type] = 1;
     // l'étoile s'envole
     this.P.add(x, y, 0, -260, { h: GOM[this.type].h, life: 1.6, k: 4, s: 7, drag: 0.6, grav: -40, tur: 0 }); audio.note(14, { kind: 'glass', vel: 0.3, delay: 0.1 });
-    await sleep(1.8); this.close();
+    await sleep(1.3); this.close();
   }
   close() { if (this.kT === 0) return; this.kT = 0; audio.paper(0.08); closeBtn(false); gearBtn(false); this.onClose?.(); }
   update(dt) {
     this.k = lerp(this.k, this.kT, 1 - Math.exp(-dt * (this.kT ? 4.5 : 6))); this.peel?.update(dt); this.P.update(dt, G.t); this.pageK = lerp(this.pageK, this.page, 1 - Math.exp(-dt * 9));
+    /* garde-fou : décollée mais laissée hors de la page, elle finit par aller s'y poser toute seule */
+    if (this.peel?.state === 'free' && !this.peel.held && G.t - Math.max(this.freeT || 0, this.lastUp || 0) > 8) this.home();
     if (this.memo && Math.random() < dt * 6) { const a = rand(Math.PI * 2); this.P.add(200 + Math.cos(a) * 80, this.top + 190 + Math.sin(a) * 80, -Math.cos(a) * 10, -Math.sin(a) * 10 - 8, { h: GOM[this.memo.id].hues[(Math.random() * 3) | 0], life: 2, k: 3, s: 2.6, drag: 0.8, grav: -6, tur: 8 }); }
   }
   input(type, p) {
     if (this.kT === 0) return;
-    if (this.mode === 'stick') { if (!this.peel) return; if (type === 'down') this.lastTouch = G.t; if (type === 'down') this.peel.down(p); else if (type === 'move') this.peel.move(p); else this.peel.up(p); return; }
+    const off = (1 - easeOut(this.k)) * 520; if (off > 0.5) p = { ...p, y: p.y - off }; // pendant qu'il monte, on touche ce qu'on voit
+    if (this.mode === 'stick') { const pe = this.peel; if (!pe) return;
+      if (type === 'down') { this.lastTouch = G.t; if (!pe.down(p) && pe.state === 'free' && !pe.held && p.y > this.top - 60) this.home(); return; } // toucher la page : elle y va
+      if (type === 'move') { pe.move(p); return; }
+      this.lastUp = G.t;
+      /* qui ne fait que tapoter la gommette : au troisième petit coup, elle se décolle d'elle-même */
+      if (pe.state === 'peeling' && (pe.prog || 0) < 0.25 && ++this.taps >= 3) { pe.free(p); pe.held = false; return; }
+      pe.up(p); return; }
     if (type === 'down') { this.dn = { x: p.x, y: p.y }; return; }
     if (type !== 'up') return;
     if (this.memo) { // le souvenir ouvert : « revivre ce moment », ou on referme
@@ -73,10 +86,12 @@ export class Carnet {
       if (this.peel) {
         if (this.peel.state === 'free' || this.peel.state === 'fly') { const [sx, sy] = slotOf(this.type); const pulse = 0.5 + 0.5 * Math.sin(G.t * 4); ctx.globalAlpha = 0.5 + pulse * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(sx, this.top + sy, 32 + pulse * 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
         this.peel.draw(ctx);
-        // quelques mots seulement si on hésite vraiment (le décollage est déjà suggéré par le coin qui se soulève)
-        const words = (txt, x, y, since) => { const a = clamp((G.t - since - 9) / 1.5, 0, 1) * (G.touching ? 0 : 1); if (a <= 0) return; ctx.globalAlpha = 0.8 * a; ctx.font = '20px Caveat, cursive'; ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; ctx.globalAlpha = 1; };
-        if (this.peel.state === 'stuck') words('Décolle-la', this.px, 280, Math.max(this.t0, this.lastTouch || 0));
-        if (this.peel.state === 'free' && !this.peel.held) { if (!this.freeT) this.freeT = G.t; words('Colle-la dans le carnet', 200, this.top - 14, Math.max(this.freeT - 4, this.lastTouch || 0)); }
+        // l'aide du carnet (celle des scènes se tait sous lui) : au bout de 3 s sans geste, quelques mots et un doigt fantôme qui mime le geste
+        const help = (since) => clamp((G.t - since - 3) / 0.8, 0, 1) * (G.touching ? 0 : 1);
+        const words = (txt, x, y, a) => { if (a <= 0) return; ctx.globalAlpha = 0.85 * a; ctx.font = '20px Caveat, cursive'; ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; ctx.globalAlpha = 1; };
+        const pe = this.peel;
+        if (pe.state === 'stuck') { const a = help(Math.max(this.t0 + 0.4, this.lastUp || 0)); const ha = pe.hintA, ax = pe.x + Math.cos(ha) * pe.R, ay = pe.y + Math.sin(ha) * pe.R; this.ghost(ctx, a, ax, ay, ax - Math.cos(ha) * 125, ay - Math.sin(ha) * 125); words('Décolle-la', this.px, 296, a); }
+        if (pe.state === 'free' && !pe.held) { const a = help(Math.max(this.freeT || 0, this.lastUp || 0)); const [sx, sy] = slotOf(this.type); this.ghost(ctx, a, pe.fx, pe.fy, sx, this.top + sy); words('Colle-la dans le carnet', 200, this.top - 14, a); }
       }
     } else {
       if (this.tab === 'carnet') {
@@ -103,6 +118,13 @@ export class Carnet {
     }
     ctx.globalCompositeOperation = 'lighter'; this.P.draw(ctx, k); ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
+  }
+  /** Doigt fantôme (même trait que l'aide des scènes) : il se pose, glisse de (x0, y0) à (x1, y1), puis s'efface. */
+  ghost(ctx, a, x0, y0, x1, y1) {
+    if (a <= 0.01) return; const T = (G.t % 2.4) / 2.4; const press = clamp(T / 0.14, 0, 1); const u = easeInOut(clamp((T - 0.14) / 0.6, 0, 1)); const al = a * 0.85 * press * (T < 0.82 ? 1 : 1 - (T - 0.82) / 0.18);
+    const x = lerp(x0, x1, u), y = lerp(y0, y1, u); const r = 9 * (1.25 - press * 0.25);
+    ctx.globalCompositeOperation = 'lighter'; for (let i = 1; i <= 8; i++) { const uu = u - i * 0.05; if (uu <= 0) break; glow(ctx, lerp(x0, x1, uu), lerp(y0, y1, uu), 5 - i * 0.4, 42, al * 0.3 * (1 - i / 9)); } glow(ctx, x, y, r * 3.4, 42, al * 0.5); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = al * 0.75; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = al * 0.18; ctx.fillStyle = INK; ctx.fill(); ctx.globalAlpha = 1;
   }
   drawMemo(ctx, k) {
     const M = this.memo; const id = M.id; const u = clamp((G.t - M.t0) / 0.7, 0, 1); const e = easeOut(u); const top = this.top; const t = G.t - M.t0;

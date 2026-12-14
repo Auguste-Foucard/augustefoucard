@@ -16,6 +16,7 @@ import { obj, wash } from './draw.js';
 import { GOM } from './sticker.js';
 import { gather } from './scenes3.js';
 import { Sip, holdCup } from './sip.js';
+import { Rue } from './rue.js';
 import { TAU, clamp, lerp, rand, easeOut, easeInOut, dist, noise2, smooth } from './util.js';
 
 const PI = Math.PI; const N = (v) => +v.toFixed(1);
@@ -236,6 +237,21 @@ class Grade {
     }
     ctx.restore(); ctx.globalAlpha = 1;
   }
+  /** Le même voile, mais posé SOUS ce qui sera dessiné ensuite, et seulement là où `inL` est passé sans que `outL`
+   *  le soit : derrière une tête qui a retrouvé ses couleurs, la rue reste éteinte tant que l'onde ne l'a pas atteinte. */
+  under(ctx, inL, outL, sat, dark) {
+    if ((sat < 0.004 && dark < 0.004) || !inL.on) return; const cv = ctx.canvas; const MS = Math.max(2, Math.round((G.dpr || 1) * 2)); const w = Math.ceil(cv.width / MS), h = Math.ceil(cv.height / MS); const T = ctx.getTransform();
+    const mk = (k, L) => { const M = this.can(k, w, h), g = M.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(T.a / MS, T.b / MS, T.c / MS, T.d / MS, T.e / MS, T.f / MS); L.mask(g); g.setTransform(1, 0, 0, 1, 0, 0); return [M, g]; };
+    const [M, g] = mk('um', inL); if (outL && outL.on) { const [O] = mk('uo', outL); g.globalCompositeOperation = 'destination-out'; g.drawImage(O, 0, 0); g.globalCompositeOperation = 'source-over'; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    // au bord des gouttes, ce voile-ci et le voile final se recouvrent à moitié : pour que leur somme vaille partout le
+    // voile entier (pas d'anneau plus clair autour des têtes), le masque est repassé sur lui-même (courbe propre à chaque mode)
+    for (const [col, mode, a, over] of [['#808080', 'saturation', sat, [1, 1, 1, 0.6]], ['#4c5088', 'multiply', dark, [1, 0.61]]]) {
+      if (a < 0.004) continue; const C = this.can('uc', w, h), c = C.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); for (const k of over) { c.globalAlpha = k; c.drawImage(M, 0, 0); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = mode; ctx.globalAlpha = a; ctx.drawImage(C, 0, 0, w * MS, h * MS);
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
 }
 
 // ---------- Nélya ----------
@@ -364,80 +380,11 @@ const insH = (k = 0) => [INS.cx + INS.dx * (INS.her - k), INS.cy + INS.dy * (INS
 const insA = Math.atan2(INS.dy, INS.dx); // l'angle de sa main (et celui de Nélya, retourné)
 const SAY = 'Ça peut aller…';
 
-// ---------- Les passants, derrière la vitrine ----------
-// De petits habitants du même monde que lui : une tête ronde de mochi, des feuilles ou une fleur sur le dessus, un
-// manteau pastel, une écharpe, un sac… Ils marchent (le pas, le balancement des bras, le corps qui monte un peu), seuls
-// ou à deux en bavardant, s'arrêtent devant une vitrine, ou prennent un café en terrasse. Loin, ils restent discrets.
-const FOLKS = [
-  // à deux, qui bavardent en marchant
-  { x: 300, v: -10.5, s: 0.62, z: 1, coat: '#9cc9b4', coat2: '#7fae99', pants: '#4a4a78', skin: '#f2cfae', top: 'leaf', leaf: '#8cc07e', scarf: '#ec9aa8', h: 1.05, talk: 'b' },
-  { x: 326, v: -10.5, s: 0.56, z: 1, coat: '#c3b0e0', coat2: '#a592c8', pants: '#3f3b6a', skin: '#f5d2b4', top: 'flower', flower: '#f6a7bd', bag: '#e9c48a', h: 0.95, talk: 'a', pair: 0 },
-  // seul, au loin, sac en bandoulière ; il s'arrête un moment devant la boutique à l'auvent
-  { x: 60, v: 13, s: 0.46, z: 0, coat: '#f1b9a0', coat2: '#d89a82', pants: '#4b3f63', skin: '#efc9a8', top: 'beret', hat: '#7d6aa6', bag: '#c98f74', h: 1.1, stopAt: 196 },
-  // un petit, en ciré jaune, une grande feuille sur la tête : il trottine
-  { x: 150, v: 17, s: 0.46, z: 1, coat: '#f3d784', coat2: '#d9bb62', pants: '#5a5a8a', skin: '#f6d3b5', top: 'sprout', leaf: '#9ccf86', h: 0.82, hop: 1 },
-  // loin, avec un bouquet
-  { x: 210, v: -8, s: 0.42, z: 0, coat: '#a9c7e6', coat2: '#8aaacb', pants: '#3e4670', skin: '#f0caa9', top: 'leaf', leaf: '#86b87a', scarf: '#f0c26a', bouquet: 1, h: 1 },
-];
-/** Un passant (x, y : ses pieds ; f.dir : sens de marche). Repère local tourné vers +x, unité ≈ pixel à l'échelle 1. */
-function drawPasser(ctx, f, t) {
-  const s = f.s, w = f.walk ?? 1, ph = f.ph; const bob = -Math.abs(Math.sin(ph)) * 1.6 * w - (f.hop ? Math.abs(Math.sin(ph)) * 1.4 * w : 0); const sway = Math.sin(ph) * 0.035 * w;
-  ctx.save(); ctx.translate(f.x, f.y); ctx.scale(s * f.dir, s); const il = ink.local; ink.local = il * s; ctx.globalAlpha = f.a ?? 1;
-  const H = f.h || 1; const hip = -13 * H, shY = hip - 21 * H; const lw = { w: 2.4, double: false, halo: 0.9 };
-  ctx.translate(0, bob); ctx.rotate(sway);
-  const leg = (o, seed) => { const fx = Math.sin(ph + o) * 6.5 * w, lift = Math.max(0, Math.cos(ph + o)) * 3.4 * w; const hx = o ? 2.5 : -1.5;
-    tube(ctx, [[hx, hip + 1], [(hx + fx) / 2 + 0.8, hip / 2 - lift * 0.4], [fx, -2.6 - lift]], 7, 6.2, seed, { color: f.pants, flat: true });
-    const sb = blob(fx + 1.8, -2.2 - lift, 4.4, 2.9, seed, 0.05, 12); stroke(ctx, [sb], { ...lw, w: 2, seed }); fill(ctx, [sb], f.shoe || '#6a4a5a', 1, seed, 0.4); };
-  // les bras sortent du manteau d'un seul trait : pas de liseré doré là où la manche rejoint le buste (own)
-  const arm = (o, seed, c, own) => { const sw = -Math.sin(ph + o) * 5.5 * w; const sh = [o ? 5 : -3, shY + 4]; const hd = f.gest && !o ? [9, shY + 6 + Math.sin(t * 5) * 1.5] : [sh[0] + sw, shY + 17 * H];
-    const e = [(sh[0] + hd[0]) / 2 - 1.2, (sh[1] + hd[1]) / 2 + 0.5]; const T = tube(ctx, [sh, e, hd], 6, 5, seed, { color: c, flat: true, own, root: 0.4 });
-    const hb = blob(hd[0] + 0.5, hd[1] + 1, 2.8, 2.8, seed + 1, 0.05, 10); stroke(ctx, [hb], { ...lw, w: 1.6, seed }); fill(ctx, [hb], f.skin, 1, seed, 0.3); return { hd, p: T.path }; };
-  const backArm = arm(PI, 3, f.coat2); leg(PI, 5);
-  // le manteau : rond comme un haricot, plus large en bas
-  const coat = `M${-6 * H} ${shY} Q${-13} ${(shY + hip) / 2} ${-12.5} ${hip + 3} Q0 ${hip + 6.5} 12.5 ${hip + 3} Q13 ${(shY + hip) / 2} ${6 * H} ${shY} Q0 ${shY - 3} ${-6 * H} ${shY} Z`;
-  leg(0, 7); stroke(ctx, coat, { w: 1.1, color: innerLine(1), a: 0.6, seed: 9, double: false, halo: 0 }); ctx.save(); clipOut(ctx, [backArm.p]); stroke(ctx, coat, { ...lw, w: 2.6, seed: 9 }); ctx.restore(); const coatP = fill(ctx, coat, f.coat, 1, 9, 0.6);
-  stroke(ctx, `M1 ${shY + 2} L1.5 ${hip + 4}`, { w: 0.8, a: 0.4, double: false, halo: 0 }); // la fermeture du manteau
-  if (f.bag) { stroke(ctx, `M-5 ${shY + 1} L7 ${hip - 3}`, { w: 1.1, a: 0.8, double: false, halo: 0.3 }); const bg = blob(-6.5, hip - 1, 4.6, 4, 11, 0.05, 12); stroke(ctx, [bg], { ...lw, w: 1.8, seed: 11 }); fill(ctx, [bg], f.bag, 1, 11, 0.4); }
-  const { hd } = arm(0, 13, f.coat, [coatP]);
-  if (f.bouquet) { for (let i = 0; i < 3; i++) { const bx = hd[0] + 2 + i * 2.2, by = hd[1] - 8 - (i % 2) * 2.5; stroke(ctx, `M${N(hd[0] + 1)} ${N(hd[1])} L${N(bx)} ${N(by)}`, { w: 0.9, color: '#5f9a5a', double: false, halo: 0 }); ctx.fillStyle = ['#f6a7bd', '#f3d784', '#c3b0e0'][i]; ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, TAU); ctx.fill(); } }
-  // l'écharpe autour du cou, un pan qui flotte un peu
-  if (f.scarf) { const sc = blob(0.5, shY + 0.5, 8.5, 3.2, 15, 0.05, 14); stroke(ctx, [sc], { ...lw, w: 1.9, seed: 15 }); fill(ctx, [sc], f.scarf, 1, 15, 0.4); tube(ctx, [[-3, shY + 2], [-5 - w * 1.5, shY + 8 + Math.sin(ph * 2) * 0.8 * w]], 4, 3.6, 16, { color: f.scarf, flat: true }); }
-  // la tête : un mochi, deux petits yeux, des joues roses ; elle regarde où elle va (ou son voisin, en bavardant)
-  const r = 13.5 * (0.92 + H * 0.08), hx = 1, hy = shY - r * 0.86 + 1.5; const lk = clamp(f.look ?? 0.55, -1, 1); const nod = f.nod || 0;
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(nod * 0.12 + sway * 0.5);
-  const face = blob(0, 0, r, r * 0.92, 21 + (f.seed || 0), 0.025, 26); stroke(ctx, [face], { ...lw, w: 2.8, seed: 21, halo: 1.2 }); fill(ctx, [face], f.skin, 1, 21, 0.4);
-  for (const sd of [-1, 1]) { const ex = sd * r * 0.33 + lk * r * 0.3, ey = r * 0.06; const bl = ctx.createRadialGradient(ex + sd * 1.2, ey + r * 0.32, 0, ex + sd * 1.2, ey + r * 0.32, r * 0.3); bl.addColorStop(0, 'rgba(240,130,140,0.5)'); bl.addColorStop(1, 'rgba(240,130,140,0)'); ctx.fillStyle = bl; ctx.fillRect(ex - r * 0.35, ey, r * 0.75, r * 0.6);
-    if ((f.blink || 0) > 0.5 || f.happy) stroke(ctx, `M${N(ex - 2)} ${N(ey + 0.6)} Q${N(ex)} ${N(ey - 1.6)} ${N(ex + 2)} ${N(ey + 0.6)}`, { w: 1.2, color: '#2b1b2e', double: false, halo: 0 });
-    else { ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex, ey, 1.5, 2.1, 0, 0, TAU); ctx.fill(); } }
-  const mx = lk * r * 0.32, my = r * 0.46; if ((f.mouth || 0) > 0.15) { ctx.fillStyle = '#6a2a3a'; ctx.beginPath(); ctx.ellipse(mx, my + 0.6, 1.4, 0.8 + f.mouth * 1.6, 0, 0, TAU); ctx.fill(); } else stroke(ctx, `M${N(mx - 2)} ${N(my - 0.4)} Q${N(mx)} ${N(my + 1.5)} ${N(mx + 2)} ${N(my - 0.4)}`, { w: 1, color: '#5a2a3a', double: false, halo: 0 });
-  // sur le dessus : deux feuilles, une pousse, une fleur ou un béret
-  const top = -r * 0.9, sw2 = Math.sin(t * 1.6 + (f.seed || 0)) * 0.08 - f.dir * 0.05 * w;
-  if (f.top === 'leaf' || f.top === 'sprout') { const L = f.top === 'sprout' ? 15 : 10; for (const sd of [-1, 1]) { const lp = leafPoly(0, top, -PI / 2 + sd * (f.top === 'sprout' ? 0.55 : 0.8) + sw2, L * (sd > 0 ? 1 : 0.85), L * 0.42); stroke(ctx, [lp], { ...lw, w: 2, seed: 23 + sd }); fill(ctx, [lp], f.leaf, 1, 23 + sd, 0.4); } }
-  else if (f.top === 'flower') { stroke(ctx, `M0 ${N(top + 2)} Q1 ${N(top - 4)} ${N(sw2 * 20)} ${N(top - 8)}`, { w: 1.3, color: '#5f9a5a', double: false, halo: 0.4 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; const pp = blob(sw2 * 20 + Math.cos(a) * 3, top - 8 + Math.sin(a) * 3, 2.4, 2.4, i, 0.05, 10); fill(ctx, [pp], f.flower, 1, i, 0.3); } ctx.fillStyle = '#ffd56a'; ctx.beginPath(); ctx.arc(sw2 * 20, top - 8, 1.6, 0, TAU); ctx.fill(); }
-  else if (f.top === 'beret') { const bt = blob(-1, top + 2.5, r * 0.82, r * 0.32, 27, 0.04, 16); stroke(ctx, [bt], { ...lw, w: 2, seed: 27 }); fill(ctx, [bt], f.hat, 1, 27, 0.4); stroke(ctx, `M0 ${N(top - 1)} l0.6 -2.4`, { w: 1.2, double: false, halo: 0 }); }
-  ctx.restore();
-  ctx.restore(); ink.local = il; ctx.globalAlpha = 1;
-}
-/** Deux habitués attablés en terrasse, en face : ils bavardent ; l'un boit son café, de temps en temps. */
-function drawSitter(ctx, x, y, dir, f, t) {
-  const s = 0.44; ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s); const il = ink.local; ink.local = il * s; const lw = { w: 2.4, double: false, halo: 0.9 };
-  tube(ctx, [[0, -16], [12, -16], [13, 0]], 7, 6, 31, { color: f.pants, flat: true }); const sb = blob(15, -2, 4.4, 2.9, 31, 0.05, 12); stroke(ctx, [sb], { ...lw, w: 2 }); fill(ctx, [sb], '#6a4a5a', 1, 31, 0.4);
-  const shY = -38, coat = `M-6 ${shY} Q-12 -26 -11 -13 Q2 -10 11 -14 Q12 -26 6 ${shY} Q0 ${shY - 3} -6 ${shY} Z`; stroke(ctx, coat, { ...lw, w: 2.6, seed: 33 }); fill(ctx, coat, f.coat, 1, 33, 0.6);
-  if (f.scarf) { const sc = blob(0.5, shY + 0.5, 8, 3, 35, 0.05, 14); stroke(ctx, [sc], { ...lw, w: 1.9 }); fill(ctx, [sc], f.scarf, 1, 35, 0.4); }
-  const sip = f.sips ? Math.max(0, Math.sin(t * 0.45 + f.seed)) ** 6 : 0; const hd = [lerp(12, 7, sip), lerp(-22, shY - 2, sip)]; tube(ctx, [[4, shY + 4], [8, -24], hd], 6, 5, 37, { color: f.coat2, flat: true });
-  if (f.sips) { ctx.save(); ctx.translate(hd[0] + 3, hd[1] + 1); ctx.rotate(-sip * 0.5); const cp = 'M-3 -6 L3 -6 L2.4 0 L-2.4 0 Z'; fill(ctx, cp, '#f1e4cd', 1, 39, 0.3); stroke(ctx, cp, { ...lw, w: 1.6 }); ctx.restore(); }
-  const hb = blob(hd[0], hd[1] + 1, 2.8, 2.8, 41, 0.05, 10); stroke(ctx, [hb], { ...lw, w: 1.6 }); fill(ctx, [hb], f.skin, 1, 41, 0.3);
-  const r = 13.5, talk = f.talk ? Math.max(0, Math.sin(t * 7 + f.seed)) * (Math.sin(t * 0.7 + f.seed) > 0 ? 1 : 0) : 0;
-  ctx.save(); ctx.translate(1, shY - r * 0.86 + 1.5 + sip * 1.5); ctx.rotate(Math.sin(t * 0.9 + f.seed) * 0.04 + sip * 0.12);
-  const face = blob(0, 0, r, r * 0.92, 43 + f.seed, 0.025, 26); stroke(ctx, [face], { ...lw, w: 2.8, halo: 1.2 }); fill(ctx, [face], f.skin, 1, 43, 0.4);
-  for (const sd of [-1, 1]) { const ex = sd * r * 0.33 + r * 0.2, ey = r * 0.06; if (sip > 0.3 || (t + f.seed) % 4.3 < 0.12) stroke(ctx, `M${N(ex - 2)} ${N(ey + 0.6)} Q${N(ex)} ${N(ey - 1.6)} ${N(ex + 2)} ${N(ey + 0.6)}`, { w: 1.2, color: '#2b1b2e', double: false, halo: 0 }); else { ctx.fillStyle = '#271a2c'; ctx.beginPath(); ctx.ellipse(ex, ey, 1.5, 2.1, 0, 0, TAU); ctx.fill(); }
-    const bl = ctx.createRadialGradient(ex, ey + r * 0.32, 0, ex, ey + r * 0.32, r * 0.3); bl.addColorStop(0, 'rgba(240,130,140,0.5)'); bl.addColorStop(1, 'rgba(240,130,140,0)'); ctx.fillStyle = bl; ctx.fillRect(ex - r * 0.35, ey, r * 0.75, r * 0.6); }
-  if (talk > 0.3) { ctx.fillStyle = '#6a2a3a'; ctx.beginPath(); ctx.ellipse(r * 0.22, r * 0.47, 1.3, 0.8 + talk * 1.4, 0, 0, TAU); ctx.fill(); } else stroke(ctx, `M${N(r * 0.22 - 2)} ${N(r * 0.44)} Q${N(r * 0.22)} ${N(r * 0.44 + 1.6)} ${N(r * 0.22 + 2)} ${N(r * 0.44)}`, { w: 1, color: '#5a2a3a', double: false, halo: 0 });
-  const top = -r * 0.9; if (f.top === 'flower') { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; fill(ctx, [blob(Math.cos(a) * 3, top - 5 + Math.sin(a) * 3, 2.4, 2.4, i, 0.05, 10)], f.flower, 1, i, 0.3); } ctx.fillStyle = '#ffd56a'; ctx.beginPath(); ctx.arc(0, top - 5, 1.6, 0, TAU); ctx.fill(); }
-  else for (const sd of [-1, 1]) { const lp = leafPoly(0, top, -PI / 2 + sd * 0.8 + Math.sin(t * 1.3 + f.seed) * 0.06, 10, 4.2); stroke(ctx, [lp], { ...lw, w: 2 }); fill(ctx, [lp], f.leaf || '#8cc07e', 1, 47 + sd, 0.4); }
-  ctx.restore(); ctx.restore(); ink.local = il;
-}
-
+// (les passants et la rue derrière la vitrine : voir rue.js)
+/** L'onde dorée : elle part du point où leurs mains se touchent (repère du café), quelques secondes après le contact
+ *  (le temps qu'il retrouve son sourire), et s'étend à vitesse constante ; tout ce qu'elle atteint redevient lui-même. */
+const WAVE = { x: 201, y: 630, at: 8.6, v: 44 };
+const WNOTE = [74, 78, 81, 86, 83, 88, 90, 86, 93];
 // Les notes des éclats : en rapprochant sa main (un arpège qui monte et redescend, comme une boîte à musique), et
 // les ampoules de la guirlande, de gauche à droite (la gamme pentatonique de ré, du grave à l'aigu).
 const REACH = [71, 74, 78, 74, 81, 78, 83, 86, 85];
@@ -458,14 +405,33 @@ export class Retrouvailles {
     this.steer = { hero: new Steer(() => this.cupSpot('hero')), nel: new Steer(() => this.cupSpot('nel')) };
     this.v = { sat: 0.86, dark: 0.68, lit: 0.22, veil: 0, dim: 0, glow: 0 }; // voile du café éteint, lumière, fondus de coupe
     this.grade = new Grade(); this.lav = new Lavis(7); this.lavI = new Lavis(13); lavisSprites();
+    // deux autres lavis : leurs têtes (qui se détachent sur la vitrine), et l'onde ; le voile final les réunit tous
+    this.lavH = new Lavis(17); this.lavW = new Lavis(23);
+    // les gouttes de leurs têtes les suivent (ils se penchent l'un vers l'autre après le contact) : jamais cuites, toujours redessinées
+    { const L = this.lavH; L.mask = (g) => { const t = G.t - L.t0; for (const q of L.d) { if (q.who) { const hd = q.who.head(); q.x = hd.x + q.ox; q.y = hd.y + q.oy; } const r = L.rad(q, t); if (r >= 0.5) L.stamp(g, q, r); } }; }
+    // loin derrière le front de l'onde, tout est rendu, sans exception : les gouttes ne font que le bord (aucun trou possible)
+    { const L = this.lavW, m0 = L.mask.bind(L), c0 = L.cov.bind(L); const RR = () => (this.waveT === null ? 0 : (G.t - this.waveT) * WAVE.v - 80);
+      L.mask = (g) => { m0(g); const R = RR(); if (R > 0) { g.fillStyle = '#fff'; g.beginPath(); g.arc(WAVE.x, WAVE.y, R, 0, TAU); g.fill(); } }; L.cov = (x, y) => (Math.hypot(x - WAVE.x, y - WAVE.y) < RR() ? 1 : c0(x, y)); } { const Ls = [this.lav, this.lavH, this.lavW]; this.lavAll = { get on() { return Ls[0].on; }, get t0() { return Ls[0].t0; }, get end() { return Math.max(...Ls.map((L) => L.end)); }, mask: (g) => { for (const L of Ls) if (L.on) L.mask(g); }, pigment: (g) => { for (const L of Ls) if (L.on) L.pigment(g); } }; }
     this.ans = { p: 0, n: 0, a: 1, on: false }; this.holding = false; this.ins = { u: 0, ut: 0, drag: null, push: 0, touch: false, tr: 0, her: 0 };
     this.photo = null; this.L = 0; this.held = false; this.ha = []; this.packet = null; this.gig = 0; this.bulbs = new Array(16).fill(0); this.sparks = []; this.pend = [];
-    this.pass = FOLKS.map((f, i) => ({ ...f, dir: Math.sign(f.v), ph: rand(TAU), seed: i * 1.7, blink: 0, nb: rand(1, 4), stop: 0, look: 0.55 }));
+    this.rue = new Rue(); this.waveT = null; this.S = (x, y) => this.since(x, y); this.blooms = 0; // la rue derrière la vitrine, et l'onde qui la réveillera
     this.grain = Array.from({ length: 14 }, (_, i) => ({ y: 330 + i * 38 + rand(-10, 10), a: rand(-0.03, 0.03), w: rand(0.2, 0.5) }));
     this.motes = new Motes([90, 300, 250, 300, 380, 700, 150, 700], 46, { hue: 44, a: 0.75 }); Object.defineProperty(this, 'motesK', { get: () => (this.shot === 'cafe' ? this.v.lit : 0) });
     this.update(0);
   }
   dullW() { for (const k in G.color) G.color[k] = 0.1; G.warm = 0.36; }
+  /** Les passages réglés sur le morceau (de la main qui s'approche à « Moi aussi ») ne s'accélèrent pas. */
+  get noFF() { return !!this.sync; }
+  /** Secondes depuis que l'onde dorée est passée en ce point (négatif : pas encore). */
+  since(x, y) { return this.waveT === null ? -99 : G.t - this.waveT - Math.hypot(x - WAVE.x, y - WAVE.y) / WAVE.v; }
+  /** Le délai jusqu'à la prochaine attaque du morceau (au plus une demi-seconde) : chaque transformation tombe sur une note. */
+  snapBeat() { if (!this.song) return 0; const t = reel.time(); if (t < 0) return 0; const o = reel.onsets(t + 0.03, t + 0.5, 0.3)[0]; return o ? o[0] - t : 0; }
+  /** Une transformation, dans la rue : un éclat, une note douce dans le ton du morceau, quelques paillettes qui montent. */
+  bloomAt(x, y, q, small) {
+    const i = this.blooms++; if (this.shot !== 'cafe' || !this.seen(x, y)) return; const pan = clamp((x - 200) / 200, -0.6, 0.6);
+    this.chime(x, y, this.song ? 0 : WNOTE[i % WNOTE.length], { vel: 0.15, size: small ? 0.6 : 0.95, h: 44, shot: 'cafe' }); if (this.song) reel.glow(GLOW[i % GLOW.length], small ? 0.03 : 0.05, pan); if (!small) haptic('tick');
+    for (let k = 0; k < (small ? 5 : 11); k++) { const a = rand(TAU), d = rand(3, 12); G.P.add(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * rand(6, 20), Math.sin(a) * rand(6, 20) - 10, { h: rand(36, 52), life: rand(0.9, 1.7), k: 2, s: rand(1.2, 2.2), drag: 1.4, grav: -7, tur: 8 }); }
+  }
   // ---------- les personnages ----------
   ch(who) { return who === 'hero' ? this.hero : this.nel; }
   mouth(who) { if (who === 'nel') return this.nel.mouthW(); const h = this.hero, J = h.J; const m = rot2(J.rot, h.look * 8 * 1.05, 12.5); return h.toWorld([J.hd[0] + m[0], J.hd[1] + m[1]]); }
@@ -512,7 +478,7 @@ export class Retrouvailles {
     if (!R) await card('Chapitre sept', 'Malgré tout', 2.2);
     stamp('le lendemain, 10 h');
     // ---- 1. le café encore éteint : ils parlent à mi-voix ----
-    await sleep(1.2); await this.drink('nel'); await sleep(0.4);
+    await sleep(0.8);
     T.to(n, 'smile', 0.5, 0.8); await say('« Tu n’as pas changé. »', { pos: 'high', hold: 1.6 });
     T.to(h, 'smileX', 0.15, 0.8); await say('« Toi non plus. »', { hold: 1.3 });
     if (!R) { n.laugh = 0.22; this.giggle = 1; await say('« Menteur. »', { pos: 'high', hold: 1.2 }); n.laugh = 0; this.giggle = 0; T.to(n, 'smile', 0.35, 1); }
@@ -526,12 +492,12 @@ export class Retrouvailles {
     this.cutTo('nel', 4.1, 0.18); T.to(n, 'lookX', 0.35, 0.6); T.to(n, 'smile', 0.22, 1.2); audio.hush(true, 3); await sleep(1.2);
     T.to(n, 'tilt', 0.06, 1); await say('« Et toi… comment tu vas, vraiment ? »', { pos: 'high', hold: 2.7 });
     // ---- 3. lui : il cligne des yeux, les baisse un peu ; un silence ----
-    this.cutTo('hero', 4.3, 0); h.blink = 1; await sleep(0.6); T.to(hv, 'bow', 0.16, 1.4); T.to(h, 'closeT', 0.42, 1.4); T.to(hv, 'look', 0.05, 1.4); T.to(h, 'smileX', -0.05, 1.4); await sleep(2.2);
+    this.cutTo('hero', 4.3, 0); h.blink = 1; await sleep(0.6); T.to(hv, 'bow', 0.16, 1.4); T.to(h, 'closeT', 0.42, 1.4); T.to(hv, 'look', 0.05, 1.4); T.to(h, 'smileX', -0.05, 1.4); await sleep(1.6);
     // ---- 4. sa réponse : c'est le joueur qui la fait venir (garder le doigt posé près de lui) ----
     const hp = h.head(); camTo(hp.x + 38, hp.y + 30, 2.8, 0.6); await sleep(0.6);
-    this.ans.x = hp.x + 44; this.ans.y = hp.y + 10; this.phase = 'answer'; this.ans.on = true; this.hint = { kind: 'hold', x: hp.x + 56, y: hp.y + 4, label: 'Reste près de lui', pace: 0.8, any: true };
+    this.ans.x = hp.x + 44; this.ans.y = hp.y + 10; this.phase = 'answer'; this.ans.on = true; this.hint = { kind: 'hold', x: hp.x + 56, y: hp.y + 4, label: 'Reste près de lui', key: 'cafe-answer', pace: 0.8, any: true };
     await until(() => this.ans.p >= 1); this.hint = null; this.phase = 'said'; this.holding = false; haptic('soft'); audio.note(audio.snap(4), { kind: 'piano', vel: 0.12 });
-    await sleep(2.2); T.to(this.ans, 'a', 0, 1); await sleep(0.9); this.ans.on = false;
+    await sleep(1.6); T.to(this.ans, 'a', 0, 1); await sleep(0.9); this.ans.on = false;
     // ---- 5. elle a compris : elle cligne des yeux, son sourire s'efface, elle penche la tête ----
     this.cutTo('nel', 4.4, 0); n.blinkNow(); T.to(n, 'smile', 0.02, 0.9); T.to(n, 'worry', 0.7, 0.9); T.to(n, 'tilt', 0.12, 1.2); T.to(n, 'lookX', 0.4, 0.6); await sleep(1.5);
     // elle pose sa tasse, délicatement, sur la soucoupe (la main tient l'anse jusqu'au bout), puis tend la main vers la sienne
@@ -545,33 +511,36 @@ export class Retrouvailles {
     // lui : il regarde la main tendue
     this.cutTo('hero', 4.2, 0); T.to(hv, 'look', 0.75, 0.5); T.to(h, 'closeT', 0.3, 0.6); await sleep(0.5); h.blink = 1; await sleep(1.1);
     // ---- 6. le gros plan : les deux mains sur la table ; c'est le joueur qui rapproche la sienne ----
-    this.song = reel.ready && reel.intro(); if (this.song) audio.duckPad(0, 3); else hum.start(4); this.onT = 0; // l'intro du morceau (sinon la nappe rêveuse)
+    this.sync = true; this.song = reel.ready && reel.intro(); if (this.song) audio.duckPad(0, 3); else hum.start(4); this.onT = 0; // l'intro du morceau (sinon la nappe rêveuse)
     this.shot = 'insert'; G.P.n = 0; h.noAura = true; camSet(204, 566, 1.72); camTo(204, 570, 1.8, 0.1); this.phase = 'reach';
-    const h0 = this.insHand(0), h1 = this.insHand(INS.touch); this.hint = { kind: 'drag', x: h0[0], y: h0[1], x2: h1[0], y2: h1[1], label: 'Va vers sa main', delay: 2 };
+    const h0 = this.insHand(0), h1 = this.insHand(INS.touch); this.hint = { kind: 'drag', x: h0[0], y: h0[1], x2: h1[0], y2: h1[1], label: 'Va vers sa main', key: 'cafe-reach' };
     await until(() => this.ins.touch); this.hint = null; this.phase = 'touch';
     // ---- 7. le contact : la couleur revient par là ----
     this.contact(); await sleep(3.1);
     this.cutTo('hero', 3.8, 0.12); h.noAura = false; T.to(h, 'closeT', 1, 0.9); T.to(hv, 'bow', 0.08, 2); T.to(hv, 'look', 0.4, 1); T.to(h, 'smileX', 0, 1); await sleep(1.0); h.sigh(); T.to(h, 'hunchK', 0.1, 2.5); h.rate = 0.8;
-    await sleep(1.6); h.perkT = 1; await sleep(1.4); T.to(h, 'closeT', 0, 0.9); await sleep(0.6); T.to(h, 'smileX', 0.6, 1.3); T.to(h, 'blushX', 0.3, 1.3); await sleep(1.7);
+    await sleep(1.2); h.perkT = 1; await sleep(1.1); T.to(h, 'closeT', 0, 0.9); await sleep(0.5); T.to(h, 'smileX', 0.6, 1.3); T.to(h, 'blushX', 0.3, 1.3); await sleep(1.3);
     // le plan large : la couleur gagne le café, puis la rue derrière la vitrine
-    this.cut(200, 584, 1.66, 0.25); camTo(200, 568, 1.48, 0.16); T.to(n, 'smile', 0.55, 2); T.to(n, 'worry', 0, 2);
-    await until(() => this.lav.done); await sleep(0.3);
+    await until(() => G.t >= this.waveT - 0.55);
+    this.cut(200, 598, 1.74, 0.25); camTo(200, 514, 1.4, 0.2); T.to(n, 'smile', 0.55, 2); T.to(n, 'worry', 0, 2);
+    // l'onde dorée part de leurs mains, traverse le café, passe la vitrine : la rue redevient ce qu'elle est (voir rue.js)
+    await until(() => this.since(200, 262) > 1.2);
     // ---- 8. contemplation : ni texte, ni interface ; la musique monte, et l'on attend qu'elle revienne au motif ----
-    const t8 = G.t; let p8 = null; await until(() => G.t - t8 > 4.2 && (this.song ? reel.time() >= (p8 ??= reel.nextBar(4)) - 0.4 : theme.at() >= theme.barT(9) - 0.4) || G.t - t8 > 15); h.rate = 1; camTo(200, 592, 2.0, 0.3);
+    const t8 = G.t; let p8 = null; await until(() => G.t - t8 > 4.2 && (this.song ? reel.time() >= (p8 ??= reel.nextBar(4)) - 0.4 : theme.at() >= theme.barT(9) - 0.4) || G.t - t8 > 6); h.rate = 1; camTo(200, 592, 2.0, 0.3);
     // ---- 9. après : en couleur ----
     await say('« Merci. »', { hold: 1.4 }); T.to(n, 'smile', 0.85, 0.8); await sleep(0.4);
     await say('« Ça m’a manqué, nous deux. »', { pos: 'high', hold: 1.8 });
     const t9 = G.t; const p9 = this.song ? reel.nextBar(2) : 0; await until(() => (this.song ? reel.time() >= p9 - 0.3 : theme.at() >= theme.barT(11) - 0.3) || G.t - t9 > 3.5); await say('« Moi aussi. »', { hold: 1.3 }); // sur la résolution
     if (this.song) reel.level(0.7, 4); else theme.level(0.7, 4); // la coda, sous les paroles
+    this.sync = false;
     // ils se lâchent doucement les mains
     this.steer.hero.go(this.restSpot('hero'), 1.3, 2); T.to(hv, 'lean', 0, 1.3); this.steer.nel.go(this.restSpot('nel'), 1.4, 2); T.to(n, 'lean', 0, 1.4); await sleep(1.6);
     // la photo du spectacle de fin d'année : le fou rire
     await say('« Oh ! J’ai retrouvé ça. »', { pos: 'high', hold: 1.3 });
-    this.newPhoto(); await until(() => this.photo.k > 0.97); await sleep(1.2);
+    this.newPhoto(); await until(() => this.photo.k > 0.97); await sleep(0.8);
     T.to(h, 'worryX', 0.4, 0.3); h.mouth = 0.3; await say('« Oh non. »', { hold: 1 }); h.mouth = 0;
     n.laugh = 0.35; await say('« La carotte ! »', { hold: 1.2 }); /* en bas : en haut, la photo couvrirait la phrase */
     this.phase = 'laugh'; T.to(h, 'worryX', 0, 0.5); this.photo.out = true;
-    this.hint = { kind: 'hold', x: 200, y: 540, label: 'Garde le doigt posé', pace: 0.7, any: true };
+    this.hint = { kind: 'hold', x: 200, y: 540, label: 'Garde le doigt posé', key: 'cafe-laugh', pace: 0.7, any: true };
     await until(() => this.L >= 1); this.hint = null; this.phase = 'after';
     const first = await gather(this, 'rire', { x: 200, y: 530 });
     if (!first) return;
@@ -603,7 +572,7 @@ export class Retrouvailles {
   /** Un éclat de lumière et sa note (m = 0 : la lumière seule, quand c'est le morceau enregistré qui joue la note). */
   chime(x, y, m, { vel = 0.3, size = 1, h = 44, shot = this.shot, soft = false } = {}) { this.sparks.push({ x, y, t0: G.t, size, h, shot, soft }); if (m) chime(m, { vel, pan: clamp((x - 200) / 220, -0.8, 0.8) }); }
   /** Ce point du monde est-il à l'écran ? */
-  seen(x, y) { const V = view(); return x > V.x0 + 6 && x < V.x1 - 6 && y > V.y0 + 6 && y < V.y1 - 6; }
+  seen(x, y) { const V = view(); return x > V.x0 + 6 && x < V.x1 - 6 && y > V.y0 + 6 && y < V.ys - 6; }
   /** Les éclats : un halo qui s'ouvre d'un coup et une petite étoile à quatre branches, puis tout s'éteint doucement. */
   drawSparks(ctx) {
     if (!this.sparks.length) return; ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -632,7 +601,7 @@ export class Retrouvailles {
     // dans le plan large, les mains sont maintenant ensemble
     this.steer.hero.go(this.spot('hero', 186, TOP + 4, -0.04, 'flat'), 0); this.steer.nel.go(this.spot('nel', 216, TOP + 3, 0.04, 'cup'), 0); T.to(this.hv, 'lean', 0.12, 0); T.to(n, 'lean', 0.16, 0);
     // la couleur, dans les deux plans : le gros plan (repère du gros plan) et le café
-    this.buildInsertWash(); this.buildCafeWash(); this.lav.start(); this.lavI.start(); this.touchT = G.t;
+    this.waveT = G.t + WAVE.at; this.buildInsertWash(); this.buildCafeWash(); this.lav.start(); this.lavH.start(); this.lavW.start(); this.lavI.start(); this.touchT = G.t;
     // l'éclat du contact : trois notes de cristal ensemble, la grande étoile ; puis un éclat (et sa note) là où chaque
     // coulée de couleur fleurit, le long de leurs bras ; la nappe rêveuse s'efface sous le piano
     hum.stop(4); const c0 = this.touchPt();
@@ -646,7 +615,7 @@ export class Retrouvailles {
       if (best) this.pend.push({ t: G.t + best.at + 0.12, x: best.x, y: best.y, m: ARP[j++ % ARP.length], vel: 0.2, h: best.h, size: 1.15, shot: 'cafe', vis: true }); }
     }
     this.dull = false; for (const k in G.colorT) G.colorT[k] = 1; warmTo(Math.max(0.95, this.keep.warm)); this.lit = true;
-    T.to(v, 'lit', 1, 10, (u) => u); T.to(v, 'glow', 1, 2.2); // la lumière vient doucement, pas d'un coup
+    T.to(v, 'lit', 0.5, WAVE.at, (u) => u); T.to(v, 'glow', 1, 2.2); // un peu de lumière d'abord, autour d'eux ; le reste viendra avec l'onde
   }
   buildInsertWash() {
     const L = this.lavI, c = this.touchPt(); const hw = insW(this.ins.u), H = insH(); const d = [INS.dx, INS.dy], n = [-INS.dy, INS.dx];
@@ -655,7 +624,7 @@ export class Retrouvailles {
     L.run([c, hw, along(hw, -60, 8), along(hw, -130, 26), along(hw, -220, 40)], { at: 0.25, dur: 2.2, r0: 10, r1: 24, h: [22, 348, 30], grow: 1.3 }); // sa main, sa manche
     L.run([c, H, along(H, 60, -8), along(H, 130, -26), along(H, 220, -40)], { at: 0.3, dur: 2.5, r0: 10, r1: 24, h: [190, 348, 150], grow: 1.3 }); // la sienne
     L.flood(60, 270, 340, 800, { from: c, at: 1.2, dur: 2.6, r: 40, h: [22, 30, 44, 348] }); // la table, les tasses
-    L.flood(30, 230, 370, 830, { from: c, at: 3.2, dur: 1.8, r: 60, h: [44, 30] });
+    L.flood(0, 200, 400, 960, { from: c, at: 3.2, dur: 1.8, r: 60, h: [44, 30] }); // jusque sous la zone lisible (l'écran continue derrière la barre d'accueil)
   }
   buildCafeWash() {
     const L = this.lav, h = this.hero, n = this.nel; const c = [201, TOP + 4]; const W = (P, p) => { const w = P.toWorld(p); return [w.x, w.y]; };
@@ -668,10 +637,12 @@ export class Retrouvailles {
     L.run([W(h, h.J.ch), [HX, SEAT], W(h, h.J.kB), [HX + 36, FL], [HX - 30, FL + 10]], { at: 2.6, dur: 2.6, r0: 22, r1: 34, h: [22, 30, 260] });
     L.run([W(n, n.J.ch), [NX, SEAT], W(n, n.J.kB), [NX - 36, FL], [NX + 30, FL + 10]], { at: 2.8, dur: 2.6, r0: 22, r1: 34, h: [190, 150, 44] });
     L.run([c, [200, 660], [200, FL], [200, 800]], { at: 2, dur: 3, r0: 26, r1: 50, h: [30, 44] });
-    L.flood(20, 580, 380, 900, { from: c, at: 4.2, dur: 3.2, r: 46, h: [22, 30, 44, 260, 150] }); // le café, de proche en proche
-    L.run([[200, 566], [196, 470], [204, 380], [200, 300]], { at: 9.4, dur: 1.6, r0: 40, r1: 60, h: [44, 204] }); // la vitrine, puis la rue
-    L.flood(40, 290, 360, 576, { from: [200, 566], at: 9.8, dur: 3, r: 44, h: [204, 44, 22, 348, 150] });
-    L.flood(-60, 180, 460, 960, { from: c, at: 12.2, dur: 2, r: 80, h: [44, 30] }); // et tout le reste
+    // eux d'abord, tout entiers (visage, feuilles, fleur) : ils retrouvent leurs couleurs dans un café encore gris
+    for (const [P, at, hu] of [[h, 2.7, 30], [n, 3.3, 190]]) { const hd = P.head(); for (const [oy, r, dt, hh] of [[-2, 60, 0, hu], [-46, 38, 0.6, 140]]) { this.lavH.drop(hd.x, hd.y + oy, r, at + dt, 1.7, hh); Object.assign(this.lavH.d[this.lavH.d.length - 1], { who: P, ox: 0, oy, sx: 1 }); } L.drop(P.x, SEAT - 44, 46, at + 0.2, 1.7, hu).drop(P.x, SEAT + 8, 44, at + 0.9, 1.7, 44); }
+    // puis l'onde : des gouttes de proche en proche, à la vitesse de l'onde, sur tout ce que l'écran peut montrer
+    // (jusque sous la zone lisible) : le café, la vitrine, la rue, la guirlande
+    { const L = this.lavW; const R = L.rnd; const st = 44; for (let y = 150; y <= 1120; y += st) for (let x = -80; x <= 480; x += st) { const px = x + (R() - 0.5) * st * 0.7, py = y + (R() - 0.5) * st * 0.7; const d = Math.hypot(px - WAVE.x, py - WAVE.y);
+      L.drop(px, py, 46 * (0.75 + R() * 0.5), WAVE.at + d / WAVE.v - 0.2 + (R() - 0.5) * 0.3, 1.5 * (0.8 + R() * 0.4), [44, 40, 34, 48, 44, 30, 348][(R() * 7) | 0]); } }
   }
   /** Le point où les mains se touchent, dans le gros plan. */
   touchPt() { const w = insW(INS.touch); return [w[0] + INS.dx * 1.36 * INS.S, w[1] + INS.dy * 1.36 * INS.S]; }
@@ -680,6 +651,7 @@ export class Retrouvailles {
 
   update(dt) {
     if (G.touching && G.ptr) { if (this.phase === 'answer') this.holding = true; else if (this.phase === 'laugh') this.held = true; } /* un doigt resté posé d'un moment à l'autre compte */
+    else if (!G.touching) { this.held = false; this.holding = false; this.ins.drag = null; } /* plus aucun doigt : rien ne reste « tenu » (un relâcher avalé ne bloque rien) */
     if (this.dull) this.dullW();
     if (theme.on) { const pr = (L) => (L.t0 === null ? 0 : clamp((G.t - L.t0) / Math.max(1, L.end), 0, 1)); theme.light = Math.max(pr(this.lav), pr(this.lavI)); } // les cloches suivent la couleur
     this.tw.tick(); const h = this.hero, n = this.nel, v = this.v, hv = this.hv; const P0 = POSES.cafe; const Lk = this.L;
@@ -716,12 +688,12 @@ export class Retrouvailles {
     // le gros plan des mains : sa main avance avec le doigt du joueur, résiste, hésite, puis se détend
     this.updateInsert(dt, nud);
     // la couleur qui arrive allume la guirlande, ampoule par ampoule
-    if (this.lav.on) for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 266 + Math.sin((i / 16) * PI) * 26; const was = this.bulbs[i]; this.bulbs[i] = Math.max(was, this.lav.cov(x, y)); if (was < 0.5 && this.bulbs[i] >= 0.5 && i % 2 && this.seen(x, y)) this.chime(x, y + 3, this.song ? 0 : BULB[i], { vel: 0.14, size: 0.9, h: 44, shot: 'cafe' }); }
+    if (this.lav.on) for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 266 + Math.sin((i / 16) * PI) * 26; const was = this.bulbs[i]; this.bulbs[i] = Math.max(was, this.lavW.cov(x, y)); if (was < 0.5 && this.bulbs[i] >= 0.5 && i % 2 && this.seen(x, y)) this.chime(x, y + 3, this.song ? 0 : BULB[i], { vel: 0.14, size: 0.9, h: 44, shot: 'cafe' }); }
     const st = this.song ? reel.time() : -1; for (const e of this.pend) if (!e.done && (e.st !== undefined ? st >= e.st : G.t >= e.t)) { e.done = true; if (!e.vis || (this.shot === e.shot && this.seen(e.x, e.y))) this.chime(e.x, e.y, e.m, e); } this.pend = this.pend.filter((e) => !e.done);
     this.sparks = this.sparks.filter((e) => G.t - e.t0 < 1.4);
-    if (this.lav.done && v.sat > 0 && !this.fading) { this.fading = true; this.tw.to(v, 'sat', 0, 2); this.tw.to(v, 'dark', 0, 2); }
+    if (this.since(200, 200) > 2.5 && v.sat > 0 && !this.fading) { this.fading = true; this.tw.to(v, 'sat', 0, 2); this.tw.to(v, 'dark', 0, 2); }
     // le fou rire : il monte tant que le doigt reste posé, et redescend doucement sinon
-    if (this.phase === 'laugh') { if (this.held) { this.L = Math.min(1, this.L + dt / 4.4); G.idle = 0; } else this.L = Math.max(0, this.L - dt / 4); }
+    if (this.phase === 'laugh') { if (this.held) { this.L = Math.min(1, this.L + dt / 3); G.idle = 0; } else this.L = Math.max(0, this.L - dt / 8); }
     else if (this.phase === 'after' || this.phase === 'calm') this.L = Math.max(0, this.L - dt / (this.phase === 'after' ? 6 : 2.5));
     const lg = Math.max(n.laugh, this.L);
     if (lg > 0.15 && G.t > this.gig) { this.gig = G.t + rand(0.13, 0.26) / (0.5 + lg); const who = Math.random() < 0.5; const hd = who ? h.head() : n.head();
@@ -734,14 +706,10 @@ export class Retrouvailles {
     const P = this.photo; if (P && !P.gone) { const out = P.out; P.k = Math.min(1, P.k + dt / 0.9); const e = easeOut(P.k);
       P.x = out ? lerp(P.x, 330, 1 - Math.exp(-dt * 5)) : lerp(380, 200, e); P.y = out ? lerp(P.y, 600, 1 - Math.exp(-dt * 5)) : lerp(470, 470, e); P.rot = lerp(P.rot, out ? 0.6 : -0.05 + Math.sin(G.t * 0.7) * 0.01, 1 - Math.exp(-dt * 6)); P.sc = lerp(P.sc, out ? 0.2 : 1, 1 - Math.exp(-dt * 6)); if (out && P.sc < 0.24) P.gone = true; }
     v.dim = lerp(v.dim, P && !P.gone && !P.out ? 1 : 0, 1 - Math.exp(-dt * 3));
-    // les passants : le pas suit la vitesse (les pieds ne glissent pas) ; à deux, ils se regardent et bavardent
-    for (const q of this.pass) { const pace = q.stopAt != null && Math.abs(q.x - q.stopAt) < 2 && !q.stopped ? ((q.stopped = true), (q.stopT = G.t + 3.2), 0) : 1; const stop = q.stopT && G.t < q.stopT;
-      q.walk = lerp(q.walk ?? 1, stop ? 0 : 1, 1 - Math.exp(-dt * 4)); q.x += q.v * dt * q.walk; q.ph += dt * Math.abs(q.v) * q.walk / (q.s * 6.5) + (stop ? 0 : 0) * pace;
-      q.look = lerp(q.look, stop ? -0.5 : q.talk ? (q.pair === 0 ? 0.6 : -0.45) : 0.55, 1 - Math.exp(-dt * 3)); /* à deux, celui de devant se retourne vers son ami ; devant la vitrine, on la regarde */ /* devant la vitrine, il se tourne vers elle */
-      if (q.x > 400 || q.x < 0) { q.x = q.v > 0 ? 4 : 396; q.stopped = false; q.stopT = 0; }
-      q.nb -= dt; if (q.nb <= 0) { q.blink = 1; q.nb = rand(2, 5); } q.blink = Math.max(0, q.blink - dt * 7);
-      if (q.talk) { const speaking = (Math.floor(G.t / 2.4) % 2 === 0) === (q.talk === 'a'); q.mouth = speaking ? Math.abs(Math.sin(G.t * 8 + q.seed)) * 0.7 : 0; q.gest = speaking && Math.sin(G.t * 0.8) > 0; q.nod = speaking ? 0 : Math.sin(G.t * 3) * 0.6; q.happy = !speaking && Math.sin(G.t * 0.5 + q.seed) > 0.6; } }
-    { const a = this.pass[0], b = this.pass[1]; b.x = a.x + 24; b.ph = a.ph + 1.3; } /* les deux amis marchent côte à côte, pas tout à fait du même pas */
+    // la rue : ses habitants, et l'onde qui les rend à eux-mêmes
+    this.rue.update(dt, this.S, { snap: () => this.snapBeat(), bloom: (x, y, q, small) => this.bloomAt(x, y, q, small) });
+    if (this.waveT !== null && !this.waved && G.t >= this.waveT) { this.waved = true; this.tw.to(v, 'lit', 1, 8, (u) => u); haptic('soft'); if (!this.song) chime(62, { vel: 0.16 }); }
+    if (this.waved && this.shot === 'cafe') { const tau = G.t - this.waveT; if (tau < 9.5) { const R = tau * WAVE.v; for (let i = Math.random() < dt * 34 ? 2 : 0; i > 0; i--) { const a = rand(TAU), x = WAVE.x + Math.cos(a) * R, y = WAVE.y + Math.sin(a) * R; if (this.seen(x, y)) G.P.add(x, y, Math.cos(a) * 14, Math.sin(a) * 14 - 8, { h: rand(38, 50), life: rand(0.8, 1.5), k: 2, s: rand(1.1, 2), drag: 1.2, grav: -6, tur: 8 }); } } }
     // les petits bruits du café (plus vivants, une fois la couleur revenue : une tasse qu'on pose quelque part, des voix)
     const life = this.lit ? 1 : 0.3; if (Math.random() < dt * 0.25 * life * 2) audio.hiss({ f: rand(2500, 4000), q: 8, a: 0.006, dec: 0.05, pan: rand(-0.6, 0.6) });
     if (this.lit && Math.random() < dt * 0.08) audio.note(audio.snap((rand(12, 16) | 0)), { kind: 'piano', vel: 0.03, pan: rand(-0.8, 0.8) });
@@ -846,36 +814,16 @@ export class Retrouvailles {
     ctx.restore();
   }
   drawBack(ctx) {
-    const t = G.t; fill(ctx, 'M-300 -100 L700 -100 L700 1000 L-300 1000 Z', '#1d1a40', 1, 701, 0.55);
-    // la grande vitrine : la rue au soleil du matin, des passants
+    const t = G.t; fill(ctx, 'M-300 -100 L700 -100 L700 1400 L-300 1400 Z', '#1d1a40', 1, 701, 0.55);
+    // la grande vitrine, et la rue derrière (voir rue.js)
     const W = [52, 300, 348, 566]; const wd = `M${W[0]} ${W[1]} L${W[2]} ${W[1]} L${W[2]} ${W[3]} L${W[0]} ${W[3]} Z`;
-    ctx.save(); ctx.beginPath(); ctx.rect(W[0], W[1], W[2] - W[0], W[3] - W[1]); ctx.clip();
-    const sg = ctx.createLinearGradient(0, W[1], 0, W[3]); sg.addColorStop(0, '#8fb0d8'); sg.addColorStop(0.55, '#e9cfaa'); sg.addColorStop(1, '#f1c896'); ctx.fillStyle = sg; ctx.globalAlpha = 0.55 + 0.4 * G.color.or; ctx.fillRect(W[0], W[1], W[2] - W[0], W[3] - W[1]); ctx.globalAlpha = 1;
-    obj(ctx, 'M40 566 L40 380 L66 362 L120 362 L120 340 L134 340 L134 362 L150 362 L150 566 Z', { fill: '#d9b08c', w: 1.1, seed: 711, a: 0.6, wash: 'peche', wa: 0.3 });
-    obj(ctx, 'M150 566 L150 352 Q205 322 262 352 L262 566 Z', { fill: '#c99a86', w: 1.1, seed: 712, a: 0.6, wash: 'rose', wa: 0.25 });
-    obj(ctx, 'M262 566 L262 372 L340 372 L352 390 L352 566 Z', { fill: '#d6ba90', w: 1.1, seed: 713, a: 0.6, wash: 'or', wa: 0.3 });
-    for (const [x, y] of [[62, 400], [96, 400], [62, 450], [96, 450], [170, 380], [216, 380], [170, 430], [216, 430], [280, 400], [314, 400], [280, 450], [314, 450]]) { fill(ctx, `M${x} ${y} L${x + 22} ${y} L${x + 22} ${y + 30} L${x} ${y + 30} Z`, '#40456e', 0.55, x + y, 0.2); stroke(ctx, `M${x} ${y} L${x + 22} ${y} L${x + 22} ${y + 30} L${x} ${y + 30} Z M${x + 11} ${y} L${x + 11} ${y + 30}`, { w: 0.8, a: 0.35, double: false, halo: 0 }); }
-    for (let i = 0; i < 7; i++) { const x0 = 164 + i * 13; fill(ctx, `M${x0} 466 L${x0 + 13} 466 L${x0 + 15} 484 L${x0 - 2} 484 Z`, i % 2 ? '#f1e2c4' : '#d96a5a', 0.7, 720 + i, 0.1); } stroke(ctx, 'M160 466 L256 466 M160 484 Q208 492 258 484', { w: 0.9, a: 0.5, double: false });
-    fill(ctx, 'M178 527 L178 494 L238 494 L238 527 Z', '#40456e', 0.45, 729, 0.2); stroke(ctx, 'M178 527 L178 494 L238 494 L238 527 M208 494 L208 527', { w: 0.8, a: 0.35, double: false, halo: 0 }); /* la vitrine de la boutique */
-    // le trottoir d'en face, la rue, le trottoir de devant
-    fill(ctx, 'M40 527 L360 527 L360 566 L40 566 Z', '#cdb79e', 0.7, 728, 0.35); stroke(ctx, 'M40 527 L360 527', { w: 0.9, a: 0.45, double: false }); stroke(ctx, 'M40 536 L360 536 M40 551 L360 551', { w: 0.7, a: 0.22, double: false, halo: 0 });
-    // la terrasse d'en face, deux silhouettes attablées, et des passants
-    // le trottoir d'en face (loin), la terrasse et ses deux habitués, puis le trottoir de devant
-    for (const q of this.pass) if (q.z === 0) drawPasser(ctx, { ...q, y: 531, a: 0.8 }, t);
-    ctx.fillStyle = 'rgba(233,207,170,0.14)'; ctx.fillRect(W[0], 470, W[2] - W[0], 66); /* un peu de brume : ils sont loin */
-    drawSitter(ctx, 102, 538, 1, { coat: '#e6a3b0', coat2: '#c98794', pants: '#4a4470', skin: '#f2cfae', top: 'leaf', leaf: '#8cc07e', scarf: '#f3d784', talk: 1, sips: 1, seed: 0 }, t);
-    drawSitter(ctx, 128, 538, -1, { coat: '#9fb8de', coat2: '#8099c2', pants: '#3e3b68', skin: '#f5d2b4', top: 'flower', flower: '#f6a7bd', talk: 1, seed: 2.2 }, t);
-    obj(ctx, 'M106 522 L124 522 L123 525 L107 525 Z M115 525 L115 538 M110 538 L120 538', { w: 1, seed: 726, fill: '#5a4a6a', a: 0.8 }); /* le guéridon de la terrasse */
-    drawSitter(ctx, 290, 538, 1, { coat: '#b9d8a8', coat2: '#9cbd8c', pants: '#45406a', skin: '#efc9a8', top: 'flower', flower: '#f3d784', talk: 0, sips: 1, seed: 4.1 }, t);
-    obj(ctx, 'M300 522 L318 522 L317 525 L301 525 Z M309 525 L309 538 M304 538 L314 538', { w: 1, seed: 727, fill: '#5a4a6a', a: 0.8 });
-    for (const q of this.pass) if (q.z === 1) drawPasser(ctx, { ...q, y: 549, a: 0.92 }, t);
-    const sh = ctx.createLinearGradient(W[0], W[1], W[0] + 120, W[3]); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,248,230,0.1)'); sh.addColorStop(0.6, 'rgba(255,255,255,0)'); ctx.fillStyle = sh; ctx.fillRect(W[0], W[1], W[2] - W[0], W[3] - W[1]);
-    ctx.restore();
-    stroke(ctx, wd, { w: 1.8, seed: 714 }); stroke(ctx, 'M151 300 L151 566 M249 300 L249 566', { w: 1.4, seed: 715 }); handText(ctx, 'café', 168, 330, { size: 22, font: 'Caveat', color: '#f3d5a9', a: 0.35, seed: 3 });
+    this.rue.draw(ctx, t, this.S);
+    stroke(ctx, wd, { w: 1.8, seed: 714 }); stroke(ctx, 'M151 300 L151 566 M249 300 L249 566', { w: 1.4, seed: 715 });
+    if (this.lavH.on && this.since(52, 300) < 3) { ctx.save(); ctx.beginPath(); ctx.rect(W[0], W[1], W[2] - W[0], W[3] - W[1]); ctx.clip(); this.grade.under(ctx, this.lavH, this.lavW, this.v.sat, this.v.dark); ctx.restore(); } // derrière leurs têtes, la rue attend l'onde
     obj(ctx, 'M40 566 L360 566 L356 576 L44 576 Z', { w: 1.2, seed: 716, fill: '#2b2445' });
     // lambris, sol
     stroke(ctx, 'M-100 640 L500 640', { w: 1.2, a: 0.6, seed: 717 }); let ln = ''; for (let x = -40; x < 460; x += 36) ln += `M${x} 646 L${x} 694 `; stroke(ctx, ln, { w: 0.8, a: 0.25, double: false });
-    fill(ctx, 'M-300 700 L700 700 L700 1000 L-300 1000 Z', '#171536', 1, 718, 0.5); stroke(ctx, 'M-300 700 L700 700', { w: 1.4, seed: 719 });
+    fill(ctx, 'M-300 700 L700 700 L700 1400 L-300 1400 Z', '#171536', 1, 718, 0.5); stroke(ctx, 'M-300 700 L700 700', { w: 1.4, seed: 719 });
     let tl = ''; for (let x = -200; x < 600; x += 44) tl += `M${x} 700 L${x - 60} 900 `; stroke(ctx, tl + 'M-300 760 L700 760 M-300 840 L700 840', { w: 0.8, a: 0.2, double: false });
     // une guirlande d'ampoules (elles s'allument quand la couleur les atteint)
     let gl = 'M30 262'; for (let i = 1; i <= 16; i++) { const x = 30 + i * 22; const y = 262 + Math.sin((i / 16) * PI) * 26; gl += ` L${x} ${N(y)}`; } stroke(ctx, gl, { w: 1, a: 0.6, double: false });
@@ -939,7 +887,12 @@ export class Retrouvailles {
       if (this.v.glow > 0) { const c = this.touchPt(); const k = this.v.glow; glow(ctx, c[0], c[1], 24 + 18 * k, 38, 0.3 * k * (0.85 + 0.15 * Math.sin(t * 2))); glow(ctx, c[0], c[1], 7, 44, 0.45 * k); }
       return;
     }
-    shafts(ctx, [70, 300, 250, 300], [150, 700, 400, 700], 44, (0.05 + 0.02 * G.color.or) * L, t, 7, 71);
+    this.rue.light(ctx, t, this.S);
+    // l'onde passée, le soleil entre pour de bon par la vitrine : des rais dorés, une flaque de lumière au sol, un reflet chaud sur eux
+    const gold = this.waveT === null ? 0 : smooth(0, 5, this.since(200, 430)); this.gold = gold;
+    shafts(ctx, [70, 300, 250, 300], [150, 700, 400, 700], 44, (0.05 + 0.02 * G.color.or) * L + 0.09 * gold, t, 7, 71);
+    if (gold > 0.01) { shafts(ctx, [150, 300, 340, 300], [10, 720, 250, 720], 40, 0.06 * gold, t, 5, 73); glow(ctx, 200, 716, 230, 38, 0.15 * gold); glow(ctx, 200, 596, 250, 36, 0.08 * gold);
+      for (const P of [this.hero, this.nel]) { const hd = P.head(); glow(ctx, hd.x, hd.y - 26, 46, 44, 0.1 * gold); } }
     glow(ctx, 200, 440, 260, 40, 0.12 * L); for (let i = 1; i < 16; i++) { const x = 30 + i * 22, y = 269 + Math.sin((i / 16) * PI) * 26; glow(ctx, x, y, 16, 40, (0.08 + 0.26 * this.bulbs[i]) + 0.06 * Math.sin(t * 2 + i * 1.7) * this.bulbs[i]); }
     for (const who of ['hero', 'nel']) { const C = this.cups[who]; glow(ctx, C.x, C.y - 22, 24, 38, 0.06 + 0.08 * L); }
     reflect(ctx, 200, FL, 90, 70, 0.08 * L, 40);
@@ -951,11 +904,19 @@ export class Retrouvailles {
   }
   /** Par-dessus tout : le voile du café éteint (que le lavis découvre), le bord humide des gouttes, les raccords. */
   front(ctx) {
-    const v = this.v; const lav = this.shot === 'insert' ? this.lavI : this.lav;
+    const v = this.v; const lav = this.shot === 'insert' ? this.lavI : this.lavAll;
     this.grade.apply(ctx, lav, v.sat, v.dark, lav.on && G.t - lav.t0 < lav.end + 3.8 ? 1 : 0);
+    if (this.shot === 'cafe') this.drawWave(ctx);
     if (this.ans.on && this.shot === 'cafe') this.drawAnswer(ctx); // ses mots restent dorés, par-dessus le café éteint
     this.drawSparks(ctx); // les éclats : par-dessus le voile du café éteint (ils sont la lumière qui revient)
     if (v.veil > 0.01) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = v.veil; ctx.fillStyle = '#050a1f'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); ctx.globalAlpha = 1; }
+  }
+  /** L'onde dorée : un anneau de lumière très doux, une crête plus claire, et derrière elle une traîne chaude. */
+  drawWave(ctx) {
+    if (this.waveT === null) return; const tau = G.t - this.waveT; if (tau <= 0 || tau > 11.5) return; const R = tau * WAVE.v; const a = smooth(0, 0.5, tau) * (1 - smooth(7.5, 11.5, tau)); if (a < 0.01) return;
+    const r0 = Math.max(0, R - 90), r1 = R + 30; const g = ctx.createRadialGradient(WAVE.x, WAVE.y, r0, WAVE.x, WAVE.y, r1); const u = (r) => clamp((r - r0) / (r1 - r0), 0, 1);
+    g.addColorStop(0, 'hsla(40,95%,66%,0)'); g.addColorStop(u(R - 34), `hsla(42,96%,68%,${N(0.07 * a)})`); g.addColorStop(u(R - 6), `hsla(46,100%,78%,${N(0.2 * a)})`); g.addColorStop(u(R), `hsla(50,100%,88%,${N(0.3 * a)})`); g.addColorStop(u(R + 8), `hsla(44,100%,74%,${N(0.1 * a)})`); g.addColorStop(1, 'hsla(40,95%,66%,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(WAVE.x - r1, WAVE.y - r1, r1 * 2, r1 * 2); ctx.restore();
   }
   leave() {
     // si l'on quitte la scène avant la fin, on rend au monde ses couleurs, et la musique
@@ -1014,6 +975,8 @@ function sprout(ctx, x, y, g, t, k, o = {}) {
 }
 
 export class Plante {
+  /** La phrase écrite à la main se lit à son rythme, avec son motif : on ne l'accélère pas. */
+  get noFF() { return !!this.phrase && !this.tw8; }
   constructor(dir, opts = {}) {
     this.dir = dir; this.opts = opts; G.warm = G.warmT = Math.min(G.warmT, 0.45);
     this.hero = new Hero({ x: 112, y: PF - 52 * 1.3, s: 1.3, pose: 'stand' }); this.hero.hunchK = 1; this.hero.flip = 1; this.hero.lookX = 0.4;
@@ -1040,19 +1003,19 @@ export class Plante {
     if (!R) { await sleep(1); h.sigh(); await sleep(0.8); await say('Aujourd’hui, c’est plus difficile.', { hold: 2.2 }); await sleep(0.8); h.lookX = 0.7; this.glint = 1; await sleep(1.2); await say('Le sachet de Nélya.', { hold: 1.6 }); await say('Pas grave.', { hold: 1.2 }); await say('Je peux au moins faire ça.', { hold: 1.8 }); }
     // plan serré sur le rebord de la fenêtre : sa main entre dans le champ
     this.close = 1; camTo(244, 604, 2.35, 1.1); await sleep(1.2);
-    this.step = 'tear'; this.hint = { kind: 'drag', x: PK0 - 14, y: SILL - 41, x2: PK0 + 14, y2: SILL - 41, label: 'Déchire le haut du sachet' };
+    this.step = 'tear'; this.hint = { kind: 'drag', x: PK0 - 14, y: SILL - 41, x2: PK0 + 14, y2: SILL - 41, label: 'Déchire le haut du sachet', key: 'plante-tear' };
     await until(() => this.tear >= 1); this.hint = null; await sleep(0.4);
-    this.step = 'pour'; this.hint = { kind: 'drag', x: PK0, y: SILL - 20, x2: POT.x - 30, y2: SILL - 114, label: 'Verse une graine dans le pot' };
+    this.step = 'pour'; this.hint = { kind: 'drag', x: PK0, y: SILL - 20, x2: POT.x - 30, y2: SILL - 114, label: 'Verse une graine dans le pot', key: 'plante-pour' };
     await until(() => this.seed && this.seed.landed); this.hint = null; await sleep(0.8);
-    this.step = 'press'; this.hint = { kind: 'hold', x: this.seed.x, y: this.seed.y, label: 'Enfonce la graine' };
+    this.step = 'press'; this.hint = { kind: 'hold', x: this.seed.x, y: this.seed.y, label: 'Enfonce la graine', key: 'plante-press' };
     await until(() => this.depth >= 1); this.hint = null; await sleep(0.5);
-    this.step = 'cover'; this.hint = { kind: 'stroke', x: POT.x - 22, y: SOIL - 4, x2: POT.x + 22, y2: SOIL - 4, label: 'Recouvre-la de terre' };
+    this.step = 'cover'; this.hint = { kind: 'stroke', x: POT.x - 22, y: SOIL - 4, x2: POT.x + 22, y2: SOIL - 4, label: 'Recouvre-la de terre', key: 'plante-cover' };
     await until(() => this.cover >= 1); this.hint = null; await sleep(0.6);
     // l'arrosoir : il le soulève, le penche… deux gouttes, c'est tout
     camTo(236, 588, 2.15, 1); if (!R) await say('Il lui faudrait de l’eau.', { hold: 1.4 });
     // l'arrosoir : c'est le joueur qui le prend, l'avance au-dessus du pot et le penche… et rien ne vient : il est vide
     const h0 = canPt(CAN.x0, CAN.y0, 0, CAN.gx, CAN.gy), h1 = canPt(CAN.x1, CAN.y1, CAN.tilt, CAN.gx, CAN.gy);
-    this.step = 'can'; this.hint = { kind: 'drag', x: h0.x, y: h0.y, x2: h1.x, y2: h1.y, label: 'Prends l’arrosoir et arrose', pace: 0.8, delay: 1 };
+    this.step = 'can'; this.hint = { kind: 'drag', x: h0.x, y: h0.y, x2: h1.x, y2: h1.y, label: 'Prends l’arrosoir et arrose', key: 'plante-can', pace: 0.8 };
     await until(() => this.can.done); this.hint = null; this.step = 'rest'; this.can.carry = null; this.drag = null;
     if (!R) await say('Vide.', { hold: 1.2 });
     await until(() => this.can.u < 0.05); await sleep(0.3);
@@ -1060,24 +1023,24 @@ export class Plante {
     this.close = 0; camTo(200, 530, 1.1, 0.9); await sleep(1.4); h.lookX = 0.62; h.sigh();
     if (!R) { await say('Et il pleut, en plus.', { hold: 1.8 }); await sleep(0.4); }
     // ---- la fenêtre : c'est le joueur qui pense à l'ouvrir (aucune consigne ; des indices seulement s'il reste bloqué) ----
-    this.step = 'sash'; this.hint = { kind: 'drag', x: 197, y: WIN.y1 - 18, x2: 197, y2: WIN.y1 - 150, pace: 3, key: 'plante-sash', r: 120 };
+    this.step = 'sash'; this.hint = { kind: 'drag', x: 197, y: WIN.y1 - 18, x2: 197, y2: WIN.y1 - 150, label: 'Ouvre la fenêtre', pace: 1, key: 'plante-sash', r: 120 };
     await until(() => this.sash >= 0.72); this.hint = null; this.sashT = 1; this.step = 'opened'; this.drag = null;
     audio.whoosh(0.06, false); audio.tune('rain', { level: 1.5 }); haptic('soft'); audio.thock(120, 0.12);
     await sleep(0.9); h.lookX = 0.45; await sleep(0.6);
     // ---- le pot : on le pousse dehors, sur le rebord, sous la pluie ----
     this.close = 1; camTo(236, 610, 2.2, 1.1); await sleep(1.1);
-    this.step = 'slide'; this.hint = { kind: 'drag', x: POT.x, y: SILL - 30, x2: POT.x - 16, y2: LEDGE - 46, pace: 3, key: 'plante-pot', r: 110 };
+    this.step = 'slide'; this.hint = { kind: 'drag', x: POT.x, y: SILL - 30, x2: POT.x - 16, y2: LEDGE - 46, label: 'Pousse le pot dehors', pace: 1, key: 'plante-pot', r: 110 };
     await until(() => this.pot.k >= 0.999 && !this.pot.carry); this.hint = null; this.step = 'out'; haptic('tick'); audio.thock(240, 0.08);
     await sleep(0.7);
     // ---- la pluie le nourrit : on regarde (et un doigt posé dans la pluie fait tomber la goutte suivante plus tôt) ----
     this.close = 0; camTo(205, 584, 1.62, 0.9); h.lookX = 0.55; await sleep(1.2);
-    this.step = 'grow'; this.nextDrop = G.t + 0.6;
-    await until(() => this.gT >= 5 && this.g > 4.96 && this.openT >= 1 && this.open > 0.985);
+    this.step = 'grow'; this.nextDrop = G.t + 0.6; this.hint = { kind: 'tap', x: this.pot.x - 4, y: 450, label: 'Touche la pluie', key: 'plante-rain', any: true, explore: true, noCue: true };
+    await until(() => this.gT >= 5 && this.g > 4.96 && this.openT >= 1 && this.open > 0.985); this.hint = null; this.gT = 5; this.openT = 1; /* même si l'attente a été écourtée : jamais de fleur à moitié ouverte */
     this.step = 'bloom'; audio.swell(1, 4); haptic('strong'); audio.arp([7, 9, 11, 14, 16, 19].map((x) => audio.snap(x)), { kind: 'kalimba', vel: 0.26, gap: 0.12 });
     h.perkT = 1; h.smileX = 0.6; h.closeT = 1; warmTo(0.96); await sleep(1.6);
     // les mots, écrits à la main dans le gris du ciel, un à un ; il les « entend », les yeux fermés, en souriant
     this.phrase = { t0: G.t, out: 0 }; motif({ vel: 0.2, home: true }); motif({ kind: 'bell', vel: 0.1, oct: 1, home: true, delay: 0.05 }); // le motif de Nélya, tout bas
-    await sleep(PHRASE.flat().length * 0.42 + 3.4); h.closeT = 0; await sleep(0.8);
+    await sleep((PHRASE.flat().length - 1) * 0.42 + 1.2); this.skipP = false; const tp = G.t; await until(() => this.skipP || G.t - tp > 2.4); h.closeT = 0; await sleep(0.8);
     this.tw8 = G.t; const top = this.plantTop(); const first = await gather(this, 'pousse', { x: top.x, y: top.y - 6 }, { to: { x: 205, y: 420 } });
     if (!first) return;
     await sleep(0.8); this.dir.next();
@@ -1096,6 +1059,7 @@ export class Plante {
   }
   update(dt) {
     const h = this.hero; const t = G.t;
+    if (!G.touching && (this.drag || this.sashDrag || this.pk.carry || this.can.carry || this.pot.carry)) this.up(); /* plus aucun doigt : on lâche tout (un relâcher avalé ne bloque rien) */
     // la pluie, qui ne s'arrête pas
     for (const p of this.rain) { p.y += 520 * dt * p.z; p.x += 70 * dt * p.z; if (p.y > LEDGE + 6 * p.z) { if (p.z > 0.7 && p.x > WIN.x0 && p.x < WIN.x1 && Math.random() < 0.35) this.splash.push({ x: p.x, y: LEDGE + rand(-1, 3), vx: rand(-14, 14), vy: rand(-40, -16), t: 0, small: true }); p.y = WIN.y0 - rand(0, 40); p.x = rand(WIN.x0 - 60, WIN.x1); } }
     for (const s of this.streaks) { s.y += s.v * dt; if (s.y > (s.top ? MID - WIN.y0 : WIN.y1 - MID) - 6) { s.y = rand(0, 40); s.x = rand(WIN.x0 + 6, WIN.x1 - 6); } }
@@ -1106,7 +1070,7 @@ export class Plante {
       const tip = this.packetMouth(); /* les graines sortent du bec déchiré, et seulement s'il est au-dessus de la terre */
       if (P.rot > 1.6 && !this.seed && tip.y < SOIL - 6 && Math.abs(tip.x - POT.x) < 24) { this.seed = { x: tip.x, y: tip.y, vx: 14, vy: 0, landed: false }; for (let i = 0; i < 2; i++) this.seeds.push({ x: tip.x + rand(-2, 2), y: tip.y, vx: rand(4, 26), vy: rand(-20, 0) }); audio.hiss({ f: 5000, q: 3, a: 0.03, dec: 0.08 }); } }
     else if (this.step !== 'tear') { P.x = lerp(P.x, this.seed ? PK0 - 6 : P.x, 1 - Math.exp(-dt * 4)); P.y = lerp(P.y, SILL, 1 - Math.exp(-dt * 4)); P.rot = lerp(P.rot, this.seed ? -0.12 : 0, 1 - Math.exp(-dt * 5)); }
-    for (const s of [this.seed, ...this.seeds]) { if (!s || s.landed) continue; s.vy += 400 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= Math.exp(-dt * 2); if (s.y >= SOIL - 1 && Math.abs(s.x - POT.x) < 26) { s.y = SOIL - 1; s.landed = true; if (s === this.seed) { audio.thock(700, 0.05); audio.note(audio.snap(12), { kind: 'glass', vel: 0.12 }); haptic('tick'); } } if (s.y > SILL) s.landed = true; }
+    for (const s of [this.seed, ...this.seeds]) { if (!s || s.landed) continue; s.vy += 400 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= Math.exp(-dt * 2); if (s === this.seed) s.x = Math.min(s.x, POT.x + 20); if (s.y >= SOIL - 1 && Math.abs(s.x - POT.x) < 26) { s.y = SOIL - 1; s.landed = true; if (s === this.seed) { audio.thock(700, 0.05); audio.note(audio.snap(12), { kind: 'glass', vel: 0.12 }); haptic('tick'); } } if (s.y > SILL) { s.landed = true; if (s === this.seed) s.y = SOIL - 1; } }
     if (this.seed && this.seed.landed) this.seed.x = lerp(this.seed.x, POT.x - 4, 1 - Math.exp(-dt * 2));
     if (this.step === 'press' && !this.drag && G.touching && G.ptr) this.down(G.ptr); /* un doigt déjà posé compte */
     // enfoncer la graine
@@ -1121,8 +1085,7 @@ export class Plante {
       if (C.u > 0.92) { C.tt += dt; G.idle = 0;
         if (C.tt > 0.4 && !C.d1) { C.d1 = true; const sp = this.spout(); this.drops.push({ x: sp.x, y: sp.y, vx: 10, vy: 12 }); audio.thock(520, 0.03); } // une seule goutte, minuscule
         if (C.tt > 1.0 && !C.rattled) { C.rattled = true; audio.thock(520, 0.05); audio.thock(470, 0.04, 0.13); audio.thock(430, 0.03, 0.26); haptic('tick'); }
-        if (C.tt > 1.9) { C.done = true; C.carry = null; } }
-      else if (C.u < 0.8) C.tt = Math.max(0, C.tt - dt * 2); }
+        if (C.tt > 1.9) { C.done = true; C.carry = null; } } }
     // en secouant : il cogne un peu (le fond vide)
     const shake = this.step === 'can' && C.rattled && C.tt > 1.0 && C.tt < 1.7 ? Math.sin((C.tt - 1.0) * 30) * 0.07 : 0; C.tilt += shake;
     this.drops = this.drops.filter((d) => { d.vy += 520 * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (d.y > SOIL && Math.abs(d.x - POT.x) < 28) { audio.drop(0.2); audio.note(audio.snap(2), { kind: 'drop', vel: 0.06 }); this.rings.push({ x: d.x, y: SOIL, t: 0, s: 0.6 }); return false; } return d.y < SILL + 4; });
@@ -1151,7 +1114,7 @@ export class Plante {
   /** Les grosses gouttes qui tombent sur la pousse (de plus en plus souvent : elle les attend) ; chaque impact la fait grandir. */
   updateRain(dt) {
     const S = this.potS(); const soil = this.soilAt();
-    if (this.step === 'grow' && G.t >= this.nextDrop && this.gT + this.openT < 6) { this.spawnDrop(); this.nextDrop = G.t + rand(0.75, 1.15) * (this.hits < 3 ? 1.2 : 1); }
+    if (this.step === 'grow' && G.t >= this.nextDrop && this.gT + this.openT < 6) { this.spawnDrop(); this.nextDrop = G.t + rand(0.6, 0.95) * (this.hits < 3 ? 1.2 : 1); }
     if (this.step === 'out' && G.t >= this.nextDrop) { this.spawnDrop(); this.nextDrop = G.t + 1.6; }
     this.big = this.big.filter((d) => { d.vy += 900 * dt; d.y += d.vy * dt; d.x += d.vx * dt;
       const top = this.plantTop(); const onPlant = this.g > 0.6 && Math.abs(d.x - top.x) < 12 * S + this.g * 2.4 && d.y >= top.y + 4 && d.y < soil - 6;
@@ -1189,7 +1152,8 @@ export class Plante {
     /* le pot : partout dans le plan serré, c'est lui qu'on pousse */
     else if (this.step === 'slide' && this.pot.k < 0.999) { this.pot.carry = { x0: p.x, y0: p.y, k0: this.pot.k, px: this.pot.x }; audio.hiss({ f: 700, q: 0.8, a: 0.03, dec: 0.08 }); haptic('tick'); }
     /* pendant la pluie : un doigt posé dans la pluie fait tomber la goutte suivante un peu plus tôt */
-    else if (this.step === 'grow') this.nextDrop = Math.min(this.nextDrop, G.t + 0.25);
+    else if (this.step === 'grow') this.nextDrop = Math.min(this.nextDrop, G.t + 0.12);
+    else if (this.step === 'bloom') this.skipP = true; /* la phrase écrite : un toucher abrège la fin */
   }
   /** Où en est-on sur le chemin de l'arrosoir (0 : sur le rebord, 1 : penché au-dessus du pot), d'après la position du doigt. */
   canU(p) { const a = canPt(CAN.x0, CAN.y0, 0, CAN.gx, CAN.gy), b = canPt(CAN.x1, CAN.y1, CAN.tilt, CAN.gx, CAN.gy); const dx = b.x - a.x, dy = b.y - a.y; return clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1); }
@@ -1204,7 +1168,7 @@ export class Plante {
     const pc = this.pot.carry; if (pc) { G.idle = 0; const k = clamp(pc.k0 + (pc.y0 - p.y) / 34, 0, 1); if (Math.abs(k - this.pot.k) > 0.01) audio.rustle(Math.abs(k - this.pot.k) * 6); this.pot.k = k; this.pot.x = clamp(pc.px + (p.x - pc.x0) * 0.6, 150, 290);
       if (k > 0.97 && !this.potOut) { this.potOut = true; this.pot.carry = null; this.pot.k = 1; } }
   }
-  up() { this.drag = null; if (this.sashDrag) { this.sashDrag = null; audio.thock(200, 0.04); } if (this.pk.carry) { this.pk.carry = null; } if (this.can.carry) { this.can.carry = null; this.can.d1 = false; this.can.rattled = false; } if (this.pot.carry) { this.pot.carry = null; if (this.pot.k > 0.45) { this.potOut = true; audio.hiss({ f: 600, q: 0.8, a: 0.03, dec: 0.12 }); } } }
+  up() { this.drag = null; if (this.sashDrag) { this.sashDrag = null; audio.thock(200, 0.04); } if (this.pk.carry) { this.pk.carry = null; } if (this.can.carry) { const C = this.can; C.carry = null; if (this.step === 'can' && C.d1 && !C.done) { C.done = true; if (!C.rattled) { C.rattled = true; audio.thock(520, 0.05); audio.thock(470, 0.04, 0.13); haptic('tick'); } } /* lâché après la goutte : on a compris qu'il est vide */ else if (!C.done) { C.d1 = false; C.rattled = false; } } if (this.pot.carry) { this.pot.carry = null; if (this.pot.k > 0.45) { this.potOut = true; audio.hiss({ f: 600, q: 0.8, a: 0.03, dec: 0.12 }); } } }
   // ---------- dessin ----------
   /** Dehors : un ciel gris qui le restera, les toits d'en face, la pluie, le rebord de pierre. */
   sky(ctx) {

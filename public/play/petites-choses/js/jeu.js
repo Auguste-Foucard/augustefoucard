@@ -33,7 +33,9 @@ export class DanceGame {
     for (const [t, st] of map.taps || []) this.ev.push({ k: 'tap', t, t2: t, st, s: 'wait', id: this.ev.length });
     for (const [t, t2] of map.dbl || []) this.ev.push({ k: 'dbl', t, t2, s: 'wait', id: this.ev.length });
     for (const [t, t2, kind] of map.hold || []) this.ev.push({ k: 'hold', t, t2, kind, s: 'wait', id: this.ev.length });
-    this.ev.sort((a, b) => a.t - b.t); this.first = this.ev.length ? this.ev[0].t : 99; this.last = this.ev.reduce((m, e) => Math.max(m, e.t2), 0);
+    this.ev.sort((a, b) => a.t - b.t);
+    for (const e of this.ev) { const kd = e.k === 'hold' ? (e.kind === 'brk' ? 'brk' : 'hold') : e.k; if (this.shown[kd] == null) this.shown[kd] = e.id; } // le mot va sous le premier cercle de chaque geste
+    this.first = this.ev.length ? this.ev[0].t : 99; this.last = this.ev.reduce((m, e) => Math.max(m, e.t2), 0);
     try { const p = document.createElement('div'); p.style.cssText = 'position:fixed;bottom:0;left:0;padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.append(p); this.safeB = parseFloat(getComputedStyle(p).paddingBottom) || 0; p.remove(); } catch (e) { /* tant pis */ }
   }
   /** Un fond de secours quand le vrai morceau n'est pas là : un coup sur le premier et le troisième temps (BEAT : durée d'un temps). */
@@ -116,9 +118,9 @@ export class DanceGame {
   /** Les deux petits mots qui expliquent, une seule fois chacun, quand le geste apparaît pour la première fois. */
   hint(ctx, kind, e, T, A, x, y) {
     const lab = { tap: 'touche', dbl: 'deux fois', hold: 'reste appuyé', brk: 'reste appuyé… puis relâche' }[kind]; if (!lab) return;
-    if (this.shown[kind] == null) this.shown[kind] = e.id; if (this.shown[kind] !== e.id) return; // une seule fois par geste
-    const dtn = e.t - T; const end = e.k === 'hold' ? e.t2 - 0.3 : e.t2 + 0.1; if (T > end || dtn > 2.0) return;
-    const a = clamp((2.0 - dtn) / 0.5, 0, 1) * clamp((end - T) / 0.4, 0, 1) * A; ctx.font = '20px "Caveat", cursive'; const w = ctx.measureText(lab).width;
+    if (this.shown[kind] !== e.id) return; // une seule fois par geste, sous son premier cercle
+    const dtn = e.t - T; const end = e.k === 'hold' ? e.t2 - 0.3 : e.t2 + 0.1; if (T > end || dtn > 2.6) return;
+    const a = clamp((2.6 - dtn) / 0.4, 0, 1) * clamp((end - T) / 0.4, 0, 1) * A; ctx.font = '20px "Caveat", cursive'; const w = ctx.measureText(lab).width;
     handText(ctx, lab, x - w / 2, y + 44, { size: 20, font: 'Caveat', color: GOLD(1, 82), a: a * 0.95, seed: 3 });
   }
   node(ctx, x, y, r, col, a, seed, twin) {

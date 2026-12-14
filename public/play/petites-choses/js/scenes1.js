@@ -30,6 +30,7 @@ function cr(P, x) {
   let i = 0; while (x > P[i + 1][0]) i++; const t = (x - P[i][0]) / (P[i + 1][0] - P[i][0]); const p0 = P[Math.max(0, i - 1)][1], p1 = P[i][1], p2 = P[i + 1][1], p3 = P[Math.min(n - 1, i + 2)][1];
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
 }
+const KEY = { blanket: 'off', sit: 'm', edge: 'e', stand: 'u' };
 const POS = { lie: [184, 597], sit: [214, 604], edge: [300, 606], stand: [322, 590] };
 export class Wake {
   constructor(dir) {
@@ -44,37 +45,37 @@ export class Wake {
     camSet(200, 430, 1); audio.loop('room', true, 0.6); audio.loop('rain', true, 0.25);
     for (let i = 0; i < ALARMS.length; i++) {
       this.ai = i; this.phase = 'phone'; this.off_ = false; this.knob = 0; this.kv = 0; this.buzzT = 0; this.clock = HM(ALARMS[i]); camSet(200, 430, 1);
-      this.hint = { kind: 'drag', x: TRACK.x0 + 6, y: TRACK.y, x2: TRACK.x1 - 6, y2: TRACK.y, label: 'Fais glisser pour l’arrêter', delay: i ? 3.5 : 2, ly: 650 };
+      this.hint = { kind: 'drag', x: TRACK.x0, y: TRACK.y, x2: TRACK.x1 + 10, y2: TRACK.y, label: 'Fais glisser pour l’arrêter', key: 'alarm' + i, ly: 650 };
       await until(() => this.off_); this.hint = null;
       await sleep(0.9); G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'room'; camSet(...ROOM.cam); G.fadeT = 0; this.ring = 0;
       if (i < ALARMS.length - 1) {
         // il entrouvre un œil… et se rendort
-        this.hero.closeT = 0.55; await sleep(1.1); this.hero.sigh(); audio.hiss({ f: 600, q: 0.6, a: 0.05, atk: 0.3, dec: 0.9, type: 'lowpass' }); await sleep(0.6); this.hero.closeT = 1;
-        say(['Encore cinq minutes…', 'Juste encore un peu.'][i], { hold: 1.6 }); await sleep(0.8); this.zzOn = true;
+        this.hero.closeT = 0.55; await sleep(0.8); this.hero.sigh(); audio.hiss({ f: 600, q: 0.6, a: 0.05, atk: 0.3, dec: 0.9, type: 'lowpass' }); await sleep(0.4); this.hero.closeT = 1;
+        say(['Encore cinq minutes…', 'Juste encore un peu.'][i], { hold: 1.6 }); await sleep(0.6); this.zzOn = true;
         // le temps file
-        const from = HM(ALARMS[i]), to = HM(ALARMS[i + 1]); const t0 = G.t, dur = 3.4; this.ff = true;
+        const from = HM(ALARMS[i]), to = HM(ALARMS[i + 1]); const t0 = G.t, dur = i ? 2.4 : 3.2; this.ff = true;
         await until(() => { const u = clamp((G.t - t0) / dur, 0, 1); const e = u * u * (3 - 2 * u); this.clock = lerp(from, to, e); this.dayK = (i + e) / 2; return u >= 1; });
-        this.ff = false; this.clock = to; await sleep(0.5); this.zzOn = false; this.ring = 1; audio.buzz(0.9); haptic('soft'); await sleep(1.6);
+        this.ff = false; this.clock = to; await sleep(0.3); this.zzOn = false; this.ring = 1; audio.buzz(0.9); haptic('soft'); await sleep(1);
         G.fadeT = 1; await until(() => G.fade >= 0.999); this.phase = 'phone'; G.fadeT = 0;
       }
     }
     // 11 h. Il ouvre les yeux pour de bon.
-    this.dayK = 1; this.zzOn = false; await sleep(1.2); this.hero.closeT = 0.35; await sleep(0.9); this.hero.closeT = 0; this.hero.blink = 1; await sleep(0.8);
+    this.dayK = 1; this.zzOn = false; await sleep(0.8); this.hero.closeT = 0.35; await sleep(0.7); this.hero.closeT = 0; this.hero.blink = 1; await sleep(0.5);
     await say('Lundi. Onze heures.', { hold: 1.8 });
     // 1. la couverture
-    this.step = 'blanket'; this.hint = { kind: 'drag', x: 214, y: 600, x2: 320, y2: 618, label: 'Fais glisser la couverture', delay: 1.4, lx: 250, ly: 700 };
+    this.step = 'blanket'; this.hint = { kind: 'drag', x: 214, y: 600, x2: 334, y2: 624, label: 'Fais glisser la couverture', key: 'blanket', lx: 250, ly: 700 };
     await until(() => this.off >= 1); this.hint = null; await sleep(0.5);
     // 2. se redresser
-    this.step = 'sit'; this.hint = { kind: 'drag', x: 190, y: 590, x2: 196, y2: 470, label: 'Glisse vers le haut', delay: 1.4, lx: 200, ly: 700 };
+    this.step = 'sit'; this.hint = { kind: 'drag', x: 190, y: 590, x2: 196, y2: 470, label: 'Glisse vers le haut', key: 'sit', lx: 200, ly: 700 };
     await until(() => this.m >= 1); this.hint = null; this.step = null; await sleep(0.5);
     // 3. bâiller, s'étirer, se frotter les yeux
-    await this.yawn(); await sleep(0.3); await this.rub(); await sleep(0.4);
+    this.yawning = true; await this.yawn(); await sleep(0.3); await this.rub(); this.yawning = false; await sleep(0.3);
     // 4. les pieds par terre
-    this.step = 'edge'; this.hint = { kind: 'drag', x: 236, y: 600, x2: 318, y2: 648, label: 'Glisse vers le sol', delay: 1.4, lx: 250, ly: 700 };
-    await until(() => this.e >= 1); this.hint = null; this.step = null; await sleep(0.4); this.hero.sigh(); await sleep(1.4);
+    this.step = 'edge'; this.hint = { kind: 'drag', x: 236, y: 600, x2: 322, y2: 652, label: 'Glisse vers le sol', key: 'edge', lx: 250, ly: 700 };
+    await until(() => this.e >= 1); this.hint = null; this.step = null; await sleep(0.4); this.hero.sigh(); await sleep(0.9);
     // 5. se lever (lourd)
-    this.step = 'stand'; this.hint = { kind: 'drag', x: 300, y: 610, x2: 306, y2: 470, label: 'Glisse vers le haut', delay: 1.4, lx: 250, ly: 700 };
-    await until(() => this.u >= 1); this.hint = null; this.step = null; await sleep(1.4);
+    this.step = 'stand'; this.hint = { kind: 'drag', x: 300, y: 620, x2: 306, y2: 440, label: 'Glisse vers le haut', key: 'stand', lx: 250, ly: 700 };
+    await until(() => this.u >= 1); this.hint = null; this.step = null; await sleep(1);
     await say('Encore.', { hold: 1.6 }); await sleep(0.4); this.dir.next();
   }
   leave() { this.room.commit(); }
@@ -132,7 +133,8 @@ export class Wake {
     }
     h.cur.legs = this.e > 0 || this.u > 0 ? 1 : 0;
     // s'il attend trop longtemps qu'on l'aide : couché, il referme les yeux et se rendort presque ; assis au bord du lit, il se frotte les yeux
-    if (this.step && this.hint && !this.drag && !this.acting && (G.idle || 0) > 7 && G.t > (this.actNext || 0)) { this.actNext = G.t + rand(7, 11); this.idleAct(); }
+    if (this.step !== this.stepSeen) { this.stepSeen = this.step; this.stepT = G.t; }
+    if (this.step && this.hint && !this.drag && !this.acting && (G.idle || 0) > 7 && G.t - this.stepT > 7 && G.t > (this.actNext || 0)) { this.actNext = G.t + rand(7, 11); this.idleAct(); }
     // tant qu'il dort, le visage est paisible (sourcils détendus, un soupçon de sourire, les joues roses) ; les soucis
     // reviennent avec les yeux qui s'ouvrent
     const sk = h.close * (1 - this.m); h.worryX = -0.75 * sk; h.smileX = 0.28 * sk; h.blushX = 0.4 * sk;
@@ -144,18 +146,20 @@ export class Wake {
     h.update(dt);
   }
   down(p) {
-    if (this.phase === 'phone' && !this.off_) { const kx = lerp(TRACK.x0, TRACK.x1, this.knob); if (Math.abs(p.y - TRACK.y) < 56 && p.x > kx - 60 && p.x < kx + 60) { this.drag = { x0: p.x, k0: this.knob }; this.kv = 0; audio.hiss({ f: 3000, a: 0.03, dec: 0.02 }); haptic('tick'); } return; }
-    if (this.phase === 'room' && this.step) { const key = { blanket: 'off', sit: 'm', edge: 'e', stand: 'u' }[this.step]; if (this[key] < 1) this.drag = { key, x0: p.x, y0: p.y, v0: this[key] }; }
+    if (this.phase === 'phone' && !this.off_) { const kx = lerp(TRACK.x0, TRACK.x1, this.knob); if (Math.abs(p.y - TRACK.y) < 64 && p.x > kx - 64 && p.x < TRACK.x1 + 48) { this.drag = { x0: p.x, k0: this.knob, span: Math.max(70, TRACK.x1 - Math.max(p.x, kx)) / Math.max(0.05, 1 - this.knob) }; this.kv = 0; audio.hiss({ f: 3000, a: 0.03, dec: 0.02 }); haptic('tick'); } return; }
+    if (this.phase === 'room' && this.step) { const key = KEY[this.step]; if (this[key] < 1) this.drag = { key, x0: p.x, y0: p.y, v0: this[key] }; }
+    else if (this.phase === 'room' && !this.step && G.t > (this.stirT || 0)) { this.stirT = G.t + 1.2; this.hero.sigh(); audio.cloth(0.4); haptic('tick'); } // pendant qu'il se rendort : il remue un peu sous nos doigts
   }
   move(p) {
     if (!this.drag) return;
     if (this.phase === 'phone') {
       // résistance : la glissière est un peu lourde au départ, puis se laisse aller
-      const raw = clamp(this.drag.k0 + (p.x - this.drag.x0) / (TRACK.x1 - TRACK.x0), 0, 1); const k = raw < 0.5 ? raw * 0.82 : 0.41 + (raw - 0.5) * 1.18;
+      const raw = clamp(this.drag.k0 + (p.x - this.drag.x0) / this.drag.span, 0, 1); const k = raw < 0.5 ? raw * 0.82 : 0.41 + (raw - 0.5) * 1.18;
       if (Math.floor(k * 8) !== Math.floor(this.knob * 8)) { audio.hiss({ f: 2600 + k * 2400, q: 5, a: 0.03, dec: 0.015 }); if (k > this.knob) haptic('tick'); }
-      this.knob = k; if (this.knob >= 0.96) this.stopAlarm(); return;
+      this.knob = k; if (this.knob >= 0.92) this.stopAlarm(); return;
     }
-    const d = this.drag; let v;
+    let d = this.drag; let v; const cur = KEY[this.step];
+    if (d.key !== cur) { if (!cur || this[cur] >= 1) return; d = this.drag = { key: cur, x0: p.x, y0: p.y, v0: this[cur] }; }
     if (d.key === 'off') v = d.v0 + ((p.x - d.x0) * 0.9 + (p.y - d.y0) * 0.3) / 120;
     else if (d.key === 'm') v = d.v0 + (d.y0 - p.y) / 130;
     else if (d.key === 'e') v = d.v0 + ((p.x - d.x0) + (p.y - d.y0) * 0.6) / 110;
@@ -382,7 +386,7 @@ export class Autopilot {
   }
   async enter() {
     camSet(200, 430, 1); audio.loop('rain', false); audio.loop('room', true, 0.4);
-    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'Fais défiler', delay: 2, ly: 565, any: true };
+    this.hint = { kind: 'drag', x: 200, y: 620, x2: 200, y2: 380, label: 'Fais défiler', key: 'feed', ly: 565, any: true };
     await until(() => this.idx >= CARDS.length || G.t - this.t0 > 26); this.t0b = G.t;
     // le fil se met à défiler tout seul
     this.auto = 1; this.hint = null;
@@ -408,7 +412,7 @@ export class Autopilot {
       if (type === 'tel') audio.hiss({ f: 6000, q: 3, a: 0.03, dec: 0.01 }); if (type === 'lit') audio.hiss({ f: 500, q: 0.6, a: 0.05, atk: 0.3, dec: 0.8, type: 'lowpass' }); }
     if (this.idx % 7 === 0 && v < 2000) haptic('tick');
   }
-  down(p) { if (this.auto) return; this.touch = true; this.v = 0; }
+  down(p) { if (this.auto) { if (G.t > (this.bumpT || 0)) { this.bumpT = G.t + 0.4; audio.thock(150, 0.06); haptic('tick'); } return; } this.touch = true; this.v = 0; } // le fil ne s'arrête plus : le doigt ne fait que buter
   move(p) { if (this.auto || !this.touch) return; this.scroll -= p.dy; this.scroll = Math.max(-80, this.scroll); }
   up(p) { if (this.auto) return; this.touch = false; this.v = clamp(-p.vy, -2400, 2400); }
   /** Chaque type de vignette a sa toile, redessinée au rythme du trait (8 images/s, comme l'encre qui frémit) :

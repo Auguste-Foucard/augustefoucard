@@ -409,6 +409,8 @@ export class Bulles {
     this.moths = [0, 1].map((i) => ({ ph: rand(TAU), r: 10 + i * 6, sp: 2.2 + i * 0.8 }));
     this.hero.update(0); this.place();
   }
+  /** Du flacon reçu à la grande bulle : un doigt posé souffle, un toucher éclate, même entre deux aides (pas d'avance rapide). */
+  get noFF() { return this.hasBottle && !this.finalB; }
   get B() { const h = this.hero; return { x: h.x + 22 * HS, y: h.y - 20 * HS }; }
   /** L'anneau au repos (main à hauteur de poitrine) et devant la bouche (prêt à souffler). */
   get R0() { const hd = this.hero.head(); return { x: hd.x + 40, y: hd.y + 44 }; }
@@ -426,27 +428,31 @@ export class Bulles {
     // une petite fille arrive en courant, une traînée de bulles derrière elle
     const k = this.kid; k.mode = 'arrive'; await until(() => k.mode === 'stop'); this.hero.lookX = 0.5;
     // une bulle vient éclater sur son nez
-    await sleep(0.3); const nb = this.spawn(k.wx ?? k.x - 20, k.wy ?? PG - 70, 9, -70, -26); nb.nose = true; nb.life = 99;
+    await sleep(0.2); const nb = this.spawn(k.wx ?? k.x - 20, k.wy ?? PG - 70, 9, -70, -26); nb.nose = true; nb.life = 99;
     await until(() => !this.bub.includes(nb)); const h = this.hero; h.closeT = 1; h.worryX = 0.3; audio.hiss({ f: 5000, q: 2, a: 0.05, dec: 0.02 }); await sleep(0.35); h.closeT = 0; h.blink = 1; h.worryX = 0;
-    await sleep(0.3); h.smileX = 0.4; h.blushX = 0.3; this.giggle(); k.smile = 1; await sleep(0.8);
+    await sleep(0.2); h.smileX = 0.4; h.blushX = 0.3; this.giggle(); k.smile = 1; await sleep(0.5);
     // elle lui tend un flacon
     k.mode = 'give'; await until(() => k.mode === 'offer'); await say('« Tiens ! J’en ai deux. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     this.take = 0; const t0 = G.t; await until(() => { this.take = clamp((G.t - t0) / 0.9, 0, 1); return this.take >= 1; }); this.hasBottle = true; k.hasB = false; audio.thock(300, 0.08); haptic('tick');
-    k.mode = 'play'; await sleep(0.5);
+    k.mode = 'play'; await sleep(0.3);
     // il sort la baguette lui-même : la pellicule irisée accroche la lumière (c'est elle qui invite à souffler)
-    this.startDip(true); await until(() => !this.dip); h.lookX = 0.25; await say('Ça fait combien de temps que je n’ai pas fait ça ?', { hold: 2.4 });
-    // 1. souffler : garder le doigt posé, relâcher pour libérer la bulle (la baguette scintille d'abord, les mots n'arrivent qu'en dernier recours)
-    const W = this.wand; this.hint = { kind: 'hold', x: W.x + 4, y: W.y - 6, label: 'Garde le doigt posé pour souffler', ly: 800, pace: 1.3, any: true, key: 'blow1' };
-    await until(() => this.blown >= 1); this.hint = null; await sleep(1.6);
-    // 2. jouer : on souffle, on agite la baguette, on fait éclater
-    this.free = true; const tp = G.t; this.hint = { kind: 'hold', x: W.x + 4, y: W.y - 6, label: 'Souffle encore, ou fais éclater les bulles', any: true, pace: 1.6, key: 'free' };
-    await until(() => (this.popped >= 8 && (this.blown >= 3 || this.swept >= 10)) || G.t - tp > 150 || (G.t - tp > 90 && this.popped >= 4));
+    this.startDip(true); await until(() => !this.dip); h.lookX = 0.25; say('Ça fait combien de temps que je n’ai pas fait ça ?', { hold: 2.4 }); /* la pensée passe pendant qu'on peut déjà souffler */
+    // 1. souffler : garder le doigt posé, relâcher pour libérer la bulle (un petit coup ne fait que trois bulles : l'aide insiste alors sur « garder »)
+    const W = this.wand; this.puffs = 0; this.hint = { kind: 'hold', x: W.x + 4, y: W.y - 6, label: 'Garde le doigt posé pour souffler', ly: 800, pace: 1, any: true, key: 'blow1' };
+    await until(() => this.blown >= 1); this.hint = null; await sleep(1);
+    // 2. jouer : on souffle, on agite la baguette, on fait éclater (une fois qu'il sait souffler, l'aide montre une bulle à éclater)
+    this.free = true; const tp = G.t; const hB = { kind: 'hold', x: W.x + 4, y: W.y - 6, label: 'Souffle encore', any: true, pace: 1, key: 'free' }; const hP = { kind: 'tap', x: W.x, y: W.y, label: 'Fais éclater les bulles', r: 60, explore: true, key: 'pop' }; /* explore : souffler ailleurs n'est pas une erreur */ this.hint = hB;
+    await until(() => {
+      const v = view(); const ok = (b) => b && this.bub.includes(b) && !b.final && !b.nose && b.R >= 4 && b.x > v.x0 + 20 && b.x < v.x1 - 20 && b.y > v.y0 + 60 && b.y < v.ys - 40;
+      if (!ok(this.popT)) { this.popT = null; let bd = 1e9; for (const b of this.bub) if (ok(b)) { const d = dist(b.x, b.y, W.x, W.y - 60); if (d < bd) { bd = d; this.popT = b; } } } /* la cible reste la même tant qu'elle vit : l'aide ne saute pas d'une bulle à l'autre */
+      if (this.popped < 6 && (this.blown >= 2 || this.swept >= 6) && this.popT) { hP.x = this.popT.x; hP.y = this.popT.y; this.hint = hP; } else this.hint = hB;
+      return (this.popped >= 6 && (this.blown >= 3 || this.swept >= 10)) || G.t - tp > 40 || (G.t - tp > 25 && this.popped >= 3); });
     this.free = false; this.hint = null; await until(() => !this.blow && !this.press); await sleep(0.8);
     // 3. la dernière, la plus grande
     k.mode = 'watch'; h.lookX = 0.4; if (this.film < 0.9) this.startDip(); await say('Une dernière. La plus grande.', { hold: 2 }); this.finale = true;
-    await until(() => { if (this.finalB) return true; if (!this.blow && !this.dip && this.film < 0.4) this.startDip(); this.hint = this.blow ? null : { kind: 'hold', x: this.wand.x + 4, y: this.wand.y - 6, label: 'Garde le doigt posé, longtemps', ly: 800, pace: 0.8, any: true, key: 'final' }; return false; });
+    await until(() => { if (this.finalB) return true; if (!this.blow && !this.dip && this.film < 0.4) this.startDip(); this.hint = { kind: 'hold', x: this.wand.x + 4, y: this.wand.y - 6, label: 'Garde le doigt posé, longtemps', ly: 800, pace: 0.8, any: true, key: 'final' }; return false; }); /* l'aide reste (elle s'efface d'elle-même sous le doigt) */
     this.hint = null; const fb = this.finalB; camTo(196, 452, 1.08, 0.7); audio.swell(1, 5);
-    await until(() => fb.settled); k.mouth = 0.6; await sleep(0.6); k.mouth = 0;
+    const tS = G.t; await until(() => fb.settled || G.t - tS > 2.5); k.mouth = 0.6; await sleep(0.6); k.mouth = 0;
     h.closeT = 0.4; await sleep(0.6);
     const first = await gather(this, 'bulles', { x: fb.x, y: fb.y + fb.R * 0.3 }, { to: { x: fb.x, y: fb.y - fb.R - 40 } });
     if (!first) return;
@@ -589,9 +595,12 @@ export class Bulles {
   }
   down(p) {
     // éclater une bulle
-    let hit = null, hd = 1e9; for (const b of this.bub) { if (b.final && !this.free) continue; if (b.nose) continue; const d = dist(p.x, p.y, b.x, b.y); if (d < b.R + 12 && d - b.R < hd) { hd = d - b.R; hit = b; } }
+    /* la dernière : près de la baguette (ou sur la bulle accrochée), le doigt souffle toujours, il n'éclate pas les petites qui passent */
+    const keep = this.finale && (dist(p.x, p.y, this.wand.x, this.wand.y) < 60 || (this.limp && dist(p.x, p.y, this.limp.x, this.limp.y) < this.limp.R + 12));
+    let hit = null, hd = 1e9; if (!keep) for (const b of this.bub) { if (b.final && !this.free) continue; if (b.nose) continue; const d = dist(p.x, p.y, b.x, b.y); if (d < Math.max(26, b.R + 14) && d - b.R < hd) { hd = d - b.R; hit = b; } }
     if (hit) { this.popB(hit, 'player'); this.press = { mode: 'popped' }; return; }
     if (!this.hasBottle) return; const W = this.wand;
+    if (this.dip) { audio.hiss({ f: 1800, q: 2, a: 0.025, dec: 0.06 }); haptic('tick'); } /* il retrempe la baguette : un petit pétillement, le geste est entendu (et le souffle partira dès qu'elle ressort) */
     // sur la baguette : on peut l'agiter (ou la ramener au flacon) ; ailleurs : on souffle
     if (!this.dip && !this.blow && !this.limp && (dist(p.x, p.y, W.x, W.y) < 30 || dist(p.x, p.y, this.gripP.x, this.gripP.y) < 22)) { this.press = { mode: 'pending', x0: p.x, y0: p.y, t: G.t, ox: W.x - p.x, oy: W.y - p.y }; return; }
     if (this.limp) { this.blow = this.limp; this.limp = null; this.press = { mode: 'blow' }; return; }
@@ -606,7 +615,9 @@ export class Bulles {
   up() {
     const P = this.press; this.press = null; const W = this.wand; if (!P) return;
     if (this.blow) this.releaseBlow();
-    else if (P.mode === 'blow' || P.mode === 'pending') { this.hero.mouth = 0; if (this.film > 0.04 && !this.dip && this.wk > 0.4) { for (let i = 0; i < 3; i++) this.spawn(W.x + rand(4, 14), W.y + rand(-8, 8), rand(4, 8), rand(20, 50), rand(-20, 10)); this.film -= 0.1; this.swept += 3; audio.hiss({ f: 700, q: 0.7, a: 0.03, dec: 0.15, type: 'lowpass' }); this.lastBlow = G.t; } }
+    else if (P.mode === 'blow' || P.mode === 'pending') { this.hero.mouth = 0; if (this.film > 0.04 && !this.dip) { for (let i = 0; i < 3; i++) this.spawn(W.x + rand(4, 14), W.y + rand(-8, 8), rand(4, 8), rand(20, 50), rand(-20, 10)); this.film -= 0.1; this.swept += 3; audio.hiss({ f: 700, q: 0.7, a: 0.03, dec: 0.15, type: 'lowpass' }); this.lastBlow = G.t;
+        /* un petit coup (même sur la baguette) : trois bulles tout de suite ; s'il ne fait que tapoter, l'aide montre aussitôt qu'il faut garder le doigt posé, et quatre petits coups valent une bulle */
+        this.puffs = (this.puffs || 0) + 1; if (this.hint?.kind === 'hold' && this.puffs % 2 === 0 && G.HS) { G.HS.fumble++; G.HS.fumbleAt = G.t; } if (this.puffs % 4 === 0) this.blown++; } }
     W.held = false;
   }
   drawBottle(ctx, front) {
@@ -722,9 +733,9 @@ export class Bulles {
   }
   /** Premier plan : un massif fleuri au bas de l'image, herbes hautes qui ondulent, fleurs qui se balancent. */
   fore(ctx, t) {
-    const v = view(); const y = v.y1; const x0 = v.x0 - 20, x1 = v.x1 + 20;
+    const v = view(); const y = v.ys; const x0 = v.x0 - 20, x1 = v.x1 + 20;
     if (!this.fg || Math.abs(this.fg.y - y) > 2) { const R = seeded(77); this.fg = { y, x0, x1, grass: Array.from({ length: 48 }, () => ({ x: x0 + R() * (x1 - x0), h: 40 + R() * 70, b: R() * 2 - 1 })), fl: Array.from({ length: 24 }, () => ({ x: x0 + R() * (x1 - x0), y: y - 30 - R() * 56, s: 0.9 + R() * 0.9, h: [346, 340, 44, 290, 12, 204][Math.floor(R() * 6)], ph: R() * TAU })) }; }
-    const F = this.fg; pBlit(ctx, pLayer('bed' + Math.round(F.y), F.x0, F.y - 106, F.x1 - F.x0, 118, (g) => paintBed(g, F.x0, F.x1, F.y)));
+    const F = this.fg; if (v.y1 > y + 4) { ctx.fillStyle = '#1a2348'; ctx.fillRect(x0, y + 4, x1 - x0, v.y1 - y + 6); } /* sous la zone lisible, la terre continue */ pBlit(ctx, pLayer('bed' + Math.round(F.y), F.x0, F.y - 106, F.x1 - F.x0, 118, (g) => paintBed(g, F.x0, F.x1, F.y)));
     let gs = ''; for (const g of F.grass) { const sw = Math.sin(t * 1.3 + g.x * 0.03) * 5 + g.b * 4 + Math.sin(t * 3.1 + g.x) * 0.8; gs += `M${N(g.x)} ${N(y + 4)} Q${N(g.x + sw * 0.4)} ${N(y - g.h * 0.6)} ${N(g.x + sw)} ${N(y - g.h)} `; } stroke(ctx, gs, { w: 1.1, a: 0.8, double: false, halo: 0.4, seed: 879 });
     for (const f of F.fl) { const sw = Math.sin(t * 1.3 + f.x * 0.03) * 3; const fx = f.x + sw, fy = f.y; stroke(ctx, `M${N(f.x)} ${N(y)} Q${N(f.x + sw * 0.5)} ${N((fy + y) / 2)} ${N(fx)} ${N(fy)}`, { w: 1, a: 0.7, double: false, halo: 0.3 });
       ctx.globalAlpha = 0.5 + 0.5 * (G.color.rose ?? 1); ctx.fillStyle = hsl(f.h, 78, 1, 74); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + f.ph + sw * 0.05; ctx.beginPath(); ctx.ellipse(fx + Math.cos(a) * 3.6 * f.s, fy + Math.sin(a) * 3.6 * f.s, 2.8 * f.s, 1.9 * f.s, a, 0, TAU); ctx.fill(); } ctx.fillStyle = '#f8e2a0'; ctx.beginPath(); ctx.arc(fx, fy, 1.6 * f.s, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
@@ -758,7 +769,7 @@ export class Bulles {
 const ST = [[-500, 520], [96, 574], [128, 576], [128, 590], [158, 590], [158, 604], [188, 604], [188, 618], [218, 618], [560, 676], [1400, 686]];
 function gy(x) { for (let i = 0; i < ST.length - 1; i++) { const a = ST[i], b = ST[i + 1]; if (b[0] === a[0]) continue; if (x >= a[0] && x < b[0]) return lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); } return x < ST[0][0] ? ST[0][1] : ST[ST.length - 1][1]; }
 function slopeAt(x) { for (let i = 0; i < ST.length - 1; i++) { const a = ST[i], b = ST[i + 1]; if (b[0] === a[0]) continue; if (x >= a[0] && x < b[0]) return (b[1] - a[1]) / (b[0] - a[0]); } return 0; }
-const FS = 1.06; const WALL = 548; const BENCH = { x0: 396, x1: 456 }; const PUD = 426;
+const FS = 1.06; const WALL = 514; /* le mur invisible du bout de la rue : les oranges qui s'y arrêtent restent bien dans le cadre */ const BENCH = { x0: 396, x1: 456 }; const PUD = 426;
 POSES.catchF = { ta: -PI / 2 + 0.14, na: 0.1, ht: 0.04, ha: [30, -24], hb: [40, -18], fa: [-8, 52], fb: [10, 52], look: 0.55, legs: 1, arms: 1 };
 POSES.carry = { ta: -PI / 2 + 0.06, na: 0.18, ht: 0.06, ha: [28, -30], hb: [34, -26], fa: [-4, 52], fb: [8, 52], look: 0.5, legs: 1, arms: 1 };
 POSES.eat = { ta: -PI / 2 + 0.02, na: 0.06, ht: 0.02, ha: [-10, -2], hb: [18, -62], fa: [-4, 52], fb: [8, 52], look: 0.4, legs: 1, arms: 1 };
@@ -907,6 +918,8 @@ export class Fruits {
     this.buildings();
     const R = seeded(99); this.dimples = Array.from({ length: 70 }, () => { const a = R() * TAU, r = Math.sqrt(R()); return [Math.cos(a) * r, Math.sin(a) * r]; });
   }
+  /** Le gros plan sur l'orange, tant qu'elle n'est pas ouverte : on l'épluche, puis on peut l'ouvrir avant même que l'aide revienne (pas d'avance rapide). */
+  get noFF() { return this.close && !this.split; }
   buildings() {
     const R = seeded(4242); this.bld = []; let x = 96;
     const cols = ['#2c2b5c', '#33305f', '#2a3460', '#3a2f5e'];
@@ -928,30 +941,31 @@ export class Fruits {
     // elle trébuche sur la marche : le panier bascule, elle se rattrape, mais les oranges roulent
     const r = this.rose; r.look = 0.4; await sleep(0.5); this.rip = G.t; audio.thock(110, 0.16); audio.hiss({ f: 700, q: 0.7, a: 0.08, dec: 0.14, type: 'lowpass' }); audio.creak(0.9); haptic('soft'); r.smile = -0.4; r.mouth = 0.7;
     this.step = 'catch'; this.spill(); h.lookX = 0.6; h.worryX = 0.3;
+    /* l'aide d'abord : les oranges roulent déjà, le premier toucher attrape (et congédie la réplique) au lieu d'être avalé par elle */
+    this.hint = { kind: 'tap', x: this.bag().x + 20, y: this.bag().y, label: 'Touche les oranges pour les attraper', key: 'catch', pace: 0.6, any: true };
     await say('« Oh là là ! Mes oranges ! »', { kind: 'quiet', pos: 'high', hold: 1.6 }); r.mouth = 0;
-    this.hint = { kind: 'tap', x: 200, y: 600, label: 'Touche les oranges pour les attraper', key: 'catch', pace: 0.6, any: true };
     await until(() => this.caught >= 1); h.worryX = 0;
     await until(() => this.fr.filter((o) => !o.slip).every((o) => o.state === 'held') && this.fr.length >= 7 && this.fr.find((o) => o.slip)?.state === 'trap'); this.hint = null;
     // la dernière s'est glissée sous le banc
     this.goal = null; this.tsT = 1; await sleep(0.5); h.lookX = -0.5; await say('Et la dernière…', { hold: 1.4 });
-    this.hx = 372; await until(() => Math.abs(h.x - 372) < 3); h.flip = 1; this.step = 'fish'; await sleep(0.4);
-    const sl = this.fr.find((o) => o.slip); this.hint = { kind: 'drag', x: sl.x, y: sl.y, x2: 380, y2: sl.y, label: 'Fais-la rouler vers toi', ly: 760 };
-    await until(() => sl.state === 'fly' || sl.state === 'held'); this.hint = null; this.step = 'carry'; await sleep(0.8);
+    this.hx = 372; await until(() => Math.abs(h.x - 372) < 3); h.flip = 1; this.step = 'fish';
+    const sl = this.fr.find((o) => o.slip); this.hint = { kind: 'drag', x: sl.x, y: sl.y, x2: 380, y2: sl.y, label: 'Fais-la rouler vers toi', ly: 760, key: 'fish' }; await sleep(0.4);
+    await until(() => { if (this.hint) { this.hint.x = sl.x; this.hint.y = sl.y; this.hint.y2 = sl.y; } /* l'aide suit l'orange (on peut l'avoir lâchée à mi-chemin) */ return sl.state === 'fly' || sl.state === 'held'; }); this.hint = null; this.step = 'carry'; await sleep(0.5);
     // on remonte jusqu'à elle
     h.flip = -1; this.hx = 108; await until(() => Math.abs(h.x - 108) < 3); await sleep(0.3);
     r.smile = 0.8; await say('« Oh, merci… merci beaucoup. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
-    this.step = 'give'; this.hint = { kind: 'drag', x: this.stackTop().x, y: this.stackTop().y, x2: this.bag().x, y2: this.bag().y, label: 'Rends-lui ses oranges', ly: 760 };
+    this.step = 'give'; this.hint = { kind: 'drag', x: this.stackTop().x, y: this.stackTop().y, x2: this.bag().x, y2: this.bag().y, label: 'Rends-lui ses oranges', ly: 760, key: 'give' };
     await until(() => { if (this.inBag < 7 && this.hint) { const t = this.stackTop(); this.hint.x = t.x; this.hint.y = t.y; } return this.inBag >= 7; }); this.hint = null; await sleep(0.6); /* l'indice reste disponible tant qu'il reste des oranges à rendre */
     // elle pose son panier à ses pieds, en prend une, et la lui tend
     r.down = true; await sleep(0.55); audio.thock(140, 0.07); audio.hiss({ f: 1300, q: 0.8, a: 0.02, dec: 0.06 }); await sleep(0.4);
     const top = this.fr.filter((o) => o.state === 'bag').sort((a, b) => b.bslot - a.bslot)[0]; if (top) top.state = 'given'; r.offer = true; await say('« Pour toi, mon grand. »', { kind: 'quiet', pos: 'high', hold: 1.8 });
     h.grab('b', this.offerPos().x, this.offerPos().y, 1); await sleep(0.7); r.offer = false; r.hb = null; this.mine = true; audio.thock(240, 0.08); h.smileX = 0.5; await say('« Merci. »', { hold: 1.2 });
     // éplucher : gros plan
-    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(this.CAM.x, this.CAM.y, this.CAM.z); G.camT = { ...this.CAM }; G.fadeT = 0; await sleep(0.6);
-    this.hint = { kind: 'drag', x: 200, y: 344, x2: 306, y2: 442, label: 'Tourne autour pour l’éplucher', ly: 780 };
+    G.fadeT = 1; await until(() => G.fade > 0.97); this.close = true; this.step = 'peel'; camSet(this.CAM.x, this.CAM.y, this.CAM.z); G.camT = { ...this.CAM }; G.fadeT = 0;
+    this.hint = { kind: 'drag', x: 200, y: 344, x2: 306, y2: 442, label: 'Tourne autour pour l’éplucher', ly: 780, key: 'peel' }; /* dès le gros plan : on peut déjà tourner */
     await until(() => this.peelDone); this.hint = null;
-    await sleep(0.4); await say('En un seul morceau.', { hold: 1.6 });
-    this.hint = { kind: 'tap', x: 200, y: 452, label: 'Ouvre-la', ly: 780 }; await until(() => this.split > 0); this.hint = null;
+    await sleep(0.4); say('En un seul morceau.', { hold: 1.6 }); if (!this.split) await sleep(0.8); /* la pensée reste un instant seule, puis l'invitation (on peut ouvrir dès maintenant) */
+    this.hint = { kind: 'tap', x: 200, y: 452, label: 'Ouvre-la', ly: 780, key: 'open' }; await until(() => this.split > 0); this.hint = null;
     await until(() => this.split >= 1); await sleep(0.3); const t1 = G.t; await until(() => { this.share = clamp((G.t - t1) / 1.6, 0, 1); return this.share >= 1; }); await sleep(0.8);
     // retour : on mange chacun son quartier
     G.fadeT = 1; await until(() => G.fade > 0.97); this.close = false; this.step = 'eat'; camSet(110, 520, 1.3); G.fadeT = 0; this.eatT = G.t; r.smile = 0.9; await sleep(1.6);
@@ -988,11 +1002,11 @@ export class Fruits {
   slotW(i) { return this.hero.toWorld(SLOT[i % SLOT.length]); }
   spill() {
     // elles passent par-dessus le bord du panier qui penche, une à une, du haut du tas
-    SPILL.forEach(([d, vx, apple, slip], i) => setTimeout(() => { if (!this.fr) return; const r = this.rose; r.content = Math.min(r.content, SPILL.length - 1 - i); const b = this.bkPt(BK.RW * 0.72, BK.HH - 7); this.fr.push({ x: b.x, y: b.y, vx, vy: -40, r: apple ? 8.6 : 8.2, apple, slip: !!slip, spin: rand(TAU), state: 'roll', seed: 30 + i, slowed: false, i }); audio.thock(200, 0.06); audio.hiss({ f: 1500, q: 0.8, a: 0.02, dec: 0.05 }); }, d * 1000));
+    SPILL.forEach(([d, vx, apple, slip], i) => sleep(d).then(() => { /* sur l'horloge du jeu : rien ne tombe pendant qu'il est en arrière-plan */ if (!this.fr) return; const r = this.rose; r.content = Math.min(r.content, SPILL.length - 1 - i); const b = this.bkPt(BK.RW * 0.72, BK.HH - 7); this.fr.push({ x: b.x, y: b.y, vx, vy: -40, r: apple ? 8.6 : 8.2, apple, slip: !!slip, spin: rand(TAU), state: 'roll', seed: 30 + i, slowed: false, i }); audio.thock(200, 0.06); audio.hiss({ f: 1500, q: 0.8, a: 0.02, dec: 0.05 }); }));
   }
   catch(o) {
     if (o.slip && o.state === 'roll') { // elle file entre ses doigts
-      this.reachT = G.t; this.reachTo = { x: o.x, y: o.y }; o.vy = -160; o.vx = Math.max(o.vx, 160); audio.thock(320, 0.08); audio.note(audio.snap(4), { kind: 'drop', vel: 0.2 }); this.hero.worryX = 0.5; this.hero.mouth = 0.4; setTimeout(() => { this.hero.mouth = 0; this.hero.worryX = 0; }, 700); return; }
+      this.reachT = G.t; this.reachTo = { x: o.x, y: o.y }; o.vy = -160; o.vx = Math.max(o.vx, 160); audio.thock(320, 0.08); audio.note(audio.snap(4), { kind: 'drop', vel: 0.2 }); this.hero.worryX = 0.5; this.hero.mouth = 0.4; sleep(0.7).then(() => { this.hero.mouth = 0; this.hero.worryX = 0; }); return; }
     const n = this.fr.filter((q) => q.state === 'held' || q.state === 'fly').length; o.state = 'fly'; o.t0 = G.t; o.fx = o.x; o.fy = o.y; o.slot = n; this.reachT = G.t; this.reachTo = { x: o.x, y: o.y };
     audio.thock(240, 0.1); audio.note(audio.snap(7 + n * 2), { kind: 'kalimba', vel: 0.28 }); haptic('soft'); burst(G.P, o.x, o.y, { n: 14, speed: 60, hues: [30, 44], life: 0.9, k: 4, s: 2.6, grav: 20 });
     if (this.goal === o) this.goal = null;
@@ -1013,7 +1027,7 @@ export class Fruits {
         if (!o.slip && o.ground && Math.abs(o.vx) < 5 && o.x > WALL - 30) o.state = 'rest';
         o.spin += (o.vx * dt) / o.r;
         // presque raté : le temps ralentit une seconde
-        if (!o.slowed && this.step === 'catch' && o.x > h.x + 6 && o.x < h.x + 70 && Math.abs(o.vx) > 80) { o.slowed = true; if (o.slip || this.caught < 4) { this.tsT = 0.32; audio.whoosh(0.06, false); setTimeout(() => { this.tsT = 1; }, 750); } }
+        if (!o.slowed && this.step === 'catch' && o.x > h.x + 6 && o.x < h.x + 70 && Math.abs(o.vx) > 80) { o.slowed = true; if (o.slip || this.caught < 4) { this.tsT = 0.32; audio.whoosh(0.06, false); sleep(0.75).then(() => { this.tsT = 1; }); } }
       } else if (o.state === 'fly') { const u = clamp((G.t - o.t0) / 0.32, 0, 1); const s = this.slotW(o.slot); o.x = lerp(o.fx, s.x, easeOut(u)); o.y = lerp(o.fy, s.y, easeOut(u)) - Math.sin(u * PI) * 26; o.spin += dt * 8; if (u >= 1) { o.state = 'held'; this.caught++; audio.thock(180, 0.06); } }
       else if (o.state === 'held') { const held = this.fr.filter((q) => q.state === 'held'); const i = held.indexOf(o); const s = this.slotW(i); o.x = s.x; o.y = s.y; }
       else if (o.state === 'drag') { o.x = lerp(o.x, o.tx, 1 - Math.exp(-dt0 * 20)); o.y = lerp(o.y, o.ty, 1 - Math.exp(-dt0 * 20)); }
@@ -1030,7 +1044,7 @@ export class Fruits {
     // aller chercher une orange qu'on a désignée
     if (this.goal && this.step === 'catch') { const o = this.goal; if (o.state !== 'roll' && o.state !== 'rest') this.goal = null; else { this.hx = clamp(o.x + (o.x > h.x ? -30 : 30), 230, WALL - 20); if (Math.abs(o.x - h.x) < 44) this.catch(o); } }
     // marcher
-    const dx = this.hx - h.x; const sp = this.step === 'walk' ? 60 : this.step === 'catch' ? 220 : 80; const mv = clamp(dx * 4, -sp, sp); h.x += mv * dt;
+    const dx = this.hx - h.x; const sp = this.step === 'walk' ? 100 : this.step === 'catch' ? 220 : 115; const mv = clamp(dx * 4, -sp, sp); h.x += mv * dt;
     const walking = Math.abs(mv) > 6; h.gait = lerp(h.gait || 0, walking ? clamp(Math.abs(mv) / 70, 0.6, 1.3) : 0, 1 - Math.exp(-dt * 8)); if (walking) { h.gph = (h.gph || 0) + dt * (5 + Math.abs(mv) / 30); if (this.step !== 'fish') h.flip = mv > 0 && this.step === 'catch' ? 1 : -1; }
     h.y = lerp(h.y, this.heroY(h.x), 1 - Math.exp(-dt * 14));
     // la pose
@@ -1241,7 +1255,7 @@ export class Fruits {
   }
   /** Premier plan : une rambarde de fer, des pots de géraniums, une glycine qui pend d'en haut. */
   fore(ctx, t) {
-    const v = view(); const y = v.y1 - 26; const x0 = v.x0 - 20, x1 = v.x1 + 20;
+    const v = view(); const y = v.ys - 26; const x0 = v.x0 - 20, x1 = v.x1 + 20;
     const wall = `M${N(x0)} ${N(v.y1 + 10)} L${N(x0)} ${N(y)} L${N(x1)} ${N(y - 8)} L${N(x1)} ${N(v.y1 + 10)} Z`; fill(ctx, wall, '#1a1840', 1, 960, 0.6); wash(ctx, wall, 'peche', 0.1); stroke(ctx, `M${N(x0)} ${N(y)} L${N(x1)} ${N(y - 8)}`, { w: 1.5, seed: 960 });
     let rail = `M${N(x0)} ${N(y - 54)} L${N(x1)} ${N(y - 62)} `; for (let x = Math.floor(x0 / 22) * 22; x < x1; x += 22) { const yt = y - 54 - ((x - x0) / (x1 - x0)) * 8, yb = y - ((x - x0) / (x1 - x0)) * 8; rail += `M${N(x)} ${N(yt)} L${N(x)} ${N(yb)} M${N(x + 11)} ${N(yt + 14)} q4 -6 0 -10 q-4 4 0 10 `; } stroke(ctx, rail, { w: 1.3, a: 0.9, seed: 961 });
     for (const [px, ps] of [[x0 + 50, 1.1], [x1 - 70, 1.3]]) { const py = y - ((px - x0) / (x1 - x0)) * 8; obj(ctx, `M${N(px - 18 * ps)} ${N(py)} L${N(px - 22 * ps)} ${N(py - 26 * ps)} L${N(px + 22 * ps)} ${N(py - 26 * ps)} L${N(px + 18 * ps)} ${N(py)} Z`, { w: 1.3, seed: 962, fill: '#7a3e3a', wash: 'peche', wa: 0.4 });
@@ -1309,16 +1323,16 @@ export class Fruits {
       const top = held[held.length - 1]; if (top && dist(p.x, p.y, top.x, top.y) < 60) { top.state = 'drag'; top.tx = p.x; top.ty = p.y; this.drag = { o: top, vx: 0, vy: 0, lx: p.x, ly: p.y }; } }
   }
   move(p) {
-    if (this.close) { if (this.lastA == null || this.peelDone) return; const O = this.O; const a = Math.atan2(p.y - O.y, p.x - O.x); const da = wrapAngle(a - this.lastA); this.lastA = a; if (dist(p.x, p.y, O.x, O.y) < O.R * 0.35) return; G.idle = 0;
-      const prev = this.peelK; this.peelK = Math.min(1, this.peelK + Math.abs(da) / (TAU * 3.4)); this.tug = Math.min(1, (this.tug || 0) + Math.abs(da) * 0.8); audio.peel(clamp(Math.abs(da) * 6, 0, 1.2)); audio.rustle(Math.abs(da) * 3);
+    if (this.close) { const O = this.O; if (this.lastA == null && !this.peelDone && dist(p.x, p.y, O.x, O.y) < O.R * 2.6) this.lastA = Math.atan2(p.y - O.y, p.x - O.x); /* doigt déjà posé pendant le fondu : on prend le geste en route */ if (this.lastA == null || this.peelDone) return; const a = Math.atan2(p.y - O.y, p.x - O.x); const da = wrapAngle(a - this.lastA); this.lastA = a; if (dist(p.x, p.y, O.x, O.y) < O.R * 0.35) return; G.idle = 0;
+      const prev = this.peelK; this.peelK = Math.min(1, this.peelK + Math.abs(da) / (TAU * 2.2)); this.tug = Math.min(1, (this.tug || 0) + Math.abs(da) * 0.8); audio.peel(clamp(Math.abs(da) * 6, 0, 1.2)); audio.rustle(Math.abs(da) * 3);
       if (Math.floor(prev * 24) !== Math.floor(this.peelK * 24)) { haptic('tick'); const A = this.peelRoot().m; for (let i = 0; i < 3; i++) G.P.add(A.x, A.y, rand(-50, 50), rand(-90, -20), { h: 36, life: 0.9, k: 1, s: 2.2, drag: 1, grav: 320, tur: 0 }); G.P.add(A.x, A.y, rand(-10, 10), -30, { h: 34, life: 2.4, k: 3, s: 12, drag: 1, grav: -12, tur: 14, a: 0.5 }); if (Math.random() < 0.5) audio.note(audio.snap(Math.round(2 + this.peelK * 14)), { kind: 'kalimba', vel: 0.12 }); }
       if (this.peelK >= 1 && !this.peelDone) { this.peelDone = true; this.doneT = G.t; audio.arp([4, 7, 9, 12, 14].map((d) => audio.snap(d)), { kind: 'harp', vel: 0.28, gap: 0.08 }); haptic('strong'); burst(G.P, this.O.x, this.O.y, { n: 40, speed: 120, hues: [30, 44, 20], life: 1.6, k: 4, s: 3 }); for (const q of this.chain) { q.px = q.x - rand(-1, 1); q.py = q.y - 1; } } return; }
     if (this.step === 'fish' && this.drag) { G.idle = 0; const sl = this.fr.find((o) => o.slip); sl.x = clamp(p.x + this.drag.ox, BENCH.x0 - 14, PUD + 10); if (Math.random() < 0.2) audio.splash?.(0.08, 0.4); if (Math.random() < 0.3) this.ripples.push({ x: sl.x, t: G.t }); return; }
-    if (this.step === 'give' && this.drag?.o) { const D = this.drag; D.vx = (p.x - D.lx) * 30; D.vy = (p.y - D.ly) * 30; D.lx = p.x; D.ly = p.y; D.o.tx = p.x; D.o.ty = p.y; G.idle = 0; }
+    if (this.step === 'give' && this.drag?.o) { const D = this.drag; D.vx = p.vx ?? (p.x - D.lx) * 30; D.vy = p.vy ?? (p.y - D.ly) * 30; /* vitesse réelle du doigt (unités/s), indépendante de la cadence des événements */ D.lx = p.x; D.ly = p.y; D.o.tx = p.x; D.o.ty = p.y; G.idle = 0; }
   }
   up() {
     if (this.close) { this.lastA = null; return; }
-    if (this.step === 'fish') { if (this.drag) { const sl = this.fr.find((o) => o.slip); if (sl.state === 'fish') sl.state = 'trap'; } this.drag = null; return; }
+    if (this.step === 'fish') { if (this.drag) { const sl = this.fr.find((o) => o.slip); if (sl.state === 'fish') { if (sl.x < BENCH.x0 + 8) sl.x = BENCH.x0 - 9; /* presque sortie : elle finit de rouler toute seule */ else sl.state = 'trap'; } } this.drag = null; return; }
     if (this.step === 'give' && this.drag?.o) { const o = this.drag.o; const B = this.bag(); const toward = this.drag.vx < -150; o.fx = o.x; o.fy = o.y; o.t0 = G.t;
       if (dist(o.x, o.y, B.x, B.y) < 70 || toward) { o.state = 'toBag'; o.bslot = this.bagSlot++; o.r0 = o.r; o.inB = false; const sl = BSLOT[o.bslot % BSLOT.length]; const T = this.bkPt(sl[0], BK.HH + sl[1]); o.T = 0.4 + dist(o.x, o.y, T.x, T.y) * 0.0011; o.H = clamp(14 + (o.y - T.y) * 0.25, 5, 32); }
       else { o.state = 'back'; audio.thock(140, 0.05); } this.drag = null; }

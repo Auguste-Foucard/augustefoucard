@@ -55,6 +55,8 @@ function ribAt(u) { // Catmull-Rom sur les points du fil
   const c = (k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t * t * t);
   return [c(0), c(1)];
 }
+/** Une question ou des réglages restés ouverts ne doivent jamais suivre le joueur dans l'histoire. */
+const closeSheets = () => document.querySelectorAll('#ui .sheet').forEach((s) => { s.classList.remove('on'); s.style.pointerEvents = 'none'; setTimeout(() => s.remove(), 500); });
 const PETAL = ['#f4b8c8', '#c9b8f0', '#f6c9a0', '#f3e3a0', '#b8d8f0', '#f0a8b8'];
 
 /** Où en est le joueur, de 0 (jamais joué) à 1 (tout vécu). */
@@ -102,36 +104,36 @@ export class Title {
   }
   /** Le centre d'un bouton, dans le monde (pour y faire naître les étincelles). */
   btnW(k) { const c = this.ui?.center(k); return c ? toWorld(c.x, c.y) : { x: 200, y: 760 }; }
-  leave() { this.ui?.close(); }
+  leave() { closeSheets(); this.ui?.close(); }
 
   // ---------- les gestes ----------
   wake() { audio.unlock(); if (!audio.musicOn) { audio.startMusic(); audio.setWarm?.(0.2 + this.p * 0.6); } }
   down1(k) { this.wake(); this.press[k] = 1; haptic('tick'); }
   async activate(k) {
-    if (this.leaving) return; this.wake(); this.act[k] = G.t; const at = this.btnW(k);
+    if (this.leaving || (this.asking && k !== 'flower')) return; this.wake(); this.act[k] = G.t; const at = this.btnW(k); /* un double toucher n'ouvre jamais deux feuilles ; la fleur, elle, passe toujours */
     if (k === 'flower') { this.launch(false); return; }
     if (k === 'star') {
       [12, 16, 19].forEach((d, i) => audio.note(audio.snap(d), { kind: 'glass', vel: 0.16, delay: i * 0.07 }));
       burst(G.P, at.x, at.y, { n: 16, speed: 70, hues: [48, 44, 200], life: 1.1, k: 4, s: 2.4, grav: 10, ring: true }); haptic('soft');
-      await sleep(0.35); this.dir.settings(); return;
+      this.asking = true; await sleep(0.25); this.asking = false; if (!this.leaving) this.dir.settings(); return;
     }
     // le carnet s'ouvre ; on demande avant de tout effacer
     audio.note(audio.snap(7), { kind: 'harp', vel: 0.2 }); audio.hiss({ f: 1800, q: 0.7, a: 0.04, atk: 0.02, dec: 0.25 }); haptic('soft');
     burst(G.P, at.x + 6, at.y - 8, { n: 12, speed: 40, hues: [44, 340, 270], life: 1.3, k: 2, s: 3, grav: -10 });
-    this.bookOpen = 1; await sleep(0.45);
+    this.bookOpen = 1; this.asking = true; await sleep(0.3); if (this.leaving) return;
     const yes = await confirmSheet('Recommencer l’histoire depuis le début ?', 'Le carnet et ses souvenirs seront effacés.', 'Recommencer', 'Garder mes souvenirs');
-    this.bookOpen = 0; if (yes) this.launch(true); else audio.note(audio.snap(4), { kind: 'keys', vel: 0.12 });
+    this.bookOpen = 0; this.asking = false; if (this.leaving) return; if (yes) this.launch(true); else audio.note(audio.snap(4), { kind: 'keys', vel: 0.12 });
   }
   /** On entre dans l'histoire : la fleur s'ouvre, ses pétales s'envolent vers lui, la caméra s'avance vers l'horizon
    *  et la nuit se referme doucement sur la première scène (pas de coupure). */
   async launch(restart) {
-    this.leaving = true; this.goT = G.t; this.ui.leave();
+    if (this.leaving) return; this.leaving = true; this.goT = G.t; this.ui.leave(); closeSheets();
     const d = document.documentElement; if (matchMedia('(pointer: coarse)').matches && d.requestFullscreen && !navigator.standalone) d.requestFullscreen().catch(() => {});
     [0, 4, 7, 12, 16].forEach((x, i) => audio.note(audio.snap(x), { kind: i < 3 ? 'harp' : 'bell', vel: 0.22 - i * 0.02, delay: i * 0.12, pan: (i - 2) * 0.15 }));
     audio.swell?.(0.6, 3); haptic('soft');
     const F = this.btnW('flower'); burst(G.P, F.x, F.y - 4, { n: 26, speed: 90, hues: [340, 30, 270, 48], life: 1.6, k: 4, s: 2.6, grav: 0, ring: true });
     for (let i = 0; i < 26; i++) setTimeout(() => G.P.add(F.x + rand(-60, 60), F.y + rand(-14, 6), rand(-40, 30), rand(-120, -60), { h: [340, 25, 280, 48][i % 4], life: rand(2.4, 3.4), k: 2, s: rand(3, 5), drag: 0.6, grav: -12, tur: 26 }), i * 40);
-    await sleep(0.55); const Bz = this.base?.z ?? 1; camTo(HERO.x + 60, HERO.y - 90, Bz * 1.7, 0.9); await sleep(1.7);
+    await sleep(0.4); const Bz = this.base?.z ?? 1; camTo(HERO.x + 60, HERO.y - 90, Bz * 1.7, 1.1); await sleep(1.3);
     G.fadeT = 1; await until(() => G.fade >= 0.999);
     SAVE.menuSeen = restart ? { flowers: 0, mem: 0 } : this.wantSeen; save();
     this.dir.start(restart);
