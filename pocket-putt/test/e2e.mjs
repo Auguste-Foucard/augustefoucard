@@ -10,7 +10,7 @@ const [na, nb] = await Promise.all([A.playMatch(), B.playMatch()]); await A.shot
 const ra = await A.state(() => __ppl.S.me.p.tot), sc = await Promise.all([A, B].map((p) => p.state(() => document.querySelector('.board h2').textContent))); assert.equal(sc[0], sc[1]); assert.equal(ra.games, 1); assert.equal(ra.duo, 1);
 // Revanche en 1v1 l'un contre l'autre
 await A.a('toroom'); await B.a('toroom'); await A.a('ropts'); await A.a('ro:mode:duel'); await A.a('ro:bo:1'); await A.tap('.x'); await B.a('ready:1'); await A.wait(() => __ppl.S.room.ready.length === 1); await A.a('start'); await A.wait(() => __ppl.game.m?.mode === 'duel'); log('1v1 lancé');
-await sleep(4300); await B.ctx.setOffline(true); await B.state(() => __ppl.net.ws.close()); await sleep(2500); const vu = await A.state(() => __ppl.game.m.slots.some((s) => s.away)); await B.ctx.setOffline(false); await B.wait(() => __ppl.net.up && __ppl.game.m?.phase === 'play', null, 15000); assert.ok(vu, 'A voit la coupure de B'); log('B reconnecté dans le match');
+await sleep(4300); await B.ctx.setOffline(true); await B.state(() => __ppl.net.ws.close()); const vu = await A.wait(() => __ppl.game.m.slots.some((s) => s.away), null, 20000).then(() => true, () => false); await B.ctx.setOffline(false); await B.wait(() => __ppl.net.up && __ppl.game.m?.phase === 'play', null, 15000); assert.ok(vu, 'A voit la coupure de B'); log('B reconnecté dans le match');
 await Promise.all([A.playMatch(), B.playMatch()]); const w = await Promise.all([A, B].map((p) => p.state(() => document.querySelector('.board h1').textContent))); assert.deepEqual([...w].sort(), ['Défaite', 'Victoire !']); log('1v1 terminé', w);
 await A.a('menu'); await B.a('menu');
 // Amis

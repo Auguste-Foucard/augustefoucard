@@ -17,6 +17,8 @@
     "@fontsource/lilita-one": "^6.0.0",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "postgres": "^4.4.0",
+    "sql.js": "^1.17.0",
     "typescript": "^5.9.3",
     "wrangler": "^4.177.0"
   }

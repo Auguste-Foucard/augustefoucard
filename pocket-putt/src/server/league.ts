@@ -53,7 +53,8 @@ export class League extends DurableObject<Env> {
         if (r.kind === 'room') this.rooms.set(d.code, d); else if (r.kind === 'tour') this.tours.set(d.id, d); else this.runs.set(d.id, this.runner(d));
       }
       const now = Date.now();
-      for (const r of this.runs.values()) for (const s of r.m.slots) if (s.uid) r.presence(s.uid, this.online(s.uid), now);
+      if (!this.resume()) for (const r of this.runs.values()) for (const s of r.m.slots) if (s.uid) r.presence(s.uid, this.online(s.uid), now);
+      for (const t of this.tours.values()) if (!t.done && !t.next && t.stages.length) this.tourMatches(t, now); // matchs entre bots interrompus
       this.kick(now);
     });
   }
@@ -258,13 +259,17 @@ export class League extends DurableObject<Env> {
     for (const t of this.tours.values()) if (!t.done) { if (t.next && now >= t.next) this.tourStage(t, now); if (t.next) wake = Math.min(wake, t.next); }
     if (now - this.swept > 8000) this.sweep(now); this.presence(); if (this.ctx.getWebSockets().length) wake = Math.min(wake, now + 10000);
     this.matchmake(now); if (this.queue.length) wake = Math.min(wake, now + 5000);
-    const at = busy ? now + 2 : wake;
+    this.arm(busy ? now + 2 : wake, now);
+  }
+  /** Hébergement sans processus permanent : reprend ici l'état volatil (voir edge.ts). */
+  resume(): boolean { return false; }
+  arm(at: number, now: number) {
     if (this.timer) clearTimeout(this.timer); this.timer = null;
     if (at < Infinity) this.timer = setTimeout(() => { this.timer = null; this.kick(Date.now()); }, Math.max(1, Math.min(at - now, 60000)));
   }
   /** Un téléphone éteint ou sans réseau ne ferme pas toujours sa connexion : sans signe de vie pendant 25 s, il est hors ligne. */
-  swept = 0;
-  sweep(now: number) { this.swept = now; for (const w of this.ctx.getWebSockets()) { const s = this.seen.get(w); if (s === undefined) this.seen.set(w, now); else if (now - s > 25000 && w.readyState === 1) { w.close(4000, 'silence'); this.gone(w); } } }
+  swept = 0; silence = 25000;
+  sweep(now: number) { this.swept = now; for (const w of this.ctx.getWebSockets()) { const s = this.seen.get(w); if (s === undefined) this.seen.set(w, now); else if (now - s > this.silence && w.readyState === 1) { w.close(4000, 'silence'); this.gone(w); } } }
   addEv(e: EventDef, uid: string, pts: number, won: boolean, n: number, now: number) { if (pts > 0) this.sql.exec('INSERT INTO evpts VALUES(?,?,?,?,?,?) ON CONFLICT(ev,uid) DO UPDATE SET pts=pts+excluded.pts,w=w+excluded.w,n=n+excluded.n,ts=excluded.ts', e.id, uid, pts, won ? 1 : 0, n, now); }
   finish(m: Match, now: number) {
     const humans = m.slots.map((s, i) => ({ s, i })).filter((x) => x.s.uid), room = this.rooms.get(m.room), real = humans.length > 1;

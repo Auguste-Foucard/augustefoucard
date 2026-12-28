@@ -3,3 +3,5 @@ dist
 .wrangler
 .dev.vars
 .deploy.json
+dist-edge
+dist-edge-tmp

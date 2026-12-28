@@ -1,6 +1,6 @@
 // Événement : parties et points sur les parcours de Noël, tournoi, puis fin d'événement décidée par le serveur. À lancer seul : il change les dates pour tout le monde.
 import assert from 'node:assert/strict'; import { chromium, log, player, sleep, uniq, URL0 } from './e2e-lib.mjs';
-const KEY = process.env.ADMIN ?? 'essai-admin', set = (d, key = KEY) => fetch(URL0 + 'api/admin/event', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': key }, body: JSON.stringify({ id: 'noel2026', ...d }) }), START = Date.UTC(2026, 11, 27, 23), END = Date.UTC(2027, 0, 17, 22, 59, 59);
+const KEY = process.env.ADMIN ?? 'essai-admin', set = (d, key = KEY) => process.env.FN ? fetch(process.env.FN, { method: 'POST', headers: { 'X-Admin-Key': key }, body: JSON.stringify({ op: 'api', path: 'admin/event', body: { id: 'noel2026', ...d } }) }) : fetch(URL0 + 'api/admin/event', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': key }, body: JSON.stringify({ id: 'noel2026', ...d }) }), START = Date.UTC(2026, 11, 27, 23), END = Date.UTC(2027, 0, 17, 22, 59, 59);
 assert.ok((await set({ start: START, end: END }, 'faux')).status >= 400); assert.equal((await set({ start: START, end: END })).status, 200); log('administration protégée');
 const b = await chromium.launch(), A = await player(b, uniq('Eve')); await A.signup();
 try {

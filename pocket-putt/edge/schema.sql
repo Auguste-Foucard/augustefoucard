@@ -1,0 +1,10 @@
+-- Tout le jeu tient dans ce schéma privé : rien d'autre n'est créé ni modifié. Pour tout retirer : drop schema ppl cascade;
+create schema if not exists ppl;
+revoke all on schema ppl from public;
+create table if not exists ppl.conf (k text primary key, v text not null);
+create table if not exists ppl.state (id int primary key check (id = 1), seq bigint not null default 0, wake bigint, mem jsonb);
+insert into ppl.state(id) values (1) on conflict do nothing;
+create table if not exists ppl.log (seq bigint primary key, data jsonb not null, at timestamptz not null default now());
+create table if not exists ppl.snaps (seq bigint primary key, data bytea not null, at timestamptz not null default now());
+create table if not exists ppl.conns (id text primary key, uid text not null, seen bigint not null, seq bigint not null default 0, bid text);
+alter table ppl.conf enable row level security; alter table ppl.state enable row level security; alter table ppl.log enable row level security; alter table ppl.snaps enable row level security; alter table ppl.conns enable row level security;

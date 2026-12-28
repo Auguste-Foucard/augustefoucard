@@ -5,6 +5,8 @@ import { distAt, nav, think, type BotCfg, type Rng } from './ai.ts';
 import { POWERS, type PowerId } from './data.ts';
 
 export type Mode = 'duel' | 'duo' | 'ffa' | 'solo';
+/** Fenêtre de latence acceptée, en ticks. Un hébergement par requêtes HTTP l'élargit (voir server/edge.ts). */
+export const NET = { grace: 48, late: 42 };
 export interface Slot {
   uid: string | null; name: string; avatar: string; ball: string; lvl: number; trail: string; victory?: string; team: number;
   bot?: BotCfg; P: Params; powers: PowerId[];
@@ -20,7 +22,7 @@ export interface Match {
   slots: Slot[]; courses: string[]; round: number; phase: 'count' | 'play' | 'between' | 'done'; t0: number; until: number;
   balls: BallState[]; wins: number[]; results: RoundRes[]; winner: number; tour?: string;
 }
-export const COUNTDOWN = 4000, BETWEEN = 6500, CATCHUP = 20, GRACE = 48, LATE = 42, EARLY = 8, RELAY_AFTER = 15000;
+export const COUNTDOWN = 4000, BETWEEN = 6500, CATCHUP = 20, EARLY = 8, RELAY_AFTER = 15000;
 
 /** Tirage pendant un événement : `mix` = [part des classiques décorés, part des parcours exclusifs], le reste est inchangé. */
 export interface EventPool { id: string; courses: string[]; mix: [number, number]; only: boolean }
@@ -63,7 +65,7 @@ export class Runner {
     dx = Math.trunc(dx); dy = Math.trunc(dy);
     const l = dx * dx + dy * dy, nt = this.tick(now);
     if (!Number.isFinite(l) || !Number.isFinite(claim) || l > 1e6 || l < 100) return 'Tir invalide.';
-    const tick = Math.max(b.rest, Math.min(nt + EARLY, Math.max(nt - LATE, Math.trunc(claim))));
+    const tick = Math.max(b.rest, Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim))));
     if (b.rest > nt + EARLY) return 'La balle roule encore.';
     let mods = 0;
     for (const p of new Set(powers)) { const id = m.slots[i].powers[p]; if (!id || POWERS[id].when !== 'next' || b.uses[p] <= 0) continue; b.uses[p]--; b.used++; mods |= POWERS[id].mod; }
@@ -84,7 +86,7 @@ export class Runner {
     const m = this.m, b = m.balls[i], id = m.slots[i].powers[slot], nt = this.tick(now);
     if (m.phase !== 'play' || !id || b.uses[slot] <= 0) return 'Pouvoir indisponible.';
     if (POWERS[id].when === 'fly') {
-      const at = Math.min(nt + EARLY, Math.max(nt - LATE, Math.trunc(claim)));
+      const at = Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim)));
       if (!b.seg || !Number.isFinite(at) || at <= b.seg.shot.tick || at >= b.rest || b.seg.shot.anchor !== undefined) return 'La balle est déjà arrêtée.';
       const before = this.replay(i); b.uses[slot]--; b.used++;
       if (before.water) b.pen--;
@@ -99,6 +101,9 @@ export class Runner {
     }
     return 'Ce pouvoir s’active avec le prochain tir.';
   }
+  /** Tirs déjà décidés par les bots, pour reprendre un match dans un autre processus. */
+  get decided(): [number, Shot][] { return [...this.plans]; }
+  set decided(l: [number, Shot][]) { this.plans = new Map(l); }
   private replay(i: number): SimResult { const g = this.m.balls[i].seg!; return simulate(compile(this.course), g.x, g.y, g.shot, this.m.slots[i].P); }
 
   presence(uid: string, online: boolean, now: number) {
@@ -144,12 +149,12 @@ export class Runner {
       const nt = this.tick(now);
       for (const [i, shot] of [...this.plans]) if (shot.tick <= nt) {
         const b = m.balls[i];
-        if (nt - shot.tick > LATE) shot.tick = nt;
+        if (nt - shot.tick > NET.late) shot.tick = nt;
         m.slots[i].powers.forEach((p, k) => { if (shot.mods & POWERS[p].mod & ~32) { b.uses[k]--; b.used++; } });
         this.launch(i, shot);
       }
       const dl = this.deadline();
-      if (nt >= dl + GRACE || m.balls.every((b) => b.fin !== null && b.fin + GRACE <= nt)) this.endRound(now, dl);
+      if (nt >= dl + NET.grace || m.balls.every((b) => b.fin !== null && b.fin + NET.grace <= nt)) this.endRound(now, dl);
     } else if (m.phase === 'between' && now >= m.until) {
       if (m.winner >= 0) { m.phase = 'done'; this.emit({ t: 'done' }); } else this.startRound(now, m.round + 1);
     }
@@ -164,7 +169,7 @@ export class Runner {
     if (m.phase === 'done') return Infinity;
     if (m.phase === 'count') w.push(m.t0);
     if (m.phase === 'between') w.push(m.until);
-    if (m.phase === 'play') { for (const s of this.plans.values()) w.push(this.ms(s.tick)); w.push(this.ms(this.deadline() + GRACE)); if (m.balls.every((b) => b.fin !== null)) w.push(this.ms(Math.max(...m.balls.map((b) => b.fin!)) + GRACE)); }
+    if (m.phase === 'play') { for (const s of this.plans.values()) w.push(this.ms(s.tick)); w.push(this.ms(this.deadline() + NET.grace)); if (m.balls.every((b) => b.fin !== null)) w.push(this.ms(Math.max(...m.balls.map((b) => b.fin!)) + NET.grace)); }
     for (const s of m.slots) if (s.uid && s.away && !s.relay) w.push(s.away + RELAY_AFTER + 1);
     return Math.max(now + 1, Math.min(...w));
   }
