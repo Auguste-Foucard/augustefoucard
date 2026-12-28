@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build && node scripts/aura-version.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
+    "test:pip": "node --test tests/pip/engine.test.mjs",
+    "balance:pip": "node tests/pip/balance.mjs",
     "audio:demo": "node scripts/generate-demo-audio.mjs",
     "prebuild": "node scripts/generate-sitemap.mjs",
     "build:single": "VITE_HASH_ROUTER=1 vite build --mode single"
