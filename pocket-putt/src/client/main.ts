@@ -211,7 +211,7 @@ net.on = (m: Any) => {
     case 'friends': S.fr = m; render(); break;
     case 'events': applyEvents(m.events); render(); break;
     case 'friendOn': sfx('friend'); toast('', false, `${avatar(m.who.avatar, '', 'sm')}<span><b>${esc(m.who.name)}</b> vient de se connecter</span>${game.m || S.room ? '' : `<button class="btn sm sun" data-a="playwith:${m.who.uid}:duo"><span>Jouer</span></button>`}`, 5000); break;
-    case 'room': { const was = S.room; S.room = m.room; if (!m.room && was && !game.m) { S.sheet = null; } if (m.room && !was) S.sheet = null; remBtn(); render(); break; }
+    case 'room': { const was = S.room; S.room = m.room; if (!m.room && was && ['ropts', 'invite'].includes(S.sheet?.k)) S.sheet = null; if (m.room && !was) S.sheet = null; remBtn(); render(); break; }
     case 'queue': S.queue = m.on; render(); break;
     case 'match': S.sheet = null; S.queue = null; clearOver(); game.setMatch(m.m, S.me?.id); render(true); if (m.m.phase === 'between' && m.m.results.length) board({ res: m.m.results.at(-1), winner: m.m.winner }); break;
     case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break;

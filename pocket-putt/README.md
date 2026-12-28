@@ -1,5 +1,7 @@
 # Pocket Putt League
 
+> **En service actuellement :** version Supabase, voir [docs/HEBERGEMENT-SUPABASE.md](docs/HEBERGEMENT-SUPABASE.md). La version Cloudflare décrite ci-dessous reste prête pour le jour où l'accès sera rétabli.
+
 Mini-golf multijoueur en temps réel, dans le navigateur. TypeScript, Canvas 2D, WebSockets, un seul Worker Cloudflare et un objet durable SQLite. Le jeu est indépendant du site : aucun fichier du portfolio n'est modifié, aucun lien ne mène à lui, et il demande un code d'accès.
 
 **Ne jamais écrire dans ce dépôt public : l'adresse secrète, le code d'accès, la clé d'administration.** Ils vivent dans `.deploy.json` (ignoré par git) et dans les secrets Cloudflare.

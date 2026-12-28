@@ -1,0 +1,35 @@
+# Hébergement actuel : Supabase + aperçu Cloudflare Pages
+
+Solution en service tant que le jeton Cloudflare du site n'est pas utilisable. Même moteur, mêmes règles, même code serveur (`src/server/league.ts`) que la version Cloudflare.
+
+| Élément | Où | Coût |
+|---|---|---|
+| Page du jeu | `public/<slug>/`, publiée par l'aperçu de branche Cloudflare Pages | 0 € |
+| Serveur | fonction `pocket-putt` du projet Supabase « abyss » (Paris) | 0 € |
+| Sauvegardes | schéma privé `ppl` du même projet, invisible des clés publiques | 0 € |
+| Temps réel | Supabase Realtime, un canal aléatoire de 128 bits par connexion | 0 € |
+
+## Comment ça marche
+`src/server/edge.ts` prend un verrou Postgres, remet le jeu dans son dernier état, traite la requête, enregistre et diffuse, le tout dans une transaction : une requête interrompue ne laisse aucune trace partielle. La base du jeu est un instantané (`ppl.snaps`) suivi d'un journal (`ppl.log`). Un instantané par jour est gardé 14 jours.
+Les clients (`src/client/net-edge.ts`) réveillent le serveur au moment où un bot doit jouer. Si plus personne n'est connecté, le match s'arrête et reprend au retour d'un joueur.
+
+## Limites (offre gratuite, partagée avec « abyss » ; chiffres à vérifier sur supabase.com/pricing)
+- 500 000 appels de fonction par mois : un joueur en match en consomme environ 1 500 par heure.
+- 200 connexions temps réel simultanées, 2 millions de messages par mois.
+- Un projet gratuit sans activité pendant une semaine est mis en pause. Les données restent ; il faut le réactiver dans le tableau de bord Supabase.
+- Une coupure réseau brutale est vue par l'autre joueur en 17 s au plus (immédiat si l'application est fermée normalement).
+- La page dépend de l'aperçu de la branche : ne pas supprimer la branche.
+
+## Mettre à jour
+1. `node scripts/build-edge.mjs`, puis commit et push : la page se met à jour seule.
+2. Si `edge/server.js` a changé : redéployer la fonction avec une seule ligne, `import 'https://raw.githubusercontent.com/<dépôt>/<commit>/pocket-putt/edge/server.js';` (`verify_jwt` désactivé, le serveur gère comptes et sessions).
+Les données ne sont jamais touchées : les migrations de `db.ts` ne font qu'ajouter.
+
+## Secrets
+`ppl.conf` contient `ACCESS_CODE` et `ADMIN_KEY`. Changer le code : `update ppl.conf set v='…' where k='ACCESS_CODE';` puis redéployer la fonction (elle le garde en mémoire).
+
+## Tester en local
+`node scripts/build-edge.mjs --local`, puis `PG_URL=… DENO=… node test/edge-local.mjs` (Postgres 16 vide, deux processus de fonction, faux Realtime) et `URL=http://localhost:8790/ node test/e2e.mjs`.
+
+## Tout retirer
+Supprimer la fonction `pocket-putt`, exécuter `drop schema ppl cascade;` (efface les comptes), supprimer `public/<slug>/`.
