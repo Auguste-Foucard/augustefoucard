@@ -1,12 +1,12 @@
 /** Moteur de match : règles, manches, points et bots. Ne dépend ni du réseau ni de l'horloge (l'heure est fournie). */
-import { course, COURSES } from './courses.ts';
+import { baseId, course, COURSES } from './courses.ts';
 import { compile, HZ, simulate, MODS, type Params, type Shot, type SimResult } from './physics.ts';
 import { distAt, nav, think, type BotCfg, type Rng } from './ai.ts';
 import { POWERS, type PowerId } from './data.ts';
 
 export type Mode = 'duel' | 'duo' | 'ffa' | 'solo';
 export interface Slot {
-  uid: string | null; name: string; avatar: string; ball: string; lvl: number; trail: string; team: number;
+  uid: string | null; name: string; avatar: string; ball: string; lvl: number; trail: string; victory?: string; team: number;
   bot?: BotCfg; P: Params; powers: PowerId[];
   /** heure de déconnexion d'un humain */ away?: number;
   /** un bot joue temporairement à sa place */ relay?: boolean;
@@ -22,9 +22,14 @@ export interface Match {
 }
 export const COUNTDOWN = 4000, BETWEEN = 6500, CATCHUP = 20, GRACE = 48, LATE = 42, EARLY = 8, RELAY_AFTER = 15000;
 
-export function pickCourses(n: number, first: string | null, rnd: Rng): string[] {
-  const pool = COURSES.map((c) => c.id), out: string[] = first ? [first] : [];
-  while (out.length < n) { const i = Math.floor(rnd() * pool.length), id = pool.splice(i, 1)[0]; if (!out.includes(id)) out.push(id); }
+/** Tirage pendant un événement : `mix` = [part des classiques décorés, part des parcours exclusifs], le reste est inchangé. */
+export interface EventPool { id: string; courses: string[]; mix: [number, number]; only: boolean }
+export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null): string[] {
+  const out: string[] = first ? [first] : [], seen = () => out.map(baseId), any = (l: string[]) => { const free = l.filter((id) => !seen().includes(id)); return free[Math.floor(rnd() * free.length)]; }, classic = COURSES.map((c) => c.id);
+  while (out.length < n) {
+    const r = rnd();
+    if (ev && (ev.only || r < ev.mix[1])) out.push(any(ev.courses)); else out.push(any(classic) + (ev && r < ev.mix[0] + ev.mix[1] ? '~' + ev.id : ''));
+  }
   return out;
 }
 type Emit = (msg: Record<string, unknown>) => void;

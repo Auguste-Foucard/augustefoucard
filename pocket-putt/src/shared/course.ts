@@ -2,8 +2,8 @@
 export const W = 360;
 export const H = 600;
 export type V = [number, number];
-export type Mat = 'wood' | 'rubber' | 'stone';
-export type Surface = 'grass' | 'sand' | 'ice' | 'mud' | 'water';
+export type Mat = 'wood' | 'rubber' | 'stone' | 'candy';
+export type Surface = 'grass' | 'sand' | 'ice' | 'mud' | 'snow' | 'water';
 export type Theme = 'jardin' | 'plage' | 'foret' | 'desert' | 'montagne' | 'neige' | 'iles' | 'chateau' | 'volcan' | 'usine';
 export type Shape = { rect: [number, number, number, number] } | { circle: [number, number, number] } | { poly: V[] };
 
@@ -11,17 +11,21 @@ export type Shape = { rect: [number, number, number, number] } | { circle: [numb
 export type Ground = Shape & { s: Surface; /** habillage uniquement */ look?: 'planks' };
 /** Force : pente, ventilateur, accélérateur ou tapis. `dir` est normalisé, `f` en u/s² (ou u/s pour un tapis). */
 export type Force = Shape & { k: 'slope' | 'wind' | 'boost' | 'belt'; dir: V; f: number; /** période et durée active, en s */ pulse?: [number, number] };
-export type Solid = { p: V[]; m?: Mat };
+/** Habillages : purement visuels, ils ne changent jamais la physique. */
+export type SolidLook = 'gift' | 'house' | 'stall';
+export type BumpLook = 'gift' | 'xtree' | 'ornament' | 'snowman';
+export type MoverLook = 'snowball' | 'gift' | 'candy' | 'garland';
+export type Solid = { p: V[]; m?: Mat; look?: SolidLook };
 /** Barrière : segment épais. `low` = franchissable en l'air. */
 export type Bar = { a: V; b: V; r?: number; m?: Mat; low?: boolean };
-export type Bump = { x: number; y: number; r: number; m?: Mat };
+export type Bump = { x: number; y: number; r: number; m?: Mat; look?: BumpLook };
 /** Tremplin : fait décoller une balle assez rapide dans la direction `dir`. */
 export type Ramp = { rect: [number, number, number, number]; dir: V };
 export type Portal = { a: V; b: V; r?: number; twoWay?: boolean; /** oriente la sortie */ out?: V };
-export type Mover =
+export type Mover = { look?: MoverLook } & (
   | { k: 'slide'; a: V; b: V; r: number; move: V; period: number; phase?: number }
   | { k: 'spin'; c: V; len: number; r: number; arms: number; period: number; phase?: number }
-  | { k: 'gate'; a: V; b: V; r: number; period: number; open: number; phase?: number };
+  | { k: 'gate'; a: V; b: V; r: number; period: number; open: number; phase?: number });
 
 export interface Course {
   id: string; name: string; theme: Theme; diff: 1 | 2 | 3 | 4 | 5; tip: string;
@@ -33,6 +37,10 @@ export interface Course {
   ramps?: Ramp[]; portals?: Portal[]; movers?: Mover[];
   /** Liaisons aériennes utiles au calcul de distance des bots (de, vers). */
   links?: [V, V][];
+  /** Couleurs et décor propres à ce parcours (complètent celles du thème). */
+  pal?: Record<string, string | string[]>;
+  /** Décor d'événement posé autour d'un parcours classique : visuel seulement. */
+  deco?: { props: string[]; lights: string[]; dust?: string };
 }
 
 export function inShape(s: Shape, x: number, y: number): boolean {

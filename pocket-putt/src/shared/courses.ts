@@ -63,7 +63,7 @@ export const COURSES: Course[] = [
     bars: [{ a: [146, 128], b: [170, 142], r: 5, m: 'stone' }, { a: [214, 128], b: [190, 142], r: 5, m: 'stone' }],
   },
   {
-    id: 'lac', name: 'Le Lac Gelé', theme: 'neige', diff: 3, limit: 90,
+    id: 'lac', name: 'La Banquise', theme: 'neige', diff: 3, limit: 90,
     tip: 'Sur la glace, un quart de puissance suffit souvent. Les trous d’eau ne pardonnent pas.',
     outline: [[98, 22], [262, 22], [338, 98], [338, 502], [262, 578], [98, 578], [22, 502], [22, 98]],
     start: [180, 544], hole: [180, 104],
@@ -151,5 +151,12 @@ export const COURSES: Course[] = [
 ];
 
 const byId = new Map<string, Course>();
-for (const c of COURSES) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
+/** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
+export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
+COURSES.forEach(addCourse);
+/** Variante décorée d'un parcours classique : même géométrie, même physique, seul l'habillage change. */
+export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of COURSES) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
+/** Identifiant d'origine, sans variante miroir ni décor. */
+export const baseId = (id: string) => id.split('~')[0];
+export const hasCourse = (id: string) => byId.has(id);
 export const course = (id: string): Course => byId.get(id) ?? COURSES[0];

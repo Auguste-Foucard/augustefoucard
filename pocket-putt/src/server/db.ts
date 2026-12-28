@@ -11,6 +11,8 @@ const MIGRATIONS = [
    CREATE TABLE tp(uid TEXT, id TEXT, ts INTEGER, place INTEGER, PRIMARY KEY(uid,id));
    CREATE TABLE daily(day INTEGER, uid TEXT, tries INTEGER, score REAL, time REAL, shots INTEGER, pen INTEGER, PRIMARY KEY(day,uid));
    CREATE TABLE live(id TEXT PRIMARY KEY, kind TEXT, data TEXT);`,
+  `CREATE TABLE events(id TEXT PRIMARY KEY, start INTEGER, end INTEGER, data TEXT);
+   CREATE TABLE evpts(ev TEXT, uid TEXT, pts INTEGER, w INTEGER, n INTEGER, ts INTEGER, PRIMARY KEY(ev,uid)); CREATE INDEX evp ON evpts(ev,pts);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

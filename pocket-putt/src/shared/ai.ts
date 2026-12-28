@@ -21,7 +21,7 @@ export function nav(c: Course): Nav {
     else {
       const s = surfaceAt(c, px, py);
       if (s === 'water' || cc.caps.some((q) => segDist2(px, py, q) < (q.r + BALL_R - 2) ** 2)) k = 0;
-      else if (s === 'sand') k = 2.6; else if (s === 'mud') k = 1.8;
+      else if (s === 'sand') k = 2.6; else if (s === 'mud') k = 1.8; else if (s === 'snow') k = 2.3;
       // Une porte souvent fermée « coûte » le temps d'attente moyen.
       if (k) for (const m of c.movers ?? []) if (m.k === 'gate' && segDist2(px, py, { ax: m.a[0], ay: m.a[1], bx: m.b[0], by: m.b[1] }) < 144) k += (1 - m.open / m.period) * 22;
     }
@@ -109,7 +109,7 @@ function value(n: Nav, cc: Compiled, r: SimResult, from: number, risk: number, s
   const d = distAt(n, r.x, r.y);
   v += 1.7 + d / 170;
   if (!r.water && sees && d < 260 && !clear(cc, r.x, r.y, cc.holeX, cc.holeY)) v += 0.55;
-  if (sees) { const s = surfaceAt(cc.c, r.x, r.y); if (s === 'sand' || s === 'mud') v += 0.5; }
+  if (sees) { const s = surfaceAt(cc.c, r.x, r.y); if (s === 'sand' || s === 'mud' || s === 'snow') v += 0.5; }
   if (!r.stopped) v += 2;
   return v;
 }

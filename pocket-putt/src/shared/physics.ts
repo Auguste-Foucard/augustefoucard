@@ -19,16 +19,16 @@ const CELL = 30, GX = Math.ceil(W / CELL), GY = Math.ceil(H / CELL);
 const VCAP = 1250;
 
 export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number }> = {
-  grass: { a: 72, k: 0.92 }, sand: { a: 330, k: 3.4 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 },
+  grass: { a: 72, k: 0.92 }, sand: { a: 330, k: 3.4 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 }, snow: { a: 230, k: 2.9 },
 };
-export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62 };
+export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62, candy: 0.93 };
 
 /** Caractéristiques effectives d'une balle pendant une manche. */
 export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number }
 export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16 } as const;
 /** dx, dy : entiers, norme ≤ 1000 (= pleine puissance). */
 export interface Shot { tick: number; dx: number; dy: number; mods: number; anchor?: number }
-export type EvKind = 'wall' | 'rubber' | 'stone' | 'mover' | 'sand' | 'mud' | 'ice' | 'splash' | 'boost' | 'jump' | 'land' | 'portal' | 'lip' | 'hole' | 'anchor';
+export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'splash' | 'boost' | 'jump' | 'land' | 'portal' | 'lip' | 'hole' | 'anchor';
 export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: number }
 export interface SimResult {
   x: number; y: number; /** tick auquel la balle peut rejouer (ou est entrée) */ end: number;
@@ -152,7 +152,7 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
     if (!flying && sp > 0) {
       const fr = FRICTION[surf as Exclude<Surface, 'water'>];
       let a = fr.a, k = fr.k;
-      if (surf === 'sand' || surf === 'mud') {
+      if (surf === 'sand' || surf === 'mud' || surf === 'snow') {
         const q = mods & MODS.protect ? 0 : P.resist;
         a = FRICTION.grass.a + (a - FRICTION.grass.a) * q; k = FRICTION.grass.k + (k - FRICTION.grass.k) * q;
       } else if (surf === 'ice') { a *= P.grip; k *= P.grip; }

@@ -34,8 +34,8 @@ export const RARITIES = [
   { name: 'Légendaire', color: '#d98a1c', cards: [1, 2, 4, 7, 12], coins: [0, 600, 1500, 3000, 6000] },
 ];
 export const BALL_MAX = 5;
-export type Pattern = 'plain' | 'stripe' | 'half' | 'dots' | 'ring' | 'star' | 'swirl' | 'facet';
-export interface Ball { id: string; name: string; rar: number; c1: string; c2: string; pat: Pattern; st: Partial<StatLevels>; special?: 'ice'; desc: string }
+export type Pattern = 'bauble' | 'snow' | 'ginger' | 'deer' | 'santa' | 'gold' | 'gift' | 'plain' | 'stripe' | 'half' | 'dots' | 'ring' | 'star' | 'swirl' | 'facet';
+export interface Ball { id: string; name: string; rar: number; c1: string; c2: string; pat: Pattern; st: Partial<StatLevels>; special?: 'ice'; desc: string; /** apparence d'événement, sans aucun bonus */ skin?: boolean }
 const b = (id: string, name: string, rar: number, pat: Pattern, c1: string, c2: string, st: Partial<StatLevels>, desc: string, special?: 'ice'): Ball => ({ id, name, rar, pat, c1, c2, st, desc, special });
 /** Bonus au niveau 1 de la balle ; chaque niveau suivant ajoute 25 %. */
 export const BALLS: Ball[] = [
