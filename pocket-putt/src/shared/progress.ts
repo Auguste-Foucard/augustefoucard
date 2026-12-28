@@ -5,7 +5,7 @@ import { BALLS, BALL, BALL_MAX, MAX_STAT, POWERS, RARITIES, STATS, statCost, typ
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number; league: string }
 export interface Profile {
-  v: number; coins: number; gems: number; xp: number; stats: StatLevels;
+  v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards: number }>; ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
   powers: PowerId[]; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
@@ -14,21 +14,32 @@ export interface Profile {
   best: Record<string, { t: number; s: number }>;
   partners: Record<string, { name: string; n: number; w: number }>;
   seasons: SeasonRow[];
-  /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string;
+  /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string; /** a commencé sa dernière partie : l'autre commencera la suivante */ led?: boolean;
   victory: string; victories: string[];
   ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>;
 }
 export const freshProfile = (): Profile => ({
-  v: 1, coins: 200, gems: 5, xp: 0, stats: { pow: 1, pre: 1, con: 1, bra: 1, bou: 1, res: 1 },
+  v: 1, coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
   balls: { atlas: { lvl: 1, cards: 0 } }, ball: 'atlas', trail: 'aucune', trails: ['aucune'], avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
   powers: ['ancrage', 'prisme'], chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], ev: {},
 });
 /** Une mise à jour du jeu ajoute des champs mais ne retire jamais rien : les valeurs enregistrées priment toujours. */
-export function hydrate(raw: Partial<Profile>): Profile {
-  const f = freshProfile();
-  return { ...f, ...raw, stats: { ...f.stats, ...raw.stats }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
+export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number> }): Profile {
+  const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
+  return { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
+}
+
+/**
+ * Les six anciennes caractéristiques sont devenues Force et Précision. Chaque pièce dépensée compte :
+ * elle est réinvestie dans l'une ou l'autre, et le reste est rendu.
+ */
+export function convert(st: Record<string, number>): { up: StatLevels; coins: number } {
+  const spent = (l: string[]) => { let c = 0; for (const s of l) for (let n = 1; n < Math.min(20, st[s] ?? 1); n++) c += Math.round((60 + 34 * n + 7.5 * n * n) / 10) * 10; return c; };
+  const up: StatLevels = { pow: 0, pre: 0 }; let rest = 0;
+  for (const [s, l] of [['pow', ['pow', 'bou', 'res']], ['pre', ['pre', 'con', 'bra']]] as [Stat, string[]][]) { let c = spent(l); while (up[s] < MAX_STAT && c >= statCost(up[s])) c -= statCost(up[s]++); rest += c; }
+  return { up, coins: rest };
 }
 
 // ------------------------------------------------------------ niveaux
@@ -82,9 +93,9 @@ export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot |
 }
 export function upgradeStat(p: Profile, s: Stat): string | null {
   if (!STATS.includes(s)) return 'Caractéristique inconnue.';
-  if (p.stats[s] >= MAX_STAT) return 'Niveau maximal atteint.';
-  const c = statCost(p.stats[s]); if (p.coins < c) return 'Il te manque ' + (c - p.coins) + ' pièces.';
-  p.coins -= c; p.stats[s]++; return null;
+  if (p.up[s] >= MAX_STAT) return 'Niveau maximal atteint.';
+  const c = statCost(p.up[s]); if (p.coins < c) return 'Il te manque ' + (c - p.coins) + ' pièces.';
+  p.coins -= c; p.up[s]++; return null;
 }
 export function upgradeBall(p: Profile, id: string): string | null {
   const o = p.balls[id], d = BALL.get(id); if (!o || !d || d.skin) return 'Balle non débloquée.';
@@ -115,9 +126,9 @@ export const weekOf = (ms: number) => Math.floor((dayOf(ms) + 3) / 7);
 type Key = 'play' | 'win' | 'fin' | 'bounce' | 'friend' | 'power' | 'under' | 'daily' | 'tour';
 interface MissionDef { name: string; key: Key; goal: number; coins: number; xp: number; chest?: number; gems?: number }
 export const MISSIONS: Record<string, MissionDef> = {
-  play3: { name: 'Joue 3 matchs', key: 'play', goal: 3, coins: 60, xp: 30 }, win2: { name: 'Gagne 2 matchs', key: 'win', goal: 2, coins: 90, xp: 40 }, fin6: { name: 'Rentre 6 balles', key: 'fin', goal: 6, coins: 60, xp: 30 },
+  play3: { name: 'Joue 3 matchs', key: 'play', goal: 3, coins: 60, xp: 30 }, win2: { name: 'Gagne 2 matchs', key: 'win', goal: 2, coins: 90, xp: 40 }, fin6: { name: 'Rentre 3 balles', key: 'fin', goal: 3, coins: 60, xp: 30 },
   bounce30: { name: 'Fais 30 rebonds', key: 'bounce', goal: 30, coins: 60, xp: 30 }, friend1: { name: 'Joue un match avec un ami', key: 'friend', goal: 1, coins: 100, xp: 50 }, power4: { name: 'Utilise 4 pouvoirs', key: 'power', goal: 4, coins: 60, xp: 30 },
-  under2: { name: 'Finis 3 manches en 2 tirs ou moins', key: 'under', goal: 3, coins: 100, xp: 50 }, daily1: { name: 'Tente le défi quotidien', key: 'daily', goal: 1, coins: 60, xp: 30 },
+  under2: { name: 'Rentre 2 balles en 2 tirs ou moins', key: 'under', goal: 2, coins: 100, xp: 50 }, daily1: { name: 'Tente le défi quotidien', key: 'daily', goal: 1, coins: 60, xp: 30 },
   wPlay: { name: 'Joue 20 matchs', key: 'play', goal: 20, coins: 300, xp: 150, chest: 1 }, wWin: { name: 'Gagne 10 matchs', key: 'win', goal: 10, coins: 400, xp: 200, chest: 1 }, wFriend: { name: 'Joue 6 matchs avec un ami', key: 'friend', goal: 6, coins: 300, xp: 200, gems: 5 }, wTour: { name: 'Termine un tournoi', key: 'tour', goal: 1, coins: 250, xp: 150, gems: 5 },
 };
 const DAILY = ['play3', 'win2', 'fin6', 'bounce30', 'friend1', 'power4', 'under2', 'daily1'];
@@ -152,13 +163,15 @@ export const ACH: Record<string, { name: string; desc: string; ok: (p: Profile) 
   bounce500: { name: 'Billard', desc: '500 rebonds', ok: (p) => p.tot.bounces >= 500, coins: 250 }, water20: { name: 'Pieds mouillés', desc: '20 balles à l’eau', ok: (p) => p.tot.water >= 20, coins: 100 },
   tour1: { name: 'Champion du jour', desc: 'Remporte un tournoi', ok: (p) => p.tot.tourWins >= 1, coins: 400 }, tour10: { name: 'Vitrine pleine', desc: 'Remporte 10 tournois', ok: (p) => p.tot.tourWins >= 10, coins: 1500 },
   tour_all: { name: 'Grand tour', desc: 'Termine les 10 parcours', ok: (p) => COURSES.every((c) => p.best[c.id]), coins: 400 }, balls10: { name: 'Collectionneur', desc: 'Possède 10 balles', ok: (p) => ownedBalls(p) >= 10, coins: 300 },
-  balls30: { name: 'Collection complète', desc: 'Possède les 30 balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Une caractéristique au niveau 20', ok: (p) => STATS.some((s) => p.stats[s] >= 20), coins: 1000 },
+  balls30: { name: 'Collection complète', desc: 'Possède les 30 balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
 };
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, xp: 25 }); } }
 
 // ------------------------------------------------------------ classement
 export type Ladder = 'duel' | 'duo' | 'ffa' | 'tour' | 'bots';
-export const LADDERS: Record<Ladder, string> = { duel: 'Duel 1v1', duo: 'Duo 2v2', ffa: 'Chacun pour soi', tour: 'Tournois', bots: 'Parties rapides' };
+export const LADDERS: Record<Ladder, string> = { duel: 'Duel 1v1', duo: 'Duo 2v2', ffa: 'Chacun pour soi', tour: 'Tournois', bots: 'Ligue solo' };
+/** Libellé d'un classement, y compris celui des duos d'amis, qui n'appartient pas à un seul joueur. */
+export const ladderName = (l: string) => (l === 'duos' ? 'Ligue duo' : LADDERS[l as Ladder] ?? l);
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }
 export const freshRow = (l: Ladder): LadderRow => ({ rating: l === 'tour' ? 0 : 1000, peak: l === 'tour' ? 0 : 1000, w: 0, l: 0, streak: 0, best: 0 });
 export const LEAGUES: [string, number, string][] = [['Bronze', 800, '#b87444'], ['Argent', 1100, '#9aa9b5'], ['Or', 1220, '#e0a92a'], ['Platine', 1350, '#4fb3a5'], ['Diamant', 1500, '#4d8fe0'], ['Master', 1680, '#a1479f'], ['Légende', 1880, '#d9432f']];

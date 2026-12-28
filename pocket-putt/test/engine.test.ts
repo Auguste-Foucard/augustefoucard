@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES, course } from '../src/shared/courses.ts';
-import { compile, simulate, HZ, HOLE_R, segDist2, surfaceAt, sinT } from '../src/shared/physics.ts';
-import { STANDARD, params, POWERS } from '../src/shared/data.ts';
+import { compile, simulate, spread, HZ, HOLE_R, segDist2, surfaceAt, sinT } from '../src/shared/physics.ts';
+import { RIVALS } from '../src/shared/rivals.ts';
+import { params, POWERS, STANDARD, statsOf, statVal } from '../src/shared/data.ts';
 import { nav, distAt, think, skillOf } from '../src/shared/ai.ts';
 import { inPoly } from '../src/shared/course.ts';
 
 const rng = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+/** Dispersion au départ du tir, comme le fait le serveur. */
+const scatter = (s: { tick: number; dx: number; dy: number; mods: number }, P: typeof STANDARD, r: () => number) => { const a = (r() + r() - 1) * spread(P, Math.hypot(s.dx, s.dy) / 1000), c = Math.cos(a), n = Math.sin(a); return { ...s, dx: Math.trunc(s.dx * c - s.dy * n), dy: Math.trunc(s.dx * n + s.dy * c) }; };
+/** Caractéristiques des vrais adversaires virtuels de ce niveau. */
+const own = (r: number, k: number) => { const q = RIVALS.map((x) => ({ x, d: Math.abs(x.r - r) })).sort((a, b) => a.d - b.d)[k].x; return params(statsOf(q.up, q.ball, q.blvl)); };
 export function play(id: string, rating: number, seed: number, profile = 0) {
-  const c = course(id), cc = compile(c), r = rng(seed);
+  const c = course(id), cc = compile(c), r = rng(seed), P = own(rating, profile);
   let x = c.start[0], y = c.start[1], from = 0, shots = 0, water = 0;
   while (from < c.limit * HZ && shots < 40) {
-    const g = think({ c, x, y, from, P: STANDARD, cfg: { diff: 1, profile, r: rating }, mods: 0, behind: false }, r);
+    const g = think({ c, x, y, from, P, cfg: { diff: 1, profile, r: rating }, mods: 0, behind: false }, r);
     let s = g.next(); while (!s.done) s = g.next();
-    const res = simulate(cc, x, y, s.value.shot, STANDARD);
+    const res = simulate(cc, x, y, scatter(s.value.shot, P, r), P);
     shots++; if (res.water) water++;
     x = res.x; y = res.y; from = res.end;
     if (res.holed) return { t: from / HZ, shots, water };
@@ -58,13 +63,13 @@ test('un rebond à 45° sur bois est symétrique et amorti', () => {
   assert.ok(dy > 0 && dy / dx > 0.75 && dy / dx < 0.95, 'angle ' + dy / dx);
 });
 
-test('chaque caractéristique change réellement la simulation', () => {
-  const cc = compile(course('chenes')), lo = params({ pow: 1, bra: 1, bou: 1, res: 1, con: 1, pre: 1 });
-  const d = (P: typeof lo, dx: number, dy: number, sx = 180, sy = 540, id = cc) => { const r = simulate(id, sx, sy, { tick: 0, dx, dy, mods: 0 }, P); return Math.hypot(r.x - sx, r.y - sy); };
-  const hi = (k: string) => params({ pow: 1, bra: 1, bou: 1, res: 1, con: 1, pre: 1, [k]: 20 });
-  assert.ok(d(hi('pow'), 100, 0) > d(lo, 100, 0)); assert.ok(d(hi('bra'), 200, 0) < d(lo, 200, 0));
-  assert.ok(d(hi('res'), -150, 0, 60, 290) > d(lo, -150, 0, 60, 290) || d(hi('res'), 0, 300, 50, 250) > d(lo, 0, 300, 50, 250));
-  assert.ok(hi('con').capture > lo.capture && hi('bou').bounce > lo.bounce && hi('pre').aim > lo.aim);
+test('Force et Précision changent réellement le tir', () => {
+  const long = compile({ id: 'long', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 590], hole: [15, 15] } as never), base = params({ pow: 60, pre: 30 }), top = params({ pow: 120, pre: 100 });
+  const len = (P: typeof base) => { const p = simulate(long, 180, 580, { tick: 0, dx: 0, dy: -1000, mods: 0 }, P, { record: true }).path; let d = 0; for (let i = 2; i < p.length; i += 2) d += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return d; };
+  assert.ok(len(top) > 1.6 * len(base), 'le double de Force porte bien plus loin'); assert.equal(statVal('pow', 0), 60); assert.equal(statVal('pre', 0), 30); assert.equal(statVal('pow', 20), 120); assert.equal(statVal('pre', 20), 100);
+  const deg = (P: typeof base, p: number) => (spread(P, p) * 180) / Math.PI; console.log('zone de tir ±°, 60/30 :', [0.2, 0.5, 1].map((p) => deg(base, p).toFixed(1)).join(' '), '; 120/100 :', [0.2, 0.5, 1].map((p) => deg(top, p).toFixed(1)).join(' '));
+  assert.ok(deg(base, 1) > 5 * deg(top, 1)); assert.ok(deg(base, 0.2) < 1.2, 'un petit tir reste sûr pour un débutant'); for (let q = 30; q < 130; q++) assert.ok(params({ pow: 60, pre: q + 1 }).dev! < params({ pow: 60, pre: q }).dev!);
+  assert.ok(top.aim > base.aim);
 });
 
 test('un trou : lente elle tombe, trop rapide elle passe', () => {
@@ -99,7 +104,7 @@ test('même temps de réaction pour tous : aucun réflexe caché', () => {
 });
 test('départage : le bot arrête sa balle près du centre, de mieux en mieux', () => {
   const c = { id: 'cible', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [15, 15], bars: [{ a: [120, 330], b: [240, 330], r: 6 }], grounds: [{ s: 'sand', circle: [70, 220, 40] }] } as never as Parameters<typeof compile>[0], goal: [number, number] = [180, 170];
-  const d = GRADES.map(([, r]) => { let s = 0; for (let i = 0; i < 60; i++) { const g = think({ c, x: 180, y: 540, from: 0, P: STANDARD, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false, target: goal }, rng(i + 5)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(compile(c), 180, 540, q.value.shot, STANDARD); s += Math.hypot(e.x - goal[0], e.y - goal[1]); } return s / 60; });
+  const d = GRADES.map(([, r]) => { let s = 0; for (let i = 0; i < 60; i++) { const g = think({ c, x: 180, y: 540, from: 0, P: own(r, i % 5), cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false, target: goal }, rng(i + 5)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(compile(c), 180, 540, scatter(q.value.shot, own(r, i % 5), rng(i + 99)), own(r, i % 5)); s += Math.hypot(e.x - goal[0], e.y - goal[1]); } return s / 60; });
   console.log('écart moyen au centre', d.map((x) => x.toFixed(0)).join(' > ')); for (let i = 1; i < d.length; i++) assert.ok(d[i] < d[i - 1], d.join(' '));
 });
 test('chocs entre balles : déterministes, sans jamais traverser un mur ni une autre balle', () => {

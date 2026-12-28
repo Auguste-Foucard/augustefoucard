@@ -51,6 +51,7 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'say': tone('ui', 880, t, { v: 0.12, d: 0.08 }); tone('ui', 1180, t + 0.07, { v: 0.1, d: 0.1 }); break;
     case 'count': tone('ui', 440, t, { v: 0.25, d: 0.12, type: 'triangle' }); break;
     case 'hit': tone('ball', 1500, t, { v: (0.16 + 0.3 * p) * v, d: 0.05, type: 'triangle', to: 900 }); tone('ball', 2300, t, { v: 0.12 * v, d: 0.03 }); noise('ball', t, { v: (0.1 + 0.2 * p) * v, d: 0.025, f: 4200 }); break;
+    case 'mort': noise('ball', t, { v: 0.6 * v, d: 0.45, f: 700, q: 0.7, to: 90 }); tone('ball', 220, t, { v: 0.4 * v, d: 0.5, to: 45 }); tone('ball', 440, t + 0.12, { v: 0.16 * v, d: 0.18, to: 330 }); tone('ball', 330, t + 0.3, { v: 0.16 * v, d: 0.4, to: 165 }); break;
     case 'poof': noise('ball', t, { v: 0.4 * v, d: 0.3, f: 1200, q: 0.8, to: 260 }); tone('ball', 640, t, { v: 0.2 * v, d: 0.24, to: 150 }); break;
     case 'turn': [660, 990].forEach((f, i) => tone('ui', f, t + i * 0.08, { v: 0.2, d: 0.2, type: 'triangle' })); break;
     case 'go': tone('ui', 880, t, { v: 0.3, d: 0.4, type: 'triangle' }); break;

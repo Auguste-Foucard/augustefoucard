@@ -3,9 +3,12 @@
  * ils imaginent des tirs, les simulent, évaluent où la balle finirait, puis tirent avec une main plus ou moins sûre.
  */
 import { BOT_ELO } from './data.ts';
+import { teeSpots } from './tee.ts';
 import { H, inPoly, W, type Course } from './course.ts';
-import { BALL_R, compile, FRICTION, HZ, MODS, segDist2, simulate, surfaceAt, type Compiled, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { BALL_R, compile, FRICTION, HZ, MODS, segDist2, simulate, spread, surfaceAt, type Compiled, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 
+/** Un adversaire est à portée du trou : au premier rentré, il faut tenter sa chance. */
+export const CLOSE = 150;
 const C = 12, NX = W / C, NY = H / C, INF = 1e9;
 export interface Nav { d: Float32Array }
 const navs = new WeakMap<Course, Nav>();
@@ -80,7 +83,8 @@ export function distAt(n: Nav, x: number, y: number): number {
 /** `r` : classement du bot, sur la même échelle que celui des joueurs. `diff` (0 à 4) sert aux récompenses et aux anciens matchs. */
 export interface BotCfg { diff: number; profile: number; r?: number; /** adversaire virtuel (rivals.ts) */ id?: string }
 /**
- * Un bot n'a que ces atouts : combien de tirs il imagine, jusqu'où il suit les rebonds, s'il pense au tir d'après, et la sûreté de sa main.
+ * Ses tirs partent dans la même zone de dispersion que ceux d'un joueur ayant sa Force et sa Précision (voir Runner.scatter).
+ * Le reste n'est que du jugement : combien de tirs il imagine, jusqu'où il suit les rebonds, s'il pense au tir d'après, sa lecture de l'angle et son dosage.
  * Tout est interpolé selon son classement : il progresse donc aussi à l'intérieur d'une division.
  * Le temps de réaction est le même pour tous : un bon bot n'est jamais avantagé par des réflexes inhumains.
  *
@@ -90,11 +94,12 @@ const AT /*     */ = [800, 1100, 1220, 1350, 1500, 1680, 1880, 2150];
 const CURVES = {
   /** tirs simulés avant de choisir */ sims: [20, 60, 120, 210, 340, 520, 760, 1000],
   /** rebonds suivis de tête */ bounces: [0, 2, 3, 6, 9, 12, 16, 20],
-  /** tremblement : direction (rad) */ ang: [0.1, 0.055, 0.036, 0.022, 0.0125, 0.0065, 0.0032, 0.0015],
-  /** tremblement : puissance (part) */ pow: [0.17, 0.1, 0.062, 0.04, 0.024, 0.013, 0.0068, 0.0035],
+  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.034, 0.02, 0.014, 0.0095, 0.006, 0.0035, 0.002, 0.001],
+  /** erreur de dosage (part) */ pow: [0.17, 0.1, 0.062, 0.04, 0.024, 0.013, 0.0068, 0.0035],
   /** grosses fautes */ blunder: [0.24, 0.12, 0.065, 0.035, 0.018, 0.008, 0.002, 0],
-  /** essais de chaque idée avec son propre tremblement */ robust: [0, 0, 2, 4, 5, 6, 8, 10],
+  /** essais de chaque idée avec sa propre dispersion */ robust: [0, 0, 2, 4, 6, 9, 16, 24],
   /** positions d'arrivée dont il étudie le tir suivant */ look: [0, 0, 0, 0, 3, 5, 7, 9],
+  /** positions de départ qu'il compare avant de poser sa balle */ spots: [1, 2, 3, 4, 5, 6, 7, 8],
   /** patience devant un obstacle mobile (s) */ wait: [0, 0, 0.4, 0.7, 1, 1.3, 1.6, 1.8],
 };
 type Skill = Record<keyof typeof CURVES, number>;
@@ -119,9 +124,12 @@ const STYLE = [
 export interface BotView {
   c: Course; x: number; y: number; /** premier tick où la balle est jouable */ from: number;
   P: Params; cfg: BotCfg; /** masque des pouvoirs « prochain tir » disponibles */ mods: number;
-  /** vrai si un adversaire a fini ou va finir : le bot accepte plus de risque */ behind: boolean;
+  /** un adversaire est tout près du trou : le bot accepte plus de risque */ behind: boolean;
   /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean })[];
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
+  /** sa balle est à poser : zone de départ, et balles déjà présentes */ place?: { taken: [number, number][] };
+  /** mode Mort : une balle adverse chassée repart de la zone de départ */ mort?: boolean;
+  /** simple comparaison de positions : réflexion abrégée */ brief?: boolean;
 }
 export type Rng = () => number;
 const gauss = (r: Rng) => { let s = 0; for (let i = 0; i < 6; i++) s += r(); return (s - 3) * 1.41; };
@@ -157,11 +165,17 @@ function speedFor(d: number, P: Params): number {
 interface Cand { a: number; p: number; w: number; s: number; mods: number; r: SimResult; /** score de recherche : une trajectoire qui frôle le trou mérite d'être affinée */ q: number }
 
 /** Générateur : rend la main après chaque petit lot de simulations, pour ne jamais bloquer le serveur. */
-export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expected: number }> {
+export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expected: number; at?: [number, number] }> {
+  if (v.place) {
+    // Il compare plusieurs positions de départ en imaginant quelques tirs depuis chacune, garde la meilleure, puis réfléchit vraiment.
+    const spots = teeSpots(v.c, Math.round(skillOf(ratingOf(v.cfg)).spots), rnd, v.place.taken); let at = spots[0], b = INF;
+    if (spots.length > 1) for (const [x, y] of spots) { const r = yield* think({ ...v, place: undefined, x, y, mods: 0, brief: true }, rnd); if (r.expected < b) { b = r.expected; at = [x, y]; } }
+    return { ...(yield* think({ ...v, place: undefined, x: at[0], y: at[1] }, rnd)), at };
+  }
   const lv = ratingOf(v.cfg), sk = skillOf(lv), st = STYLE[v.cfg.profile], cc = compile(v.c), n = nav(v.c), goal = v.target;
   yield;
   const delay = Math.round(Math.max(0.8, (REACT[0] + rnd() * (REACT[1] - REACT[0])) * st.think) * HZ), t0 = v.from + delay;
-  const risk = st.risk * (v.behind ? 0.5 : 1), sees = lv >= 1220, sims = Math.round(sk.sims), maxB = Math.max(0, Math.round(sk.bounces) + (sk.bounces >= 2 ? st.bounce : 0));
+  const risk = st.risk * (v.behind ? 0.5 : 1), sees = lv >= 1220, sims = Math.round(v.brief ? Math.max(24, sk.sims * 0.22) : sk.sims), maxB = Math.max(0, Math.round(sk.bounces) + (sk.bounces >= 2 ? st.bounce : 0));
   const tx = goal ? goal[0] : cc.holeX, ty = goal ? goal[1] : cc.holeY, hx = tx - v.x, hy = ty - v.y, hd = Math.sqrt(hx * hx + hy * hy), ha = Math.atan2(hy, hx);
   const cur = goal ? hd : distAt(n, v.x, v.y), cands: Cand[] = [];
   const aim = (a: number, p: number, tick: number, mods: number): Shot => {
@@ -174,7 +188,8 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
   const run = (a: number, p: number, w: number, mods: number) => simulate(cc, v.x, v.y, mk(a, p, w, mods), v.P, { maxBounces: maxB, others: v.others });
   /** Effet du tir sur les autres balles : écarter un adversaire du trou est utile, l'y pousser ne l'est pas. Un partenaire, c'est l'inverse. */
   const atk = sees ? 0.2 + 0.5 * Math.min(1, (lv - 1220) / 500) : 0;
-  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.gone ? -1.2 : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
+  const dStart = v.mort ? distAt(n, v.c.start[0], v.c.start[1]) : 0;
+  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.gone ? (v.mort && o.foe ? -Math.max(0.6, (dStart - d0) / 170 + 1) : -1.2) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
   /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
   const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) / 20;
   const score = (r: SimResult, w: number) => (goal ? near(r) : TIME * w + value(n, cc, r, t0 + w * HZ, risk, sees) + table(r));
@@ -214,7 +229,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
   cands.sort((a, b) => a.s - b.s);
   const na = sk.ang * st.noise, np = sk.pow * st.noise, close = Math.min(1, 0.35 + cur / 260);
   // 5. Anticipation : d'où il arriverait, quel serait son meilleur tir suivant ? Une approche bien placée vaut mieux qu'une approche proche.
-  const picked: Cand[] = [], keep = Math.max(1, Math.round(2 + sk.robust));
+  const picked: Cand[] = [], keep = Math.min(12, Math.max(1, Math.round(2 + sk.robust * (v.brief ? 0.4 : 1))));
   // Parmi les tirs qui rentrent, il garde d'abord ceux dont les voisins rentrent aussi, pas les plus violents.
   if (sees && !goal) for (const c of cands) { let h = 0, m = 0; if (c.r.holed) for (const o of cands) if (Math.abs(o.a - c.a) < 0.02 && Math.abs(o.p - c.p) < 0.06) { if (o.r.holed) h++; else m++; } c.q = c.s - (h ? 0.8 * (h / (h + m + 2)) : 0); }
   if (sees && !goal) cands.sort((a, b) => a.q - b.q);
@@ -227,17 +242,17 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
     for (let i = 0, o = rnd(); i < 14; i++) go(((i + o) / 14) * Math.PI * 2, i % 2 ? 1 : 0.6);
     return m;
   };
-  if (!goal) for (const c of picked.slice(0, Math.round(sk.look))) if (!c.r.holed && c.r.stopped) { c.s = (TIME * (c.r.end - t0)) / HZ + (c.r.water ? 1.2 * risk : 0) + table(c.r) + next(c.r); yield; }
-  // 6. Il préfère un tir qui reste bon même si sa main tremble un peu.
-  picked.sort((a, b) => a.s - b.s); let best = picked[0];
-  const rob = Math.max(0, Math.round(sk.robust ? sk.robust + st.robust : 0));
+  if (!goal && !v.brief) for (const c of picked.slice(0, Math.round(sk.look))) if (!c.r.holed && c.r.stopped) { c.s = (TIME * (c.r.end - t0)) / HZ + (c.r.water ? 1.2 * risk : 0) + table(c.r) + next(c.r); yield; }
+  // 6. Il préfère un tir qui reste bon partout dans sa zone de dispersion.
+  picked.sort((a, b) => a.s - b.s); let best = picked[0], sure = best.s;
+  const rob = Math.max(0, Math.round(sk.robust ? sk.robust * (v.brief ? 0.4 : 1) + st.robust : 0));
   if (rob) {
     let bs = INF;
     for (const c of picked) {
       let s = c.s;
-      for (let i = 0; i < rob; i++) { s += evalAt(c.a + gauss(rnd) * na * close, c.p * (1 + gauss(rnd) * np), c.w, 0); if (i % 3 === 2) yield; }
+      for (let i = 0; i < rob; i++) { s += evalAt(c.a + gauss(rnd) * na * close + (rnd() + rnd() - 1) * spread(v.P, c.p), c.p * (1 + gauss(rnd) * np), c.w, 0); if (i % 3 === 2) yield; }
       s /= rob + 1;
-      if (s < bs) { bs = s; best = c; }
+      if (s < bs) { bs = s; best = c; sure = s; }
     }
   }
   // 7. Un pouvoir n'est dépensé que s'il change vraiment le résultat.
@@ -247,9 +262,9 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
     for (const m of [MODS.boost, MODS.protect, MODS.bounce, MODS.assist, MODS.shield]) if (v.mods & m) { const s = evalAt(best.a, best.p, best.w, m); if (s < b) { mods = m; b = s; } }
     yield;
   }
-  // 8. La main tremble, selon le niveau. Les tirs très courts sont plus faciles.
+  // 8. Erreur de lecture et de dosage, selon le niveau. Les tirs très courts sont plus faciles. La dispersion, elle, s'ajoute au moment du tir, comme pour tout le monde.
   const blunder = rnd() < sk.blunder * st.noise ? 2.8 : 1;
-  return { shot: mk(best.a + gauss(rnd) * na * blunder * close, best.p * (1 + gauss(rnd) * np * blunder), best.w, mods), expected: best.s };
+  return { shot: mk(best.a + gauss(rnd) * na * blunder * close, best.p * (1 + gauss(rnd) * np * blunder), best.w, mods), expected: sure };
 }
 /** Point le plus lointain visible en suivant le chemin du trou. */
 function waypoint(cc: Compiled, n: Nav, x0: number, y0: number): [number, number] {

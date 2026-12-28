@@ -17,15 +17,19 @@ export const HOLE_R = 12;
 export const MAX_TICKS = HZ * 12;
 export const WATER_TICKS = 150;
 const CELL = 30, GX = Math.ceil(W / CELL), GY = Math.ceil(H / CELL);
-const VCAP = 1250;
+const VCAP = 1600;
 
 export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number }> = {
-  grass: { a: 72, k: 0.92 }, sand: { a: 330, k: 3.4 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 }, snow: { a: 230, k: 2.9 },
+  grass: { a: 112, k: 0.65 }, sand: { a: 330, k: 3.4 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 }, snow: { a: 230, k: 2.9 },
 };
+/** Rebond : gain sur une touche légère, perte par unité de vitesse d'impact. */
+export const SOFT = 0.04, HARD = 0.00009;
 export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62, candy: 0.93 };
 
 /** Caractéristiques effectives d'une balle pendant une manche. */
-export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number }
+export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** demi-angle de la zone de tir à pleine puissance (rad) ; absent = tir exact */ dev?: number }
+/** Demi-angle de la zone de tir pour une puissance p (0 à 1) : un petit tir reste sûr, même avec peu de précision. */
+export const spread = (P: Params, p: number) => (P.dev ?? 0) * (0.1 + 0.9 * p * Math.sqrt(p));
 export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16 } as const;
 /** dx, dy : entiers, norme ≤ 1000 (= pleine puissance). */
 export interface Shot { tick: number; dx: number; dy: number; mods: number; anchor?: number }
@@ -244,7 +248,8 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       x += nx * (R - d); y += ny * (R - d);
       const vn = vx * nx + vy * ny;
       if (vn >= 0) continue;
-      let e = s.e >= 1 ? s.e : Math.min(0.96, s.e + P.bounce);
+      // Un choc violent rend un peu moins d'énergie qu'une touche légère.
+      let e = s.e >= 1 ? s.e : Math.min(0.96, s.e + P.bounce + SOFT - HARD * -vn);
       if (b.strong && vn < -30) { e = 1.25; b.strong = false; }
       vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
       if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * 0.985 + tvn * nx; vy = (vy - tvn * ny) * 0.985 + tvn * ny; }

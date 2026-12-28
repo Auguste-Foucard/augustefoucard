@@ -14,6 +14,7 @@ const MIGRATIONS = [
   `CREATE TABLE events(id TEXT PRIMARY KEY, start INTEGER, end INTEGER, data TEXT);
    CREATE TABLE evpts(ev TEXT, uid TEXT, pts INTEGER, w INTEGER, n INTEGER, ts INTEGER, PRIMARY KEY(ev,uid)); CREATE INDEX evp ON evpts(ev,pts);`,
   `CREATE TABLE bm(bot TEXT, ts INTEGER, data TEXT); CREATE INDEX bm_b ON bm(bot,ts);`,
+  `CREATE TABLE duos(k TEXT PRIMARY KEY, a TEXT, b TEXT, rating INTEGER, peak INTEGER, w INTEGER, x INTEGER, streak INTEGER, best INTEGER); CREATE INDEX d_a ON duos(a); CREATE INDEX d_b ON duos(b);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

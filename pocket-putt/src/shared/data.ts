@@ -1,30 +1,28 @@
 /** Données de jeu : caractéristiques, balles, pouvoirs. Ajouter une ligne suffit pour ajouter du contenu. */
 import type { Params } from './physics.ts';
 
-export const STATS = ['pow', 'pre', 'con', 'bra', 'bou', 'res'] as const;
+/** Les deux caractéristiques du jeu. Une valeur = entraînement du joueur + bonus de sa balle. */
+export const STATS = ['pow', 'pre'] as const;
 export type Stat = (typeof STATS)[number];
-export const STAT_INFO: Record<Stat, { name: string; desc: string }> = {
-  pow: { name: 'Puissance', desc: 'Vitesse maximale du tir' },
-  pre: { name: 'Précision', desc: 'Longueur du trait de visée après un rebond' },
-  con: { name: 'Contrôle', desc: 'Dosage des petits tirs, et trou qui pardonne les arrivées rapides' },
-  bra: { name: 'Freinage', desc: 'La balle se stabilise plus vite en fin de course' },
-  bou: { name: 'Rebond', desc: 'Énergie conservée contre les bordures' },
-  res: { name: 'Résistance', desc: 'Le sable et la boue freinent moins' },
-};
-export const MAX_STAT = 20;
-/** Niveau imposé à tous en mode standardisé. */
-export const STD_LEVEL = 8;
-export const statCost = (lvl: number) => Math.round((60 + 34 * lvl + 7.5 * lvl * lvl) / 10) * 10;
-
 export type StatLevels = Record<Stat, number>;
-export function params(l: Partial<StatLevels>, special?: string): Params {
-  const v = (s: Stat) => Math.max(1, Math.min(26, l[s] ?? STD_LEVEL));
-  return {
-    vmax: 870 + 8.5 * v('pow'), aim: v('pre'), capture: 330 + 7 * v('con'), brake: 1 + 0.035 * v('bra'),
-    bounce: 0.0055 * v('bou'), resist: 1 - 0.018 * v('res'), grip: special === 'ice' ? 1.7 : 1,
-  };
+export const STAT_INFO: Record<Stat, { name: string; desc: string; /** valeur au départ, et à la fin de l'entraînement */ base: number; max: number }> = {
+  pow: { name: 'Force', desc: 'Des tirs plus puissants : plus loin, avec plus de rebonds.', base: 60, max: 120 },
+  pre: { name: 'Précision', desc: 'La zone de tir se resserre : la balle part où tu vises.', base: 30, max: 100 },
+};
+/** Nombre d'améliorations par caractéristique, et valeur la plus haute possible, balle comprise (pour les jauges). */
+export const MAX_STAT = 20, TOP_STAT = 160;
+export const statCost = (n: number) => Math.round((60 + 32 * n + 8 * n * n) / 10) * 10;
+/** Valeur d'une caractéristique après `n` améliorations. */
+export const statVal = (s: Stat, n: number) => Math.round(STAT_INFO[s].base + ((STAT_INFO[s].max - STAT_INFO[s].base) * Math.max(0, Math.min(MAX_STAT, n))) / MAX_STAT);
+
+/** Traduit Force et Précision en grandeurs physiques. Joueurs et adversaires virtuels passent tous par ici. */
+export function params(v: StatLevels, special?: string): Params {
+  const f = Math.max(0, Math.min(200, v.pow)), q = Math.max(0, Math.min(140, v.pre)), u = (140 - q) / 110;
+  return { vmax: 200 + 8 * f, dev: ((0.25 + 5.75 * u * u) * Math.PI) / 180, aim: q / 3.5, capture: 385, brake: 1, bounce: 0.044, resist: 0.856, grip: special === 'ice' ? 1.7 : 1 };
 }
-export const STANDARD: Params = params({});
+/** Valeurs identiques pour tous : défi du jour, matchs classés entre vrais joueurs, option « Identiques ». */
+export const STD: StatLevels = { pow: 90, pre: 70 };
+export const STANDARD: Params = params(STD);
 
 export const RARITIES = [
   { name: 'Commune', color: '#8fa39a', cards: [1, 4, 10, 24, 60], coins: [0, 60, 160, 400, 900] },
@@ -39,48 +37,48 @@ export interface Ball { id: string; name: string; rar: number; c1: string; c2: s
 const b = (id: string, name: string, rar: number, pat: Pattern, c1: string, c2: string, st: Partial<StatLevels>, desc: string, special?: 'ice'): Ball => ({ id, name, rar, pat, c1, c2, st, desc, special });
 /** Bonus au niveau 1 de la balle ; chaque niveau suivant ajoute 25 %. */
 export const BALLS: Ball[] = [
-  b('atlas', 'Atlas', 0, 'plain', '#fffaf0', '#d9cfb8', { pow: 0.5, con: 0.5 }, 'Équilibrée. La compagne des débuts.'),
-  b('galet', 'Galet', 0, 'dots', '#9aa7ad', '#6f7d84', { con: 1.5 }, 'Spécialiste des petits tirs.'),
-  b('noisette', 'Noisette', 0, 'half', '#b9743c', '#f1d8a6', { bra: 1.5 }, 'Elle s’arrête où tu veux.'),
-  b('cerise', 'Cerise', 0, 'plain', '#e0433f', '#ffb3a4', { pow: 1.5 }, 'Petite, mais elle fuse.'),
-  b('citron', 'Citron', 0, 'stripe', '#f6d23b', '#fff6c4', { bou: 1.5 }, 'Vive contre les bandes.'),
-  b('menthe', 'Menthe', 0, 'swirl', '#5cc6a0', '#e8fff5', { pre: 1.5 }, 'Une ligne de visée plus claire.'),
-  b('sabot', 'Sabot', 0, 'ring', '#8a5a3b', '#e3bd8b', { res: 1.5 }, 'À l’aise dans le sable.'),
-  b('marine', 'Marine', 0, 'stripe', '#2d5aa0', '#f5f7ff', { pow: 0.5, bra: 0.8 }, 'Sage et régulière.'),
-  b('sillage', 'Sillage', 1, 'swirl', '#3ea0d6', '#d9f3ff', { con: 1.4, pre: 1 }, 'Les tirs modérés deviennent limpides.'),
-  b('coquille', 'Coquille', 1, 'facet', '#f7c7b4', '#fff1e8', { res: 1.4, bra: 1 }, 'Née sur la plage.'),
-  b('trefle', 'Trèfle', 1, 'star', '#3b9b52', '#d6f5b8', { bou: 1.2, con: 1.2 }, 'Un peu de chance n’a jamais nui.'),
-  b('brique', 'Brique', 1, 'half', '#c1573b', '#7c3324', { pow: 1.4, res: 1 }, 'Rien ne la détourne.'),
-  b('pollen', 'Pollen', 1, 'dots', '#f2b632', '#7a4a12', { pre: 1.4, bra: 1 }, 'Précise comme une abeille.'),
-  b('brume', 'Brume', 1, 'ring', '#a9b8cf', '#ffffff', { bra: 1.4, con: 1 }, 'Se pose sans bruit.'),
-  b('reglisse', 'Réglisse', 1, 'stripe', '#3a3440', '#e88fb4', { bou: 1.6, pow: 0.8 }, 'Nerveuse dans les angles.'),
-  b('comete', 'Comète', 2, 'swirl', '#f0703a', '#ffe08a', { pow: 2.6, bou: 0.8 }, 'Puissance pure.'),
-  b('quartz', 'Quartz', 2, 'facet', '#e79ac8', '#fdeaf6', { bou: 2.8, pre: 0.6 }, 'Reine des rebonds.'),
-  b('flocon', 'Flocon', 2, 'star', '#8fd6f2', '#ffffff', { con: 1.2, bra: 1.2 }, 'Adhère à la glace.', 'ice'),
-  b('ambre', 'Ambre', 2, 'half', '#e59a2f', '#ffe5a8', { con: 2, res: 1.4 }, 'Patiente, elle traverse tout.'),
-  b('mousse', 'Mousse', 2, 'dots', '#6f9c3d', '#dcedaa', { res: 2.4, bra: 1 }, 'La boue ? Un tapis.'),
-  b('boussole', 'Boussole', 2, 'ring', '#c8423b', '#fff4df', { pre: 3 }, 'Montre toujours la voie.'),
-  b('orage', 'Orage', 3, 'swirl', '#4a4f8c', '#ffe45c', { pow: 2.4, bou: 2 }, 'Gronde de bande en bande.'),
-  b('lagon', 'Lagon', 3, 'half', '#1fa5a0', '#c7fff2', { con: 2.4, pre: 2 }, 'La maîtrise au bout du doigt.'),
-  b('braise', 'Braise', 3, 'facet', '#d93a2b', '#ffb347', { pow: 2.8, res: 1.6 }, 'Forgée près du cratère.'),
-  b('givre', 'Givre', 3, 'star', '#b8e4ff', '#5b8fd0', { bra: 2.2, bou: 1.4 }, 'Glisse sans jamais se perdre.', 'ice'),
-  b('rouage', 'Rouage', 3, 'ring', '#b08a4a', '#4f4a44', { bra: 2.2, bou: 2.2 }, 'Mécanique de précision.'),
-  b('eclipse', 'Éclipse', 4, 'half', '#2a2438', '#f7c948', { pow: 2.4, pre: 2, bou: 1.4 }, 'Le jour et la nuit.'),
-  b('aurore', 'Aurore', 4, 'swirl', '#6fd3a8', '#c79af0', { con: 2.4, bra: 1.8, pre: 1.6 }, 'Chaque tir est une évidence.', 'ice'),
-  b('couronne', 'Couronne', 4, 'star', '#e8b22e', '#8c1f3b', { pow: 1.6, con: 1.6, bou: 1.4, bra: 1.2 }, 'Pour celles et ceux qui règnent.'),
-  b('titan', 'Titan', 4, 'facet', '#7d8790', '#e8eef2', { res: 2.6, pow: 2, bou: 1.2 }, 'Inarrêtable.'),
+  b('atlas', 'Atlas', 0, 'plain', '#fffaf0', '#d9cfb8', {}, 'La référence. La compagne des débuts.'),
+  b('galet', 'Galet', 0, 'dots', '#9aa7ad', '#6f7d84', { pre: 5, pow: 1 }, 'Spécialiste des petits tirs.'),
+  b('noisette', 'Noisette', 0, 'half', '#b9743c', '#f1d8a6', { pre: 4, pow: 2 }, 'Sage, elle va où tu veux.'),
+  b('cerise', 'Cerise', 0, 'plain', '#e0433f', '#ffb3a4', { pow: 8 }, 'Petite, mais elle fuse.'),
+  b('citron', 'Citron', 0, 'stripe', '#f6d23b', '#fff6c4', { pow: 6, pre: 1 }, 'Vive et acidulée.'),
+  b('menthe', 'Menthe', 0, 'swirl', '#5cc6a0', '#e8fff5', { pre: 6 }, 'Fraîche et nette.'),
+  b('sabot', 'Sabot', 0, 'ring', '#8a5a3b', '#e3bd8b', { pow: 5, pre: 2 }, 'Du bois dont on fait les gagnants.'),
+  b('marine', 'Marine', 0, 'stripe', '#2d5aa0', '#f5f7ff', { pow: 3, pre: 3 }, 'Sage et régulière.'),
+  b('sillage', 'Sillage', 1, 'swirl', '#3ea0d6', '#d9f3ff', { pre: 8, pow: 1 }, 'Elle trace droit.'),
+  b('coquille', 'Coquille', 1, 'facet', '#f7c7b4', '#fff1e8', { pow: 5, pre: 4 }, 'Née sur la plage.'),
+  b('trefle', 'Trèfle', 1, 'star', '#3b9b52', '#d6f5b8', { pow: 4, pre: 5 }, 'Un peu de chance n’a jamais nui.'),
+  b('brique', 'Brique', 1, 'half', '#c1573b', '#7c3324', { pow: 11 }, 'Rien ne la détourne.'),
+  b('pollen', 'Pollen', 1, 'dots', '#f2b632', '#7a4a12', { pre: 9 }, 'Précise comme une abeille.'),
+  b('brume', 'Brume', 1, 'ring', '#a9b8cf', '#ffffff', { pre: 7, pow: 3 }, 'Se pose sans bruit.'),
+  b('reglisse', 'Réglisse', 1, 'stripe', '#3a3440', '#e88fb4', { pow: 9, pre: 2 }, 'Nerveuse, mais franche.'),
+  b('comete', 'Comète', 2, 'swirl', '#f0703a', '#ffe08a', { pow: 16 }, 'Puissance pure.'),
+  b('quartz', 'Quartz', 2, 'facet', '#e79ac8', '#fdeaf6', { pow: 11, pre: 4 }, 'Taillée pour les bandes.'),
+  b('flocon', 'Flocon', 2, 'star', '#8fd6f2', '#ffffff', { pre: 7, pow: 4 }, 'Adhère à la glace.', 'ice'),
+  b('ambre', 'Ambre', 2, 'half', '#e59a2f', '#ffe5a8', { pre: 9, pow: 5 }, 'Patiente et sûre.'),
+  b('mousse', 'Mousse', 2, 'dots', '#6f9c3d', '#dcedaa', { pow: 9, pre: 5 }, 'Douce au toucher, dure au choc.'),
+  b('boussole', 'Boussole', 2, 'ring', '#c8423b', '#fff4df', { pre: 13 }, 'Montre toujours la voie.'),
+  b('orage', 'Orage', 3, 'swirl', '#4a4f8c', '#ffe45c', { pow: 19, pre: 2 }, 'Gronde de bande en bande.'),
+  b('lagon', 'Lagon', 3, 'half', '#1fa5a0', '#c7fff2', { pre: 16, pow: 3 }, 'La maîtrise au bout du doigt.'),
+  b('braise', 'Braise', 3, 'facet', '#d93a2b', '#ffb347', { pow: 16, pre: 5 }, 'Forgée près du cratère.'),
+  b('givre', 'Givre', 3, 'star', '#b8e4ff', '#5b8fd0', { pre: 11, pow: 6 }, 'Glisse sans jamais se perdre.', 'ice'),
+  b('rouage', 'Rouage', 3, 'ring', '#b08a4a', '#4f4a44', { pow: 10, pre: 10 }, 'Mécanique de précision.'),
+  b('eclipse', 'Éclipse', 4, 'half', '#2a2438', '#f7c948', { pow: 17, pre: 12 }, 'Le jour et la nuit.'),
+  b('aurore', 'Aurore', 4, 'swirl', '#6fd3a8', '#c79af0', { pre: 19, pow: 6 }, 'Chaque tir est une évidence.', 'ice'),
+  b('couronne', 'Couronne', 4, 'star', '#e8b22e', '#8c1f3b', { pow: 14, pre: 14 }, 'Pour celles et ceux qui règnent.'),
+  b('titan', 'Titan', 4, 'facet', '#7d8790', '#e8eef2', { pow: 25, pre: 4 }, 'Inarrêtable.'),
 ];
 export const BALL = new Map(BALLS.map((x) => [x.id, x]));
 export function ballBonus(id: string, lvl: number): Partial<StatLevels> {
   const o: Partial<StatLevels> = {}, k = 1 + 0.25 * (lvl - 1);
-  for (const [s, v] of Object.entries(BALL.get(id)?.st ?? {})) o[s as Stat] = Math.round(v * k * 10) / 10;
+  for (const [s, v] of Object.entries(BALL.get(id)?.st ?? {})) o[s as Stat] = Math.round(v * k);
   return o;
 }
-export function playerParams(stats: StatLevels, ball: string, lvl: number): Params {
-  const bonus = ballBonus(ball, lvl), l = {} as StatLevels;
-  for (const s of STATS) l[s] = stats[s] + (bonus[s] ?? 0);
-  return params(l, BALL.get(ball)?.special);
+/** Force et Précision d'un joueur : ses améliorations, plus sa balle. */
+export function statsOf(up: StatLevels, ball: string, lvl: number): StatLevels {
+  const bonus = ballBonus(ball, lvl); return { pow: statVal('pow', up.pow) + (bonus.pow ?? 0), pre: statVal('pre', up.pre) + (bonus.pre ?? 0) };
 }
+export const playerParams = (up: StatLevels, ball: string, lvl: number): Params => params(statsOf(up, ball, lvl), BALL.get(ball)?.special);
 
 export type PowerId = 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier';
 /** when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt. */
@@ -99,6 +97,13 @@ export const POWER_IDS = Object.keys(POWERS) as PowerId[];
 export const QUICK = ['Bien joué !', 'Beau rebond !', 'On peut le faire !', 'Attention !', 'Passe par la gauche', 'Passe par la droite', 'À toi de jouer', 'Oups…', 'Merci !', 'Encore une ?'];
 
 export const DIFFS = ['Débutant', 'Intermédiaire', 'Avancé', 'Expert', 'Champion'] as const;
+/**
+ * Entraînement d'un adversaire virtuel selon son classement : les mêmes améliorations que celles qu'un joueur achète, réparties selon son style.
+ * Les meilleurs ont donc une balle plus puissante et plus précise, jamais des règles différentes.
+ */
+export function botUp(r: number, profile: number): StatLevels {
+  const u = Math.max(0, Math.min(1, (r - 850) / 1150)), t = 40 * u ** 0.85, k = [0.42, 0.64, 0.56, 0.36, 0.5][profile] ?? 0.5, a = Math.min(MAX_STAT, Math.round(t * k)); return { pow: a, pre: Math.min(MAX_STAT, Math.round(t - a)) };
+}
 export const PROFILES = ['Prudent', 'Agressif', 'Rapide', 'Technique', 'Opportuniste'] as const;
 export const BOT_ELO = [800, 1000, 1200, 1450, 1700];
 /** Classement d'un bot choisi à la main : le milieu de chaque ligue. */

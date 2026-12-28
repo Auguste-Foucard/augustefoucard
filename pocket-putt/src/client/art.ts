@@ -5,6 +5,7 @@ const man = (x: number, y: number, k: number, f: string) => `<g transform="trans
 const coin = (x: number, y: number) => `<path d="M${x - 13} ${y}v6c0 7 26 7 26 0v-6" fill="#d97a00" ${D}/><ellipse cx="${x}" cy="${y}" rx="13" ry="6.500" fill="url(#aG)" ${D}/><ellipse cx="${x}" cy="${y}" rx="7.500" ry="3.200" fill="#fff0a0"/>`;
 const A: Record<string, string> = {
   coin: coin(40, 47) + coin(22, 48) + coin(24, 38) + coin(41, 37) + coin(31, 27) + coin(33, 17),
+  crown: `<path d="M7 49L4 17l15 12L32 8l13 21 15-12-3 32z" fill="url(#aG)" ${D}/><path d="M8 47h48v9H8z" fill="#f08c00" ${D}/><g fill="#fff" stroke="#0b2a63" stroke-width="2"><circle cx="4.500" cy="16" r="3.500"/><circle cx="32" cy="7" r="4"/><circle cx="59.500" cy="16" r="3.500"/></g><circle cx="32" cy="39" r="4" fill="url(#aR)" stroke="#0b2a63" stroke-width="1.800"/>`,
   gem: `<path d="M16 12h32l12 15-28 29L4 27z" fill="url(#aB)" ${D}/><path d="M16 12l6 15 10-15 10 15 6-15M4 27h56M22 27l10 29 10-29" fill="none" stroke="#0b2a63" stroke-width="1.800" stroke-linejoin="round" opacity=".55"/><path d="M22 27l10-15 10 15z" fill="#fff" opacity=".65"/><path d="M8 26l9-11 4 11z" fill="#fff" opacity=".4"/>`,
   duel: `<path d="M5 44l17-8M3 33l16-6M12 54l14-9" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${golf(41, 25, 17)}`,
   duo: `<g>${golf(20, 20, 12.5, 'url(#aB)')}${golf(17, 43, 12.5, 'url(#aB)')}${golf(47, 20, 12.5, 'url(#aR)')}${golf(44, 43, 12.5, 'url(#aR)')}</g>`,
