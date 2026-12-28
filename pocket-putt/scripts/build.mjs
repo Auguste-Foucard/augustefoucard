@@ -5,7 +5,7 @@ const D = 'dist', h = (b) => createHash('sha256').update(b).digest('hex').slice(
 rmSync(D, { recursive: true, force: true }); mkdirSync(D + '/assets', { recursive: true });
 const js = (await esbuild.build({ entryPoints: ['src/client/main.ts'], bundle: true, minify: true, format: 'esm', target: ['es2021', 'safari16'], write: false })).outputFiles[0].contents;
 let css = readFileSync('src/client/style.css', 'utf8'); const files = ['./'];
-for (const [k, p] of [['lilita.woff2', '@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2'], ['nunito.woff2', '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2']]) { const b = readFileSync('node_modules/' + p), n = k.replace('.', `-${h(b)}.`); writeFileSync(`${D}/assets/${n}`, b); css = css.replace(k, n); files.push('./assets/' + n); }
+for (const [k, p] of [['kanit.woff2', '@fontsource/kanit/files/kanit-latin-900-italic.woff2'], ['nunito.woff2', '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2']]) { const b = readFileSync('node_modules/' + p), n = k.replace('.', `-${h(b)}.`); writeFileSync(`${D}/assets/${n}`, b); css = css.replace(k, n); files.push('./assets/' + n); }
 css = (await esbuild.transform(css, { loader: 'css', minify: true })).code;
 const J = `assets/app-${h(js)}.js`, C = `assets/app-${h(css)}.css`; writeFileSync(`${D}/${J}`, js); writeFileSync(`${D}/${C}`, css); files.push('./' + J, './' + C);
 writeFileSync(D + '/index.html', readFileSync('static/index.html', 'utf8').replace('__JS__', J).replace('__CSS__', C));

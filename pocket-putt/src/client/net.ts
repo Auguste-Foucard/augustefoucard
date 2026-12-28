@@ -6,9 +6,11 @@ export const api = async (path: string, body?: Msg): Promise<Msg> => {
 };
 /** WebSocket avec reconnexion automatique et horloge synchronisée sur le serveur. */
 export class Net {
-  ws: WebSocket | null = null; up = false; rtt = 0; private off = 0; private best = 1e9; private samples = 0; private n = 0; private wait = new Map<number, (m: Msg) => void>(); private tries = 0; private timer = 0; private lastIn = 0; stopped = true;
+  ws: WebSocket | null = null; up = false; rtt = 0; private off = Date.now() - performance.now(); private best = 1e9; private samples = 0; private n = 0; private wait = new Map<number, (m: Msg) => void>(); private tries = 0; private timer = 0; private lastIn = 0; stopped = true;
   on: (m: Msg) => void = () => {}; state: (up: boolean) => void = () => {}; denied: () => void = () => {};
   now() { return performance.now() + this.off; }
+  /** Horloge du serveur avant même l'ouverture de la connexion. */
+  skew(now: number) { this.off = now - performance.now(); }
   start() { this.stopped = false; this.open(); }
   stop() { this.stopped = true; this.ws?.close(); }
   private open() {

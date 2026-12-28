@@ -1,3 +1,4 @@
+import { EV_AVATARS } from '../shared/events.ts';
 /** Icônes dessinées pour le jeu : formes pleines, contour encre. */
 const I: Record<string, string> = {
   flag: '<path d="M7 21V3" /><path d="M7 4l12 4-12 5z" fill="#e23f45"/><path d="M4 21h8"/>',
@@ -26,4 +27,4 @@ const A: Record<string, [string, string]> = {
   couronne: ['#8c1f3b', '<path d="M7 29V13l7 7 6-11 6 11 7-7v16z" fill="#f7c948"/><circle cx="20" cy="23" r="2.500" fill="#e23f45"/>'], engrenage: ['#e59a2f', '<circle cx="20" cy="20" r="11" fill="#93887a" stroke-dasharray="4.300 2.600" stroke-width="6" stroke="#6b6259"/><circle cx="20" cy="20" r="9" fill="#c9bda9"/><circle cx="20" cy="20" r="3" fill="#2b2a33"/>'], etoile: ['#5b4a9c', '<path d="M20 5l4.500 10 11 1-8.300 7.300L29.700 34 20 28.400 10.300 34l2.500-10.700L4.500 16l11-1z" fill="#ffe27a"/>'], lune: ['#2d3a66', '<path d="M27 6A15 15 0 1 0 34 26 12.500 12.500 0 0 1 27 6z" fill="#ffeeb8"/>'], cactus: ['#f3b06a', '<path d="M20 35V8M20 25h-8v-7M20 21h8v-7" stroke="#2b2a33" stroke-width="10"/><path d="M20 35V8M20 25h-8v-7M20 21h8v-7" stroke="#3f9d5a" stroke-width="6.500"/>'],
   bot: ['#c9d3cf', '<path d="M20 5v5"/><circle cx="20" cy="5" r="2" fill="#e23f45"/><rect x="8" y="11" width="24" height="19" rx="5" fill="#7e8d88"/><rect x="11.500" y="15" width="17" height="8" rx="4" fill="#24312d"/><circle cx="16" cy="19" r="2" fill="#8ff0a4" stroke="none"/><circle cx="24" cy="19" r="2" fill="#8ff0a4" stroke="none"/><path d="M16 27h8"/>'],
 };
-export const avatar = (n: string, ring = '', c = '') => { const a = A[n] ?? A.balle; return `<span class="av ${c}" style="background:${a[0]};${ring ? `--ring:${ring}` : ''}"><svg viewBox="0 0 40 40" fill="none" stroke="#2b2a33" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${a[1]}</svg></span>`; };
+export const avatar = (n: string, ring = '', c = '') => { const a = A[n] ?? EV_AVATARS[n] ?? A.balle; return `<span class="av ${c}" style="background:${a[0]};${ring ? `--ring:${ring}` : ''}"><svg viewBox="0 0 40 40" fill="none" stroke="#2b2a33" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${a[1]}</svg></span>`; };

@@ -1,0 +1,59 @@
+# Pocket Putt League
+
+Mini-golf multijoueur en temps réel, dans le navigateur. TypeScript, Canvas 2D, WebSockets, un seul Worker Cloudflare et un objet durable SQLite. Le jeu est indépendant du site : aucun fichier du portfolio n'est modifié, aucun lien ne mène à lui, et il demande un code d'accès.
+
+**Ne jamais écrire dans ce dépôt public : l'adresse secrète, le code d'accès, la clé d'administration.** Ils vivent dans `.deploy.json` (ignoré par git) et dans les secrets Cloudflare.
+
+## Lancer en local
+
+```bash
+cd pocket-putt && npm install
+printf 'GAME_PATH=/essai-local-0000\nACCESS_CODE=TESTCLUB\nADMIN_KEY=essai-admin\n' > .dev.vars
+npm run dev      # http://localhost:8787/essai-local-0000/   code : TESTCLUB
+```
+
+Après un `npm run build`, relance `npm run dev` : le serveur local garde sinon les anciens fichiers.
+
+## Mettre en ligne
+
+```bash
+export CLOUDFLARE_API_TOKEN=…            # modèle « Edit Cloudflare Workers »
+node scripts/build.mjs
+node scripts/deploy.mjs --init --route=augustefoucard.fr   # première fois seulement
+npm run deploy                                              # ensuite
+```
+
+Une mise à jour garde l'adresse, le code et toute la progression. La base n'évolue que par migrations ajoutées à la fin de la liste de `src/server/db.ts` : ne jamais modifier ni retirer une migration existante, ni changer le nom `League`, ni la classe dans `wrangler.jsonc`.
+
+Changer le code d'accès : `npx wrangler secret put ACCESS_CODE`. Les joueurs déjà inscrits ne sont pas déconnectés.
+Retirer le jeu du site : supprimer la route `augustefoucard.fr/<adresse>*` dans Cloudflare. Les données restent.
+
+## Coûts et limites
+
+Offre gratuite de Cloudflare, sans carte bancaire : 100 000 requêtes par jour (20 messages WebSocket reçus comptent pour une), environ 28 h par jour de serveur de jeu actif, 100 000 lignes écrites par jour, 5 Go de données. Au-delà, le jeu refuse les opérations jusqu'à minuit UTC ; rien n'est facturé. Largement assez pour un groupe d'amis, pas pour des centaines de joueurs simultanés. Tous les joueurs partagent un seul objet durable.
+
+## Tests
+
+| Commande | Contenu |
+|---|---|
+| `npm run typecheck` et `npm test` | types ; physique, bots, matchs, événements |
+| `node test/e2e.mjs` | deux téléphones, 2v2 contre bots, 1v1, coupure réseau, amis, persistance |
+| `node test/e2e-social.mjs` | statuts en direct, invitations, revanche |
+| `node test/e2e-tour.mjs`, `e2e-ranked.mjs`, `e2e-misc.mjs` | tournoi ; classé et abandon ; défi, coffres, tailles d'écran |
+| `node test/e2e-event.mjs` | événement et fin d'événement (à lancer sans les autres : il change les dates) |
+| `node test/restart.mjs` | redémarrage du serveur en plein match (autonome) |
+| `node test/e2e-look.mjs` | captures de tous les écrans dans `SHOTS` |
+
+Les tests e2e visent le serveur local ; `URL`, `CODE` et `ADMIN` permettent d'en viser un autre. Protocole sur vrais iPhone : [docs/TEST-IPHONE.md](docs/TEST-IPHONE.md). Événements : [docs/EVENEMENTS.md](docs/EVENEMENTS.md).
+
+## Organisation
+
+- `src/shared` : règles communes au serveur et au client (physique déterministe à 120 Hz, parcours, bots, progression, événements)
+- `src/server` : `worker.ts` (accès, en-têtes), `league.ts` (comptes, salons, matchs, classements), `db.ts` (migrations)
+- `src/client` : écrans (`main.ts`), illustrations (`art.ts`, `icons.ts`), partie (`game.ts`, `render.ts`), effets, son
+
+Le serveur fait autorité : le client n'envoie que la direction et la force du tir.
+
+## Pas encore fait
+
+Clubs, éditeur de parcours, notifications hors du jeu. 10 parcours classiques et 8 de Noël, loin des 100 imaginés.

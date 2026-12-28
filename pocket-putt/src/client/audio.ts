@@ -1,5 +1,5 @@
 /** Tout le son est synthétisé : aucun fichier, aucune licence. */
-export const prefs = Object.assign({ music: 0.35, ball: 0.9, field: 0.8, ui: 0.7, haptic: true, anywhere: true }, JSON.parse(localStorage.getItem('ppl.prefs') ?? '{}') as object);
+export const prefs = Object.assign({ music: 0.35, ball: 0.9, field: 0.8, ui: 0.7, haptic: true, anywhere: true, fest: true }, JSON.parse(localStorage.getItem('ppl.prefs') ?? '{}') as object);
 export const savePrefs = () => { localStorage.setItem('ppl.prefs', JSON.stringify(prefs)); if (ctx) for (const b of ['music', 'ball', 'field', 'ui'] as const) bus[b].gain.setTargetAtTime(prefs[b] * (b === 'music' ? 0.5 : 1), ctx.currentTime, 0.05); };
 type Bus = 'music' | 'ball' | 'field' | 'ui';
 let ctx: AudioContext | null = null, noiseBuf: AudioBuffer; const bus = {} as Record<Bus, GainNode>;
@@ -24,7 +24,7 @@ function noise(b: Bus, t: number, o: { v?: number; d?: number; f?: number; q?: n
 let lastHit = 0;
 export function sfx(k: string, p = 0.5, far = 1) {
   if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, v = far;
-  if (['wall', 'stone', 'rubber', 'mover'].includes(k)) { if (t - lastHit < 0.025) return; lastHit = t; }
+  if (['wall', 'stone', 'rubber', 'candy', 'mover'].includes(k)) { if (t - lastHit < 0.025) return; lastHit = t; }
   switch (k) {
     case 'shot': tone('ball', 520 + 320 * p, t, { v: 0.42 * v, d: 0.07, type: 'triangle', to: 260 }); noise('ball', t, { v: (0.18 + 0.3 * p) * v, d: 0.045, f: 2600 }); break;
     case 'aim': tone('ball', 300 + 500 * p, t, { v: 0.05, d: 0.03, type: 'triangle' }); break;
@@ -32,6 +32,9 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'stone': tone('field', 720, t, { v: (0.06 + 0.2 * p) * v, d: 0.05, type: 'square', to: 420 }); noise('field', t, { v: 0.25 * p * v, d: 0.04, f: 3600 }); break;
     case 'rubber': tone('field', 190, t, { v: 0.4 * v, d: 0.24, to: 520 }); break;
     case 'mover': tone('field', 150, t, { v: 0.4 * v, d: 0.12, type: 'triangle', to: 90 }); break;
+    case 'candy': tone('field', 1180, t, { v: (0.1 + 0.25 * p) * v, d: 0.13, type: 'triangle', to: 900 }); tone('field', 2360, t, { v: 0.06 * v, d: 0.09 }); break;
+    case 'snow': noise('field', t, { v: 0.34 * v, d: 0.22, f: 900, q: 0.7, to: 380 }); break;
+    case 'friend': [784, 1175].forEach((f, i) => tone('ui', f, t + i * 0.09, { v: 0.15, d: 0.22, type: 'triangle' })); break;
     case 'sand': noise('field', t, { v: 0.32 * v, d: 0.28, f: 2400, q: 0.5 }); break;
     case 'mud': noise('field', t, { v: 0.4 * v, d: 0.25, f: 420, q: 1.5, to: 160 }); break;
     case 'ice': noise('field', t, { v: 0.12 * v, d: 0.35, f: 6200, q: 4 }); break;
@@ -58,10 +61,16 @@ export function sfx(k: string, p = 0.5, far = 1) {
   }
 }
 // Musique : marimba et basse, une grille de huit mesures avec de légères variations.
-let next = 0, step = 0; const CH = [[60, 64, 67, 71], [57, 60, 64, 67], [65, 69, 72, 76], [55, 59, 62, 67], [60, 64, 67, 72], [64, 67, 71, 74], [65, 69, 72, 74], [55, 62, 65, 71]], hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+let next = 0, step = 0, track: 'base' | 'noel' = 'base';
+export function setTrack(t: 'base' | 'noel') { if (t !== track) { track = t; step = 0; } }
+// Thème de Noël original : mélodie de célesta en fa, grelots et basse. [degré MIDI, doubles croches] sur huit mesures.
+const XM: [number, number][] = [[77, 4], [81, 2], [84, 2], [82, 4], [81, 4], [79, 4], [82, 2], [86, 2], [84, 8], [81, 4], [84, 2], [89, 2], [88, 4], [86, 4], [84, 6], [82, 2], [81, 8], [82, 4], [86, 2], [89, 2], [86, 4], [82, 4], [81, 4], [84, 2], [89, 2], [84, 8], [79, 4], [81, 2], [82, 2], [84, 4], [76, 4], [77, 12], [0, 4]], XT = new Map<number, number>(); { let at = 0; for (const [n, d] of XM) { if (n) XT.set(at, n); at += d; } }
+const XC = [[53, 60, 65, 69], [55, 58, 62, 67], [50, 57, 62, 65], [48, 60, 64, 67], [58, 62, 65, 70], [53, 60, 65, 69], [48, 58, 64, 67], [53, 60, 65, 69]];
+const CH = [[60, 64, 67, 71], [57, 60, 64, 67], [65, 69, 72, 76], [55, 59, 62, 67], [60, 64, 67, 72], [64, 67, 71, 74], [65, 69, 72, 74], [55, 62, 65, 71]], hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 setInterval(() => {
   if (!ctx || ctx.state !== 'running' || prefs.music <= 0.01) { if (ctx) next = ctx.currentTime + 0.2; return; }
   while (next < ctx.currentTime + 0.4) {
+    if (track === 'noel') { const s = step % 16, c = XC[Math.floor(step / 16) % 8], t = next, n = XT.get(step % 128), rest = Math.floor(step / 128) % 3 === 2; if (s % 8 === 0) tone('music', hz(c[0] - (s ? 5 : 12)), t, { v: 0.3, d: 0.6, type: 'triangle' }); if (s % 8 === 4) for (const q of c.slice(1)) tone('music', hz(q), t, { v: 0.07, d: 0.35, type: 'triangle' }); if (s % 4 === 0) { noise('music', t, { v: 0.09, d: 0.09, f: 8200, q: 3 }); noise('music', t + 0.15, { v: 0.04, d: 0.06, f: 9000, q: 3 }); } if (n && !rest) { tone('music', hz(n), t, { v: 0.19, d: 0.8 }); tone('music', hz(n) * 2, t, { v: 0.07, d: 0.5 }); tone('music', hz(n) * 4.02, t, { v: 0.03, d: 0.18 }); } if (rest && s % 2 === 0) tone('music', hz(c[1 + ((s / 2) % 3)] + 12), t, { v: 0.09, d: 0.4 }); next += 0.142; step++; continue; }
     const s = step % 16, c = CH[Math.floor(step / 16) % 8], t = next + (s % 2 ? 0.035 : 0);
     if (s === 0 || s === 10) tone('music', hz(c[0] - 12), t, { v: 0.34, d: 0.55, type: 'triangle' }); if (s === 6) tone('music', hz(c[2] - 24), t, { v: 0.25, d: 0.4, type: 'triangle' });
     if ([0, 3, 6, 8, 11, 14].includes(s) && Math.random() < 0.86) { const n = c[(s * 3 + Math.floor(step / 32)) % 4] + (Math.random() < 0.25 ? 12 : 0); tone('music', hz(n), t, { v: 0.2, d: 0.42 }); tone('music', hz(n) * 4, t, { v: 0.045, d: 0.08 }); }

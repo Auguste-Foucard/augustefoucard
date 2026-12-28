@@ -1,0 +1,15 @@
+// Événement : parties et points sur les parcours de Noël, tournoi, puis fin d'événement décidée par le serveur. À lancer seul : il change les dates pour tout le monde.
+import assert from 'node:assert/strict'; import { chromium, log, player, sleep, uniq, URL0 } from './e2e-lib.mjs';
+const KEY = process.env.ADMIN ?? 'essai-admin', set = (d, key = KEY) => fetch(URL0 + 'api/admin/event', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': key }, body: JSON.stringify({ id: 'noel2026', ...d }) }), START = Date.UTC(2026, 11, 27, 23), END = Date.UTC(2027, 0, 17, 22, 59, 59);
+assert.ok((await set({ start: START, end: END }, 'faux')).status >= 400); assert.equal((await set({ start: START, end: END })).status, 200); log('administration protégée');
+const b = await chromium.launch(), A = await player(b, uniq('Eve')); await A.signup();
+try {
+  assert.ok(await A.state(() => document.body.classList.contains('festive'))); await A.a('event'); const t1 = await A.page.textContent('.evh [data-cd]'); await sleep(1300); assert.notEqual(await A.page.textContent('.evh [data-cd]'), t1); log('compte à rebours', t1);
+  await A.a('evgo:duel'); await A.a('so:diff:0'); await A.a('so:adv:true'); await A.a('so:bo:1'); await A.a('so:course:xlac'); await A.a('go'); await A.wait(() => __ppl.game.m?.phase === 'play'); assert.equal(await A.state(() => __ppl.game.m.courses[0]), 'xlac'); await sleep(4200); await A.drag(200, -600, () => A.shot('50-lac')); await A.playMatch(); await sleep(700); await A.shot('51-fin-noel');
+  const pts = await A.state(() => __ppl.S.me.p.ev.noel2026?.pts ?? 0); assert.ok(pts > 0); log('points de Noël', pts); await A.a('menu'); await A.a('event'); await A.a('evt:rank'); await A.wait(() => __ppl.S.evr?.rows.length >= 1); await sleep(200); await A.shot('52-classement-noel'); await A.tap('.x');
+  const had = await A.state(() => Object.keys(__ppl.S.me.p.balls).filter((x) => x[0] === 'x'));
+  await set({ start: START, end: Date.now() + 3500 }); await A.wait(() => !document.body.classList.contains('festive'), null, 12000); await sleep(400); await A.shot('53-apres'); assert.equal(await A.page.locator('[data-a="event"]').count(), 0); log('thème classique rétabli');
+  assert.deepEqual(await A.state(() => Object.keys(__ppl.S.me.p.balls).filter((x) => x[0] === 'x')), had); await A.a('tab:comp'); await A.a('evrank'); await A.wait(() => __ppl.S.evr?.rows.length >= 1); await sleep(200); await A.shot('54-archive'); await A.tap('.x'); log('cadeaux et classement conservés', had);
+  await A.a('tab:play'); await A.a('sheet:duel'); await A.a('so:adv:true'); assert.equal(await A.page.locator('[data-a="so:course:xlac"]').count(), 0); await A.tap('.x'); await A.a('more'); await A.a('sheet:train'); await A.a('so:course:xlac'); await A.a('go'); await A.wait(() => __ppl.game.m?.phase === 'play' && __ppl.game.m.courses[0] === 'xlac'); log('parcours archivé jouable en entraînement'); await A.a('askquit'); await A.a('quit');
+  assert.deepEqual(A.errors, []); log('événement ok');
+} finally { await set({ start: START, end: END }); await b.close(); }

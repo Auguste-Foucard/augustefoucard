@@ -2,8 +2,7 @@
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
 import { BALL_R, compile, HZ, simulate, type Shot, type SimResult } from '../shared/physics.ts';
-import { think, type BotView } from '../shared/ai.ts';
-import { DIFFS, POWERS, QUICK, STANDARD } from '../shared/data.ts';
+import { DIFFS, POWERS, QUICK } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
 import type { Match } from '../shared/match.ts';
 import { ballOf, drawBall, paintStatic, Scene, type View } from './render.ts';
@@ -21,7 +20,7 @@ export class Game {
   v: View = { s: 1, ox: 0, oy: 0, w: 1, h: 1 }; dpr = 1; c: Course = course('potager'); scene = new Scene(this.c);
   m: Match | null = null; me = -1; gh: Ghost[] = []; uid = ''; overlay = false;
   aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number } | null = null; armed = new Set<number>(); sent = false;
-  private last = 0; private lastCount = 9; private hudKey = ''; fps = 60; private demo: { x: number; y: number; r: SimResult | null; t0: number; g: ReturnType<typeof think> | null; shot: Shot | null } | null = null;
+  private last = 0; private lastCount = 9; private hudKey = ''; fps = 60;
   private pvKey = ''; private pv: SimResult | null = null;
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
@@ -29,11 +28,12 @@ export class Game {
     f.addEventListener('pointerdown', (e) => this.down(e)); f.addEventListener('pointermove', (e) => this.move(e)); f.addEventListener('pointerup', (e) => this.up(e)); f.addEventListener('pointercancel', () => (this.aim = null)); f.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const t of ['touchstart', 'touchmove']) f.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.aim = null; });
-    this.show('potager'); this.demo = { x: this.c.start[0], y: this.c.start[1], r: null, t0: 0, g: null, shot: null }; requestAnimationFrame((t) => this.frame(t));
+    requestAnimationFrame((t) => this.frame(t));
   }
   tick() { return this.m ? ((net.now() - this.m.t0) * HZ) / 1000 : (performance.now() * HZ) / 1000; }
   show(id: string) { this.c = course(id); this.scene = new Scene(this.c); this.layout(); }
   layout() {
+    if (!this.m) return;
     const w = innerWidth, h = innerHeight, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
     const top = this.m ? st + 62 : 0, bot = this.m ? sb + 62 : 0, s = this.m ? Math.min((w - 4) / (W - 14), (h - top - bot) / (H - 10)) : Math.max(w / W, h / H) * 1.02;
     this.v = { s, ox: (w - W * s) / 2, oy: top + (h - top - bot - H * s) / 2, w, h };
@@ -44,7 +44,7 @@ export class Game {
 
   // ------------------------------------------------------------ messages du serveur
   setMatch(m: Match, uid: string) {
-    this.demo = null; const same = this.m && this.m.id === m.id && this.m.round === m.round && this.m.t0 === m.t0; this.m = m; this.uid = uid; this.me = m.slots.findIndex((s) => s.uid === uid); this.aim = null;
+    const same = this.m && this.m.id === m.id && this.m.round === m.round && this.m.t0 === m.t0; this.m = m; this.uid = uid; this.me = m.slots.findIndex((s) => s.uid === uid); this.aim = null;
     if (!same) { this.armed.clear(); this.lastCount = 9; this.scene.parts = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     const now = this.tick();
@@ -60,7 +60,7 @@ export class Game {
   onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.r = null; g.shot = null; g.x = q.b.x; g.y = q.b.y; g.trail = []; if (q.s === this.me) this.sent = false; this.drawHud(); }
   onSlot(q: any) { const s = this.m?.slots[q.s]; if (!s) return; s.away = q.away ?? undefined; s.relay = q.relay; s.left = q.left; this.drawHud(); }
   onSay(q: any) { if (!this.m) return; const i = this.m.slots.findIndex((s) => s.uid === q.uid); if (i >= 0) { this.gh[i].say = { i: q.i, t: performance.now() }; sfx('say'); } }
-  close() { this.m = null; this.aim = null; document.body.classList.remove('playing'); this.hud.hidden = true; this.demo = { x: this.c.start[0], y: this.c.start[1], r: null, t0: 0, g: null, shot: null }; this.layout(); }
+  close() { this.m = null; this.aim = null; document.body.classList.remove('playing'); this.hud.hidden = true; }
 
   // ------------------------------------------------------------ visée
   canShoot() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me]; return b.fin === null && !this.sent && this.tick() >= b.rest - 1; }
@@ -97,9 +97,7 @@ export class Game {
   private frame(t: number) {
     requestAnimationFrame((n) => this.frame(n)); const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); this.last = t; if (document.hidden) return; this.fps += (1 / dt - this.fps) * 0.05;
     const g = this.g, v = this.v, time = t / 1000, tick = this.tick(), k = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
-    this.scene.under(g, tick, time);
-    if (this.demo) { this.runDemo(g, tick, time, dt); return; }
-    const m = this.m; if (!m) return;
+    const m = this.m; if (!m) return; this.scene.under(g, tick, time);
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, tick, dt) })), [hx, hy] = this.c.hole, near = items.some((o) => o.vis && Math.hypot(o.x - hx, o.y - hy) < 46);
     if (this.aim?.ok && this.canShoot()) this.drawAim(g, time);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
@@ -122,10 +120,10 @@ export class Game {
   }
   private event(e: { k: string; x: number; y: number; v: number }, i: number, far: number) {
     const p = Math.min(1, e.v / 700), s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
-    if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
+    if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') s.burst(e.x, e.y, 12, ['#7a4fd0', '#f09a2c'], 90, 2.4); else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
     else if (e.k === 'hole') { s.burst(e.x, e.y, 34, ['#f7c948', '#e23f45', '#3fa9dc', '#fff', '#5cb257'], 190, 3.2, 0.95, 90); if (i === this.me) buzz(30); }
-    if (i === this.me && p > 0.45 && ['wall', 'stone', 'rubber', 'mover'].includes(e.k)) buzz(6);
+    if (i === this.me && p > 0.45 && ['wall', 'stone', 'rubber', 'candy', 'mover'].includes(e.k)) buzz(6);
   }
   private drawOne(g: CanvasRenderingContext2D, o: { q: Ghost; i: number; x: number; y: number; air: number }, time: number) {
     const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], lift = o.air ? Math.sin(Math.min(1, o.air / 24) * 1.57) * 13 : 0, r = BALL_R * (1 + lift / 34) * (1 - o.q.sunk * 0.6), mine = o.i === this.me;
@@ -143,17 +141,9 @@ export class Game {
     // Élastique tiré derrière la balle : longueur et couleur = puissance.
     const L = 16 + a.p * 46, ex = b.x - a.dx * L, ey = b.y - a.dy * L; g.lineCap = 'round'; g.strokeStyle = 'rgba(30,25,45,.35)'; g.lineWidth = 9; g.beginPath(); g.moveTo(b.x - a.dx * 11, b.y - a.dy * 11 + 2); g.lineTo(ex, ey + 2); g.stroke(); g.strokeStyle = hue; g.lineWidth = 6; g.beginPath(); g.moveTo(b.x - a.dx * 11, b.y - a.dy * 11); g.lineTo(ex, ey); g.stroke();
     g.strokeStyle = hue; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, 14 + Math.sin(time * 9), -1.57, -1.57 + a.p * 6.283); g.stroke();
-    const px = Math.max(24, Math.min(W - 24, b.x + (b.x > W / 2 ? -42 : 42))), py = Math.max(24, b.y - 26); g.font = '19px "Lilita One", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#2b2a33'; const label = Math.round(a.p * 100) + ' %'; g.strokeText(label, px, py); g.fillStyle = hue; g.fillText(label, px, py);
+    const px = Math.max(24, Math.min(W - 24, b.x + (b.x > W / 2 ? -42 : 42))), py = Math.max(24, b.y - 26); g.font = 'italic 900 21px Kanit, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b2a63'; const label = Math.round(a.p * 100) + ' %'; g.strokeText(label, px, py); g.fillStyle = hue; g.fillText(label, px, py);
   }
   private bubble(g: CanvasRenderingContext2D, x: number, y: number, t: string, c: string) { g.font = '800 12px Nunito Variable, sans-serif'; const w = g.measureText(t).width + 18; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x)); y = Math.max(24, y); g.fillStyle = 'rgba(30,25,45,.25)'; g.beginPath(); g.roundRect(x - w / 2, y - 16, w, 25, 9); g.fill(); g.fillStyle = '#fffaf0'; g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - w / 2, y - 19, w, 25, 9); g.fill(); g.stroke(); g.fillStyle = '#2b2a33'; g.textAlign = 'center'; g.fillText(t, x, y - 2); }
-  /** Écran d'accueil : la balle joue toute seule sur le parcours en arrière-plan (simple décor, aucun faux joueur). */
-  private runDemo(g: CanvasRenderingContext2D, tick: number, time: number, dt: number) {
-    const d = this.demo!, P = STANDARD; let x = d.x, y = d.y, vis = true;
-    if (d.r && d.shot) { const k = Math.floor(tick - d.shot.tick), n = d.r.path.length / 2 - 1, i = Math.max(0, Math.min(n, k)); x = d.r.path[i * 2]; y = d.r.path[i * 2 + 1]; vis = k <= n || !(d.r.holed || d.r.water); if (k > n + (d.r.holed ? 150 : 60)) { [d.x, d.y] = d.r.holed ? this.c.start : [d.r.x, d.r.y]; if (d.r.holed) this.scene.burst(this.c.hole[0], this.c.hole[1], 0, '#fff'); d.r = null; } }
-    else { d.g ??= think({ c: this.c, x: d.x, y: d.y, from: Math.floor(tick) + 60, P, cfg: { diff: 3, profile: 1 }, mods: 0, behind: false } as BotView, Math.random); for (let i = 0; i < 3 && d.g; i++) { const s = d.g.next(); if (s.done) { d.shot = { ...s.value.shot, tick: Math.max(s.value.shot.tick, Math.floor(tick)) }; d.r = simulate(compile(this.c), d.x, d.y, d.shot, P, { record: true }); d.g = null; } } }
-    if (vis) { g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(x + 2, y + 4, 6.500, 5, 0, 0, 7); g.fill(); drawBall(g, ballOf('atlas'), x, y, BALL_R, 0); } this.scene.over(g, tick, time, false); this.scene.particles(g, dt);
-  }
-
   // ------------------------------------------------------------ tableau de marque
   private clock(tick: number) {
     const m = this.m!, el = $('#clock'); if (m.phase === 'between' || m.phase === 'done') return;

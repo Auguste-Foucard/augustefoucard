@@ -6,7 +6,7 @@
 <title>Pocket Putt League</title>
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#2c6b33">
+<meta name="theme-color" content="#1f7bea">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,10 +18,10 @@
 <link rel="stylesheet" href="./__CSS__">
 </head>
 <body>
-<canvas id="bg"></canvas><canvas id="fg"></canvas>
+<div id="world"></div><canvas id="bg"></canvas><canvas id="fg"></canvas>
 <div id="hud" hidden><div id="hudtop"></div><div id="hudbot"><div id="powers"></div><div class="grow"></div><button class="round" data-a="chat" aria-label="Messages rapides"></button><button class="round" data-a="askquit" aria-label="Quitter le match"></button></div></div>
 <div id="flash" aria-live="polite"></div>
-<div id="ui"></div><div id="over"></div><div id="toasts" aria-live="polite"></div>
+<div id="ui"></div><canvas id="fx" hidden></canvas><div id="over"></div><div id="toasts" aria-live="polite"></div>
 <div id="net" hidden>Connexion perdue. On te reconnecte…</div>
 <script type="module" src="./__JS__"></script>
 </body>
