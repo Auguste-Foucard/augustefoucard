@@ -1,0 +1,13 @@
+{
+  // Worker autonome : il ne touche à aucune page du site. L'URL secrète (GAME_PATH) et le code d'accès (ACCESS_CODE)
+  // sont des secrets Cloudflare : ne JAMAIS les écrire ici, le dépôt est public.
+  "name": "pocket-putt",
+  "main": "src/server/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "LEAGUE", "class_name": "League" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["League"] }],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}
