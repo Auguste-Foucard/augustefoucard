@@ -5,7 +5,8 @@
  *  - pas fixe (120 Hz), aucun lien avec le framerate ;
  *  - uniquement + - * / et Math.sqrt/floor/abs/min/max (identiques sur tous les moteurs JS).
  *    Math.sin, Math.cos, Math.pow ou Math.hypot sont interdits ici.
- *  - les balles ne se percutent pas entre elles : chaque tir est donc indépendant et entièrement calculable au départ.
+ *  - une seule balle est frappée à la fois (tour par tour) ; celles qu'elle percute font partie du même calcul,
+ *    donc un tir est entièrement calculable au départ, à partir de la position des balles posées.
  */
 import { inShape, W, H, type Course, type Mover, type Surface } from './course.ts';
 
@@ -28,16 +29,17 @@ export interface Params { vmax: number; brake: number; bounce: number; resist: n
 export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16 } as const;
 /** dx, dy : entiers, norme ≤ 1000 (= pleine puissance). */
 export interface Shot { tick: number; dx: number; dy: number; mods: number; anchor?: number }
-export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'splash' | 'boost' | 'jump' | 'land' | 'portal' | 'lip' | 'hole' | 'anchor';
-export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: number }
+export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'splash' | 'boost' | 'portal' | 'lip' | 'hole' | 'anchor' | 'hit';
+export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: number; /** balle concernée, si ce n'est pas celle du tireur */ b?: number }
 export interface SimResult {
-  x: number; y: number; /** tick auquel la balle peut rejouer (ou est entrée) */ end: number;
+  x: number; y: number; /** tick où tout est immobile */ end: number; /** tick où la balle du tireur s'arrête ou entre */ at: number;
   holed: boolean; water: boolean; bounces: number; stopped: boolean;
   /** plus petite distance au trou pendant le tir : information pure, sans effet sur la trajectoire */ miss: number;
-  path: number[]; air: number[]; events: SimEvent[];
+  path: number[]; events: SimEvent[];
+  /** ce que deviennent les autres balles */ others: OtherRes[];
 }
 
-interface Cap { ax: number; ay: number; bx: number; by: number; r: number; e: number; low: boolean; k: EvKind }
+interface Cap { ax: number; ay: number; bx: number; by: number; r: number; e: number; k: EvKind }
 export interface Compiled { c: Course; caps: Cap[]; grid: Int16Array[]; holeX: number; holeY: number }
 
 const cache = new WeakMap<Course, Compiled>();
@@ -45,11 +47,11 @@ export function compile(c: Course): Compiled {
   const hit = cache.get(c);
   if (hit) return hit;
   const caps: Cap[] = [];
-  const add = (a: readonly number[], b: readonly number[], r: number, m: keyof typeof BOUNCE, low = false) =>
-    caps.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], r, e: BOUNCE[m], low, k: m === 'wood' ? 'wall' : m });
+  const add = (a: readonly number[], b: readonly number[], r: number, m: keyof typeof BOUNCE) =>
+    caps.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], r, e: BOUNCE[m], k: m === 'wood' ? 'wall' : m });
   c.outline.forEach((p, i) => add(p, c.outline[(i + 1) % c.outline.length], 0, c.edge ?? 'wood'));
   c.solids?.forEach((s) => s.p.forEach((p, i) => add(p, s.p[(i + 1) % s.p.length], 0, s.m ?? 'wood')));
-  c.bars?.forEach((b) => add(b.a, b.b, b.r ?? 5, b.m ?? 'wood', b.low));
+  c.bars?.forEach((b) => add(b.a, b.b, b.r ?? 5, b.m ?? 'wood'));
   c.bumps?.forEach((b) => add([b.x, b.y], [b.x, b.y], b.r, b.m ?? 'wood'));
   const grid: Int16Array[] = [];
   for (let gy = 0; gy < GY; gy++) for (let gx = 0; gx < GX; gx++) {
@@ -112,152 +114,189 @@ export function surfaceAt(c: Course, x: number, y: number): Surface {
   return 'grass';
 }
 
-export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number }
+export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[] }
+/** Une autre balle immobile. `k` l'identifie (numéro du joueur), `P` sont les caractéristiques de son propriétaire. */
+export interface Other { k: number; x: number; y: number; P: Params }
+export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; water: boolean; /** sa place est prise : elle quitte le terrain */ gone: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
+/** Choc entre deux balles de même masse. */
+export const HIT_E = 0.92;
+/** Une balle percutée disparaît si celle du tireur s'arrête à moins de cette distance de l'endroit qu'elle occupait. */
+export const PLACE = BALL_R * 3;
 
-/** Calcule un tir complet, du départ à l'arrêt. */
+interface Body {
+  k: number; P: Params; x: number; y: number; vx: number; vy: number; px: number; py: number; ox: number; oy: number;
+  on: boolean; dead: boolean; holed: boolean; water: boolean; hit: boolean; at: number;
+  mods: number; cap: number; anchor: number; lock: number; strong: boolean; onBoost: boolean; lip: boolean; last: Surface; ghost: number;
+  miss2: number; bounces: number; hits: number; path: number[];
+}
+type Ev = ((b: Body, k: EvKind, t: number, x: number, y: number, v: number) => void) | null;
+const NONE: Mover[] = [];
+/** Une balle immobile n'est jamais bousculée : un obstacle qui la recouvre au départ est ignoré tant qu'il la touche. */
+function ghosts(movers: Mover[], x: number, y: number, tick: number): number {
+  let g = 0; movers.forEach((m, i) => { for (const k of moverCaps(m, tick)) if (segDist2(x, y, k) < (k.r + BALL_R) * (k.r + BALL_R)) g |= 1 << i; }); return g;
+}
+const body = (k: number, x: number, y: number, P: Params, mods: number, c: Course): Body => ({
+  k, P, x, y, vx: 0, vy: 0, px: x, py: y, ox: x, oy: y, on: false, dead: false, holed: false, water: false, hit: false, at: 0,
+  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, miss2: 1e9, bounces: 0, hits: 0, path: [],
+});
+
+/** Calcule un tir complet, du départ jusqu'à l'arrêt de toutes les balles touchées. */
 export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Params, o: SimOpts = {}): SimResult {
-  const c = cc.c, rec = !!o.record, lim = o.maxTicks ?? MAX_TICKS, mods = shot.mods | 0;
-  const vm = (P.vmax * (mods & MODS.boost ? 1.25 : 1)) / 1000;
-  let x = sx, y = sy, vx = shot.dx * vm, vy = shot.dy * vm;
-  let miss2 = 1e9, bounces = 0, air = 0, tpLock = 0, strong = !!(mods & MODS.bounce), onBoost = false, lip = false, last: Surface = surfaceAt(c, x, y);
-  const path: number[] = rec ? [x, y] : [], airs: number[] = rec ? [0] : [], events: SimEvent[] = [];
-  const movers = mods & MODS.shield ? [] : c.movers ?? [];
-  const ev = (k: EvKind, t: number, v: number) => { if (rec) events.push({ k, t, x, y, v }); };
-  const res = (end: number, holed: boolean, water: boolean, stopped = true): SimResult =>
-    ({ x: water ? sx : x, y: water ? sy : y, end, holed, water, bounces, stopped, miss: Math.sqrt(miss2), path, air: airs, events });
-  const capV = P.capture * (mods & MODS.assist ? 1.55 : 1);
-  // Une balle immobile n'est jamais bousculée : un obstacle qui la recouvre au départ est ignoré tant qu'il la touche.
-  let ghost = 0;
-  movers.forEach((m, i) => { for (const k of moverCaps(m, shot.tick)) if (segDist2(x, y, k) < (k.r + BALL_R) * (k.r + BALL_R)) ghost |= 1 << i; });
-
+  const c = cc.c, rec = !!o.record, lim = o.maxTicks ?? MAX_TICKS, mods = shot.mods | 0, all = c.movers ?? NONE;
+  const events: SimEvent[] = [], ev: Ev = rec ? (b, k, t, x, y, v) => { events.push(b.k < 0 ? { k, t, x, y, v } : { k, t, x, y, v, b: b.k }); } : null;
+  const me = body(-1, sx, sy, P, mods, c), vm = (P.vmax * (mods & MODS.boost ? 1.25 : 1)) / 1000;
+  me.vx = shot.dx * vm; me.vy = shot.dy * vm; me.on = true; if (shot.anchor !== undefined) me.anchor = shot.anchor;
+  if (!(mods & MODS.shield)) me.ghost = ghosts(all, sx, sy, shot.tick);
+  const bodies = [me]; if (o.others) for (const q of o.others) bodies.push(body(q.k, q.x, q.y, q.P, 0, c));
+  const many = bodies.length > 1; if (rec) for (const b of bodies) { b.path.push(b.x, b.y); }
+  let end = -1, stopped = true;
   for (let n = 0; n < lim; n++) {
-    const tick = shot.tick + n;
-    // --- Forces et surfaces
-    const flying = air > 0;
-    let bx = 0, by = 0, fx = 0, fy = 0, surf: Surface = 'grass';
-    if (!flying) {
-      surf = surfaceAt(c, x, y);
-      if (surf === 'water') { ev('splash', tick, 0); return res(tick + WATER_TICKS, false, true); }
-      if (surf !== last && surf !== 'grass') ev(surf, tick, Math.sqrt(vx * vx + vy * vy));
-      last = surf;
-      let boost = false;
-      if (c.forces) for (const f of c.forces) if (inShape(f, x, y) && pulseOn(f.pulse, tick)) {
-        if (f.k === 'belt') { bx += f.dir[0] * f.f; by += f.dir[1] * f.f; }
-        else { fx += f.dir[0] * f.f; fy += f.dir[1] * f.f; if (f.k === 'boost') boost = true; }
-      }
-      if (boost && !onBoost) ev('boost', tick, 0);
-      onBoost = boost;
+    const tick = shot.tick + n; let live = false;
+    for (const b of bodies) if (b.on) { step(cc, b, tick, b.k < 0 && mods & MODS.shield ? NONE : all, ev); if (b.on) live = true; }
+    if (many && live && collide(bodies, tick, all, c, ev)) live = true;
+    if (rec) for (const b of bodies) { b.path.push(b.x, b.y); }
+    if (o.maxBounces !== undefined && me.bounces + me.hits > o.maxBounces) { end = tick; stopped = false; break; }
+    if (!live) { end = tick; break; }
+  }
+  if (end < 0) { end = shot.tick + lim; stopped = lim === MAX_TICKS; for (const b of bodies) if (b.on) b.at = end; }
+  const mine = me.water ? { x: sx, y: sy } : me; if (bodies.some((b) => b.water)) end = Math.max(end, ...bodies.filter((b) => b.water).map((b) => b.at + WATER_TICKS));
+  const others: OtherRes[] = [];
+  for (let i = 1; i < bodies.length; i++) {
+    const b = bodies[i], x = b.water ? b.ox : b.x, y = b.water ? b.oy : b.y, ax = mine.x - b.ox, ay = mine.y - b.oy, mx = x - b.ox, my = y - b.oy;
+    const gone = b.hit && stopped && !b.holed && !me.holed && !me.water && ax * ax + ay * ay < PLACE * PLACE && (b.water || mx * mx + my * my > 4 * BALL_R * BALL_R);
+    others.push({ k: b.k, x, y, hit: b.hit, holed: b.holed, water: b.water, gone, at: b.at, path: b.path });
+  }
+  return { x: mine.x, y: mine.y, end, at: me.at, holed: me.holed, water: me.water, bounces: me.bounces, stopped, miss: Math.sqrt(me.miss2), path: me.path, events, others };
+}
+
+/** Chocs entre balles pendant un tick. Le point de contact est retrouvé sur le trajet : à pleine vitesse, rien n'est traversé. */
+function collide(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: Ev): boolean {
+  const R = 2 * BALL_R; let woke = false;
+  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+    const a = bodies[i], b = bodies[j]; if ((!a.on && !b.on) || a.dead || b.dead) continue;
+    const px = a.px - b.px, py = a.py - b.py, qx = a.x - b.x, qy = a.y - b.y, dx = qx - px, dy = qy - py, C = px * px + py * py - R * R; let nx = qx, ny = qy;
+    if (C > 0) {
+      const A = dx * dx + dy * dy, B = px * dx + py * dy; if (B >= 0) continue; const D = B * B - A * C; if (D < 0) continue; const u = (-B - Math.sqrt(D)) / A; if (u > 1) continue;
+      a.x = a.px + (a.x - a.px) * u; a.y = a.py + (a.y - a.py) * u; b.x = b.px + (b.x - b.px) * u; b.y = b.py + (b.y - b.py) * u; nx = px + dx * u; ny = py + dy * u;
     }
-    vx += fx * DT; vy += fy * DT;
-    let sp = Math.sqrt(vx * vx + vy * vy);
-    if (!flying && sp > 0) {
-      const fr = FRICTION[surf as Exclude<Surface, 'water'>];
-      let a = fr.a, k = fr.k;
-      if (surf === 'sand' || surf === 'mud' || surf === 'snow') {
-        const q = mods & MODS.protect ? 0 : P.resist;
-        a = FRICTION.grass.a + (a - FRICTION.grass.a) * q; k = FRICTION.grass.k + (k - FRICTION.grass.k) * q;
-      } else if (surf === 'ice') { a *= P.grip; k *= P.grip; }
-      if (sp < 230) a *= P.brake;
-      if (shot.anchor !== undefined && tick >= shot.anchor) { a += 900; k += 9; if (tick === shot.anchor) ev('anchor', tick, sp); }
-      let ns = sp - (a + k * sp) * DT;
-      if (ns < 0) ns = 0;
-      if (ns > VCAP) ns = VCAP;
-      vx *= ns / sp; vy *= ns / sp; sp = ns;
+    const d = Math.sqrt(nx * nx + ny * ny); if (d === 0) continue; nx /= d; ny /= d;
+    const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (vn >= 0) continue; const J = ((1 + HIT_E) / 2) * vn;
+    a.vx -= J * nx; a.vy -= J * ny; b.vx += J * nx; b.vy += J * ny; a.hits++; b.hits++; a.hit = b.hit = true;
+    for (const q of [a, b]) if (!q.on) { q.on = true; q.lock = 12; q.last = surfaceAt(c, q.x, q.y); q.ghost = ghosts(movers, q.x, q.y, tick); woke = true; }
+    if (vn < -6) ev?.(a, 'hit', tick, a.x, a.y, -vn);
+  }
+  return woke;
+}
+
+function halt(b: Body, x: number, y: number, tick: number, dead: boolean) { b.x = x; b.y = y; b.vx = b.vy = 0; b.on = false; b.dead = dead; b.at = tick; }
+/** Avance une balle d'un tick. */
+function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
+  const c = cc.c, P = b.P; let { x, y, vx, vy } = b; b.px = x; b.py = y;
+  // --- Forces et surfaces
+  let bx = 0, by = 0, fx = 0, fy = 0;
+  const surf: Surface = surfaceAt(c, x, y);
+  if (surf === 'water') { ev?.(b, 'splash', tick, x, y, 0); b.water = true; halt(b, x, y, tick, true); return; }
+  if (surf !== b.last && surf !== 'grass') ev?.(b, surf, tick, x, y, Math.sqrt(vx * vx + vy * vy));
+  b.last = surf;
+  let boost = false;
+  if (c.forces) for (const f of c.forces) if (inShape(f, x, y) && pulseOn(f.pulse, tick)) {
+    if (f.k === 'belt') { bx += f.dir[0] * f.f; by += f.dir[1] * f.f; }
+    else { fx += f.dir[0] * f.f; fy += f.dir[1] * f.f; if (f.k === 'boost') boost = true; }
+  }
+  if (boost && !b.onBoost) ev?.(b, 'boost', tick, x, y, 0);
+  b.onBoost = boost;
+  vx += fx * DT; vy += fy * DT;
+  let sp = Math.sqrt(vx * vx + vy * vy);
+  if (sp > 0) {
+    const fr = FRICTION[surf as Exclude<Surface, 'water'>];
+    let a = fr.a, k = fr.k;
+    if (surf === 'sand' || surf === 'mud' || surf === 'snow') {
+      const q = b.mods & MODS.protect ? 0 : P.resist;
+      a = FRICTION.grass.a + (a - FRICTION.grass.a) * q; k = FRICTION.grass.k + (k - FRICTION.grass.k) * q;
+    } else if (surf === 'ice') { a *= P.grip; k *= P.grip; }
+    if (sp < 230) a *= P.brake;
+    if (tick >= b.anchor) { a += 900; k += 9; if (tick === b.anchor) ev?.(b, 'anchor', tick, x, y, sp); }
+    let ns = sp - (a + k * sp) * DT;
+    if (ns < 0) ns = 0;
+    if (ns > VCAP) ns = VCAP;
+    vx *= ns / sp; vy *= ns / sp; sp = ns;
+  }
+  // Arrêt : immobile, et aucune force ne peut la remettre en route.
+  if (sp < 5 && bx === 0 && by === 0) {
+    const a = FRICTION[surf as Exclude<Surface, 'water'>].a;
+    if (fx * fx + fy * fy <= a * a) { halt(b, x, y, tick, false); return; }
+  }
+  // --- Déplacement en sous-pas : jamais plus d'un demi-rayon à la fois, donc aucun mur traversé.
+  const tx = vx + bx, ty = vy + by, tv = Math.sqrt(tx * tx + ty * ty);
+  const sub = Math.max(1, Math.ceil((tv * DT) / 3.4)), h = DT / sub;
+  for (let i = 0; i < sub; i++) {
+    x += (vx + bx) * h; y += (vy + by) * h;
+    const gx = x < 0 ? 0 : x >= W ? GX - 1 : Math.floor(x / CELL), gy = y < 0 ? 0 : y >= H ? GY - 1 : Math.floor(y / CELL);
+    const cell = cc.grid[gy * GX + gx];
+    for (let j = 0; j < cell.length; j++) {
+      const s = cc.caps[cell[j]];
+      const ex = s.bx - s.ax, ey = s.by - s.ay, l = ex * ex + ey * ey;
+      let u = l ? ((x - s.ax) * ex + (y - s.ay) * ey) / l : 0;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const dx = x - s.ax - ex * u, dy = y - s.ay - ey * u, R = s.r + BALL_R, d2 = dx * dx + dy * dy;
+      if (d2 >= R * R || d2 === 0) continue;
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      x += nx * (R - d); y += ny * (R - d);
+      const vn = vx * nx + vy * ny;
+      if (vn >= 0) continue;
+      let e = s.e >= 1 ? s.e : Math.min(0.96, s.e + P.bounce);
+      if (b.strong && vn < -30) { e = 1.25; b.strong = false; }
+      vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
+      if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * 0.985 + tvn * nx; vy = (vy - tvn * ny) * 0.985 + tvn * ny; }
+      if (vn < -12) { b.bounces++; ev?.(b, s.k, tick, x, y, -vn); }
     }
-    // Arrêt : immobile, posée, et aucune force ne peut la remettre en route.
-    if (!flying && sp < 5 && bx === 0 && by === 0) {
-      const a = FRICTION[surf as Exclude<Surface, 'water'>].a;
-      if (fx * fx + fy * fy <= a * a) return res(tick, false, false);
-    }
-    // --- Déplacement en sous-pas : jamais plus d'un demi-rayon à la fois, donc aucun mur traversé.
-    const tx = vx + bx, ty = vy + by, tv = Math.sqrt(tx * tx + ty * ty);
-    const sub = Math.max(1, Math.ceil((tv * DT) / 3.4)), h = DT / sub;
-    for (let i = 0; i < sub; i++) {
-      x += (vx + bx) * h; y += (vy + by) * h;
-      const gx = x < 0 ? 0 : x >= W ? GX - 1 : Math.floor(x / CELL), gy = y < 0 ? 0 : y >= H ? GY - 1 : Math.floor(y / CELL);
-      const cell = cc.grid[gy * GX + gx];
-      for (let j = 0; j < cell.length; j++) {
-        const s = cc.caps[cell[j]];
-        if (s.low && air > 0) continue;
+    for (let j = 0; j < movers.length; j++) {
+      const m = movers[j], at = tick + (i + 1) / sub, caps = moverCaps(m, at);
+      let touch = false;
+      for (const s of caps) {
         const ex = s.bx - s.ax, ey = s.by - s.ay, l = ex * ex + ey * ey;
         let u = l ? ((x - s.ax) * ex + (y - s.ay) * ey) / l : 0;
         u = u < 0 ? 0 : u > 1 ? 1 : u;
-        const dx = x - s.ax - ex * u, dy = y - s.ay - ey * u, R = s.r + BALL_R, d2 = dx * dx + dy * dy;
+        const px = s.ax + ex * u, py = s.ay + ey * u, dx = x - px, dy = y - py, R = s.r + BALL_R, d2 = dx * dx + dy * dy;
         if (d2 >= R * R || d2 === 0) continue;
+        touch = true;
+        if (b.ghost & (1 << j)) continue;
         const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+        let mvx = 0, mvy = 0;
+        if (m.k === 'spin') { const w = 6.283185307179586 / m.period; mvx = -(py - m.c[1]) * w; mvy = (px - m.c[0]) * w; }
+        else if (m.k === 'slide') { const q = moverCaps(m, at + 0.5)[0]; mvx = (q.ax - s.ax) * 2 * HZ; mvy = (q.ay - s.ay) * 2 * HZ; }
         x += nx * (R - d); y += ny * (R - d);
-        const vn = vx * nx + vy * ny;
+        const vn = (vx - mvx) * nx + (vy - mvy) * ny;
         if (vn >= 0) continue;
-        let e = s.e >= 1 ? s.e : Math.min(0.96, s.e + P.bounce);
-        if (strong && vn < -30) { e = 1.25; strong = false; }
-        vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
-        if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * 0.985 + tvn * nx; vy = (vy - tvn * ny) * 0.985 + tvn * ny; }
-        if (vn < -12) { bounces++; ev(s.k, tick, -vn); }
+        vx -= 1.75 * vn * nx; vy -= 1.75 * vn * ny;
+        if (vn < -12) { b.bounces++; ev?.(b, 'mover', tick, x, y, -vn); }
       }
-      for (let j = 0; j < movers.length; j++) {
-        const m = movers[j], at = tick + (i + 1) / sub, caps = moverCaps(m, at);
-        let touch = false;
-        for (const s of caps) {
-          const ex = s.bx - s.ax, ey = s.by - s.ay, l = ex * ex + ey * ey;
-          let u = l ? ((x - s.ax) * ex + (y - s.ay) * ey) / l : 0;
-          u = u < 0 ? 0 : u > 1 ? 1 : u;
-          const px = s.ax + ex * u, py = s.ay + ey * u, dx = x - px, dy = y - py, R = s.r + BALL_R, d2 = dx * dx + dy * dy;
-          if (d2 >= R * R || d2 === 0) continue;
-          touch = true;
-          if (ghost & (1 << j) || air > 0) continue;
-          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
-          let mvx = 0, mvy = 0;
-          if (m.k === 'spin') { const w = 6.283185307179586 / m.period; mvx = -(py - m.c[1]) * w; mvy = (px - m.c[0]) * w; }
-          else if (m.k === 'slide') { const q = moverCaps(m, at + 0.5)[0]; mvx = (q.ax - s.ax) * 2 * HZ; mvy = (q.ay - s.ay) * 2 * HZ; }
-          x += nx * (R - d); y += ny * (R - d);
-          const vn = (vx - mvx) * nx + (vy - mvy) * ny;
-          if (vn >= 0) continue;
-          vx -= 1.75 * vn * nx; vy -= 1.75 * vn * ny;
-          if (vn < -12) { bounces++; ev('mover', tick, -vn); }
-        }
-        if (!touch) ghost &= ~(1 << j);
-      }
-      if (air === 0) {
-        const dx = x - cc.holeX, dy = y - cc.holeY, d2 = dx * dx + dy * dy;
-        if (d2 < miss2) miss2 = d2;
-        if (d2 < HOLE_R * HOLE_R) {
-          const d = Math.sqrt(d2), v = Math.sqrt(vx * vx + vy * vy);
-          if (v < capV * (1.15 - (0.55 * d) / HOLE_R)) {
-            x = cc.holeX; y = cc.holeY;
-            if (rec) { path.push(x, y); airs.push(0); }
-            ev('hole', tick, v);
-            return res(tick, true, false);
-          }
-          // Trop rapide : le bord du trou dévie la balle.
-          if (d > 0) { vx -= (dx / d) * 3600 * h; vy -= (dy / d) * 3600 * h; }
-          if (!lip) { lip = true; ev('lip', tick, v); }
-        } else lip = false;
-      }
+      if (!touch) b.ghost &= ~(1 << j);
     }
-    if (air > 0) { if (--air === 0) ev('land', tick, sp); }
-    else {
-      if (c.ramps) for (const r of c.ramps) if (inShape(r, x, y)) {
-        const v = vx * r.dir[0] + vy * r.dir[1];
-        if (v > 230) { air = Math.floor(v * 0.056); ev('jump', tick, v); break; }
-      }
-      if (tpLock > 0) tpLock--;
-      else if (c.portals) for (const p of c.portals) {
-        const r = (p.r ?? 13) - 1;
-        const hit = (q: readonly number[]) => (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]) < r * r;
-        const from = hit(p.a) ? 1 : p.twoWay && hit(p.b) ? 2 : 0;
-        if (!from) continue;
-        ev('portal', tick, 0);
-        const to = from === 1 ? p.b : p.a;
-        x = to[0]; y = to[1]; tpLock = 50;
-        if (p.out && from === 1) { const v = Math.max(140, Math.sqrt(vx * vx + vy * vy)); vx = p.out[0] * v; vy = p.out[1] * v; }
-        ev('portal', tick, 0);
-        break;
-      }
-    }
-    if (rec) { path.push(x, y); airs.push(air); }
-    // Sécurité absolue : hors du terrain, la balle revient à son point de départ sans pénalité.
-    if (!(x > -5 && y > -5 && x < W + 5 && y < H + 5)) { x = sx; y = sy; return res(tick, false, false); }
-    if (o.maxBounces !== undefined && bounces > o.maxBounces) return res(tick, false, false, false);
+    const dx = x - cc.holeX, dy = y - cc.holeY, d2 = dx * dx + dy * dy;
+    if (d2 < b.miss2) b.miss2 = d2;
+    if (d2 < HOLE_R * HOLE_R) {
+      const d = Math.sqrt(d2), v = Math.sqrt(vx * vx + vy * vy);
+      if (v < b.cap * (1.15 - (0.55 * d) / HOLE_R)) { x = cc.holeX; y = cc.holeY; ev?.(b, 'hole', tick, x, y, v); b.holed = true; halt(b, x, y, tick, true); return; }
+      // Trop rapide : le bord du trou dévie la balle.
+      if (d > 0) { vx -= (dx / d) * 3600 * h; vy -= (dy / d) * 3600 * h; }
+      if (!b.lip) { b.lip = true; ev?.(b, 'lip', tick, x, y, v); }
+    } else b.lip = false;
   }
-  return res(shot.tick + lim, false, false, lim === MAX_TICKS);
+  if (b.lock > 0) b.lock--;
+  else if (c.portals) for (const p of c.portals) {
+    const r = (p.r ?? 13) - 1;
+    const inside = (q: readonly number[]) => (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]) < r * r;
+    const from = inside(p.a) ? 1 : p.twoWay && inside(p.b) ? 2 : 0;
+    if (!from) continue;
+    ev?.(b, 'portal', tick, x, y, 0);
+    const to = from === 1 ? p.b : p.a;
+    x = to[0]; y = to[1]; b.lock = 50; b.px = x; b.py = y;
+    if (p.out && from === 1) { const v = Math.max(140, Math.sqrt(vx * vx + vy * vy)); vx = p.out[0] * v; vy = p.out[1] * v; }
+    ev?.(b, 'portal', tick, x, y, 0);
+    break;
+  }
+  b.x = x; b.y = y; b.vx = vx; b.vy = vy;
+  // Sécurité absolue : hors du terrain, la balle revient à son point de départ sans pénalité.
+  if (!(x > -5 && y > -5 && x < W + 5 && y < H + 5)) { x = b.ox; y = b.oy; halt(b, x, y, tick, false); }
 }

@@ -13,6 +13,7 @@ const MIGRATIONS = [
    CREATE TABLE live(id TEXT PRIMARY KEY, kind TEXT, data TEXT);`,
   `CREATE TABLE events(id TEXT PRIMARY KEY, start INTEGER, end INTEGER, data TEXT);
    CREATE TABLE evpts(ev TEXT, uid TEXT, pts INTEGER, w INTEGER, n INTEGER, ts INTEGER, PRIMARY KEY(ev,uid)); CREATE INDEX evp ON evpts(ev,pts);`,
+  `CREATE TABLE bm(bot TEXT, ts INTEGER, data TEXT); CREATE INDEX bm_b ON bm(bot,ts);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

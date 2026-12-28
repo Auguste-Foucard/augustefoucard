@@ -1,4 +1,4 @@
-import { mirror, type Course } from './course.ts';
+import { mirror, type Course, type V } from './course.ts';
 
 /**
  * Les parcours. Repère : 360 × 600, le départ est en bas.
@@ -38,15 +38,13 @@ export const COURSES: Course[] = [
   },
   {
     id: 'dunes', name: 'Dunes Mouvantes', theme: 'desert', diff: 3, limit: 90,
-    tip: 'La pente du milieu tire vers le sable. À fond sur le tremplin, on saute le premier muret.',
+    tip: 'La pente du milieu tire vers le sable. Joue les bandes pour enchaîner les deux passages.',
     outline: [[22, 60], [22, 576], [338, 576], [338, 24], [58, 24]],
     start: [84, 526], hole: [292, 92],
     grounds: [{ s: 'sand', rect: [22, 262, 62, 134] }, { s: 'sand', poly: [[196, 24], [244, 24], [236, 128], [186, 120]] }],
     forces: [{ k: 'slope', rect: [96, 244, 242, 156], dir: [-1, 0], f: 105 }],
-    bars: [{ a: [22, 410], b: [242, 410], r: 7, low: true }, { a: [338, 232], b: [130, 232], r: 7 }],
+    bars: [{ a: [22, 410], b: [206, 410], r: 7 }, { a: [338, 232], b: [166, 232], r: 7 }],
     bumps: [{ x: 292, y: 478, r: 12, m: 'rubber' }, { x: 62, y: 128, r: 13, m: 'rubber' }],
-    ramps: [{ rect: [62, 440, 44, 18], dir: [0, -1] }],
-    links: [[[84, 450], [100, 330]]],
   },
   {
     id: 'col', name: 'Le Col du Vent', theme: 'montagne', diff: 3, limit: 90,
@@ -77,7 +75,7 @@ export const COURSES: Course[] = [
   },
   {
     id: 'archipel', name: 'L’Archipel', theme: 'iles', diff: 4, limit: 100,
-    tip: 'Le portail est sûr mais long. Le tremplin mène droit à l’île du trou… si la puissance est bonne.',
+    tip: 'Le portail est sûr mais long. Les deux pontons sont plus courts, étroits et décalés : mieux vaut s’arrêter sur l’îlot.',
     outline: [[16, 16], [344, 16], [344, 584], [16, 584]],
     start: [180, 536], hole: [226, 92],
     grounds: [
@@ -86,6 +84,7 @@ export const COURSES: Course[] = [
       { s: 'grass', poly: [[34, 236], [104, 220], [128, 262], [124, 362], [92, 390], [34, 372]] },
       { s: 'grass', poly: [[60, 234], [94, 226], [94, 160], [60, 160]], look: 'planks' },
       { s: 'grass', poly: [[46, 56], [80, 34], [292, 34], [320, 62], [316, 146], [286, 172], [60, 172], [40, 142]] },
+      { s: 'grass', rect: [156, 356, 30, 114], look: 'planks' }, { s: 'grass', rect: [214, 168, 28, 124], look: 'planks' },
       { s: 'grass', poly: [[150, 296], [216, 282], [250, 312], [240, 358], [180, 372], [146, 344]] },
     ],
     bars: [
@@ -94,9 +93,7 @@ export const COURSES: Course[] = [
       { a: [34, 236], b: [34, 372], r: 5 }, { a: [34, 372], b: [92, 390], r: 5 }, { a: [92, 390], b: [124, 362], r: 5 },
     ],
     bumps: [{ x: 176, y: 104, r: 13, m: 'rubber' }],
-    ramps: [{ rect: [158, 474, 44, 20], dir: [0, -1] }, { rect: [180, 292, 40, 18], dir: [0, -1] }],
     portals: [{ a: [82, 512], b: [76, 340], out: [0, -1] }],
-    links: [[[180, 480], [196, 330]], [[196, 300], [200, 150]]],
   },
   {
     id: 'herse', name: 'La Herse', theme: 'chateau', diff: 4, limit: 100, edge: 'stone',
@@ -117,18 +114,16 @@ export const COURSES: Course[] = [
   },
   {
     id: 'volcan', name: 'La Bouche du Volcan', theme: 'volcan', diff: 5, limit: 110,
-    tip: 'Le trou est au cœur du cratère : par la passerelle nord, ou d’un saut au-dessus de la lave.',
+    tip: 'Le trou est au cœur du cratère : par la passerelle nord, ou par celle de l’ouest, gardée par la barre tournante.',
     outline: [[84, 22], [276, 22], [338, 84], [338, 516], [276, 578], [84, 578], [22, 516], [22, 84]],
     start: [180, 536], hole: [180, 250],
     grounds: [
-      { s: 'water', circle: [180, 250, 100] }, { s: 'grass', circle: [180, 250, 55] }, { s: 'grass', rect: [161, 140, 38, 66], look: 'planks' },
+      { s: 'water', circle: [180, 250, 100] }, { s: 'grass', circle: [180, 250, 55] }, { s: 'grass', rect: [161, 140, 38, 66], look: 'planks' }, { s: 'grass', rect: [74, 235, 58, 34], look: 'planks' },
       { s: 'sand', poly: [[84, 22], [130, 22], [22, 130], [22, 84]] }, { s: 'sand', poly: [[276, 22], [230, 22], [338, 130], [338, 84]] },
     ],
-    bars: [{ a: [137, 274], b: [155, 297], r: 5, m: 'stone', low: true }, { a: [155, 297], b: [205, 297], r: 5, m: 'stone', low: true }, { a: [205, 297], b: [223, 274], r: 5, m: 'stone', low: true }],
+    bars: [{ a: [137, 274], b: [155, 297], r: 5, m: 'stone' }, { a: [155, 297], b: [205, 297], r: 5, m: 'stone' }, { a: [205, 297], b: [223, 274], r: 5, m: 'stone' }],
     bumps: [{ x: 180, y: 82, r: 14, m: 'rubber' }],
     movers: [{ k: 'spin', c: [49, 250], len: 20, r: 5, arms: 2, period: 2.6 }, { k: 'spin', c: [311, 250], len: 20, r: 5, arms: 2, period: -2.6 }],
-    ramps: [{ rect: [160, 366, 40, 20], dir: [0, -1] }],
-    links: [[[180, 376], [180, 280]]],
   },
   {
     id: 'engrenage', name: 'L’Engrenage', theme: 'usine', diff: 5, limit: 110,
@@ -154,6 +149,12 @@ const byId = new Map<string, Course>();
 /** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
 COURSES.forEach(addCourse);
+/** Terrains de départage : pas de trou (rangé hors du terrain), une cible. Ils ne font pas partie des parcours. */
+const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], hole: NOWHERE, target, ...o });
+[cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
+  cible('cible2', 'plage', [180, 190], { bumps: [{ x: 90, y: 330, r: 15, m: 'rubber' }, { x: 270, y: 330, r: 15, m: 'rubber' }] }),
+  cible('cible3', 'montagne', [136, 190], { bars: [{ a: [22, 372], b: [150, 372], r: 6 }] })].forEach((c) => byId.set(c.id, c));
+export const TARGETS = ['cible1', 'cible2', 'cible3'];
 /** Variante décorée d'un parcours classique : même géométrie, même physique, seul l'habillage change. */
 export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of COURSES) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
 /** Identifiant d'origine, sans variante miroir ni décor. */

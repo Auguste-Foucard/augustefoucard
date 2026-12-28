@@ -143,14 +143,12 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   }
   // Ombre portée de la bordure vers l'intérieur : donne le léger relief.
   if (c.theme !== 'iles') { g.save(); g.shadowColor = 'rgba(25,30,40,.55)'; g.shadowBlur = 7 * v.s * dpr; g.shadowOffsetY = 6 * v.s * dpr; poly(g, c.outline); g.strokeStyle = p.edgeDark; g.lineWidth = 3; g.stroke(); g.restore(); }
-  // Départ, tremplins, trou
+  // Départ, trou
   g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 2.5; g.setLineDash([6, 5]); g.beginPath(); g.arc(c.start[0], c.start[1], 17, 0, 7); g.stroke(); g.setLineDash([]);
-  for (const q of c.ramps ?? []) {
-    const [x, y, w, h] = q.rect; g.fillStyle = 'rgba(30,25,45,.3)'; g.fillRect(x + 2, y + 4, w, h + 2);
-    const gr = g.createLinearGradient(x, y + (q.dir[1] < 0 ? h : 0), x, y + (q.dir[1] < 0 ? 0 : h)); gr.addColorStop(0, '#a86a34'); gr.addColorStop(1, '#ffd992'); g.fillStyle = gr; g.fillRect(x, y, w, h);
-    g.strokeStyle = '#d9562b'; g.lineWidth = 3.5; for (const o of [0.25, 0.5, 0.75]) chevron(g, x + w * o, y + h / 2, q.dir, 4);
-  }
+  if (c.target) { const [tx, ty] = c.target; disc(g, tx, ty + 3, 104, 'rgba(20,40,20,.22)'); [[102, '#ffffff'], [96, '#2f86d6'], [74, '#ffffff'], [68, '#e23f45'], [46, '#ffffff'], [40, '#f7c948'], [17, '#ffffff'], [11, '#e23f45'], [3, '#ffffff']].forEach(([r, col]) => disc(g, tx, ty, r as number, col as string)); }
+  else {
   disc(g, c.hole[0], c.hole[1], HOLE_R + 5, 'rgba(255,255,255,.35)'); disc(g, c.hole[0], c.hole[1], HOLE_R + 1.5, '#fff'); disc(g, c.hole[0], c.hole[1], HOLE_R, '#20242c'); g.save(); g.beginPath(); g.arc(c.hole[0], c.hole[1], HOLE_R, 0, 7); g.clip(); disc(g, c.hole[0], c.hole[1] + 5, HOLE_R, '#3a4150'); g.restore();
+  }
   // Obstacles fixes, avec épaisseur
   for (const s of c.solids ?? []) {
     if (s.look) { solidLook(g, s.p, s.look); continue; }
@@ -160,9 +158,8 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   for (const b of c.bars ?? []) {
     const R = b.r ?? 5, line = (dy: number, w: number, col: string) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(b.a[0], b.a[1] + dy); g.lineTo(b.b[0], b.b[1] + dy); g.stroke(); };
     if (b.m === 'candy') { line(7, R * 2, 'rgba(30,25,45,.22)'); candy(g, b.a, b.b, R); continue; }
-    const [d, m, t] = b.m === 'stone' ? ['#5a5550', '#8f8981', '#bdb7ac'] : b.low ? ['#8d3a22', '#d9673c', '#ffb27f'] : c.theme === 'iles' ? ['#7a4a25', '#c58a4c', '#eebd7c'] : [p.edgeDark, p.edge, p.edgeTop];
+    const [d, m, t] = b.m === 'stone' ? ['#5a5550', '#8f8981', '#bdb7ac'] : c.theme === 'iles' ? ['#7a4a25', '#c58a4c', '#eebd7c'] : [p.edgeDark, p.edge, p.edgeTop];
     line(7, R * 2, 'rgba(30,25,45,.22)'); line(3.5, R * 2, d); line(0, R * 2, m); line(-1, R * 1.1, t);
-    if (b.low) { g.setLineDash([1, 13]); line(-1, 4, '#fff'); g.setLineDash([]); }
   }
   for (const b of c.bumps ?? []) {
     disc(g, b.x + 2, b.y + 8, b.r, 'rgba(30,25,45,.22)');
@@ -217,7 +214,7 @@ function planks(g: Ctx, s: Shape) {
 
 // ---------------------------------------------------------------- calque vivant
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; c: string; g?: number }
-export interface DrawBall { x: number; y: number; air: number; ball: Ball; lvl?: number; team: string; label?: string; me?: boolean; idle?: boolean; roll: number; sink?: number; trail?: string }
+export interface DrawBall { x: number; y: number; ball: Ball; lvl?: number; team: string; label?: string; me?: boolean; idle?: boolean; roll: number; sink?: number; trail?: string }
 export class Scene {
   ripples: { x: number; y: number; o: number }[] = [];
   parts: Particle[] = [];
@@ -277,7 +274,7 @@ export class Scene {
       if (m.k === 'spin') { const u = (tick / 120 / m.period) * 6.283; if (c.theme === 'usine') gear(g, m.c[0], m.c[1], 17, '#6b6259', '#c9bda9', u); else { disc(g, m.c[0], m.c[1], m.r + 3, '#7d2a22'); disc(g, m.c[0], m.c[1], m.r + 1, '#ffd28a'); } }
     }
     // Drapeau : s'efface quand une balle approche pour ne jamais gêner la visée.
-    const [hx, hy] = c.hole; g.globalAlpha = near ? 0.3 : 1; g.strokeStyle = 'rgba(30,25,45,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 20, hy + 10); g.stroke();
+    if (c.target) return; const [hx, hy] = c.hole; g.globalAlpha = near ? 0.3 : 1; g.strokeStyle = 'rgba(30,25,45,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 20, hy + 10); g.stroke();
     g.strokeStyle = '#fffdf5'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy + 1); g.lineTo(hx, hy - 38); g.stroke();
     const w1 = Math.sin(time * 4) * 2, w2 = Math.sin(time * 4 + 1.4) * 2.5; g.fillStyle = '#e23f45'; g.beginPath(); g.moveTo(hx + 1, hy - 39); g.quadraticCurveTo(hx + 12, hy - 40 + w1, hx + 25, hy - 31 + w2); g.quadraticCurveTo(hx + 12, hy - 26 + w1, hx + 1, hy - 22); g.fill(); g.globalAlpha = 1;
   }

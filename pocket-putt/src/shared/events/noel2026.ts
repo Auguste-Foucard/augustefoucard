@@ -69,16 +69,15 @@ const courses: Course[] = [
   },
   {
     id: 'xmontagne', name: 'La Montagne du Père Noël', theme: 'montagne', diff: 5, limit: 115,
-    tip: 'Le tremplin franchit la crevasse d’un bond. Sinon, le pont de bois est à gauche.',
+    tip: 'La passerelle du milieu est étroite mais mène droit au trou. Le pont de gauche est plus sûr.',
     outline: oct(20, 20, 340, 580, 50), start: [180, 546], hole: [180, 84],
     pal: { bg: '#dce8ee', bg2: '#cbdbe4', edge: '#a8703f', edgeTop: '#e2b072', edgeDark: '#6b4527', liquid: '#2f86b8', liquid2: '#1f6d9c', props: ['snowpine', 'rock', 'snowpine', 'sleigh'] },
     grounds: [
       { s: 'snow', rect: [20, 330, 64, 130] }, { s: 'ice', rect: [288, 300, 52, 190] },
-      { s: 'water', rect: [20, 222, 262, 50] }, { s: 'grass', rect: [40, 214, 38, 66], look: 'planks' },
+      { s: 'water', rect: [20, 222, 262, 50] }, { s: 'grass', rect: [40, 214, 38, 66], look: 'planks' }, { s: 'grass', rect: [166, 214, 28, 66], look: 'planks' },
     ],
     forces: [{ k: 'slope', rect: [104, 340, 164, 120], dir: [0, 1], f: 330 }, { k: 'slope', rect: [288, 222, 52, 240], dir: [0, 1], f: 60 }, { k: 'slope', rect: [70, 132, 220, 52], dir: [0, 1], f: 190 }],
     solids: [{ p: box(88, 330, 14, 130), m: 'stone' }, { p: box(270, 300, 14, 160), m: 'stone' }],
-    ramps: [{ rect: [160, 292, 44, 20], dir: [0, -1] }], links: [[[182, 302], [180, 190]]],
     movers: [{ k: 'slide', a: [128, 352], b: [128, 352], r: 14, move: [100, 92], period: 4.2, look: 'snowball' }],
     bumps: [{ x: 106, y: 88, r: 15, look: 'snowman' }, { x: 254, y: 88, r: 15, look: 'snowman' }],
   },

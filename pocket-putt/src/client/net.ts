@@ -30,6 +30,9 @@ export class Net {
   /** Appelé chaque seconde : détecte les connexions mortes (fréquent sur mobile après une mise en veille). */
   beat() { if (this.stopped) return; if (!this.ws) return; const q = performance.now() - this.lastIn; if (q > 9000) { const w = this.ws; this.ws = null; w.close(); if (this.up) { this.up = false; this.state(false); } this.open(); } else if (q > 2500 || performance.now() % 5000 < 1000) this.ping(); }
   wake() { if (this.stopped) return; this.tries = 0; if (!this.ws) this.open(); else { this.lastIn = Math.min(this.lastIn, performance.now() - 6500); this.ping(); } }
+  /** Visée en direct : ici, le serveur relaie. */
+  live(_id: string | null) {}
+  aim(_s: number, d: number[] | null) { this.send('aim', { d }); }
   send(t: string, m: Msg = {}) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t, ...m })); }
   ask(t: string, m: Msg = {}): Promise<Msg> { return new Promise((ok) => { if (this.ws?.readyState !== 1) return ok({ error: 'Connexion en cours…' }); const id = ++this.n; this.wait.set(id, ok); this.ws.send(JSON.stringify({ t, id, ...m })); }); }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES, course } from '../src/shared/courses.ts';
-import { compile, simulate, HZ, HOLE_R, surfaceAt, sinT } from '../src/shared/physics.ts';
+import { compile, simulate, HZ, HOLE_R, segDist2, surfaceAt, sinT } from '../src/shared/physics.ts';
 import { STANDARD, params, POWERS } from '../src/shared/data.ts';
 import { nav, distAt, think, skillOf } from '../src/shared/ai.ts';
 import { inPoly } from '../src/shared/course.ts';
@@ -101,4 +101,22 @@ test('départage : le bot arrête sa balle près du centre, de mieux en mieux', 
   const c = { id: 'cible', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [15, 15], bars: [{ a: [120, 330], b: [240, 330], r: 6 }], grounds: [{ s: 'sand', circle: [70, 220, 40] }] } as never as Parameters<typeof compile>[0], goal: [number, number] = [180, 170];
   const d = GRADES.map(([, r]) => { let s = 0; for (let i = 0; i < 60; i++) { const g = think({ c, x: 180, y: 540, from: 0, P: STANDARD, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false, target: goal }, rng(i + 5)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(compile(c), 180, 540, q.value.shot, STANDARD); s += Math.hypot(e.x - goal[0], e.y - goal[1]); } return s / 60; });
   console.log('écart moyen au centre', d.map((x) => x.toFixed(0)).join(' > ')); for (let i = 1; i < d.length; i++) assert.ok(d[i] < d[i - 1], d.join(' '));
+});
+test('chocs entre balles : déterministes, sans jamais traverser un mur ni une autre balle', () => {
+  const r = rng(11); let hits = 0, gone = 0, holed = 0;
+  for (const c of COURSES) { const cc = compile(c), spots: [number, number][] = []; while (spots.length < 40) { const p: [number, number] = [r() * 360, r() * 600]; if (inPoly(c.outline, ...p) && !c.solids?.some((q) => inPoly(q.p, ...p)) && surfaceAt(c, ...p) !== 'water' && cc.caps.every((k) => segDist2(p[0], p[1], k) > (k.r + 7) ** 2)) spots.push(p); }
+    for (let i = 0; i < 400; i++) {
+      const [A, B, C] = [0, 1, 2].map((k) => spots[(i * 7 + k * 13) % 40]), far = [A, B, C].every((p, k, l) => l.every((q, j) => j <= k || Math.hypot(p[0] - q[0], p[1] - q[1]) > 15)); if (!far) continue;
+      const a = Math.atan2(B[1] - A[1], B[0] - A[0]) + (r() - 0.5) * 0.12, p = 0.2 + r() * 0.8, s = { tick: i * 50, dx: Math.trunc(Math.cos(a) * p * 1000), dy: Math.trunc(Math.sin(a) * p * 1000), mods: 0 }, others = [{ k: 1, x: B[0], y: B[1], P: STANDARD }, { k: 2, x: C[0], y: C[1], P: STANDARD }];
+      const q = simulate(cc, ...A, s, STANDARD, { others, record: true }), z = simulate(cc, ...A, s, STANDARD, { others }); assert.deepEqual([q.x, q.y, q.end, q.others.map((o) => [o.x, o.y, o.holed, o.gone])], [z.x, z.y, z.end, z.others.map((o) => [o.x, o.y, o.holed, o.gone])]);
+      for (const l of [q.path, ...q.others.map((o) => o.path)]) for (let k = 0; k < l.length; k += 2) assert.ok(inPoly(c.outline, l[k], l[k + 1]), c.id + ' traverse une bordure'); for (const o of q.others) { if (o.hit) hits++; if (o.gone) gone++; if (o.holed) holed++; if (!o.hit) assert.deepEqual([o.x, o.y], [o.path[0], o.path[1]]); }
+    } }
+  console.log('chocs', hits, 'places prises', gone, 'poussées dans le trou', holed); assert.ok(hits > 500 && gone > 20 && holed > 5);
+});
+test('choc plein axe : la balle visée part, la tienne prend sa place ; en biais, les deux s’écartent', () => {
+  const c = { id: 'choc', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [15, 15] } as never as Parameters<typeof compile>[0], cc = compile(c), o = (x: number) => [{ k: 1, x, y: 300, P: STANDARD }], s = { tick: 0, dx: 0, dy: -350, mods: 0 };
+  const a = simulate(cc, 180, 400, s, STANDARD, { others: o(180) }); assert.ok(a.others[0].hit && a.others[0].gone && Math.abs(a.y - 300) < 21, JSON.stringify([a.x, a.y]));
+  const b = simulate(cc, 180, 400, s, STANDARD, { others: o(189) }); assert.ok(b.others[0].hit && !b.others[0].gone && b.x < 175 && b.others[0].x > 195);
+  const fast = simulate(cc, 180, 500, { ...s, dy: -1000 }, STANDARD, { others: o(180) }); assert.ok(fast.others[0].hit, 'à pleine vitesse, rien n’est traversé');
+  assert.ok(!simulate(cc, 180, 400, s, STANDARD, { others: o(200) }).others[0].hit);
 });

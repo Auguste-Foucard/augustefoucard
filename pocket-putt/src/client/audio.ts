@@ -40,8 +40,6 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'ice': noise('field', t, { v: 0.12 * v, d: 0.35, f: 6200, q: 4 }); break;
     case 'splash': noise('field', t, { v: 0.6 * v, d: 0.5, f: 1500, q: 0.6, to: 320 }); tone('field', 520, t + 0.08, { v: 0.2 * v, d: 0.18, to: 1100 }); tone('field', 420, t + 0.2, { v: 0.14 * v, d: 0.15, to: 900 }); break;
     case 'boost': noise('field', t, { v: 0.3 * v, d: 0.35, f: 700, q: 2, to: 3400 }); break;
-    case 'jump': tone('field', 260, t, { v: 0.25 * v, d: 0.28, to: 760 }); break;
-    case 'land': noise('field', t, { v: 0.3 * v, d: 0.08, f: 500 }); break;
     case 'portal': tone('field', 300, t, { v: 0.2 * v, d: 0.3, to: 1300 }); tone('field', 450, t + 0.05, { v: 0.14 * v, d: 0.3, to: 1700 }); break;
     case 'lip': tone('field', 1250, t, { v: 0.2 * v, d: 0.06, type: 'triangle' }); tone('field', 980, t + 0.05, { v: 0.16 * v, d: 0.07, type: 'triangle' }); break;
     case 'hole': [0, 0.055, 0.1].forEach((o, i) => tone('ball', 300 - i * 50, t + o, { v: 0.4 * v, d: 0.07, type: 'triangle', to: 150 })); [784, 988, 1175].forEach((f, i) => tone('ball', f, t + 0.16 + i * 0.07, { v: 0.2 * v, d: 0.35 })); break;
@@ -52,6 +50,9 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'error': tone('ui', 240, t, { v: 0.2, d: 0.14, type: 'triangle', to: 170 }); break;
     case 'say': tone('ui', 880, t, { v: 0.12, d: 0.08 }); tone('ui', 1180, t + 0.07, { v: 0.1, d: 0.1 }); break;
     case 'count': tone('ui', 440, t, { v: 0.25, d: 0.12, type: 'triangle' }); break;
+    case 'hit': tone('ball', 1500, t, { v: (0.16 + 0.3 * p) * v, d: 0.05, type: 'triangle', to: 900 }); tone('ball', 2300, t, { v: 0.12 * v, d: 0.03 }); noise('ball', t, { v: (0.1 + 0.2 * p) * v, d: 0.025, f: 4200 }); break;
+    case 'poof': noise('ball', t, { v: 0.4 * v, d: 0.3, f: 1200, q: 0.8, to: 260 }); tone('ball', 640, t, { v: 0.2 * v, d: 0.24, to: 150 }); break;
+    case 'turn': [660, 990].forEach((f, i) => tone('ui', f, t + i * 0.08, { v: 0.2, d: 0.2, type: 'triangle' })); break;
     case 'go': tone('ui', 880, t, { v: 0.3, d: 0.4, type: 'triangle' }); break;
     case 'coin': [1318, 1760].forEach((f, i) => tone('ui', f, t + i * 0.06, { v: 0.13, d: 0.14 })); break;
     case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => { tone('ui', f, t + i * 0.11, { v: 0.24, d: 0.5, type: 'triangle' }); tone('ui', f / 2, t + i * 0.11, { v: 0.1, d: 0.5 }); }); break;

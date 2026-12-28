@@ -158,7 +158,7 @@ export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a]
 
 // ------------------------------------------------------------ classement
 export type Ladder = 'duel' | 'duo' | 'ffa' | 'tour' | 'bots';
-export const LADDERS: Record<Ladder, string> = { duel: 'Duel 1v1', duo: 'Duo 2v2', ffa: 'Chacun pour soi', tour: 'Tournois', bots: 'Contre les bots' };
+export const LADDERS: Record<Ladder, string> = { duel: 'Duel 1v1', duo: 'Duo 2v2', ffa: 'Chacun pour soi', tour: 'Tournois', bots: 'Parties rapides' };
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }
 export const freshRow = (l: Ladder): LadderRow => ({ rating: l === 'tour' ? 0 : 1000, peak: l === 'tour' ? 0 : 1000, w: 0, l: 0, streak: 0, best: 0 });
 export const LEAGUES: [string, number, string][] = [['Bronze', 800, '#b87444'], ['Argent', 1100, '#9aa9b5'], ['Or', 1220, '#e0a92a'], ['Platine', 1350, '#4fb3a5'], ['Diamant', 1500, '#4d8fe0'], ['Master', 1680, '#a1479f'], ['Légende', 1880, '#d9432f']];

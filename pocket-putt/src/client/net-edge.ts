@@ -23,11 +23,13 @@ export class Net {
     ws.onopen = () => ws.send(JSON.stringify({ topic: 'realtime:ppl-' + c, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } }, ref: '1', join_ref: '1' }));
     ws.onmessage = async (e) => {
       if (this.rt !== ws) return; this.lastIn = performance.now(); const m = JSON.parse(e.data);
+      if (this.room && m.topic === 'realtime:ppl-v-' + this.room) { if (m.event === 'broadcast' && m.payload?.event === 'a') { const p = m.payload.payload; if (p) this.on({ t: 'live', s: p.s, d: p.d }); } return; }
+      if (m.topic?.startsWith('realtime:ppl-v-')) return;
       if (m.event === 'broadcast' && m.payload?.event === 'm') { const p = m.payload.payload as Pack; if (p.gone) this.drop(); else this.take(p); return; }
       if (m.event === 'phx_close' || m.event === 'phx_error') { this.drop(); return; }
       if (m.event === 'phx_reply' && m.ref === '1' && this.opening) {
         this.opening = false; if (m.payload?.status !== 'ok') { this.drop(); return; }
-        try { const t = performance.now(), r = (await post({ op: 'open', tk, c, old: this.old })) as Pack; if (this.rt !== ws) return; clearTimeout(give); if (r.denied) { this.stopped = true; this.drop(false); this.denied(); return; } if (!Array.isArray(r.m)) { this.drop(); return; } this.clock(r, t); this.old = c; this.seq = 0; this.tries = 0; this.lastBeat = performance.now(); this.up = true; this.state(true); this.take(r); void this.flush(); } catch { this.drop(); }
+        try { const t = performance.now(), r = (await post({ op: 'open', tk, c, old: this.old })) as Pack; if (this.rt !== ws) return; clearTimeout(give); if (r.denied) { this.stopped = true; this.drop(false); this.denied(); return; } if (!Array.isArray(r.m)) { this.drop(); return; } this.clock(r, t); this.old = c; this.seq = 0; this.tries = 0; this.lastBeat = performance.now(); this.up = true; this.state(true); this.enter(); this.take(r); void this.flush(); } catch { this.drop(); }
       }
     };
     ws.onclose = () => { if (this.rt === ws) this.drop(); };
@@ -53,6 +55,11 @@ export class Net {
   }
   private async ping() { this.lastBeat = performance.now(); const c = this.c, t = performance.now(); try { const r = (await post({ op: 'beat', c })) as Pack; if (c === this.c && this.up) this.after(r, t); } catch { if (c === this.c && this.up) this.drop(); } }
   wake() { if (this.stopped) return; this.tries = 0; if (!this.rt) this.open(); else if (this.up) void this.ping(); }
+  /** Canal du match, entre joueurs : la visée passe directement d'un téléphone à l'autre, sans solliciter le serveur de jeu. */
+  private room: string | null = null;
+  live(id: string | null) { if (id === this.room) return; if (this.room && this.rt?.readyState === 1) this.rt.send(JSON.stringify({ topic: 'realtime:ppl-v-' + this.room, event: 'phx_leave', payload: {}, ref: 'v0' })); this.room = id; this.enter(); }
+  private enter() { if (this.room && this.up && this.rt?.readyState === 1) this.rt.send(JSON.stringify({ topic: 'realtime:ppl-v-' + this.room, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } }, ref: 'v1', join_ref: 'v1' })); }
+  aim(s: number, d: number[] | null) { if (this.room && this.up && this.rt?.readyState === 1) this.rt.send(JSON.stringify({ topic: 'realtime:ppl-v-' + this.room, event: 'broadcast', payload: { type: 'broadcast', event: 'a', payload: { s, d } }, ref: 'v2', join_ref: 'v1' })); }
   send(t: string, m: Msg = {}) { if (!this.up) return; if (t === 'bye') { void post({ op: 'bye', c: this.c }, true).catch(() => {}); this.drop(false); return; } this.box.push({ t, ...m }); void this.flush(); }
   ask(t: string, m: Msg = {}): Promise<Msg> { return new Promise((ok) => { if (!this.up) return ok({ error: 'Connexion en cours…' }); const id = ++this.n; this.wait.set(id, ok); this.box.push({ t, id, ...m }); void this.flush(); }); }
   private async flush() {

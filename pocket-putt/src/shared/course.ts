@@ -16,11 +16,9 @@ export type SolidLook = 'gift' | 'house' | 'stall';
 export type BumpLook = 'gift' | 'xtree' | 'ornament' | 'snowman';
 export type MoverLook = 'snowball' | 'gift' | 'candy' | 'garland';
 export type Solid = { p: V[]; m?: Mat; look?: SolidLook };
-/** Barrière : segment épais. `low` = franchissable en l'air. */
-export type Bar = { a: V; b: V; r?: number; m?: Mat; low?: boolean };
+/** Barrière : segment épais. */
+export type Bar = { a: V; b: V; r?: number; m?: Mat };
 export type Bump = { x: number; y: number; r: number; m?: Mat; look?: BumpLook };
-/** Tremplin : fait décoller une balle assez rapide dans la direction `dir`. */
-export type Ramp = { rect: [number, number, number, number]; dir: V };
 export type Portal = { a: V; b: V; r?: number; twoWay?: boolean; /** oriente la sortie */ out?: V };
 export type Mover = { look?: MoverLook } & (
   | { k: 'slide'; a: V; b: V; r: number; move: V; period: number; phase?: number }
@@ -32,11 +30,9 @@ export interface Course {
   /** Temps limite en secondes. */
   limit: number;
   outline: V[]; edge?: Mat;
-  start: V; hole: V;
+  start: V; hole: V; /** départage : pas de trou, une cible dont voici le centre */ target?: V;
   grounds?: Ground[]; forces?: Force[]; solids?: Solid[]; bars?: Bar[]; bumps?: Bump[];
-  ramps?: Ramp[]; portals?: Portal[]; movers?: Mover[];
-  /** Liaisons aériennes utiles au calcul de distance des bots (de, vers). */
-  links?: [V, V][];
+  portals?: Portal[]; movers?: Mover[];
   /** Couleurs et décor propres à ce parcours (complètent celles du thème). */
   pal?: Record<string, string | string[]>;
   /** Décor d'événement posé autour d'un parcours classique : visuel seulement. */
@@ -68,10 +64,8 @@ export function mirror(c: Course): Course {
     grounds: c.grounds?.map(sh), forces: c.forces?.map((f) => ({ ...sh(f), dir: d(f.dir) })),
     solids: c.solids?.map((s) => ({ ...s, p: s.p.map(v) })), bars: c.bars?.map((b) => ({ ...b, a: v(b.a), b: v(b.b) })),
     bumps: c.bumps?.map((b) => ({ ...b, x: W - b.x })),
-    ramps: c.ramps?.map((r) => ({ rect: [W - r.rect[0] - r.rect[2], r.rect[1], r.rect[2], r.rect[3]], dir: d(r.dir) })),
     portals: c.portals?.map((p) => ({ ...p, a: v(p.a), b: v(p.b), out: p.out && d(p.out) })),
     movers: c.movers?.map((m) => m.k === 'spin' ? { ...m, c: v(m.c), period: -m.period, phase: -(m.phase ?? 0) + (m.arms % 2 ? 0.5 : 0) }
       : m.k === 'slide' ? { ...m, a: v(m.a), b: v(m.b), move: d(m.move) } : { ...m, a: v(m.a), b: v(m.b) }),
-    links: c.links?.map(([a, b]) => [v(a), v(b)]),
   };
 }

@@ -2,7 +2,7 @@
 
 > **En service actuellement :** version Supabase, voir [docs/HEBERGEMENT-SUPABASE.md](docs/HEBERGEMENT-SUPABASE.md). La version Cloudflare décrite ci-dessous reste prête pour le jour où l'accès sera rétabli.
 
-Mini-golf multijoueur en temps réel, dans le navigateur. TypeScript, Canvas 2D, WebSockets, un seul Worker Cloudflare et un objet durable SQLite. Le jeu est indépendant du site : aucun fichier du portfolio n'est modifié, aucun lien ne mène à lui, et il demande un code d'accès.
+Mini-golf multijoueur au tour par tour, en direct, dans le navigateur. TypeScript, Canvas 2D, WebSockets, un seul Worker Cloudflare et un objet durable SQLite. Le jeu est indépendant du site : aucun fichier du portfolio n'est modifié, aucun lien ne mène à lui, et il demande un code d'accès.
 
 **Ne jamais écrire dans ce dépôt public : l'adresse secrète, le code d'accès, la clé d'administration.** Ils vivent dans `.deploy.json` (ignoré par git) et dans les secrets Cloudflare.
 
@@ -39,6 +39,7 @@ Offre gratuite de Cloudflare, sans carte bancaire : 100 000 requêtes par jour (
 | Commande | Contenu |
 |---|---|
 | `npm run typecheck` et `npm test` | types ; physique, bots, matchs, événements |
+| `node test/e2e-coop.mjs` | visée d'un ami vue en direct sur l'autre téléphone |
 | `node test/e2e.mjs` | deux téléphones, 2v2 contre bots, 1v1, coupure réseau, amis, persistance |
 | `node test/e2e-social.mjs` | statuts en direct, invitations, revanche |
 | `node test/e2e-tour.mjs`, `e2e-ranked.mjs`, `e2e-misc.mjs` | tournoi ; classé et abandon ; défi, coffres, tailles d'écran |

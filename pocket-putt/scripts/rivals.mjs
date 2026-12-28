@@ -1,0 +1,24 @@
+/**
+ * Fabrique src/shared/rivals.ts : les adversaires virtuels, toujours les mêmes d'une partie à l'autre.
+ * Leurs cinq premiers résultats viennent de vrais matchs joués ici entre eux par le moteur du jeu ; ensuite, ce sont les matchs disputés en ligne.
+ * Usage : node scripts/rivals.mjs
+ */
+import { writeFileSync } from 'node:fs';
+import { newMatch, pickCourses, playOut } from '../src/shared/match.ts'; import { BALLS, diffOf, STANDARD } from '../src/shared/data.ts'; import { AVATARS, TRAILS } from '../src/shared/progress.ts';
+const NAMES = `Lulu33 Maxou Nina.B TheoPutt Juju_ KikiDu59 Samy Alixe Romano77 Zozo Manonnn Kev1 Pti_Loup LeaGolf Tiboo Mimi22 Nono Yaya Gus.M Clem_ Enzo06 Lilou Birdie31 Babou Jojo_la_frite Sasha Tom.Tom MaeL Chouquette Raph13 Ines_ Doudou44 Louison BigFred Elo.D Noa Mika_R Pauline85 Titouan Ziggy Cap_tain Lola.V Bastos Emy Nico_38 PuttPutt Charly Fanfan Aya Greg.L Vivi Loulou62 Oscar_ Sarah.K Timtim Hugo974 Meli Dams Kenza Roudoudou Alex_T Cocotte Milan Pat34 Zelie Yanis_ Biloute Agathe Rico Luna.S TontonJP Malo29 Eva_ Wassim Tartine Leon.C Naya Fredo Sunny Jade_M Arthur_ Pepito Lena75 Stan Coco_G Ilyes Mathou Vero Boogie Titi.P Anouk Max_Birdie Selma Gaby67 Leny Ophe Robin_`.split(/\s+/);
+let seed = 20261228; const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, pick = (l) => l[Math.floor(rnd() * l.length)];
+const order = [...NAMES]; for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+const all = order.map((name, i) => { const u = i / (order.length - 1), r = Math.round(800 + 1350 * u + (rnd() - 0.5) * 8), rare = Math.min(4, Math.floor(u * 3.4 + rnd() * 1.6)), av = AVATARS.slice(0, 4 + Math.round(u * (AVATARS.length - 4)));
+  return { id: 'r' + i, name, r, lvl: Math.max(1, Math.round(2 + 58 * u ** 1.15 + (rnd() - 0.5) * 7)), avatar: pick(av), ball: pick(BALLS.filter((b) => b.rar <= rare && b.rar >= rare - 2)).id, trail: rnd() < 0.25 + u * 0.4 ? pick(Object.keys(TRAILS).slice(1)) : 'aucune', profile: Math.floor(rnd() * 5), rec: [] }; });
+const play = (a, b) => { const slot = (q, team) => ({ uid: null, name: q.name, avatar: '', ball: q.ball, lvl: 1, trail: '', team, P: STANDARD, powers: [], bot: { diff: diffOf(q.r), profile: q.profile, r: q.r } }), m = newMatch({ id: 'x', room: '', mode: 'duel', kind: 'friendly', std: true, bo: 2, slots: [slot(a, 0), slot(b, 1)], courses: pickCourses(2, null, rnd) }), g = playOut(m, rnd); while (!g.next().done); a.rec.unshift([m.winner === 0 ? 1 : 0, m.wins[0], m.wins[1]]); b.rec.unshift([m.winner === 1 ? 1 : 0, m.wins[1], m.wins[0]]); };
+for (let k = 0; k < 400 && all.some((q) => q.rec.length < 5); k++) { const need = all.filter((q) => q.rec.length < 5), a = pick(need), i = all.indexOf(a), near = all.filter((q, j) => q !== a && Math.abs(j - i) <= 7).sort((p, q) => p.rec.length - q.rec.length).slice(0, 5); play(a, pick(near)); }
+for (const q of all) q.rec = q.rec.slice(0, 5);
+writeFileSync(new URL('../src/shared/rivals.ts', import.meta.url), `/** Adversaires virtuels. Fichier produit par scripts/rivals.mjs : ne pas modifier à la main. */
+import type { Recent } from './match.ts';
+export interface Rival { id: string; name: string; /** classement, donc niveau de jeu */ r: number; lvl: number; avatar: string; ball: string; trail: string; profile: number; /** résultats de départ, le plus récent d'abord */ rec: Recent[] }
+export const RIVALS: Rival[] = [
+${all.map((q) => '  ' + JSON.stringify(q).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,(?=\w+: )/g, ', ')).join(',\n')},
+];
+export const RIVAL = new Map(RIVALS.map((r) => [r.id, r]));
+`);
+console.log(all.length, 'adversaires', new Set(NAMES).size, 'noms uniques');

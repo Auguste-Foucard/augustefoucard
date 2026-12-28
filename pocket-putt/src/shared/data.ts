@@ -5,7 +5,7 @@ export const STATS = ['pow', 'pre', 'con', 'bra', 'bou', 'res'] as const;
 export type Stat = (typeof STATS)[number];
 export const STAT_INFO: Record<Stat, { name: string; desc: string }> = {
   pow: { name: 'Puissance', desc: 'Vitesse maximale du tir' },
-  pre: { name: 'Précision', desc: 'Longueur de la trajectoire affichée en visant' },
+  pre: { name: 'Précision', desc: 'Longueur du trait de visée après un rebond' },
   con: { name: 'Contrôle', desc: 'Dosage des petits tirs, et trou qui pardonne les arrivées rapides' },
   bra: { name: 'Freinage', desc: 'La balle se stabilise plus vite en fin de course' },
   bou: { name: 'Rebond', desc: 'Énergie conservée contre les bordures' },
@@ -91,7 +91,7 @@ export const POWERS: Record<PowerId, { name: string; desc: string; uses: number;
   protection: { name: 'Protection', desc: 'Prochain tir : le sable et la boue se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, level: 5, color: '#b98a34' },
   assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, level: 8, color: '#3f9d5a' },
   rebond: { name: 'Rebond renforcé', desc: 'Prochain tir : le premier rebond renvoie la balle plus vite qu’elle n’arrive.', uses: 1, when: 'next', mod: 4, level: 12, color: '#d64a7b' },
-  retour: { name: 'Retour', desc: 'Revient à l’endroit de ton tir précédent. Coûte une seconde.', uses: 1, when: 'now', mod: 0, level: 16, color: '#6b6fb5' },
+  retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, level: 16, color: '#6b6fb5' },
   bouclier: { name: 'Bouclier', desc: 'Prochain tir : la balle traverse les obstacles mobiles.', uses: 1, when: 'next', mod: 16, level: 20, color: '#4a8fd0' },
 };
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
