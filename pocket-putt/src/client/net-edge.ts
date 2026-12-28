@@ -12,7 +12,7 @@ export const api = async (path: string, body?: Msg): Promise<Msg> => {
 export class Net {
   ws: { close(): void } | null = null; up = false; rtt = 0; stopped = true; on: (m: Msg) => void = () => {}; state: (up: boolean) => void = () => {}; denied: () => void = () => {};
   private rt: WebSocket | null = null; private c = ''; private old = ''; private off = Date.now() - performance.now(); private best = 1e9; private n = 0; private wait = new Map<number, (m: Msg) => void>(); private box: Msg[] = []; private busy = false;
-  private seq = 0; private late = new Map<number, Pack>(); private gap = 0; private tries = 0; private timer = 0; private tickT = 0; private wakeAt: number | null = null; private rank = 0; private lastBeat = 0; private lastIn = 0; private ref = 0; private opening = false;
+  private seq = 0; private late = new Map<number, Pack>(); private gap = 0; private tries = 0; private timer = 0; private tickT = 0; private wakeAt: number | null = null; private rank = 0; private lastBeat = 0; private lastIn = 0; private ref = 0; private opening = false; private bad = 0;
   now() { return performance.now() + this.off; }
   skew(now: number) { this.off = now - performance.now(); }
   start() { this.stopped = false; this.open(); }
@@ -46,7 +46,7 @@ export class Net {
   /** Réveille le serveur quand un bot doit tirer ou qu'une manche se termine. Un seul joueur suffit, les autres servent de secours. */
   private plan(w: number | null) { clearTimeout(this.tickT); this.wakeAt = w; if (w === null || !this.up) return; this.tickT = window.setTimeout(() => void this.tick(w), Math.max(20, w - this.now() - this.rtt / 2 - 60 + (this.rank ? 350 + 250 * Math.min(4, this.rank) : 0))); }
   private async tick(w: number) { const c = this.c, t = performance.now(); try { const r = (await post({ op: 'tick', c })) as Pack; if (c !== this.c || !this.up) return; this.after(r, t); } catch { if (c === this.c && this.wakeAt === w) this.tickT = window.setTimeout(() => void this.tick(w), 500); } }
-  private after(r: Pack, t: number) { if (r.gone) { this.drop(); return; } if (r.error) { this.plan(this.now() + 500); return; } this.clock(r, t); this.lastBeat = performance.now(); if (r.m) this.take(r); }
+  private after(r: Pack, t: number) { if (r.gone) { this.drop(); return; } if (r.error) { this.plan(this.now() + Math.min(8000, 500 * 1.7 ** this.bad++)); return; } this.bad = 0; this.clock(r, t); this.lastBeat = performance.now(); if (r.m) this.take(r); }
   beat() {
     if (this.stopped) return; if (!this.rt) return; const q = performance.now(); if (!this.up) return; if (q - this.lastIn > 38000) { this.drop(); return; } if (Math.floor(q / 1000) % 15 === 0 && this.rt.readyState === 1) this.rt.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(100 + ++this.ref) }));
     if (q - this.lastBeat > (document.body.classList.contains('playing') ? 3500 : 5500) && !document.hidden) void this.ping();
