@@ -28,6 +28,9 @@ Les données ne sont jamais touchées : les migrations de `db.ts` ne font qu'ajo
 ## Secrets
 `ppl.conf` contient `ACCESS_CODE` et `ADMIN_KEY`. Changer le code : `update ppl.conf set v='…' where k='ACCESS_CODE';` puis redéployer la fonction (elle le garde en mémoire).
 
+## Revenir à une sauvegarde
+Supprimer les lignes de `ppl.log` et `ppl.snaps` plus récentes que l'instantané voulu, puis **toujours** `update ppl.state set seq = seq + 1000, mem = null, wake = null;` : les processus encore en mémoire se rechargent alors depuis la base.
+
 ## Tester en local
 `node scripts/build-edge.mjs --local`, puis `PG_URL=… DENO=… node test/edge-local.mjs` (Postgres 16 vide, deux processus de fonction, faux Realtime) et `URL=http://localhost:8790/ node test/e2e.mjs`.
 
