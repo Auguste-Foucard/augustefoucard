@@ -84,7 +84,7 @@ export type PowerId = 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebon
 /** when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt. */
 export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; level: number; color: string }> = {
   ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : freine très fort jusqu’à l’arrêt.', uses: 1, when: 'fly', mod: 0, level: 1, color: '#2f6f8f' },
-  prisme: { name: 'Prisme', desc: 'Prochain tir : la trajectoire affichée est trois fois plus longue.', uses: 2, when: 'next', mod: 32, level: 1, color: '#a1479f' },
+  prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, level: 1, color: '#a1479f' },
   impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, level: 3, color: '#d9562b' },
   protection: { name: 'Protection', desc: 'Prochain tir : le sable et la boue se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, level: 5, color: '#b98a34' },
   assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, level: 8, color: '#3f9d5a' },

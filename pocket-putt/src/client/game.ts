@@ -35,7 +35,7 @@ export class Game {
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = '';
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
-  private pvKey = ''; private pv: SimResult | null = null; /** les deux bords de la zone de tir */ private rim: number[][] = []; private rings: { x: number; y: number; t: number; p: number }[] = [];
+  private pvKey = ''; private pv: SimResult | null = null; private rings: { x: number; y: number; t: number; p: number }[] = [];
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
     const f = this.fg;
@@ -193,7 +193,7 @@ export class Game {
     if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
     const m = this.m!, t = m.turn, i = t ? t.i : this.me; if (i < 0 || !m.balls[i]?.place || !this.still || m.phase === 'between' || m.phase === 'done') return; const [cx, cy] = this.c.start, e = teeEdge(this.c), mine = i === this.me, col = mine ? '#fff' : TEAM[m.slots[i].team], u = 0.5 + 0.5 * Math.sin(time * 4);
     g.beginPath(); e.forEach((r, k) => { const a = (k / e.length) * Math.PI * 2, x = cx + Math.cos(a) * (r + BALL_R), y = cy + Math.sin(a) * (r + BALL_R); if (k) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath();
-    g.fillStyle = mine ? `rgba(255,255,255,${0.2 + 0.1 * u})` : 'rgba(255,255,255,.14)'; g.fill(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,42,99,.45)'; g.lineWidth = 4; g.stroke(); g.setLineDash([7, 5]); g.lineDashOffset = -time * 14; g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
+    g.fillStyle = mine ? `rgba(255,255,255,${0.2 + 0.1 * u})` : 'rgba(255,255,255,.14)'; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(10,60,35,.16)'; for (let x = -6; x < 6; x++) for (let y = -6; y < 6; y++) if ((x + y) & 1) g.fillRect(cx + x * 9, cy + y * 9, 9, 9); g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,42,99,.45)'; g.lineWidth = 4; g.stroke(); g.setLineDash([7, 5]); g.lineDashOffset = -time * 14; g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
     if (mine && this.canPlace()) { const b = m.balls[i]; [b.x, b.y] = teeClamp(this.c, b.x, b.y, this.taken()); const d = 17 + 3 * u; g.fillStyle = '#fff'; g.strokeStyle = '#0b2a63'; g.lineWidth = 1.2; for (let k = 0; k < 4; k++) { g.save(); g.translate(b.x, b.y); g.rotate((k * Math.PI) / 2); g.beginPath(); g.moveTo(d + 6, 0); g.lineTo(d, -4.5); g.lineTo(d, 4.5); g.closePath(); g.fill(); g.stroke(); g.restore(); } }
   }
   private advance(q: Ghost, i: number, dt: number) {
@@ -230,38 +230,29 @@ export class Game {
   }
   /** Trait de visée d'un joueur : trajet exact jusqu'au premier rebond ou jusqu'à l'arrêt, puis un aperçu plus court après le rebond. */
   private drawAim(g: CanvasRenderingContext2D, time: number, i: number, a: Aim, s: Shot) {
-    const m = this.m!, b = m.balls[i], P = m.slots[i].P, prism = s.mods & 32 ? 3 : 1, mine = i === this.me, hue = a.p < 0.5 ? '#5cd06a' : a.p < 0.82 ? '#ffc93c' : '#ff5a4a', line = mine ? '#fff' : TEAM[m.slots[i].team], key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join();
+    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, hue = a.p < 0.5 ? '#5cd06a' : a.p < 0.82 ? '#ffc93c' : '#ff5a4a', line = mine ? '#fff' : TEAM[m.slots[i].team], key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join();
     if (key !== this.pvKey) { this.pvKey = key; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * 9, others: this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
-      // Les bords de la zone : les deux tirs les plus déviés possibles, calculés avec la vraie physique jusqu'à leur premier choc.
-      const w = spread(P, a.p), o2 = this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })); this.rim = w < 0.0006 ? [] : [-w, w].map((d) => { const c = Math.cos(d), n = Math.sin(d), r = simulate(compile(this.c), b.x, b.y, { ...s, dx: Math.trunc(s.dx * c - s.dy * n), dy: Math.trunc(s.dx * n + s.dy * c) }, P, { record: true, maxTicks: HZ * 5, maxBounces: 0, others: o2 }), e = r.events.find((q) => STOPS.includes(q.k)); return r.path.slice(0, 2 * (e ? Math.max(2, e.t - s.tick + 1) : r.path.length)); });
     }
-    const pv = this.pv!, p = pv.path, n = p.length / 2, turn = pv.events.filter((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, turn.length ? Math.max(1, turn[0].t - s.tick) : n - 1), after = Math.round((14 + P.aim * 2.2) * prism), kEnd = Math.min(n - 1, k1 + (k1 < n - 1 ? after : 0));
-    const trace = (from: number, to: number) => { g.beginPath(); g.moveTo(p[from * 2], p[from * 2 + 1]); for (let k = from + 1; k <= to; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } };
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    // Zone de tir : la balle partira quelque part là-dedans. Elle s'ouvre avec la force et se resserre avec la précision.
-    if (this.rim.length) {
-      const [A, B] = this.rim, side = (q: number[], back: boolean) => { const l = q.length / 2; for (let k = 0; k < l; k += 2) { const j = back ? l - 1 - k : k; g.lineTo(q[j * 2], q[j * 2 + 1]); } if (!back) g.lineTo(q[l * 2 - 2], q[l * 2 - 1]); };
-      g.beginPath(); g.moveTo(b.x, b.y); side(A, false); g.lineTo(p[k1 * 2], p[k1 * 2 + 1]); side(B, true); g.closePath(); g.globalAlpha = 0.24; g.fillStyle = hue; g.fill(); g.globalAlpha = 0.16; g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 0.8; g.strokeStyle = hue; g.lineWidth = 1.1; for (const q of this.rim) { g.beginPath(); g.moveTo(b.x, b.y); side(q, false); g.stroke(); } g.globalAlpha = 1;
+    const pv = this.pv!, p = pv.path, n = p.length / 2, turn = pv.events.filter((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, turn.length ? Math.max(1, turn[0].t - s.tick) : n - 1); g.lineCap = 'round'; g.lineJoin = 'round';
+    // Pouvoir Prisme : lui seul montre la suite de la course, rebonds compris.
+    if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    // Faisceau : sa longueur suit la puissance, son ouverture est la vraie dispersion du tir. Il s'efface au loin et s'arrête au premier obstacle.
+    const reach = 38 + a.p * 150 + P.aim, open = Math.sin(spread(P, a.p)), L: number[] = [], R: number[] = [], mid: number[] = []; let d = 0, ex = b.x, ey = b.y;
+    for (let k = 1; k <= k1 && d < reach; k++) { const x = p[k * 2], y = p[k * 2 + 1], vx = x - ex, vy = y - ey, l = Math.hypot(vx, vy); if (l > 26) break; if (l < 1.5 && k < k1) continue; if (!l) break; const f = Math.min(1, (reach - d) / l); d += l * f; ex += vx * f; ey += vy * f; if (d < BALL_R) continue; const h = 1.9 + d * open; L.push(ex - (vy / l) * h, ey + (vx / l) * h); R.push(ex + (vy / l) * h, ey - (vx / l) * h); mid.push(ex, ey); }
+    if (mid.length > 2) {
+      const fade = (c: string, top: number) => { const q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, c + top + ')'); q.addColorStop(0.55, c + top * 0.6 + ')'); q.addColorStop(1, c + '0)'); return q; }, poly = (q: number[]) => { g.beginPath(); for (let k = 0; k < q.length; k += 2) g.lineTo(q[k], q[k + 1]); }, tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, back: number[] = []; for (let k = R.length - 2; k >= 0; k -= 2) back.push(R[k], R[k + 1]);
+      poly([...L, ...back]); g.closePath(); g.fillStyle = fade(tint, 0.5); g.fill(); g.strokeStyle = fade('rgba(15,40,60,', 0.7); g.lineWidth = 1; for (const q of [L, R]) { poly(q); g.stroke(); }
+      poly(mid); g.strokeStyle = fade('rgba(15,40,60,', 0.35); g.lineWidth = 3.2; g.stroke(); g.strokeStyle = fade(tint, 1); g.lineWidth = 1.5; g.stroke();
     }
-    trace(0, k1); g.strokeStyle = 'rgba(11,42,99,.6)'; g.lineWidth = 3.4; g.stroke(); g.strokeStyle = line; g.lineWidth = 1.5; g.stroke();
-    if (kEnd > k1) { trace(k1, kEnd); g.globalAlpha = 0.75; g.setLineDash([5, 4]); g.lineWidth = 1.3; g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
-    // Là où la balle s'arrête, si rien ne la dévie avant.
-    if (k1 === n - 1 && !pv.holed) { g.strokeStyle = line; g.lineWidth = 1.5; g.beginPath(); g.arc(pv.x, pv.y, BALL_R, 0, 7); g.stroke(); g.fillStyle = line; g.beginPath(); g.arc(pv.x, pv.y, 1.6, 0, 7); g.fill(); }
     // Choc prévu : où les deux balles se touchent, et vers où part l'autre.
-    const hit = turn[0]?.k === 'hit' ? turn[0] : null, o = pv.others.find((q) => q.hit); if (hit && o) {
+    const hit = turn[0]?.k === 'hit' ? turn[0] : null, o = pv.others.find((q) => q.hit); if (hit && o && d >= Math.min(reach - 1, Math.hypot(p[k1 * 2] - b.x, p[k1 * 2 + 1] - b.y) - 2) && d < reach) {
       g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.globalAlpha = 0.9; g.beginPath(); g.arc(p[k1 * 2], p[k1 * 2 + 1], BALL_R, 0, 7); g.stroke(); const q = this.field(i).find(([k]) => k === o.k)!, at = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[at * 2] - q[1], ey = o.path[at * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = Math.max(18, Math.min(52, l * 1.5)); g.strokeStyle = TEAM[m.slots[o.k].team]; g.lineWidth = 2.4; const X = q[1] + (ex / l) * (L + 9), Y = q[2] + (ey / l) * (L + 9); g.beginPath(); g.moveTo(q[1] + (ex / l) * 11, q[2] + (ey / l) * 11); g.lineTo(X, Y); for (const w of [2.5, -2.5]) { const a2 = Math.atan2(ey, ex) + w; g.moveTo(X, Y); g.lineTo(X + Math.cos(a2) * 7, Y + Math.sin(a2) * 7); } g.stroke(); g.globalAlpha = 1;
     }
-    // Élastique tiré derrière la balle : longueur et couleur = puissance.
-    const L = 14 + a.p * 50, ex = b.x - a.dx * L, ey = b.y - a.dy * L; g.strokeStyle = 'rgba(30,25,45,.35)'; g.lineWidth = 6; g.beginPath(); g.moveTo(b.x - a.dx * 11, b.y - a.dy * 11 + 2); g.lineTo(ex, ey + 2); g.stroke(); g.strokeStyle = hue; g.lineWidth = 3.6; g.beginPath(); g.moveTo(b.x - a.dx * 11, b.y - a.dy * 11); g.lineTo(ex, ey); g.stroke(); g.fillStyle = hue; g.beginPath(); g.arc(ex, ey, 4, 0, 7); g.fill();
-    g.strokeStyle = hue; g.lineWidth = 2.4; g.beginPath(); g.arc(b.x, b.y, 14, -1.57, -1.57 + a.p * 6.283); g.stroke();
-    // Flèche de direction : elle s'allonge avec la puissance.
-    const A = 20 + a.p * 62, hx = b.x + a.dx * A, hy = b.y + a.dy * A, w = 5 + a.p * 3; g.beginPath(); g.moveTo(b.x + a.dx * 12, b.y + a.dy * 12); g.lineTo(hx - a.dx * w, hy - a.dy * w); g.strokeStyle = '#0b2a63'; g.lineWidth = 6.4; g.stroke(); g.strokeStyle = hue; g.lineWidth = 3.8; g.stroke();
-    g.beginPath(); g.moveTo(hx + a.dx * w, hy + a.dy * w); g.lineTo(hx - a.dx * w - a.dy * w, hy - a.dy * w + a.dx * w); g.lineTo(hx - a.dx * w + a.dy * w, hy - a.dy * w - a.dx * w); g.closePath(); g.lineWidth = 2.6; g.strokeStyle = '#0b2a63'; g.stroke(); g.fillStyle = hue; g.fill();
     this.percent(g, b.x, b.y, a.dx, a.dy, a.p, hue);
   }
   /** Pourcentage de la force maximale de la balle, écrit sur le terrain, à côté de la balle et jamais sous la flèche. */
   private percent(g: CanvasRenderingContext2D, bx: number, by: number, dx: number, dy: number, p: number, hue: string) {
-    const side = bx + dy * 34 > W - 30 || (dx * (bx > W / 2 ? 1 : -1) < 0 && bx - dy * 34 > 30 && dy > 0) ? -1 : 1; let x = bx + dy * 34 * side, y = by - dx * 34 * side; x = Math.max(30, Math.min(W - 30, x)); y = Math.max(20, Math.min(H - 14, y));
+    const side = bx + dy * 38 > W - 30 || (dx * (bx > W / 2 ? 1 : -1) < 0 && bx - dy * 38 > 30 && dy > 0) ? -1 : 1; let x = bx + dy * 38 * side, y = by - dx * 38 * side; x = Math.max(30, Math.min(W - 30, x)); y = Math.max(20, Math.min(H - 14, y));
     g.font = 'italic 900 22px Kanit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#0b2a63'; const t = Math.round(p * 100) + ' %'; g.strokeText(t, x, y); g.fillStyle = hue; g.fillText(t, x, y); g.textBaseline = 'alphabetic';
   }
   /** Visée à montrer cette image : la mienne, celle d'un autre joueur ou celle d'un adversaire virtuel. */
