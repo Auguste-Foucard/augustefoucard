@@ -1,0 +1,22 @@
+{
+  "name": "pocket-putt-league",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
+    "test": "node --test test/*.test.ts",
+    "dev": "npm run build && wrangler dev --port 8787",
+    "deploy": "npm run typecheck && npm run build && node scripts/deploy.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource/lilita-one": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
+  }
+}

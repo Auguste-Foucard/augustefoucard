@@ -1,0 +1,69 @@
+/** Format des parcours : uniquement des données. Le moteur, le rendu et les bots lisent tous ce même format. */
+export const W = 360;
+export const H = 600;
+export type V = [number, number];
+export type Mat = 'wood' | 'rubber' | 'stone';
+export type Surface = 'grass' | 'sand' | 'ice' | 'mud' | 'water';
+export type Theme = 'jardin' | 'plage' | 'foret' | 'desert' | 'montagne' | 'neige' | 'iles' | 'chateau' | 'volcan' | 'usine';
+export type Shape = { rect: [number, number, number, number] } | { circle: [number, number, number] } | { poly: V[] };
+
+/** Surface au sol. La dernière déclarée l'emporte : un « grass » posé sur de l'eau fait un pont. */
+export type Ground = Shape & { s: Surface; /** habillage uniquement */ look?: 'planks' };
+/** Force : pente, ventilateur, accélérateur ou tapis. `dir` est normalisé, `f` en u/s² (ou u/s pour un tapis). */
+export type Force = Shape & { k: 'slope' | 'wind' | 'boost' | 'belt'; dir: V; f: number; /** période et durée active, en s */ pulse?: [number, number] };
+export type Solid = { p: V[]; m?: Mat };
+/** Barrière : segment épais. `low` = franchissable en l'air. */
+export type Bar = { a: V; b: V; r?: number; m?: Mat; low?: boolean };
+export type Bump = { x: number; y: number; r: number; m?: Mat };
+/** Tremplin : fait décoller une balle assez rapide dans la direction `dir`. */
+export type Ramp = { rect: [number, number, number, number]; dir: V };
+export type Portal = { a: V; b: V; r?: number; twoWay?: boolean; /** oriente la sortie */ out?: V };
+export type Mover =
+  | { k: 'slide'; a: V; b: V; r: number; move: V; period: number; phase?: number }
+  | { k: 'spin'; c: V; len: number; r: number; arms: number; period: number; phase?: number }
+  | { k: 'gate'; a: V; b: V; r: number; period: number; open: number; phase?: number };
+
+export interface Course {
+  id: string; name: string; theme: Theme; diff: 1 | 2 | 3 | 4 | 5; tip: string;
+  /** Temps limite en secondes. */
+  limit: number;
+  outline: V[]; edge?: Mat;
+  start: V; hole: V;
+  grounds?: Ground[]; forces?: Force[]; solids?: Solid[]; bars?: Bar[]; bumps?: Bump[];
+  ramps?: Ramp[]; portals?: Portal[]; movers?: Mover[];
+  /** Liaisons aériennes utiles au calcul de distance des bots (de, vers). */
+  links?: [V, V][];
+}
+
+export function inShape(s: Shape, x: number, y: number): boolean {
+  if ('rect' in s) { const r = s.rect; return x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]; }
+  if ('circle' in s) { const c = s.circle, dx = x - c[0], dy = y - c[1]; return dx * dx + dy * dy <= c[2] * c[2]; }
+  return inPoly(s.poly, x, y);
+}
+export function inPoly(p: V[], x: number, y: number): boolean {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i], b = p[j];
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+
+/** Version miroir (utilisée par le défi quotidien un jour sur deux). */
+export function mirror(c: Course): Course {
+  const v = (p: V): V => [W - p[0], p[1]];
+  const d = (p: V): V => [-p[0], p[1]];
+  const sh = <T extends Shape>(s: T): T => ('rect' in s ? { ...s, rect: [W - s.rect[0] - s.rect[2], s.rect[1], s.rect[2], s.rect[3]] }
+    : 'circle' in s ? { ...s, circle: [W - s.circle[0], s.circle[1], s.circle[2]] } : { ...s, poly: (s as { poly: V[] }).poly.map(v) }) as T;
+  return {
+    ...c, id: c.id + '~m', name: c.name + ' (miroir)', outline: c.outline.map(v), start: v(c.start), hole: v(c.hole),
+    grounds: c.grounds?.map(sh), forces: c.forces?.map((f) => ({ ...sh(f), dir: d(f.dir) })),
+    solids: c.solids?.map((s) => ({ ...s, p: s.p.map(v) })), bars: c.bars?.map((b) => ({ ...b, a: v(b.a), b: v(b.b) })),
+    bumps: c.bumps?.map((b) => ({ ...b, x: W - b.x })),
+    ramps: c.ramps?.map((r) => ({ rect: [W - r.rect[0] - r.rect[2], r.rect[1], r.rect[2], r.rect[3]], dir: d(r.dir) })),
+    portals: c.portals?.map((p) => ({ ...p, a: v(p.a), b: v(p.b), out: p.out && d(p.out) })),
+    movers: c.movers?.map((m) => m.k === 'spin' ? { ...m, c: v(m.c), period: -m.period, phase: -(m.phase ?? 0) + (m.arms % 2 ? 0.5 : 0) }
+      : m.k === 'slide' ? { ...m, a: v(m.a), b: v(m.b), move: d(m.move) } : { ...m, a: v(m.a), b: v(m.b) }),
+    links: c.links?.map(([a, b]) => [v(a), v(b)]),
+  };
+}
