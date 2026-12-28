@@ -2,6 +2,7 @@
  * Bots. Ils passent par le même simulateur, les mêmes tirs et les mêmes caractéristiques que les humains :
  * ils imaginent des tirs, les simulent, évaluent où la balle finirait, puis tirent avec une main plus ou moins sûre.
  */
+import { BOT_ELO } from './data.ts';
 import { H, inPoly, W, type Course } from './course.ts';
 import { BALL_R, compile, FRICTION, HZ, MODS, segDist2, simulate, surfaceAt, type Compiled, type Params, type Shot, type SimResult } from './physics.ts';
 
@@ -76,27 +77,48 @@ export function distAt(n: Nav, x: number, y: number): number {
   return w > 0.01 ? s / w : 900;
 }
 
-export interface BotCfg { diff: number; profile: number }
-interface Skill { sims: number; bounces: number; ang: number; pow: number; think: [number, number]; robust: number; blunder: number; waits: number[] }
-const SKILL: Skill[] = [
-  { sims: 46, bounces: 1, ang: 0.075, pow: 0.13, think: [1.7, 3.0], robust: 0, blunder: 0.14, waits: [0] },
-  { sims: 110, bounces: 2, ang: 0.042, pow: 0.075, think: [1.15, 2.1], robust: 0, blunder: 0.06, waits: [0] },
-  { sims: 220, bounces: 4, ang: 0.021, pow: 0.04, think: [0.8, 1.5], robust: 3, blunder: 0.03, waits: [0, 0.5] },
-  { sims: 380, bounces: 7, ang: 0.011, pow: 0.022, think: [0.55, 1.05], robust: 4, blunder: 0.012, waits: [0, 0.35, 0.8] },
-  { sims: 560, bounces: 10, ang: 0.0055, pow: 0.012, think: [0.35, 0.75], robust: 5, blunder: 0.004, waits: [0, 0.25, 0.6, 1] },
-];
+/** `r` : classement du bot, sur la même échelle que celui des joueurs. `diff` (0 à 4) sert aux récompenses et aux anciens matchs. */
+export interface BotCfg { diff: number; profile: number; r?: number }
+/**
+ * Un bot n'a que ces atouts : combien de tirs il imagine, jusqu'où il suit les rebonds, s'il pense au tir d'après, et la sûreté de sa main.
+ * Tout est interpolé selon son classement : il progresse donc aussi à l'intérieur d'une division.
+ * Le temps de réaction est le même pour tous : un bon bot n'est jamais avantagé par des réflexes inhumains.
+ *
+ *                     Bronze Argent    Or  Platine Diamant Master Légende  sommet
+ */
+const AT /*     */ = [800, 1100, 1220, 1350, 1500, 1680, 1880, 2150];
+const CURVES = {
+  /** tirs simulés avant de choisir */ sims: [20, 60, 120, 210, 340, 520, 760, 1000],
+  /** rebonds suivis de tête */ bounces: [0, 2, 3, 6, 9, 12, 16, 20],
+  /** tremblement : direction (rad) */ ang: [0.1, 0.055, 0.036, 0.022, 0.0125, 0.0065, 0.0032, 0.0015],
+  /** tremblement : puissance (part) */ pow: [0.17, 0.1, 0.062, 0.04, 0.024, 0.013, 0.0068, 0.0035],
+  /** grosses fautes */ blunder: [0.24, 0.12, 0.065, 0.035, 0.018, 0.008, 0.002, 0],
+  /** essais de chaque idée avec son propre tremblement */ robust: [0, 0, 2, 4, 5, 6, 8, 10],
+  /** positions d'arrivée dont il étudie le tir suivant */ look: [0, 0, 0, 0, 3, 5, 7, 9],
+  /** patience devant un obstacle mobile (s) */ wait: [0, 0, 0.4, 0.7, 1, 1.3, 1.6, 1.8],
+};
+type Skill = Record<keyof typeof CURVES, number>;
+export const ratingOf = (c: BotCfg) => c.r ?? BOT_ELO[c.diff] ?? BOT_ELO[1];
+export function skillOf(r: number): Skill {
+  r = Math.max(AT[0], Math.min(AT[AT.length - 1], r)); let i = 0; while (i < AT.length - 2 && r >= AT[i + 1]) i++;
+  const f = (r - AT[i]) / (AT[i + 1] - AT[i]), out = {} as Skill;
+  for (const k of Object.keys(CURVES) as (keyof Skill)[]) { const [p, q] = [CURVES[k][i], CURVES[k][i + 1]]; out[k] = k === 'ang' || k === 'pow' ? p * (q / p) ** f : p + (q - p) * f; }
+  return out;
+}
+const REACT: [number, number] = [1.05, 1.6];
 /** Prudent, Agressif, Rapide, Technique, Opportuniste */
 const STYLE = [
-  { think: 1.15, noise: 0.95, risk: 1.7, bounce: -1, robust: 2 },
-  { think: 0.9, noise: 1.08, risk: 0.45, bounce: 1, robust: -1 },
-  { think: 0.66, noise: 1.22, risk: 0.9, bounce: 0, robust: -1 },
-  { think: 1.12, noise: 0.82, risk: 1, bounce: 2, robust: 1 },
+  { think: 1.06, noise: 0.95, risk: 1.7, bounce: -1, robust: 2 },
+  { think: 0.96, noise: 1.08, risk: 0.45, bounce: 1, robust: -1 },
+  { think: 0.92, noise: 1.22, risk: 0.9, bounce: 0, robust: -1 },
+  { think: 1.05, noise: 0.82, risk: 1, bounce: 2, robust: 1 },
   { think: 1, noise: 1, risk: 0.8, bounce: 1, robust: 0 },
 ];
 export interface BotView {
   c: Course; x: number; y: number; /** premier tick où la balle est jouable */ from: number;
   P: Params; cfg: BotCfg; /** masque des pouvoirs « prochain tir » disponibles */ mods: number;
   /** vrai si un adversaire a fini ou va finir : le bot accepte plus de risque */ behind: boolean;
+  /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
 }
 export type Rng = () => number;
 const gauss = (r: Rng) => { let s = 0; for (let i = 0; i < 6; i++) s += r(); return (s - 3) * 1.41; };
@@ -129,87 +151,106 @@ function speedFor(d: number, P: Params): number {
   for (let i = 0; i < 14; i++) { const v = (lo + hi) / 2; if (v / k - (a / (k * k)) * Math.log(1 + (k * v) / a) < d) lo = v; else hi = v; }
   return hi;
 }
-interface Cand { a: number; p: number; w: number; s: number; mods: number }
+interface Cand { a: number; p: number; w: number; s: number; mods: number; r: SimResult; /** score de recherche : une trajectoire qui frôle le trou mérite d'être affinée */ q: number }
 
 /** Générateur : rend la main après chaque petit lot de simulations, pour ne jamais bloquer le serveur. */
 export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expected: number }> {
-  const sk = SKILL[v.cfg.diff], st = STYLE[v.cfg.profile], cc = compile(v.c), n = nav(v.c);
+  const lv = ratingOf(v.cfg), sk = skillOf(lv), st = STYLE[v.cfg.profile], cc = compile(v.c), n = nav(v.c), goal = v.target;
   yield;
-  const delay = Math.round((sk.think[0] + rnd() * (sk.think[1] - sk.think[0])) * st.think * HZ), t0 = v.from + delay;
-  const risk = st.risk * (v.behind ? 0.5 : 1), maxB = Math.max(1, sk.bounces + st.bounce), sees = v.cfg.diff >= 2;
-  const cur = distAt(n, v.x, v.y), cands: Cand[] = [];
-  const mk = (a: number, p: number, w: number, mods: number): Shot => {
+  const delay = Math.round(Math.max(0.8, (REACT[0] + rnd() * (REACT[1] - REACT[0])) * st.think) * HZ), t0 = v.from + delay;
+  const risk = st.risk * (v.behind ? 0.5 : 1), sees = lv >= 1220, sims = Math.round(sk.sims), maxB = Math.max(0, Math.round(sk.bounces) + (sk.bounces >= 2 ? st.bounce : 0));
+  const tx = goal ? goal[0] : cc.holeX, ty = goal ? goal[1] : cc.holeY, hx = tx - v.x, hy = ty - v.y, hd = Math.sqrt(hx * hx + hy * hy), ha = Math.atan2(hy, hx);
+  const cur = goal ? hd : distAt(n, v.x, v.y), cands: Cand[] = [];
+  const aim = (a: number, p: number, tick: number, mods: number): Shot => {
     p = Math.max(0.04, Math.min(1, p));
     let dx = Math.round(Math.cos(a) * p * 1000), dy = Math.round(Math.sin(a) * p * 1000);
     while (dx * dx + dy * dy > 1e6) { dx -= Math.sign(dx); dy -= Math.sign(dy); }
-    return { tick: t0 + Math.round(w * HZ), dx, dy, mods };
+    return { tick, dx, dy, mods };
   };
-  const evalAt = (a: number, p: number, w: number, mods: number) => {
-    const r = simulate(cc, v.x, v.y, mk(a, p, w, mods), v.P, { maxBounces: maxB });
-    return w + value(n, cc, r, t0 + w * HZ, risk, sees);
-  };
+  const mk = (a: number, p: number, w: number, mods: number) => aim(a, p, t0 + Math.round(w * HZ), mods);
+  const run = (a: number, p: number, w: number, mods: number) => simulate(cc, v.x, v.y, mk(a, p, w, mods), v.P, { maxBounces: maxB });
+  /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
+  const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) / 20;
+  const score = (r: SimResult, w: number) => (goal ? near(r) : w + value(n, cc, r, t0 + w * HZ, risk, sees));
+  const evalAt = (a: number, p: number, w: number, mods: number) => score(run(a, p, w, mods), w);
   let used = 0;
-  const test = (a: number, p: number, w: number, mods = 0) => { p = Math.max(0.05, Math.min(1, p)); used++; const s = evalAt(a, p, w, mods); cands.push({ a, p, w, s, mods }); };
-  const wait = () => sk.waits[Math.floor(rnd() * sk.waits.length)];
-  // 1. Tir direct vers le trou, dosé.
-  const hx = cc.holeX - v.x, hy = cc.holeY - v.y, hd = Math.sqrt(hx * hx + hy * hy), ha = Math.atan2(hy, hx);
+  const test = (a: number, p: number, w: number, mods = 0) => { p = Math.max(0.05, Math.min(1, p)); used++; const r = run(a, p, w, mods), s = score(r, w); cands.push({ a, p, w, s, mods, r, q: s - (sees && !goal && !r.holed && r.miss < 70 ? 2.2 * (1 - r.miss / 70) : 0) }); };
+  // Il n'attend que s'il y a une raison d'attendre : un obstacle mobile ou une force intermittente.
+  const timed = !goal && (!!v.c.movers?.length || !!v.c.forces?.some((f) => f.pulse)), wait = () => (timed && sk.wait && rnd() < 0.6 ? rnd() * sk.wait : 0);
+  // 1. Tir direct vers le but, dosé.
   const base = speedFor(hd, v.P) / v.P.vmax;
-  if (clear(cc, v.x, v.y, cc.holeX, cc.holeY)) { for (const k of [1.0, 1.12, 1.25]) test(ha, base * k, 0); yield; }
+  if (goal || clear(cc, v.x, v.y, tx, ty)) { for (const k of goal ? [0.92, 1, 1.08] : [1.0, 1.12, 1.25]) test(ha, base * k, 0); yield; }
   // 2. Vers le point le plus lointain visible sur le chemin du trou.
-  let gx = v.x, gy = v.y, wx = v.x, wy = v.y;
+  if (!goal) {
+    const [wx, wy] = waypoint(cc, n, v.x, v.y);
+    if (wx !== v.x || wy !== v.y) {
+      const a = Math.atan2(wy - v.y, wx - v.x), p = speedFor(Math.sqrt((wx - v.x) ** 2 + (wy - v.y) ** 2), v.P) / v.P.vmax;
+      for (const k of [0.85, 1, 1.2]) for (const o of [-0.06, 0, 0.06]) { test(a + o, p * k, 0); if (used % 3 === 0) yield; }
+    }
+  }
+  // 3. Exploration : tout le cercle. C'est là qu'il découvre bandes, raccourcis, tremplins et portails.
+  const explore = Math.floor(sims * 0.55), rays = Math.max(10, Math.floor(explore / 3)), off = rnd();
+  for (let i = 0; used < explore; i++) {
+    const a = ((i + off) / rays) * Math.PI * 2 + (rnd() - 0.5) * 0.1;
+    test(a, i < rays && !goal ? 1 : 0.2 + rnd() * 0.8, wait());
+    if (used % 3 === 0) yield;
+  }
+  // 4. Raffinement des meilleures idées, de plus en plus fin.
+  let sig = 0.12;
+  while (used < sims) {
+    cands.sort((a, b) => a.q - b.q);
+    if (cands.length > 60) cands.length = 60;
+    const c = cands[Math.floor(rnd() * rnd() * Math.min(10, cands.length))];
+    test(c.a + gauss(rnd) * sig, c.p * (1 + gauss(rnd) * sig), Math.max(0, c.w + (c.w ? gauss(rnd) * sig : 0)));
+    sig = Math.max(0.004, sig * 0.985);
+    if (used % 3 === 0) yield;
+  }
+  cands.sort((a, b) => a.s - b.s);
+  const na = sk.ang * st.noise, np = sk.pow * st.noise, close = Math.min(1, 0.35 + cur / 260);
+  // 5. Anticipation : d'où il arriverait, quel serait son meilleur tir suivant ? Une approche bien placée vaut mieux qu'une approche proche.
+  const picked: Cand[] = [], keep = Math.max(1, Math.round(2 + sk.robust));
+  for (const c of cands) { if (picked.every((q) => Math.abs(q.a - c.a) > 0.025 || Math.abs(q.p - c.p) > 0.04)) picked.push(c); if (picked.length >= keep) break; }
+  const next = (r: SimResult): number => {
+    const from = r.end + Math.round(1.4 * HZ); let m = INF;
+    const go = (a: number, p: number) => { const q = simulate(cc, r.x, r.y, aim(a, p, from, 0), v.P, { maxBounces: maxB }); m = Math.min(m, 1.4 + value(n, cc, q, from, risk, true)); };
+    if (clear(cc, r.x, r.y, tx, ty)) { const d = Math.sqrt((tx - r.x) ** 2 + (ty - r.y) ** 2), p = speedFor(d, v.P) / v.P.vmax, a = Math.atan2(ty - r.y, tx - r.x); go(a, p * 1.08); go(a, p * 1.25); if (m < 4) return m; }
+    const [wx, wy] = waypoint(cc, n, r.x, r.y); if (wx !== r.x || wy !== r.y) go(Math.atan2(wy - r.y, wx - r.x), speedFor(Math.sqrt((wx - r.x) ** 2 + (wy - r.y) ** 2), v.P) / v.P.vmax);
+    for (let i = 0, o = rnd(); i < 14; i++) go(((i + o) / 14) * Math.PI * 2, i % 2 ? 1 : 0.6);
+    return m;
+  };
+  if (!goal) for (const c of picked.slice(0, Math.round(sk.look))) if (!c.r.holed && c.r.stopped) { c.s = c.w + (c.r.end - t0 - c.w * HZ) / HZ + (c.r.water ? 1.2 * risk : 0) + next(c.r); yield; }
+  // 6. Il préfère un tir qui reste bon même si sa main tremble un peu.
+  picked.sort((a, b) => a.s - b.s); let best = picked[0];
+  const rob = Math.max(0, Math.round(sk.robust ? sk.robust + st.robust : 0));
+  if (rob) {
+    let bs = INF;
+    for (const c of picked) {
+      let s = c.s;
+      for (let i = 0; i < rob; i++) { s += evalAt(c.a + gauss(rnd) * na * close, c.p * (1 + gauss(rnd) * np), c.w, 0); if (i % 3 === 2) yield; }
+      s /= rob + 1;
+      if (s < bs) { bs = s; best = c; }
+    }
+  }
+  // 7. Un pouvoir n'est dépensé que s'il change vraiment le résultat.
+  let mods = 0;
+  if (v.mods && !goal && lv >= 1100) {
+    const need = v.cfg.profile === 4 ? 0.35 : 0.8, s0 = evalAt(best.a, best.p, best.w, 0); let b = s0 - need;
+    for (const m of [MODS.boost, MODS.protect, MODS.bounce, MODS.assist, MODS.shield]) if (v.mods & m) { const s = evalAt(best.a, best.p, best.w, m); if (s < b) { mods = m; b = s; } }
+    yield;
+  }
+  // 8. La main tremble, selon le niveau. Les tirs très courts sont plus faciles.
+  const blunder = rnd() < sk.blunder * st.noise ? 2.8 : 1;
+  return { shot: mk(best.a + gauss(rnd) * na * blunder * close, best.p * (1 + gauss(rnd) * np * blunder), best.w, mods), expected: best.s };
+}
+/** Point le plus lointain visible en suivant le chemin du trou. */
+function waypoint(cc: Compiled, n: Nav, x0: number, y0: number): [number, number] {
+  let gx = x0, gy = y0, wx = x0, wy = y0;
   for (let i = 0; i < 70; i++) {
     let bx = gx, by = gy, bd = distAt(n, gx, gy);
     for (let k = 0; k < 8; k++) { const ang = (k * Math.PI) / 4, x = gx + Math.cos(ang) * C, y = gy + Math.sin(ang) * C, d = distAt(n, x, y); if (d < bd) { bd = d; bx = x; by = y; } }
     if (bx === gx && by === gy) break;
     gx = bx; gy = by;
-    if (clear(cc, v.x, v.y, gx, gy)) { wx = gx; wy = gy; }
+    if (clear(cc, x0, y0, gx, gy)) { wx = gx; wy = gy; }
   }
-  if (wx !== v.x || wy !== v.y) {
-    const a = Math.atan2(wy - v.y, wx - v.x), p = speedFor(Math.sqrt((wx - v.x) ** 2 + (wy - v.y) ** 2), v.P) / v.P.vmax;
-    for (const k of [0.85, 1, 1.2]) for (const o of [-0.06, 0, 0.06]) { test(a + o, p * k, 0); if (used % 3 === 0) yield; }
-  }
-  // 3. Exploration : tout le cercle, avec une préférence pour l'avant.
-  const explore = Math.floor(sk.sims * 0.6), rays = Math.max(12, Math.floor(explore / 3)), off = rnd();
-  for (let i = 0; used < explore; i++) {
-    const a = ((i + off) / rays) * Math.PI * 2 + (rnd() - 0.5) * 0.1;
-    test(a, i < rays ? 1 : 0.25 + rnd() * 0.75, wait());
-    if (used % 3 === 0) yield;
-  }
-  // 4. Raffinement des meilleures idées.
-  cands.sort((a, b) => a.s - b.s);
-  let sig = 0.12;
-  while (used < sk.sims) {
-    cands.sort((a, b) => a.s - b.s);
-    if (cands.length > 60) cands.length = 60;
-    const c = cands[Math.floor(rnd() * rnd() * Math.min(8, cands.length))];
-    test(c.a + gauss(rnd) * sig, c.p * (1 + gauss(rnd) * sig), c.w);
-    sig = Math.max(0.01, sig * 0.985);
-    if (used % 3 === 0) yield;
-  }
-  cands.sort((a, b) => a.s - b.s);
-  const na = sk.ang * st.noise, np = sk.pow * st.noise;
-  // 5. Les bons bots préfèrent un tir qui reste bon même s'il part un peu de travers.
-  let best = cands[0];
-  const rob = Math.max(0, sk.robust + (sk.robust ? st.robust : 0));
-  if (rob) {
-    const picked: Cand[] = [];
-    for (const c of cands) { if (picked.every((q) => Math.abs(q.a - c.a) > 0.03 || Math.abs(q.p - c.p) > 0.05)) picked.push(c); if (picked.length >= 6) break; }
-    let bs = INF;
-    for (const c of picked) {
-      let s = c.s;
-      for (let i = 0; i < rob; i++) { s += evalAt(c.a + gauss(rnd) * na, c.p * (1 + gauss(rnd) * np), c.w, 0); if (i % 3 === 2) yield; }
-      s /= rob + 1;
-      if (s < bs) { bs = s; best = c; }
-    }
-  }
-  // 6. Un pouvoir n'est dépensé que s'il change vraiment le résultat.
-  let mods = 0;
-  if (v.mods && v.cfg.diff >= 1) {
-    const need = v.cfg.profile === 4 ? 0.35 : 0.8;
-    for (const m of [MODS.boost, MODS.protect, MODS.bounce, MODS.assist, MODS.shield]) if (v.mods & m) { const s = evalAt(best.a, best.p, best.w, m); if (s < best.s - need) { mods = m; best = { ...best, s }; } }
-    yield;
-  }
-  // 7. La main tremble, selon le niveau. Les tirs très courts sont plus faciles.
-  const blunder = rnd() < sk.blunder * st.noise ? 2.8 : 1, close = Math.min(1, 0.35 + cur / 260);
-  return { shot: mk(best.a + gauss(rnd) * na * blunder * close, best.p * (1 + gauss(rnd) * np * blunder), best.w, mods), expected: best.s };
+  return [wx, wy];
 }

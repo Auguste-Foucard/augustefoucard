@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { COURSES, course } from '../src/shared/courses.ts';
 import { compile, simulate, HZ, HOLE_R, surfaceAt, sinT } from '../src/shared/physics.ts';
 import { STANDARD, params, POWERS } from '../src/shared/data.ts';
-import { nav, distAt, think } from '../src/shared/ai.ts';
+import { nav, distAt, think, skillOf } from '../src/shared/ai.ts';
 import { inPoly } from '../src/shared/course.ts';
 
 const rng = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-export function play(id: string, diff: number, seed: number, profile = 0) {
+export function play(id: string, rating: number, seed: number, profile = 0) {
   const c = course(id), cc = compile(c), r = rng(seed);
   let x = c.start[0], y = c.start[1], from = 0, shots = 0, water = 0;
   while (from < c.limit * HZ && shots < 40) {
-    const g = think({ c, x, y, from, P: STANDARD, cfg: { diff, profile }, mods: 0, behind: false }, r);
+    const g = think({ c, x, y, from, P: STANDARD, cfg: { diff: 1, profile, r: rating }, mods: 0, behind: false }, r);
     let s = g.next(); while (!s.done) s = g.next();
     const res = simulate(cc, x, y, s.value.shot, STANDARD);
     shots++; if (res.water) water++;
@@ -74,17 +74,31 @@ test('un trou : lente elle tombe, trop rapide elle passe', () => {
   assert.ok(HOLE_R > 7 && POWERS.ancrage.uses === 1);
 });
 
-test('les bots finissent tous les parcours, et le niveau se voit', () => {
-  const avg: number[] = [];
-  for (let d = 0; d < 5; d++) {
-    let tot = 0, line = '';
+const GRADES: [string, number][] = [['Bronze', 950], ['Argent', 1160], ['Or', 1285], ['Platine', 1425], ['Diamant', 1590], ['Master', 1780], ['Légende', 2000]];
+test('les bots finissent tous les parcours, et chaque grade fait mieux que le précédent', () => {
+  const avg: number[] = [], hio: number[] = [];
+  for (const [name, r] of GRADES) {
+    let tot = 0, one = 0, line = ''; const N = 16;
     for (const c of COURSES) {
-      let s = 0, sh = 0, w = 0, dnf = 0; const N = 6;
-      for (let i = 0; i < N; i++) { const r = play(c.id, d, i * 31 + d, i % 5); if (r.t === Infinity) dnf++; s += Math.min(r.t, c.limit); sh += r.shots; w += r.water; }
-      tot += s / N; line += ` ${c.id}:${(s / N).toFixed(0)}s/${(sh / N).toFixed(1)}t${w ? '/' + (w / N).toFixed(1) + 'e' : ''}${dnf ? '!' + dnf : ''}`;
-      if (d >= 2) assert.equal(dnf, 0, c.id + ' non terminé au niveau ' + d);
+      let sh = 0, dnf = 0;
+      for (let i = 0; i < N; i++) { const p = play(c.id, r, i * 31 + r, i % 5); if (p.t === Infinity) dnf++; sh += p.shots; if (p.shots === 1) one++; }
+      tot += sh / N; line += ` ${c.id}:${(sh / N).toFixed(1)}${dnf ? '!' + dnf : ''}`;
+      if (r >= 1200) assert.equal(dnf, 0, c.id + ' non terminé en ' + name);
     }
-    avg.push(tot / COURSES.length); console.log(d, avg[d].toFixed(1) + 's', line);
+    avg.push(tot / COURSES.length); hio.push(one); console.log(name, avg.at(-1)!.toFixed(2) + ' tirs,', one + ' trous en un,', line);
   }
-  for (let d = 1; d < 5; d++) assert.ok(avg[d] < avg[d - 1], avg.join(' '));
+  for (let d = 1; d < avg.length; d++) assert.ok(avg[d] < avg[d - 1], avg.join(' '));
+  assert.ok(hio[6] > hio[3] && hio[3] > hio[0]);
+});
+test('à l’intérieur d’une division aussi, tout progresse sans palier', () => {
+  for (let r = 800; r < 2150; r += 10) { const a = skillOf(r), b = skillOf(r + 10); assert.ok(b.ang < a.ang && b.pow < a.pow && b.blunder < a.blunder && b.sims > a.sims && b.bounces >= a.bounces, String(r)); }
+});
+test('même temps de réaction pour tous : aucun réflexe caché', () => {
+  const c = course('chenes'), t = (r: number) => { let s = 0; for (let i = 0; i < 40; i++) { const g = think({ c, x: c.start[0], y: c.start[1], from: 0, P: STANDARD, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false }, rng(i)); let q = g.next(); while (!q.done) q = g.next(); assert.ok(q.value.shot.tick >= 0.8 * HZ); s += q.value.shot.tick; } return s / 40 / HZ; };
+  assert.ok(Math.abs(t(900) - t(2100)) < 0.08, `${t(900)} ${t(2100)}`);
+});
+test('départage : le bot arrête sa balle près du centre, de mieux en mieux', () => {
+  const c = { id: 'cible', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [15, 15], bars: [{ a: [120, 330], b: [240, 330], r: 6 }], grounds: [{ s: 'sand', circle: [70, 220, 40] }] } as never as Parameters<typeof compile>[0], goal: [number, number] = [180, 170];
+  const d = GRADES.map(([, r]) => { let s = 0; for (let i = 0; i < 60; i++) { const g = think({ c, x: 180, y: 540, from: 0, P: STANDARD, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false, target: goal }, rng(i + 5)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(compile(c), 180, 540, q.value.shot, STANDARD); s += Math.hypot(e.x - goal[0], e.y - goal[1]); } return s / 60; });
+  console.log('écart moyen au centre', d.map((x) => x.toFixed(0)).join(' > ')); for (let i = 1; i < d.length; i++) assert.ok(d[i] < d[i - 1], d.join(' '));
 });

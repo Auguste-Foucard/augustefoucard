@@ -161,15 +161,21 @@ export type Ladder = 'duel' | 'duo' | 'ffa' | 'tour' | 'bots';
 export const LADDERS: Record<Ladder, string> = { duel: 'Duel 1v1', duo: 'Duo 2v2', ffa: 'Chacun pour soi', tour: 'Tournois', bots: 'Contre les bots' };
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }
 export const freshRow = (l: Ladder): LadderRow => ({ rating: l === 'tour' ? 0 : 1000, peak: l === 'tour' ? 0 : 1000, w: 0, l: 0, streak: 0, best: 0 });
-const LEAGUES: [string, number, string][] = [['Bronze', 800, '#b87444'], ['Argent', 1100, '#9aa9b5'], ['Or', 1220, '#e0a92a'], ['Platine', 1350, '#4fb3a5'], ['Diamant', 1500, '#4d8fe0'], ['Master', 1680, '#a1479f'], ['Légende', 1880, '#d9432f']];
+export const LEAGUES: [string, number, string][] = [['Bronze', 800, '#b87444'], ['Argent', 1100, '#9aa9b5'], ['Or', 1220, '#e0a92a'], ['Platine', 1350, '#4fb3a5'], ['Diamant', 1500, '#4d8fe0'], ['Master', 1680, '#a1479f'], ['Légende', 1880, '#d9432f']];
+/** Points de tournoi ramenés à l'échelle des autres classements. */
+export const tourElo = (pts: number) => 900 + pts;
 /** Ligue, division et avancée vers la suivante. Les tournois comptent des points : leur échelle est décalée. */
 export function leagueOf(rating: number, l: Ladder = 'duel') {
-  const r = l === 'tour' ? 900 + rating : rating; let i = LEAGUES.length - 1; while (i > 0 && r < LEAGUES[i][1]) i--;
+  const r = l === 'tour' ? tourElo(rating) : rating; let i = LEAGUES.length - 1; while (i > 0 && r < LEAGUES[i][1]) i--;
   const [name, lo, color] = LEAGUES[i];
   if (i === LEAGUES.length - 1) return { i, name, div: '', color, pct: 1, next: 0, label: name };
   const span = (LEAGUES[i + 1][1] - lo) / 3, k = Math.max(0, Math.min(2, Math.floor((r - lo) / span))), into = r - lo - k * span, div = ['III', 'II', 'I'][k];
   return { i, name, div, color, pct: Math.max(0, Math.min(1, into / span)), next: Math.ceil(span - into), label: name + ' ' + div };
 }
+/** Contre des bots, chaque match pèse moins à partir de Diamant : une série de chance ne suffit pas à atteindre le sommet. */
+export const botK = (rating: number) => (rating < 1350 ? 24 : rating < 1500 ? 20 : 14);
+/** Points d'un tournoi selon la place (0 = premier tour, 3 = victoire). La mise monte avec le grade : en haut, il faut aller loin pour progresser. */
+export const tourGain = (rank: number, k: number, pts: number) => Math.round([4, 12, 24, 40][rank] * k) - [0, 3, 6, 10, 14, 18, 22][leagueOf(pts, 'tour').i];
 /** Elo classique. K = 32, puis 24 après 30 matchs et 16 après 100. */
 export const kFactor = (games: number) => (games < 30 ? 32 : games < 100 ? 24 : 16);
 export const eloDelta = (mine: number, theirs: number, score: number, k: number) => Math.round(k * (score - 1 / (1 + Math.pow(10, (theirs - mine) / 400))));

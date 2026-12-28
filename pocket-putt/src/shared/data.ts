@@ -101,3 +101,7 @@ export const QUICK = ['Bien joué !', 'Beau rebond !', 'On peut le faire !', 'At
 export const DIFFS = ['Débutant', 'Intermédiaire', 'Avancé', 'Expert', 'Champion'] as const;
 export const PROFILES = ['Prudent', 'Agressif', 'Rapide', 'Technique', 'Opportuniste'] as const;
 export const BOT_ELO = [800, 1000, 1200, 1450, 1700];
+/** Classement d'un bot choisi à la main : le milieu de chaque ligue. */
+export const GRADE_ELO = [950, 1160, 1285, 1425, 1590, 1780, 2000];
+/** Niveau 0 à 5 équivalent, pour les récompenses. */
+export const diffOf = (r: number) => { const t = [...BOT_ELO, 2050]; if (r <= t[0]) return 0; for (let i = 1; i < t.length; i++) if (r < t[i]) return Math.round((i - 1 + (r - t[i - 1]) / (t[i] - t[i - 1])) * 10) / 10; return 5; };

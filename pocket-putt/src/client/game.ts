@@ -3,7 +3,7 @@ import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
 import { BALL_R, compile, HZ, simulate, type Shot, type SimResult } from '../shared/physics.ts';
 import { DIFFS, POWERS, QUICK } from '../shared/data.ts';
-import { TRAILS } from '../shared/progress.ts';
+import { leagueOf, TRAILS } from '../shared/progress.ts';
 import type { Match } from '../shared/match.ts';
 import { ballOf, drawBall, paintStatic, Scene, type View } from './render.ts';
 import { avatar, icon } from './icons.ts';
@@ -155,7 +155,7 @@ export class Game {
   }
   drawHud() {
     const m = this.m; if (!m) return; const tick = this.tick(), order = m.balls.map((b, i) => ({ i, f: b.fin })).filter((x) => x.f !== null && x.f! <= tick).sort((a, b) => a.f! - b.f!).map((x) => x.i);
-    const chip = (i: number) => { const s = m.slots[i], b = m.balls[i], pos = order.indexOf(i), st = s.left ? 'parti' : s.relay ? 'relais bot' : s.away ? 'hors ligne' : pos >= 0 ? (b.fin! / HZ).toFixed(1) + ' s' : b.shots + (b.shots > 1 ? ' tirs' : ' tir'); return `<div class="chip${i === this.me ? ' mine' : ''}${pos >= 0 ? ' fin' : ''}" style="--c:${TEAM[s.team]}">${avatar(s.avatar, TEAM[s.team])}<div><b>${esc(s.name)}</b><small>${s.bot ? DIFFS[s.bot.diff].slice(0, 6) + '. · ' : ''}${st}</small></div>${pos >= 0 ? `<i>${pos + 1}</i>` : ''}</div>`; };
+    const chip = (i: number) => { const s = m.slots[i], b = m.balls[i], pos = order.indexOf(i), st = s.left ? 'parti' : s.relay ? 'relais bot' : s.away ? 'hors ligne' : pos >= 0 ? (b.fin! / HZ).toFixed(1) + ' s' : b.shots + (b.shots > 1 ? ' tirs' : ' tir'); return `<div class="chip${i === this.me ? ' mine' : ''}${pos >= 0 ? ' fin' : ''}" style="--c:${TEAM[s.team]}">${avatar(s.avatar, TEAM[s.team])}<div><b>${esc(s.name)}</b><small>${s.bot ? (s.bot.r ? leagueOf(s.bot.r).label : DIFFS[Math.round(s.bot.diff)]) + ' · ' : ''}${st}</small></div>${pos >= 0 ? `<i>${pos + 1}</i>` : ''}</div>`; };
     const idx = m.slots.map((_, i) => i), L = m.mode === 'duo' ? idx.filter((i) => m.slots[i].team === 0) : idx.filter((i) => i % 2 === 0), R = idx.filter((i) => !L.includes(i)), score = m.mode === 'ffa' || m.mode === 'solo' ? (m.bo > 1 ? `Manche ${m.round + 1}/${m.bo}` : '') : m.bo > 1 ? `<span style="color:${TEAM[0]}">${m.wins[0]}</span> – <span style="color:${TEAM[1]}">${m.wins[1]}</span>` : '';
     $('#hudtop').innerHTML = `<div class="side">${L.map(chip).join('')}</div><div class="mid"><div id="clock"></div><small>${score || esc(this.c.name)}</small></div><div class="side r">${R.map(chip).join('')}</div>`;
     const me = m.slots[this.me], b = m.balls[this.me]; $('#powers').innerHTML = me ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${b.uses[k] > 0 && b.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${b.uses[k]}</em><span>${POWERS[p].name.split(' ')[0]}</span></button>`).join('') : ''; this.clockNow();

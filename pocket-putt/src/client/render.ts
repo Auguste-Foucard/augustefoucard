@@ -7,7 +7,7 @@ type Ctx = CanvasRenderingContext2D;
 export interface View { s: number; ox: number; oy: number; w: number; h: number }
 interface Pal { bg: string; bg2: string; g1: string; g2: string; edge: string; edgeTop: string; edgeDark: string; solid: string; solidTop: string; solidDark: string; liquid: string; liquid2: string; foam: string; sand: string; sand2: string; props: string[] }
 const P = (o: Partial<Pal>): Pal => ({
-  bg: '#5da447', bg2: '#4f943c', g1: '#8bcf57', g2: '#7ec44c', edge: '#d5e4ee', edgeTop: '#ffffff', edgeDark: '#5b7f95', solid: '#3f8f43', solidTop: '#5cb257', solidDark: '#2a6630',
+  bg: '#3f9e52', bg2: '#369048', g1: '#72d168', g2: '#5fc05a', edge: '#d5e4ee', edgeTop: '#ffffff', edgeDark: '#5b7f95', solid: '#3f8f43', solidTop: '#5cb257', solidDark: '#2a6630',
   liquid: '#3fa9dc', liquid2: '#2b8cc4', foam: '#bfe9fb', sand: '#f3dd98', sand2: '#e2c678', props: ['bush', 'flower', 'tree', 'flower'], ...o,
 });
 export const PAL: Record<Theme, Pal> = {
@@ -107,7 +107,8 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   }
   g.save(); poly(g, c.outline); g.clip();
   g.fillStyle = p.g1; g.fillRect(0, 0, W, H);
-  const mow = () => { g.fillStyle = p.g2; for (let y = 0; y < H; y += 60) g.fillRect(0, y, W, 30); };
+  // Pelouse en losanges : deux tontes croisées, dans les tons du thème.
+  const mow = () => { const q = 44, d = q * Math.SQRT2; for (const k of [1, -1]) { g.save(); g.globalAlpha = 0.55; g.translate(W / 2, H / 2); g.rotate((k * Math.PI) / 4); g.fillStyle = p.g2; for (let y = -8 * d; y < 8 * d; y += 2 * q) g.fillRect(-W * 1.5, y, W * 3, q); g.restore(); } };
   mow();
   for (const s of c.grounds ?? []) {
     if (s.s === 'grass') {

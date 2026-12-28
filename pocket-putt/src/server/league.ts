@@ -2,20 +2,21 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker.ts';
 import { migrate } from './db.ts';
 import * as auth from './auth.ts';
-import { BALL, BALLS, BOT_ELO, POWERS, playerParams, QUICK, STANDARD, STATS, type PowerId, type Stat } from '../shared/data.ts';
+import { BALL, BALLS, diffOf, GRADE_ELO, POWERS, playerParams, QUICK, STANDARD, STATS, type PowerId, type Stat } from '../shared/data.ts';
+import { ratingOf } from '../shared/ai.ts';
 import { baseId, COURSES } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
 import type { Params } from '../shared/physics.ts';
-import { newMatch, pickCourses, playOut, Runner, type Match, type Mode, type Slot } from '../shared/match.ts';
+import { newMatch, pickCourses, playOut, Runner, type Clock, type Match, type Mode, type Slot } from '../shared/match.ts';
 import * as pr from '../shared/progress.ts';
 
 interface User { id: string; code: string; name: string; created: number; p: pr.Profile }
 type Seat = { uid: string } | null;
-interface Opts { bo: number; std: boolean; diff: number; course: string | null; powers: boolean; size: number; team: number; /** « event » : uniquement les parcours de l'événement en cours */ pool?: 'mix' | 'event' }
+interface Opts { bo: number; std: boolean; diff: number; /** niveau des bots : -1 = celui des joueurs, sinon une ligue de 0 (Bronze) à 6 (Légende) */ lvl?: number; course: string | null; powers: boolean; size: number; team: number; /** « event » : uniquement les parcours de l'événement en cours */ pool?: 'mix' | 'event' }
 interface Room { code: string; host: string; mode: Mode | 'tour'; kind: Match['kind']; opts: Opts; seats: Seat[]; ready: string[]; match: string | null; tour: string | null; ts: number }
-interface Entry { name: string; uids: string[]; bots: { name: string; diff: number; profile: number }[] }
+interface Entry { name: string; uids: string[]; bots: { name: string; diff: number; profile: number; r?: number }[] }
 interface Pair { a: number; b: number; win: number; match: string | null; score: string }
-interface Tour { id: string; room: string; size: number; team: number; diff: number; bo: number; entries: Entry[]; stages: Pair[][]; next: number; done: boolean; ts: number; ev?: string | null }
+interface Tour { id: string; room: string; size: number; team: number; diff: number; /** classement moyen des bots engagés */ r?: number; bo: number; entries: Entry[]; stages: Pair[][]; next: number; done: boolean; ts: number; ev?: string | null }
 interface QEntry { mode: 'duel' | 'duo' | 'ffa'; uids: string[]; ts: number; room: string | null }
 type Msg = Record<string, unknown>;
 const BOT_NAMES = ['Gaston', 'Mirabelle', 'Zéphyr', 'Capucine', 'Pépin', 'Mistral', 'Olive', 'Bastide', 'Clémentine', 'Tourbillon', 'Marius', 'Pomme', 'Ficelle', 'Cannelle', 'Anatole', 'Bruyère', 'Domino', 'Praline', 'Ernest', 'Griotte', 'Oscar', 'Violette', 'Biscotte', 'Prosper', 'Lupin', 'Myrtille', 'Socrate', 'Noémie', 'Bonbec', 'Théodule', 'Vadrouille', 'Hector'];
@@ -34,7 +35,7 @@ export class League extends DurableObject<Env> {
   rooms = new Map<string, Room>();
   tours = new Map<string, Tour>();
   runs = new Map<string, Runner>();
-  bg = new Map<string, { tour: string; stage: number; i: number; g: Generator<void, Match> }>();
+  bg = new Map<string, { tour: string; stage: number; i: number; m: Match; clock: Clock; g: Generator<void, Match> }>();
   queue: QEntry[] = [];
   dirty = new Set<string>();
   fails = new Map<string, { n: number; until: number }>();
@@ -212,8 +213,8 @@ export class League extends DurableObject<Env> {
   }
   seatCount(mode: Room['mode'], o: Opts) { return mode === 'tour' ? o.size * o.team : SEATS[mode]; }
   options(m: Msg, mode: Room['mode'], cur?: Opts, training = false): Opts {
-    const d = cur ?? { bo: 1, std: false, diff: 1, course: null, powers: true, size: 8, team: 1 };
-    const o: Opts = { bo: m.bo === undefined ? d.bo : Number(m.bo) === 3 ? 3 : 1, std: typeof m.std === 'boolean' ? m.std : d.std, diff: clampInt(m.diff, 0, 4, d.diff), course: m.course === undefined ? d.course : courseOpen(String(m.course), Date.now(), training) ? (m.course as string) : null, powers: typeof m.powers === 'boolean' ? m.powers : d.powers, size: Number(m.size ?? d.size) === 16 ? 16 : 8, team: Number(m.team ?? d.team) === 2 ? 2 : 1, pool: (m.pool ?? d.pool) === 'event' && activeEvent(Date.now()) ? 'event' : 'mix' };
+    const d: Opts = cur ?? { bo: 1, std: false, diff: 1, lvl: -1, course: null, powers: true, size: 8, team: 1 };
+    const o: Opts = { bo: m.bo === undefined ? d.bo : Number(m.bo) === 3 ? 3 : 1, std: typeof m.std === 'boolean' ? m.std : d.std, diff: d.diff, lvl: clampInt(m.lvl, -1, 6, d.lvl ?? -1), course: m.course === undefined ? d.course : courseOpen(String(m.course), Date.now(), training) ? (m.course as string) : null, powers: typeof m.powers === 'boolean' ? m.powers : d.powers, size: Number(m.size ?? d.size) === 16 ? 16 : 8, team: Number(m.team ?? d.team) === 2 ? 2 : 1, pool: (m.pool ?? d.pool) === 'event' && activeEvent(Date.now()) ? 'event' : 'mix' };
     if (mode === 'tour' && o.team === 2) o.size = 8;
     return o;
   }
@@ -228,16 +229,23 @@ export class League extends DurableObject<Env> {
     if (r.opts.pool === 'event' && !activeEvent(now)) r.opts.pool = 'mix'; if (r.opts.course && !courseOpen(r.opts.course, now, r.kind === 'training')) r.opts.course = null;
     if (r.mode === 'tour') return this.startTour(r, now);
     const seats = r.seats, names = shuffle([...BOT_NAMES]), n = r.opts.bo;
-    const slots = seats.map((s, i) => this.slot(s ? s.uid : null, r.mode === 'duo' ? (i < 2 ? 0 : 1) : i, r.opts, seats.filter((x) => x).map((x) => x!.uid), { name: names[i], diff: r.opts.diff, profile: Math.floor(Math.random() * 5) }));
+    const hum = seats.filter((x) => x).map((x) => x!.uid), lv = this.level(hum, r.opts), mates = new Set(r.mode === 'duo' ? [0, 1].filter((t) => seats.slice(t * 2, t * 2 + 2).some((x) => x)) : []);
+    const slots = seats.map((s, i) => this.slot(s ? s.uid : null, r.mode === 'duo' ? (i < 2 ? 0 : 1) : i, r.opts, hum, this.bot(names[i], lv, mates.has(i < 2 ? 0 : 1) ? 0 : 25)));
     const m = newMatch({ id: auth.token().slice(0, 12), room: r.code, mode: r.mode as Mode, kind: r.kind, std: r.opts.std, bo: n, slots, courses: r.kind === 'daily' ? [this.dailyCourse(now)] : pickCourses(n, r.opts.course, Math.random, poolAt(now, r.opts.pool === 'event')) });
     r.match = m.id; r.ready = []; const run = this.runner(m); this.runs.set(m.id, run); this.pushRoom(r); run.startRound(now, 0); return null;
   }
-  slot(uid: string | null, team: number, o: Opts, humans: string[], bot: { name: string; diff: number; profile: number }): Slot {
-    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, trail: p.trail, team, P: o.std ? STANDARD : playerParams(p.stats, p.ball, p.balls[p.ball]?.lvl ?? 1), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
+  /** Niveau des bots. Il suit le classement des humains présents, à une division près ; en tournoi, le grade de tournoi compte aussi. */
+  level(uids: string[], o: Opts, tour = false): number {
+    if ((o.lvl ?? -1) >= 0) return GRADE_ELO[o.lvl!]; if (!uids.length) return GRADE_ELO[1];
+    return uids.reduce((a, u) => { const b = this.row(u, 'bots').rating; return a + (tour ? Math.max(b, pr.tourElo(this.row(u, 'tour').rating)) : b); }, 0) / uids.length;
+  }
+  bot(name: string, lv: number, spread: number) { const r = Math.round(Math.max(800, Math.min(2150, lv + (Math.random() * 2 - 1) * spread))); return { name, r, diff: diffOf(r), profile: Math.floor(Math.random() * 5) }; }
+  slot(uid: string | null, team: number, o: Opts, humans: string[], bot: { name: string; diff: number; profile: number; r?: number }): Slot {
+    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, trail: p.trail, team, rk: this.row(uid, 'bots').rating, P: o.std ? STANDARD : playerParams(p.stats, p.ball, p.balls[p.ball]?.lvl ?? 1), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
     // En mode progression, un bot reçoit la moyenne des caractéristiques des humains présents : jamais plus.
     let P: Params = STANDARD; if (!o.std && humans.length) { const all = humans.map((h) => { const p = this.user(h).p; return playerParams(p.stats, p.ball, p.balls[p.ball]?.lvl ?? 1); }); P = { ...STANDARD }; for (const k of Object.keys(P) as (keyof Params)[]) P[k] = all.reduce((a, q) => a + q[k], 0) / all.length; }
     const pw = (['impulsion', 'protection', 'assistance', 'bouclier', 'rebond'] as PowerId[]), balls = BALLS.map((b) => b.id);
-    return { uid: null, name: bot.name, avatar: 'bot', ball: balls[Math.floor(Math.random() * balls.length)], lvl: 1, trail: 'aucune', team, bot: { diff: bot.diff, profile: bot.profile }, P, powers: o.powers && bot.diff >= 2 ? shuffle(pw).slice(0, 2) : [] };
+    return { uid: null, name: bot.name, avatar: 'bot', ball: balls[Math.floor(Math.random() * balls.length)], lvl: 1, trail: 'aucune', team, bot: { diff: bot.diff, profile: bot.profile, r: bot.r }, P, powers: o.powers && bot.diff >= 2 ? shuffle(pw).slice(0, 2) : [] };
   }
 
   // ================================================================ matchs
@@ -274,9 +282,10 @@ export class League extends DurableObject<Env> {
   finish(m: Match, now: number) {
     const humans = m.slots.map((s, i) => ({ s, i })).filter((x) => x.s.uid), room = this.rooms.get(m.room), real = humans.length > 1;
     const deltas: Record<string, { l: string; d: number; r: number }> = {}, gains: Record<string, pr.Gains> = {}, played = m.kind !== 'training' && m.kind !== 'daily';
+    const before = new Map(humans.map(({ s }) => [s.uid!, this.row(s.uid!, 'bots').rating]));
     if (m.kind === 'ranked') this.rank(m, deltas);
     else if (m.kind === 'friendly' && (m.mode === 'duel' || m.mode === 'duo')) for (const { s } of humans) if (m.slots.every((o) => o.team === s.team || o.bot)) {
-      const opp = m.slots.filter((o) => o.team !== s.team), r = this.row(s.uid!, 'bots'), won = m.winner === s.team, d = pr.eloDelta(r.rating, opp.reduce((a, o) => a + BOT_ELO[o.bot!.diff], 0) / opp.length, won ? 1 : 0, 24);
+      const opp = m.slots.filter((o) => o.team !== s.team), r = this.row(s.uid!, 'bots'), won = m.winner === s.team, elo = (o: Slot) => o.bot ? ratingOf(o.bot) : before.get(o.uid!)!, avg = (l: Slot[]) => l.reduce((a, o) => a + elo(o), 0) / l.length, d = pr.eloDelta(avg(m.slots.filter((o) => o.team === s.team)), avg(opp), won ? 1 : 0, pr.botK(r.rating));
       pr.applyRow(r, d, won); this.putRow(s.uid!, 'bots', r); deltas[s.uid!] = { l: 'bots', d, r: r.rating };
     }
     if (played && m.mode === 'duo') for (const t of [0, 1]) { const q = humans.filter((x) => x.s.team === t); if (q.length === 2 && m.kind !== 'ranked') { const p = this.pair(q[0].s.uid!, q[1].s.uid!); if (m.winner === t) p.cw++; else p.cx++; this.putPair(p); } }
@@ -334,15 +343,15 @@ export class League extends DurableObject<Env> {
   }
 
   // ================================================================ tournois
-  tourView(t: Tour) { return { id: t.id, size: t.size, team: t.team, diff: t.diff, bo: t.bo, ev: t.ev ?? null, done: t.done, next: t.next, entries: t.entries.map((e) => ({ name: e.name, uids: e.uids })), stages: t.stages }; }
+  tourView(t: Tour) { return { id: t.id, size: t.size, team: t.team, diff: t.diff, r: t.r, bo: t.bo, ev: t.ev ?? null, done: t.done, next: t.next, entries: t.entries.map((e) => ({ name: e.name, uids: e.uids })), stages: t.stages }; }
   startTour(r: Room, now: number): string | null {
-    const names = shuffle([...BOT_NAMES]), entries: Entry[] = []; let k = 0;
+    const names = shuffle([...BOT_NAMES]), entries: Entry[] = [], lv = this.level(r.seats.filter((s) => s).map((s) => s!.uid), r.opts, true), diff = diffOf(lv); let k = 0;
     for (let i = 0; i < r.opts.size; i++) {
       const uids = r.seats.slice(i * r.opts.team, (i + 1) * r.opts.team).filter((s) => s).map((s) => s!.uid), bots: Entry['bots'] = [];
-      while (uids.length + bots.length < r.opts.team) bots.push({ name: names[k++ % names.length], diff: Math.max(0, Math.min(4, r.opts.diff + (uids.length ? 0 : Math.floor(Math.random() * 3) - 1))), profile: Math.floor(Math.random() * 5) });
+      while (uids.length + bots.length < r.opts.team) bots.push(this.bot(names[k++ % names.length], lv, uids.length ? 0 : 110));
       entries.push({ name: [...uids.map((u) => this.user(u).name), ...bots.map((b) => b.name)].join(' & '), uids, bots });
     }
-    shuffle(entries); const t: Tour = { id: auth.token().slice(0, 12), room: r.code, size: r.opts.size, team: r.opts.team, diff: r.opts.diff, bo: r.opts.bo, entries, stages: [], next: now, done: false, ts: now, ev: r.opts.pool === 'event' ? activeEvent(now)?.id ?? null : null };
+    shuffle(entries); const t: Tour = { id: auth.token().slice(0, 12), room: r.code, size: r.opts.size, team: r.opts.team, diff, r: Math.round(lv), bo: r.opts.bo, entries, stages: [], next: now, done: false, ts: now, ev: r.opts.pool === 'event' ? activeEvent(now)?.id ?? null : null };
     this.tours.set(t.id, t); r.tour = t.id; r.ready = []; this.tourStage(t, now); return null;
   }
   tourStage(t: Tour, now: number) {
@@ -357,10 +366,12 @@ export class League extends DurableObject<Env> {
       const es = [t.entries[p.a], t.entries[p.b]], hum = es.flatMap((e) => e.uids);
       const slots = es.flatMap((e, team) => [...e.uids.map((u) => this.slot(u, team, o, hum, e.bots[0])), ...e.bots.map((b) => this.slot(null, team, o, hum, b))]);
       const m = newMatch({ id: auth.token().slice(0, 12), room: t.room, mode: t.team === 2 ? 'duo' : 'duel', kind: 'tour', std: o.std, bo: t.bo, slots, courses: pickCourses(t.bo, null, Math.random, ev ? { id: ev.id, courses: ev.courses.map((c) => c.id), mix: ev.mix, only: true } : poolAt(now, false)), tour: t.id }); p.match = m.id;
-      if (hum.length) { const r = this.runner(m); this.runs.set(m.id, r); r.startRound(now, 0); } else this.bg.set(t.id + i, { tour: t.id, stage: st, i, g: playOut(m, Math.random) });
+      if (hum.length) { const r = this.runner(m); this.runs.set(m.id, r); r.startRound(now, 0); } else this.play({ tour: t.id, stage: st, i, m, clock: { now: 0 } });
     });
     this.pushTour(t);
   }
+  /** Joue en arrière-plan un match de tournoi entre bots, depuis le début ou depuis un état repris. */
+  play(j: { tour: string; stage: number; i: number; m: Match; clock: Clock }) { this.bg.set(j.tour + j.i, { ...j, g: playOut(j.m, Math.random, j.clock) }); }
   pushTour(t: Tour) { this.put('tour', t.id, t); const r = this.rooms.get(t.room); if (r) this.pushRoom(r); }
   tourResult(id: string, st: number, i: number, m: Match, now: number) {
     const t = this.tours.get(id); if (!t || !t.stages[st]) return; const p = t.stages[st][i]; p.win = m.winner; p.score = m.wins.join(' – ');
@@ -370,11 +381,11 @@ export class League extends DurableObject<Env> {
   }
   tourPrize(t: Tour, e: Entry, place: number, now: number) {
     for (const uid of e.uids) {
-      const u = this.user(uid), g = pr.noGains(), rank = place === 1 ? 3 : place === 2 ? 2 : place <= 4 ? 1 : 0, k = 0.5 + 0.25 * t.diff, pts = Math.round([4, 12, 24, 40][rank] * k);
+      const u = this.user(uid), g = pr.noGains(), rank = place === 1 ? 3 : place === 2 ? 2 : place <= 4 ? 1 : 0, k = 0.5 + 0.25 * t.diff;
       u.p.tot.tours++; if (rank === 3) u.p.tot.tourWins++;
-      pr.grant(u.p, g, { xp: Math.round([20, 45, 80, 140][rank] * k), coins: Math.round([20, 60, 120, 240][rank] * k), gems: rank === 3 ? 2 + t.diff : 0, chest: rank === 3 ? (t.diff >= 3 ? 2 : 1) : rank === 2 ? 0 : undefined });
+      pr.grant(u.p, g, { xp: Math.round([20, 45, 80, 140][rank] * k), coins: Math.round([20, 60, 120, 240][rank] * k), gems: rank === 3 ? 2 + Math.round(t.diff) : 0, chest: rank === 3 ? (t.diff >= 3 ? 2 : 1) : rank === 2 ? 0 : undefined });
       const e = t.ev ? EVENTS.get(t.ev) : null; if (e) { const q = tourPoints(place, t.diff); advance(e, u.p, g, q, { evtour: rank === 3 ? 1 : 0 }); this.addEv(e, uid, q, rank === 3, 0, now); g.ev = q; }
-      pr.track(u.p, now, { tour: 1 }); pr.checkAch(u.p, g, now); this.save(u); const r = this.row(uid, 'tour'); pr.applyRow(r, pts, rank === 3); this.putRow(uid, 'tour', r);
+      pr.track(u.p, now, { tour: 1 }); pr.checkAch(u.p, g, now); this.save(u); const r = this.row(uid, 'tour'), pts = pr.tourGain(rank, k, r.rating); pr.applyRow(r, pts, rank === 3); this.putRow(uid, 'tour', r);
       this.sql.exec('INSERT OR REPLACE INTO tp VALUES(?,?,?,?)', uid, t.id, now, place); this.send(uid, { t: 'prize', place, gains: g, pts, ev: t.ev ?? null }); this.send(uid, this.me(uid));
     }
   }
@@ -454,7 +465,7 @@ export class League extends DurableObject<Env> {
     unfriend(uid, m) { const f = String(m.uid); this.sql.exec('DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', uid, f, f, uid); this.send(uid, this.friends(uid)); this.send(f, this.friends(f)); },
     profile(uid, m) {
       const f = String(m.uid ?? uid); if (f !== uid && !this.friendIds(uid).includes(f)) return 'Profil réservé à ses amis.'; const u = this.user(f), p = u.p, ladders: Record<string, pr.LadderRow> = {}; for (const l of Object.keys(pr.LADDERS) as pr.Ladder[]) ladders[l] = this.row(f, l);
-      const hist = this.sql.exec('SELECT m.data FROM mp JOIN matches m ON m.id=mp.id WHERE mp.uid=? ORDER BY mp.ts DESC LIMIT 25', f).toArray().map((r) => JSON.parse(r.data as string)), tours = this.sql.exec('SELECT tp.place,tp.ts,t.data FROM tp JOIN tours t ON t.id=tp.id WHERE tp.uid=? ORDER BY tp.ts DESC LIMIT 15', f).toArray().map((r) => { const d = JSON.parse(r.data as string); return { place: r.place, ts: r.ts, size: d.size, team: d.team, diff: d.diff }; });
+      const hist = this.sql.exec('SELECT m.data FROM mp JOIN matches m ON m.id=mp.id WHERE mp.uid=? ORDER BY mp.ts DESC LIMIT 25', f).toArray().map((r) => JSON.parse(r.data as string)), tours = this.sql.exec('SELECT tp.place,tp.ts,t.data FROM tp JOIN tours t ON t.id=tp.id WHERE tp.uid=? ORDER BY tp.ts DESC LIMIT 15', f).toArray().map((r) => { const d = JSON.parse(r.data as string); return { place: r.place, ts: r.ts, size: d.size, team: d.team, diff: d.diff, r: d.r }; });
       const pairs = this.sql.exec('SELECT * FROM pairs WHERE a=? OR b=? ORDER BY (w+x+cw+cx) DESC LIMIT 5', f, f).toArray().map((r) => ({ ...r, mate: this.mini((r.a === f ? r.b : r.a) as string) })); return { ...this.mini(f), code: f === uid ? u.code : null, created: u.created, tot: p.tot, best: p.best, balls: pr.ownedBalls(p), ach: p.ach, seasons: p.seasons, ladders, hist, tours, pairs };
     },
     ladder(uid, m) {

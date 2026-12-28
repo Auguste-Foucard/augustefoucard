@@ -51,6 +51,7 @@ Les tests e2e visent le serveur local ; `URL`, `CODE` et `ADMIN` permettent d'en
 ## Organisation
 
 - `src/shared` : règles communes au serveur et au client (physique déterministe à 120 Hz, parcours, bots, progression, événements)
+- `docs/BOTS.md` : niveaux des bots, règles d’équité et mesures
 - `src/server` : `worker.ts` (accès, en-têtes), `league.ts` (comptes, salons, matchs, classements), `db.ts` (migrations)
 - `src/client` : écrans (`main.ts`), illustrations (`art.ts`, `icons.ts`), partie (`game.ts`, `render.ts`), effets, son
 

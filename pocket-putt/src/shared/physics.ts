@@ -33,6 +33,7 @@ export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: numbe
 export interface SimResult {
   x: number; y: number; /** tick auquel la balle peut rejouer (ou est entrée) */ end: number;
   holed: boolean; water: boolean; bounces: number; stopped: boolean;
+  /** plus petite distance au trou pendant le tir : information pure, sans effet sur la trajectoire */ miss: number;
   path: number[]; air: number[]; events: SimEvent[];
 }
 
@@ -118,12 +119,12 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
   const c = cc.c, rec = !!o.record, lim = o.maxTicks ?? MAX_TICKS, mods = shot.mods | 0;
   const vm = (P.vmax * (mods & MODS.boost ? 1.25 : 1)) / 1000;
   let x = sx, y = sy, vx = shot.dx * vm, vy = shot.dy * vm;
-  let bounces = 0, air = 0, tpLock = 0, strong = !!(mods & MODS.bounce), onBoost = false, lip = false, last: Surface = surfaceAt(c, x, y);
+  let miss2 = 1e9, bounces = 0, air = 0, tpLock = 0, strong = !!(mods & MODS.bounce), onBoost = false, lip = false, last: Surface = surfaceAt(c, x, y);
   const path: number[] = rec ? [x, y] : [], airs: number[] = rec ? [0] : [], events: SimEvent[] = [];
   const movers = mods & MODS.shield ? [] : c.movers ?? [];
   const ev = (k: EvKind, t: number, v: number) => { if (rec) events.push({ k, t, x, y, v }); };
   const res = (end: number, holed: boolean, water: boolean, stopped = true): SimResult =>
-    ({ x: water ? sx : x, y: water ? sy : y, end, holed, water, bounces, stopped, path, air: airs, events });
+    ({ x: water ? sx : x, y: water ? sy : y, end, holed, water, bounces, stopped, miss: Math.sqrt(miss2), path, air: airs, events });
   const capV = P.capture * (mods & MODS.assist ? 1.55 : 1);
   // Une balle immobile n'est jamais bousculée : un obstacle qui la recouvre au départ est ignoré tant qu'il la touche.
   let ghost = 0;
@@ -218,6 +219,7 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
       }
       if (air === 0) {
         const dx = x - cc.holeX, dy = y - cc.holeY, d2 = dx * dx + dy * dy;
+        if (d2 < miss2) miss2 = d2;
         if (d2 < HOLE_R * HOLE_R) {
           const d = Math.sqrt(d2), v = Math.sqrt(vx * vx + vy * vy);
           if (v < capV * (1.15 - (0.55 * d) / HOLE_R)) {

@@ -10,6 +10,7 @@ export const NET = { grace: 48, late: 42 };
 export interface Slot {
   uid: string | null; name: string; avatar: string; ball: string; lvl: number; trail: string; victory?: string; team: number;
   bot?: BotCfg; P: Params; powers: PowerId[];
+  /** classement contre les bots, pour qu'un bot relais joue au niveau du joueur */ rk?: number;
   /** heure de déconnexion d'un humain */ away?: number;
   /** un bot joue temporairement à sa place */ relay?: boolean;
   /** a quitté volontairement */ left?: boolean;
@@ -128,7 +129,7 @@ export class Runner {
       if (!g) {
         const s = m.slots[i], b = m.balls[i];
         let mods = 0; if (s.bot) s.powers.forEach((p, k) => { if (b.uses[k] > 0 && POWERS[p].when === 'next') mods |= POWERS[p].mod; });
-        g = think({ c: this.course, x: b.x, y: b.y, from: Math.max(b.rest, this.tick(now)), P: s.P, cfg: s.bot ?? { diff: 1, profile: 0 }, mods: mods & ~32, behind: m.balls.some((o, k) => m.slots[k].team !== s.team && o.fin !== null) }, this.rnd);
+        g = think({ c: this.course, x: b.x, y: b.y, from: Math.max(b.rest, this.tick(now)), P: s.P, cfg: s.bot ?? { diff: 1, profile: 0, r: s.rk }, mods: mods & ~32, behind: m.balls.some((o, k) => m.slots[k].team !== s.team && o.fin !== null) }, this.rnd);
         this.brains.set(i, g);
       }
       while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); this.plans.set(i, r.value.shot); break; } }
@@ -199,11 +200,14 @@ export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' 
   const teams = Math.max(...o.slots.map((s) => s.team)) + 1;
   return { ...o, round: 0, phase: 'count', t0: 0, until: 0, balls: [], wins: Array<number>(teams).fill(0), results: [], winner: -1 };
 }
-/** Joue réellement un match sans spectateur (bots de tournoi) en temps virtuel. Rend la main régulièrement. */
-export function* playOut(m: Match, rnd: Rng): Generator<void, Match> {
-  let now = 1; const r = new Runner(m, rnd, () => {});
-  r.startRound(now, 0);
-  while (m.phase !== 'done') { let k = 0; while (r.work(() => k++ > 0, now)) { yield; k = 0; } now = r.nextWake(now); r.advance(now); }
+/** Joue réellement un match sans spectateur (bots de tournoi) en temps virtuel. Rend la main régulièrement.
+ *  `clock` garde l'heure virtuelle et les tirs déjà décidés : avec le match, cela suffit pour reprendre plus tard, même dans un autre processus. */
+export interface Clock { now: number; plans?: [number, Shot][] }
+export function* playOut(m: Match, rnd: Rng, clock: Clock = { now: 0 }): Generator<void, Match> {
+  const r = new Runner(m, rnd, () => {});
+  if (!clock.now) { clock.now = 1; r.startRound(1, 0); }
+  if (clock.plans) r.decided = clock.plans;
+  while (m.phase !== 'done') { let k = 0; while (r.work(() => k++ > 0, clock.now)) { clock.plans = r.decided; yield; k = 0; } clock.now = r.nextWake(clock.now); r.advance(clock.now); clock.plans = r.decided; }
   return m;
 }
 export { MODS };

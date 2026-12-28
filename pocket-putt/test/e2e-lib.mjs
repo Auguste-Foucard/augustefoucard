@@ -21,7 +21,7 @@ export async function player(browser, name, o = {}) {
   /** Joue une manche jusqu'au trou en réfléchissant comme un bot expert mais en tirant au doigt. */
   p.playTurn = async (diff = 3) => {
     const s = await p.state(() => { const G = __ppl.game; if (!G.m || !G.canShoot() || G.tick() < 5) return null; const b = G.m.balls[G.me]; return { c: G.m.courses[G.m.round], x: b.x, y: b.y, t: Math.floor(G.tick()), P: G.m.slots[G.me].P }; }); if (!s) return false;
-    const g = think({ c: course(s.c), x: s.x, y: s.y, from: s.t, P: s.P, cfg: { diff, profile: 2 }, mods: 0, behind: false }, Math.random); let r; do r = g.next(); while (!r.done); await p.drag(r.value.shot.dx, r.value.shot.dy); return true;
+    const g = think({ c: course(s.c), x: s.x, y: s.y, from: s.t, P: s.P, cfg: { diff: 1, profile: 2, r: [950, 1160, 1425, 1780, 2100][diff] }, mods: 0, behind: false }, Math.random); let r; do r = g.next(); while (!r.done); await p.drag(r.value.shot.dx, r.value.shot.dy); return true;
   };
   p.playMatch = async (max = 240000) => { const t = Date.now(); let n = 0; while (Date.now() - t < max) { if (await p.state(() => !!document.querySelector('.board h1') && __ppl.game.m?.phase === 'done')) return n; if (await p.playTurn()) n++; await sleep(120); } throw new Error(name + ' : match non terminé'); };
   return p;
