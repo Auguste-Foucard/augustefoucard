@@ -317,7 +317,7 @@ export class League extends DurableObject<Env> {
   // --- spectateurs : ils reçoivent les mêmes messages que les joueurs, et aucune de leurs actions ne vise la partie (matchOf ne les connaît pas)
   watch = new Map<string, { /** ami suivi */ f: string; /** partie observée */ mid: string }>();
   eyes(mid: string) { return [...this.watch].filter(([, w]) => w.mid === mid).map(([u]) => u); }
-  view(m: Match): Match { return { ...m, eyes: this.eyes(m.id).length, talk: this.talks.get(m.id) ?? [] }; }
+  view(m: Match): Match { return { ...m, eyes: this.eyes(m.id).length, crowd: this.eyes(m.id).slice(0, 8).map((u) => this.mini(u)), talk: this.talks.get(m.id) ?? [] }; }
   // --- conversation de la partie : joueurs et spectateurs, le temps de la partie. Elle ne touche jamais à la partie elle-même, ni à ses chronomètres.
   talks = new Map<string, Talk[]>();
   /** Ajoute un message et l'envoie à tous ceux qui jouent ou regardent. */
@@ -327,7 +327,7 @@ export class League extends DurableObject<Env> {
   }
   chatty(m: Match, uid: string, now: number) { return (this.talks.get(m.id) ?? []).filter((d) => d.uid === uid && now - d.ts < 10e3).length >= 6; }
   unwatch(uid: string) { const w = this.watch.get(uid); if (!w) return; this.watch.delete(uid); this.tellEyes(w.mid); }
-  tellEyes(mid: string) { const r = this.runs.get(mid); if (!r) return; const l = this.eyes(mid), msg = { t: 'eyes', n: l.length, mid }; for (const s of r.m.slots) if (s.uid && !s.left) this.send(s.uid, msg); for (const u of l) this.send(u, msg); }
+  tellEyes(mid: string) { const r = this.runs.get(mid); if (!r) return; const l = this.eyes(mid), msg = { t: 'eyes', n: l.length, who: l.slice(0, 8).map((u) => this.mini(u)), mid }; for (const s of r.m.slots) if (s.uid && !s.left) this.send(s.uid, msg); for (const u of l) this.send(u, msg); }
   /** Cœur temporel : applique ce qui est échu, fait réfléchir les bots par petites tranches, puis se reprogramme. */
   kick(now: number) {
     let wake = Infinity, busy = false;

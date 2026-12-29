@@ -17,7 +17,7 @@ import { celebrate, snowfall, stopFx } from './fx.ts';
 import { activeEvent, EVENTS, isEventAvatar, ownerOf, pastEvents, register, rewardLabel, type EventDef } from '../shared/events.ts';
 import { NOTES, VERSION, type Note } from '../shared/news.ts';
 import { closeChat, initChat, layout as chatLayout, onDm, openChat, refresh as chatRefresh, reload as chatReload, unread } from './chat.ts';
-import { closeTalk, endTalk, fresh, initTalk, isOpen as talkOpen, layout as talkLayout, onTalk, openTalk, quick, setTalk, toggle } from './talk.ts';
+import { closeTalk, endTalk, fresh, initTalk, isOpen as talkOpen, layout as talkLayout, onTalk, openTalk, quick, setHeads, setTalk, toggle } from './talk.ts';
 import { buzz, playing, prefs, savePrefs, setTrack, sfx, suspend, unlock } from './audio.ts';
 
 type Any = Record<string, any>;
@@ -415,8 +415,8 @@ net.on = (m: Any) => {
       S.queue = m.on; if (m.on?.mode === 'trio' && !S.seek && (!game.m || game.m.phase === 'done')) { game.close(); seek('trio'); } // toute l'équipe voit la recherche lancée par l'hôte
       else if (!m.on && S.seek?.mode === 'trio') { const k = S.seek; setTimeout(() => { if (S.seek === k && !game.m && !S.queue) endSeek(); }, 1500); } render(); break;
     case 'photo': if (game.m) { game.m.slots[m.s].ph = m.ph; game.drawHud(); } break;
-    case 'match': { closeChest(); closeCrop(); if (game.m?.id !== m.m.id) S.sheet = null; S.queue = null; if (!S.seek) clearOver(); const eye = !m.m.slots.some((x: Any) => x.uid === S.me?.id && !x.left); document.body.classList.toggle('watch', eye); S.more = false; game.setMatch(m.m, S.me?.id); setTalk(m.m.id, m.m.talk); render(true); if (!eye && m.m.mode !== 'solo' && !m.m.round && m.m.phase === 'count' && m.m.t0 - net.now() > 1000) present(m.m); else S.seek = null; if (m.m.phase === 'between' && m.m.results.length && m.m.winner < 0) board({ res: m.m.tie ?? m.m.results.at(-1), winner: m.m.winner }); break; }
-    case 'eyes': game.onEyes(m); break; case 'wend': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endTalk(); watchEnd(m); break;
+    case 'match': { closeChest(); closeCrop(); if (game.m?.id !== m.m.id) S.sheet = null; S.queue = null; if (!S.seek) clearOver(); const eye = !m.m.slots.some((x: Any) => x.uid === S.me?.id && !x.left); document.body.classList.toggle('watch', eye); S.more = false; game.setMatch(m.m, S.me?.id); setTalk(m.m.id, m.m.talk); setHeads(m.m.id, m.m.crowd); render(true); if (!eye && m.m.mode !== 'solo' && !m.m.round && m.m.phase === 'count' && m.m.t0 - net.now() > 1000) present(m.m); else S.seek = null; if (m.m.phase === 'between' && m.m.results.length && m.m.winner < 0) board({ res: m.m.tie ?? m.m.results.at(-1), winner: m.m.winner }); break; }
+    case 'eyes': game.onEyes(m); setHeads(m.mid, m.who); break; case 'wend': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endTalk(); watchEnd(m); break;
     case 'go': if (game.m) { game.m.t0 = m.t0; game.m.go = m.go; const b = $('#gob'); if (b && m.go.includes(S.me.id)) b.textContent = m.t0 - net.now() > 900 ? 'On attend les autres…' : ''; } break;
     case 'skip': game.onSkip(m); break; case 'placed': game.onPlaced(m); break;
     case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break; case 'talk': onTalk(m as never); break;

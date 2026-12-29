@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '2.7', date: '2026-12-29', title: 'Tes amis au bord du terrain',
+    feat: [['friends', 'Quand tu observes un ami, ta tête apparaît au bord de son terrain, et tes messages s’affichent dans une bulle à côté.']] },
   { v: '2.6', date: '2026-12-29', title: 'À chacun sa balle',
     feat: [['mail', 'Le chat de la partie réunit joueurs et spectateurs : encourage un ami en direct pendant qu’il joue.'], ['friends', 'Les spectateurs sont signalés par un œil. Tu peux masquer leurs messages, ou les aperçus pendant le jeu.']],
     play: [['flag', 'Le pseudo de chaque joueur reste affiché près de sa balle, sans se superposer aux autres.'], ['spark', 'L’accueil est épuré : barre fine en haut, fiches plus basses et davantage d’espace.'], ['flag', 'Le paysage prend vie : nuages, drapeau au vent et végétation qui bouge doucement.'], ['friends', 'Les parties privées et les codes de salon se trouvent maintenant dans l’onglet Amis.']],
