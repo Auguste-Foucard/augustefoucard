@@ -424,11 +424,16 @@ document.addEventListener('input', (e) => { const t = e.target as HTMLInputEleme
  * Clavier ouvert : la page se réduit exactement à la partie visible de l'écran (sur iPhone, le clavier recouvre la page et la fait glisser sous la barre d'état).
  * La barre du bas et les illustrations s'effacent, le champ reste sous les yeux.
  */
+/** Clavier : attente de son ouverture, dernière hauteur visible connue, essais pour annuler le défilement de la page par l'iPhone. */
+let kbWait = 0, kbH = 0, kbTry = 0;
 function keyboard() {
-  const v = visualViewport, a = document.activeElement as HTMLInputElement | null, h = document.documentElement; if (!v) return; const on = !!a && a.tagName === 'INPUT' && a.type !== 'range' && Math.max(innerHeight, game.fit()) - v.height > 120;
-  h.classList.toggle('kb', on); if (!on) return; h.style.setProperty('--kh', Math.round(v.height) + 'px'); h.style.setProperty('--kt', Math.round(v.offsetTop) + 'px'); const sc = a!.closest<HTMLElement>('.scroll,.sheet>div'); if (!sc) return; const r = a!.getBoundingClientRect(), q = sc.getBoundingClientRect(); if (r.bottom > q.bottom - 12 || r.top < q.top + 12) sc.scrollTop += (r.top + r.bottom) / 2 - (q.top + q.bottom) / 2;
+  const v = visualViewport, a = document.activeElement as HTMLInputElement | null, h = document.documentElement; if (!v) return; const text = !!a && a.tagName === 'INPUT' && !['range', 'file', 'checkbox'].includes(a.type), full = Math.max(innerHeight, game.fit()), open = full - v.height > 120, on = text && (open || performance.now() < kbWait);
+  h.classList.toggle('kb', on); if (!on) return; if (open) kbH = v.height; const kh = Math.round(open ? v.height : kbH || full * 0.5), kt = Math.round(Math.max(0, v.offsetTop)); h.style.setProperty('--kh', kh + 'px'); h.style.setProperty('--kt', kt + 'px'); h.style.setProperty('--kb', Math.max(full, kt + kh) + 'px');
+  if (kt > 0 && kbTry-- > 0) scrollTo(0, 0); const sc = a!.closest<HTMLElement>('.scroll,.sheet>div'); if (!sc) return; const r = a!.getBoundingClientRect(), q = sc.getBoundingClientRect(); if (r.bottom > q.bottom - 12 || r.top < q.top + 12) sc.scrollTop += (r.top + r.bottom) / 2 - (q.top + q.bottom) / 2;
 }
-for (const t of ['resize', 'scroll']) visualViewport?.addEventListener(t, keyboard); document.addEventListener('focusin', () => setTimeout(keyboard, 60));
+for (const t of ['resize', 'scroll']) visualViewport?.addEventListener(t, keyboard); 
+// Le champ est placé en haut dès le toucher, avant l'arrivée du clavier : l'iPhone n'a alors aucune raison de faire remonter la page.
+document.addEventListener('focusin', (e) => { if (matchMedia('(pointer:coarse)').matches && (e.target as HTMLElement).tagName === 'INPUT') { kbWait = performance.now() + 900; kbTry = 4; keyboard(); setTimeout(keyboard, 950); } setTimeout(keyboard, 60); });
 document.addEventListener('focusout', () => setTimeout(() => { keyboard(); if (S.pending) render(); if (!document.documentElement.classList.contains('kb')) scrollTo(0, 0); }, 50));
 document.addEventListener('submit', async (e) => {
   e.preventDefault(); unlock(); const f = (e.target as HTMLElement).dataset.f!, v = (id: string) => ($('#' + id) as HTMLInputElement | null)?.value ?? ''; if (S.busy) return; S.busy = true;
@@ -441,7 +446,7 @@ document.addEventListener('submit', async (e) => {
 async function enter() { net.start(); }
 addEventListener('pointerdown', unlock, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else { unlock(); net.wake(); } }); addEventListener('pageshow', () => net.wake()); addEventListener('online', () => net.wake()); setInterval(() => net.beat(), 1000);
-let evId: string | undefined; setInterval(() => { for (const e of document.querySelectorAll<HTMLElement>('[data-cd]')) { const l = Number(e.dataset.cd) - net.now(), t = 'short' in e.dataset ? left(l) : cd(l); if (e.textContent !== t) e.textContent = t; } const id = ev()?.id; if (id !== evId) { evId = id; if (S.sheet?.k === 'event' && !id) S.sheet = null; if (S.me) render(true); } }, 1000);
+let evId: string | undefined; setInterval(() => { for (const e of document.querySelectorAll<HTMLElement>('[data-cd]')) { const l = Number(e.dataset.cd) - net.now(), t = 'short' in e.dataset ? left(l) : cd(l); if (e.textContent !== t) e.textContent = t; } const id = ev()?.id; if (id !== evId) { evId = id; if (S.sheet?.k === 'event' && !id) S.sheet = null; if (S.me) render(); } }, 1000);
 // L'application se ferme : on prévient le serveur tout de suite pour que les amis voient le bon statut.
 addEventListener('pagehide', () => net.send('bye'));
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault());

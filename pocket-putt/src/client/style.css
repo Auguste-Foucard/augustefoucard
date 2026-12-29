@@ -180,7 +180,7 @@ body:has(.intro:not(.bye)) #hud{visibility:hidden}
 
 .gdx{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 12px}.gdx .emb{width:38px;height:38px}.gdx b{font:900 italic 20px/1 var(--disp)}#qs .five,.sheet .five{margin:12px 0}.sheet .tiles{margin:14px 0}.li.fr .face .av{display:block}
 /* --- clavier ouvert : tout tient dans la partie visible (voir keyboard() dans main.ts) --- */
-.kb{--sb:0px}.kb #ui{height:var(--kh);transform:translateY(var(--kt))}.kb nav,.kb .empty,.kb .foot{display:none}.kb .sheet{height:100%}.kb .gate{justify-content:flex-start}.kb .gate .logo{font-size:30px;margin:4px 0}.kb .add{margin-top:8px}
+.kb{--sb:0px}html.kb,.kb body,.kb #world{height:max(var(--vh,100%),var(--kb,0px))}.kb #ui{height:var(--kh);transform:translateY(var(--kt))}.kb nav,.kb .empty,.kb .foot{display:none}.kb .sheet{height:100%}.kb .gate{justify-content:flex-start}.kb .gate{padding-top:calc(var(--st) + 4px);padding-bottom:8px}.kb .gate .logo{font-size:24px;margin:2px 0 6px}.kb .gate .pane{padding:12px 16px 4px}.kb .gate .pane h2{font-size:24px;margin-bottom:2px}.kb .gate .btn.big{margin-top:10px;min-height:54px;padding:10px 20px 14px;font-size:25px}.kb .add{margin-top:8px}
 
 .emb{width:64px;height:56px}.emb.sm{width:32px;height:28px}
 .league .emb{width:178px;height:156px;filter:none}.league .cr{font-size:54px;margin:0 0 8px;color:#fff}.path{position:relative;display:flex;align-items:center;gap:10px;max-width:310px;margin:0 auto 8px}.path .bar{flex:1;margin:0;max-width:none}.league .path .emb{width:46px;height:40px;margin:0;opacity:.9}.path small{position:absolute;right:0;top:100%;width:46px;text-align:center;font-weight:800}.league .tri{margin-top:18px}
