@@ -1,5 +1,5 @@
 import { COURSES, course } from '../shared/courses.ts';
-import { ELEMENT, BALLS, BALL, BALL_MAX, DIFFS, MAX_STAT, POWER_IDS, POWERS, QUICK, RARITIES, STATS, STAT_INFO, TRAITS, statCost, statsOf, statVal, CAP, TRAIN_ELO, ballBonus, type PowerId, type Stat } from '../shared/data.ts';
+import { ELEMENT, BALLS, BALL, BALL_MAX, DIFFS, MAX_STAT, POWER_IDS, POWERS, RARITIES, STATS, STAT_INFO, TRAITS, statCost, statsOf, statVal, CAP, TRAIN_ELO, ballBonus, type PowerId, type Stat } from '../shared/data.ts';
 import * as pr from '../shared/progress.ts';
 import { api, net } from './net.ts';
 import { cm, Game, hex, TEAM } from './game.ts';
@@ -17,6 +17,7 @@ import { celebrate, snowfall, stopFx } from './fx.ts';
 import { activeEvent, EVENTS, isEventAvatar, ownerOf, pastEvents, register, rewardLabel, type EventDef } from '../shared/events.ts';
 import { NOTES, VERSION, type Note } from '../shared/news.ts';
 import { closeChat, initChat, layout as chatLayout, onDm, openChat, refresh as chatRefresh, reload as chatReload, unread } from './chat.ts';
+import { closeTalk, endTalk, fresh, initTalk, isOpen as talkOpen, layout as talkLayout, onTalk, openTalk, quick, setTalk, toggle } from './talk.ts';
 import { buzz, playing, prefs, savePrefs, setTrack, sfx, suspend, unlock } from './audio.ts';
 
 type Any = Record<string, any>;
@@ -297,7 +298,7 @@ function render(force = false) {
     const h = S.sheet.k === 'card' && game.m?.phase !== 'done' ? miniHtml(S.sheet.d) : sheetHtml(), old = $('#qs') as (HTMLElement & { h?: string }) | null; // rien de neuf : on ne touche à rien, pour ne pas perdre un geste en cours
     if (!old || old.h !== h) { const o = document.createElement('div') as HTMLElement & { h?: string }; o.id = 'qs'; o.h = h; o.innerHTML = h; if ($('#qs .mini')) o.classList.add('still'); old?.remove(); $('#over').append(o); }
   } else $('#qs')?.remove();
-  { const b = $('#hud [data-a=chat]'), n = S.me ? unread() : 0, d = b.querySelector('.dot'); if (n) { if (d) d.textContent = String(n); else b.insertAdjacentHTML('beforeend', `<span class="dot">${n}</span>`); } else d?.remove(); } chatLayout();
+  dot(); chatLayout(); talkLayout();
   paint(document.body);
 }
 function paint(root: ParentNode) {
@@ -398,7 +399,9 @@ function endBoard(q: Any) {
   if (ok) { const w = s.slots.find((x: Any) => x.team === s.winner); celebrate((solo ? me : w)?.uid === S.me.id ? me.victory ?? 'confettis' : w?.victory ?? 'confettis'); } sfx(ok ? 'win' : 'lose'); if (g.levels.length) setTimeout(() => sfx('level'), d ? 3400 : 900); buzz(20); if (d) runElo(d);
 }
 const clearOver = () => { over(''); game.overlay = false; };
-function toMenu() { clearOver(); game.close(); S.more = false; document.body.classList.remove('watch'); render(true); }
+/** Pastille du bouton de chat : messages de la partie, et messages privés pour ceux qui jouent. */
+function dot() { const b = $('#hud [data-a=chat]'), n = S.me ? fresh() + (game.me < 0 ? 0 : unread()) : 0, d = b.querySelector('.dot'); if (n) { if (d) d.textContent = String(n); else b.insertAdjacentHTML('beforeend', `<span class="dot">${n}</span>`); } else d?.remove(); }
+function toMenu() { endTalk(); clearOver(); game.close(); S.more = false; document.body.classList.remove('watch'); render(true); }
 
 // ================================================================ messages du serveur
 net.on = (m: Any) => {
@@ -412,14 +415,14 @@ net.on = (m: Any) => {
       S.queue = m.on; if (m.on?.mode === 'trio' && !S.seek && (!game.m || game.m.phase === 'done')) { game.close(); seek('trio'); } // toute l'équipe voit la recherche lancée par l'hôte
       else if (!m.on && S.seek?.mode === 'trio') { const k = S.seek; setTimeout(() => { if (S.seek === k && !game.m && !S.queue) endSeek(); }, 1500); } render(); break;
     case 'photo': if (game.m) { game.m.slots[m.s].ph = m.ph; game.drawHud(); } break;
-    case 'match': { closeChest(); closeCrop(); if (game.m?.id !== m.m.id) S.sheet = null; S.queue = null; if (!S.seek) clearOver(); const eye = !m.m.slots.some((x: Any) => x.uid === S.me?.id && !x.left); document.body.classList.toggle('watch', eye); S.more = false; game.setMatch(m.m, S.me?.id); render(true); if (!eye && m.m.mode !== 'solo' && !m.m.round && m.m.phase === 'count' && m.m.t0 - net.now() > 1000) present(m.m); else S.seek = null; if (m.m.phase === 'between' && m.m.results.length && m.m.winner < 0) board({ res: m.m.tie ?? m.m.results.at(-1), winner: m.m.winner }); break; }
-    case 'eyes': game.onEyes(m); break; case 'wend': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); watchEnd(m); break;
+    case 'match': { closeChest(); closeCrop(); if (game.m?.id !== m.m.id) S.sheet = null; S.queue = null; if (!S.seek) clearOver(); const eye = !m.m.slots.some((x: Any) => x.uid === S.me?.id && !x.left); document.body.classList.toggle('watch', eye); S.more = false; game.setMatch(m.m, S.me?.id); setTalk(m.m.id, m.m.talk); render(true); if (!eye && m.m.mode !== 'solo' && !m.m.round && m.m.phase === 'count' && m.m.t0 - net.now() > 1000) present(m.m); else S.seek = null; if (m.m.phase === 'between' && m.m.results.length && m.m.winner < 0) board({ res: m.m.tie ?? m.m.results.at(-1), winner: m.m.winner }); break; }
+    case 'eyes': game.onEyes(m); break; case 'wend': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endTalk(); watchEnd(m); break;
     case 'go': if (game.m) { game.m.t0 = m.t0; game.m.go = m.go; const b = $('#gob'); if (b && m.go.includes(S.me.id)) b.textContent = m.t0 - net.now() > 900 ? 'On attend les autres…' : ''; } break;
     case 'skip': game.onSkip(m); break; case 'placed': game.onPlaced(m); break;
-    case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break;
+    case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break; case 'talk': onTalk(m as never); break;
     case 'aim': game.onBotAim(m); break; case 'live': game.onLive(m); break;
     case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); game.m.winner = m.winner; game.m.tb = m.tb; { const id = game.m.id, show = () => { if (game.m?.id !== id || game.m.phase !== 'between' || !(m.winner < 0 || m.res.tie)) return; if (game.still) board(m); else setTimeout(show, 100); }; setTimeout(show, m.res.tie ? 1600 : 500); } } break;
-    case 'end': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endBoard(m); break;
+    case 'end': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endTalk(); endBoard(m); break;
     case 'prize': S.sheet = { k: 'gains', title: m.place === 1 ? 'Tournoi gagné !' : m.place === 2 ? 'Finaliste' : 'Fin du parcours', g: m.gains }; if (m.place === 1) sfx('level'); render(); break;
     case 'season': toast(`Saison ${m.season} terminée à ${fmt(m.rating)} points (${pr.ladderName(m.ladder)}). Récompenses ajoutées.`); break;
     case 'toast': toast(m.msg); break;
@@ -468,11 +471,11 @@ const act: Record<string, (a: string, b: string) => unknown> = {
     const of = s ? { team: s.team, slot: b } : {};
     if (base) { S.sheet = { k: 'card', d: base, ...of }; render(true); } if (!uid) return; const d = await net.ask('card', { uid }); if (d.error) { if (!base) toast(d.error, true); return; } if (base && (S.sheet?.k !== 'card' || S.sheet.d.uid !== uid)) return; S.sheet = { k: 'card', d: base ? { ...d, gr: base.gr } : d, ...of }; render(true);
   }, async befriend(a) { const r = await ask('addFriend', { uid: a }); if (r) { toast(r.done ? `${r.name} est maintenant ton ami.` : `Demande envoyée à ${r.name}.`); if (S.sheet?.k === 'card') { S.sheet.d.rel = r.done ? 'ok' : 'wait'; render(true); } } },
-  pret() { const e = $('#gob'); if (e) e.textContent = 'On attend les autres…'; net.send('go'); }, chat() { const o = $('.quick'); if (o) { o.remove(); return; } document.querySelectorAll('.dmt').forEach((q) => q.remove()); if (game.me < 0) return openChat(); const e = document.createElement('div'); e.className = 'quick'; e.style.pointerEvents = 'auto'; e.innerHTML = (S.fr.list.length ? `<button class="pmq" data-a="dm">${icon('chat')}Messages privés${unread() ? `<span class="dot">${unread()}</span>` : ''}</button>` : '') + (game.me < 0 ? [] : QUICK).map((q, i) => `<button data-a="say:${i}">${q}</button>`).join(''); $('#hud').append(e); }, say(a) { $('.quick')?.remove(); net.send('say', { i: Number(a) }); }, pause() { S.sheet = S.sheet?.k === 'menu' ? null : { k: 'menu' }; render(true); }, askquit() { if (game.m?.phase === 'done') { S.sheet = null; return toMenu(); } if (game.me < 0) return act.unwatch('', ''); S.sheet = { k: 'quit' }; render(true); }, quit() { S.sheet = null; net.send('quit'); if (!S.room || S.room.mode !== 'tour') net.send('leave'); toMenu(); },
+  pret() { const e = $('#gob'); if (e) e.textContent = 'On attend les autres…'; net.send('go'); }, chat() { if (talkOpen()) closeTalk(); else openTalk(); }, tkclose() { closeTalk(); }, tkopt(a) { toggle(a as 'peek' | 'eyes'); }, say(a) { quick(Number(a)); }, pause() { S.sheet = S.sheet?.k === 'menu' ? null : { k: 'menu' }; render(true); }, askquit() { if (game.m?.phase === 'done') { S.sheet = null; return toMenu(); } if (game.me < 0) return act.unwatch('', ''); S.sheet = { k: 'quit' }; render(true); }, quit() { S.sheet = null; net.send('quit'); if (!S.room || S.room.mode !== 'tour') net.send('leave'); toMenu(); },
   /** Fin de partie : retour au menu principal. Une équipe ou un salon à plusieurs reste ouvert, à portée de main ; à deux, la revanche se propose depuis la liste d'amis. */
   menu() { stopFx(); if (S.room) { const n = S.room.seats.filter((s: Any) => s).length; if (n > 2 || (n > 1 && S.room.opts.comp)) S.aside = true; else { S.room = null; void ask('leave'); } } S.tab = 'play'; toMenu(); tellNews(); }, toroom() { stopFx(); S.aside = false; toMenu(); },
   tourgo() { net.send('tourgo'); S.room.tour.go = [...(S.room.tour.go ?? []), S.me.id]; render(true); },
-  dm(a) { openChat(a); $('.quick')?.remove(); if (S.sheet) { S.sheet = null; render(true); } }, dmclose() { closeChat(); }, news(a) { S.sheet = { k: 'news', all: a === 'all' }; render(true); },
+  dm(a) { closeTalk(); openChat(a); if (S.sheet) { S.sheet = null; render(true); } }, dmclose() { closeChat(); }, news(a) { S.sheet = { k: 'news', all: a === 'all' }; render(true); },
 };
 document.addEventListener('click', (e) => {
   unlock(); const t = e.target as HTMLElement, pw = t.closest<HTMLElement>('[data-pw]'); if (pw) { game.usePower(Number(pw.dataset.pw)); return; }
@@ -509,7 +512,7 @@ let evId: string | undefined; setInterval(() => { for (const e of document.query
 // L'application se ferme : on prévient le serveur tout de suite pour que les amis voient le bon statut.
 addEventListener('pagehide', () => net.send('bye'));
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault());
-document.addEventListener('touchmove', (e) => { if (!(e.target as HTMLElement).closest?.('.scroll,.sheet>div,.strip,.bracket,.board,.ml,input')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (!(e.target as HTMLElement).closest?.('.scroll,.sheet>div,.strip,.bracket,.board,.ml,.qk,input')) e.preventDefault(); }, { passive: false });
 $('[data-a=chat]').innerHTML = icon('chat'); $('[data-a=pause]').innerHTML = icon('menu');
 // Jouer referme la fiche ouverte pendant la partie.
 $('#fg').addEventListener('pointerdown', () => { if ($('#qs .mini')) { S.sheet = null; render(true); } });
@@ -517,6 +520,7 @@ $('#fg').addEventListener('pointerdown', () => { if ($('#qs .mini')) { S.sheet =
 (window as Any).__ppl = { playing, game, net, S, api };
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});
 document.body.insertAdjacentHTML('afterbegin', DEFS); $('#world').innerHTML = world(); snowfall(() => !game.m && fest());
-initChat({ friends: () => S.fr.list, me: () => S.me?.id ?? '', full: () => game.fit(), changed: () => render(), toast: (h, u) => { document.querySelectorAll('.toast.dmt').forEach((e) => e.remove()); toast('', false, h, 4200); const t = $('#toasts').lastElementChild as HTMLElement; t.classList.add('dmt'); t.dataset.a = 'dm:' + u; } });
+initChat({ friends: () => S.fr.list, me: () => S.me?.id ?? '', full: () => game.fit(), changed: () => render(), toast: (h, u) => { if (game.m && game.me < 0) return; /* rien de privé à l'écran pendant qu'on observe */ document.querySelectorAll('.toast.dmt').forEach((e) => e.remove()); toast('', false, h, 4200); const t = $('#toasts').lastElementChild as HTMLElement; t.classList.add('dmt'); t.dataset.a = 'dm:' + u; } });
+initTalk({ me: () => (S.me ? { id: S.me.id, name: S.me.name } : null), color: (t) => TEAM[t % 4], full: () => game.fit(), hud: () => Math.round($('#hudtop')?.getBoundingClientRect().bottom ?? 0), team: () => (game.m && game.me >= 0 ? game.m.slots[game.me].team : -1), dms: () => (game.me < 0 || !S.fr.list.length ? null : unread()), changed: () => { if (S.me) dot(); } });
 render(true); void document.fonts.ready.then(() => render()); void api('session').then((r) => { S.auth = !!r.ok; applyEvents(r.events); if (r.now) net.skew(r.now); if (r.ok) net.start(); else { S.authStep = localStorage.getItem('ppl.known') ? 'login' : 'signup'; render(true); if (r.error) { toast(r.error, true); setTimeout(() => location.reload(), 6000); } } });
 export {};

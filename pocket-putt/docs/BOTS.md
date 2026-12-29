@@ -27,18 +27,24 @@ Tout est interpolé en continu (800 à 2 400) : chaque point compte.
 
 | Classement | Force / Précision moyennes | Niveau moyen | Tirs par trou mesurés |
 |---|---|---|---|
-| 900 | 66 / 36 | 5 | 3,92 |
-| 1 100 | 77 / 49 | 10 | 2,94 |
-| 1 300 | 91 / 58 | 18 | 2,23 |
-| 1 500 | 94 / 71 | 25 | 1,93 |
-| 1 700 | 100 / 84 | 32 | 1,63 |
-| 1 900 | 117 / 89 | 40 | 1,50 |
-| 2 150 | 122 / 106 | 49 | 1,42 |
-| 2 350 | 132 / 114 | 59 | non mesuré |
+| 900 | 66 / 36 | 5 | 3,56 |
+| 1 100 | 77 / 49 | 10 | 2,61 |
+| 1 300 | 91 / 58 | 18 | 2,08 |
+| 1 500 | 94 / 71 | 25 | 1,72 |
+| 1 700 | 100 / 84 | 32 | 1,61 |
+| 1 900 | 117 / 89 | 40 | 1,38 |
+| 2 150 | 122 / 106 | 49 | 1,30 |
+| 2 350 | 132 / 114 | 59 | 1,31 |
 
-Mesures antérieures à la version 2.1 (visée, physique et tactique revues depuis) : à refaire avant de s'en servir pour un réglage.
+Mesures de la version 2.4 (`node scripts/mesures.mjs`, environ 17 minutes, 1 360 trous et 400 rencontres par ligne) : à refaire après tout changement de physique, de visée ou de tactique.
 
-Rencontres complètes simulées : avec 200 points d'avance, un bot gagne 60 à 81 % du temps selon le niveau (l'Elo théorique prévoit 76 %).
+Victoires du bot classé 200 points plus haut (l'Elo théorique prévoit 74 à 77 %) :
+
+| Écart | 900 / 1 100 | 1 100 / 1 300 | 1 300 / 1 500 | 1 500 / 1 700 | 1 700 / 1 900 | 1 900 / 2 100 | 2 150 / 2 350 |
+|---|---|---|---|---|---|---|---|
+| Victoires (± 5) | 72 % | 76 % | 71 % | 56 % | 75 % | 64 % | 69 % |
+
+Points faibles connus : 1 500 et 1 700 sont presque du même niveau, et l'écart se tasse au-dessus de 1 900, où la plupart des trous se font en un coup (76 % à 2 150).
 
 ## Qui affronte-t-on ?
 - Un adversaire virtuel est choisi autour du classement du joueur, avec un écart tiré au sort (`spreadElo`) : 60 % à moins de 80 points, 28 % entre 80 et 160, 12 % entre 160 et 260, autant vers le haut que vers le bas. Ceux qu'on vient de rencontrer sont évités.
@@ -49,14 +55,14 @@ Rencontres complètes simulées : avec 200 points d'avance, un bot gagne 60 à 8
 - **Entraînement :** seul endroit où l'on choisit le niveau.
 
 ## Départage
-Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart moyen mesuré : 128 à 1 000, 81 à 1 400, 7 à 2 350 (largeur du terrain : 360). Au départage, chacun a un seul tir et les balles ne se touchent pas.
+Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart moyen mesuré : 105 à 900, 53 à 1 300, 30 à 1 700, 4 à 2 350 (largeur du terrain : 360). Au départage, chacun a un seul tir et les balles ne se touchent pas.
 
 ## Tour par tour et chocs
 Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte trois manches au plus : deux manches classiques sur deux parcours différents, puis un tie-break seulement à égalité. Dès qu'une balle rentre, les autres jouent jusqu'au même nombre de tirs, puis la manche est jugée. En équipe, on compare les balles rentrées, puis les tirs, puis les distances. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.
 
 Manche nulle : si le meilleur résultat est partagé, personne ne marque, mais la manche compte. Après deux manches, le joueur en tête gagne ; à égalité (1-1 ou 0-0), tie-break entre les joueurs en tête, un tir chacun, le plus près du centre. Balles à l'eau : le point de chute le plus proche du centre l'emporte. Égalité parfaite : les manches déjà jouées départagent. Jamais de quatrième terrain.
 
-- Commencer est un avantage : à niveau égal, celui qui commence gagne 69 % des manches à 1000, 71 % à 1300 et 90 % à 1700 (42 manches simulées par niveau). `opener()` fait donc commencer chacun à tour de rôle, d'une partie à l'autre.
+- Commencer donne parfois un léger avantage sur une manche : à niveau égal, celui qui commence gagne 48 à 59 % des manches décidées jusqu'à 1 900, et 21 à 36 % au-delà, où 8 manches sur 10 sont nulles. Sur la rencontre entière, l'équilibre est tenu : 48 à 54 % à tous les niveaux. `opener()` fait commencer chacun à tour de rôle, d'une partie à l'autre.
 - Avant le premier tir, chacun pose sa balle dans la zone de départ (`src/shared/tee.ts`) : une bande, un rectangle ou un carré propre à chaque parcours, parfois deux. Le bot compare plusieurs positions en imaginant quelques tirs depuis chacune.
 - 20 s par tour (8 s après un tour passé), et au moins 15 s pour viser après avoir posé sa balle. Un tour passé compte un tir.
 - Les balles se percutent, adversaires comme coéquipiers. Une balle poussée dans le trou compte pour son propriétaire, dans l'eau elle revient à sa place (hors mode Mort).

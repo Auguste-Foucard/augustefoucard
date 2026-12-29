@@ -37,9 +37,9 @@ class EdgeLeague extends League {
   at = Infinity; silence = STALE;
   resume() {
     const m = this.ctx.mem; for (const c of this.ctx.conns) this.seen.set(c, c.seen); if (!m) return false;
-    this.queue = m.queue; this.offAt = new Map(m.offAt); this.shown = new Map(m.shown); this.watch = new Map(m.watch ?? []); this.fails = new Map(m.fails); for (const [id, l] of m.plans) { const r = this.runs.get(id); if (r) r.decided = l; } for (const j of m.bg ?? []) if (this.tours.has(j.tour)) this.play(j); return true;
+    this.queue = m.queue; this.offAt = new Map(m.offAt); this.shown = new Map(m.shown); this.watch = new Map(m.watch ?? []); this.talks = new Map(m.talks ?? []); this.fails = new Map(m.fails); for (const [id, l] of m.plans) { const r = this.runs.get(id); if (r) r.decided = l; } for (const j of m.bg ?? []) if (this.tours.has(j.tour)) this.play(j); return true;
   }
-  mem() { const old = Date.now() - 6e5; for (const [k, v] of this.offAt) if (v < old) this.offAt.delete(k); for (const [k, v] of this.fails) if (v.until < Date.now()) this.fails.delete(k); return { queue: this.queue, offAt: [...this.offAt], shown: [...this.shown], watch: [...this.watch], fails: [...this.fails], bg: [...this.bg.values()].map(({ tour, stage, i, m, clock }) => ({ tour, stage, i, m, clock })), plans: [...this.runs].map(([id, r]) => [id, r.decided]) }; }
+  mem() { const old = Date.now() - 6e5; for (const [k, v] of this.offAt) if (v < old) this.offAt.delete(k); for (const [k, v] of this.fails) if (v.until < Date.now()) this.fails.delete(k); return { queue: this.queue, offAt: [...this.offAt], shown: [...this.shown], watch: [...this.watch], talks: [...this.talks], fails: [...this.fails], bg: [...this.bg.values()].map(({ tour, stage, i, m, clock }) => ({ tour, stage, i, m, clock })), plans: [...this.runs].map(([id, r]) => [id, r.decided]) }; }
   busy = false;
   arm(at, now) { this.at = at; this.busy = at <= now + 2; }
   /** Va au bout de la réflexion des bots : rien ne doit rester en suspens entre deux requêtes (2 s de calcul au maximum par processus). */

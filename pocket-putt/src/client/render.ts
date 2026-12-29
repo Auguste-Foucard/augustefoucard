@@ -333,7 +333,7 @@ export function rolled(m: Rot, dx: number, dy: number, a: number): Rot {
   for (let k = 0; k < 9; k += 3) { const l = Math.hypot(o[k], o[k + 1], o[k + 2]) || 1; o[k] /= l; o[k + 1] /= l; o[k + 2] /= l; } // aucune dérive, même après des milliers d'images
   return o;
 }
-const skins = new Map<string, Uint8ClampedArray>(), balls = new Map<number, { cv: HTMLCanvasElement; g: Ctx; img: ImageData; p: Float32Array }>();
+const skins = new Map<string, Uint8ClampedArray>(), spheres = new Map<number, Float32Array>(), balls = new WeakMap<object, { n: number; cv: HTMLCanvasElement; g: Ctx; img: ImageData }>();
 /**
  * Repères de roulement. Une balle au flanc uni aurait l'air de glisser dès que son motif passe dessous : on mesure le relief de la couronne extérieure
  * de la texture (le flanc de la sphère) et, s'il manque, on y pose des touches de sa couleur d'effet. Toute balle ajoutée plus tard en profite.
@@ -355,12 +355,15 @@ function skin(b: Ball, TX = 96): Uint8ClampedArray {
 const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0.99999, i / 256), s = Math.sqrt(1 - z * z); return (Math.acos(z) * 2) / Math.PI / s; });
 /**
  * Balle en trois dimensions : chaque pixel de la sphère va chercher sa couleur dans le motif, selon l'orientation de la balle.
+ * `who` désigne la balle dessinée : chacune a sa propre toile. Safari ne recopie une toile qu'à la fin de l'image ; avec une seule pour toutes, chaque
+ * joueur recevait l'apparence de la dernière balle peinte, toujours celle du joueur local.
  * `poses` contient plusieurs orientations quand elle tourne vite : leur moyenne donne un filé, comme sur une vraie balle. `px` : taille d'une unité à l'écran.
  */
-export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses: Rot[], px: number, fine = false) {
-  const TX = fine ? 192 : 96, n = fine ? Math.min(160, Math.ceil(r * 2)) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))); let q = balls.get(n);
-  if (!q) { const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!, p = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = ((i + 0.5) * 2) / n - 1, Y = ((j + 0.5) * 2) / n - 1, l = Math.hypot(X, Y), f = l > 0.999 ? 0.999 / l : 1, k = (j * n + i) * 4; p[k] = X * f; p[k + 1] = Y * f; p[k + 2] = Math.sqrt(Math.max(0, 1 - (l * f) ** 2)); p[k + 3] = l > 1.12 ? 0 : 1; } q = { cv, g: c, img: c.createImageData(n, n), p }; balls.set(n, q); }
-  const t = skin(b, TX), o = q.img.data, p = q.p, h = TX / 2 - 0.01, w = 1 / poses.length;
+export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses: Rot[], px: number, fine = false, who: object = g.canvas) {
+  const TX = fine ? 192 : 96, n = fine ? Math.min(160, Math.ceil(r * 2)) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))); let p = spheres.get(n)!, q = balls.get(who)!;
+  if (!p) { p = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = ((i + 0.5) * 2) / n - 1, Y = ((j + 0.5) * 2) / n - 1, l = Math.hypot(X, Y), f = l > 0.999 ? 0.999 / l : 1, k = (j * n + i) * 4; p[k] = X * f; p[k + 1] = Y * f; p[k + 2] = Math.sqrt(Math.max(0, 1 - (l * f) ** 2)); p[k + 3] = l > 1.12 ? 0 : 1; } spheres.set(n, p); }
+  if (q?.n !== n) { const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!; q = { n, cv, g: c, img: c.createImageData(n, n) }; balls.set(who, q); }
+  const t = skin(b, TX), o = q.img.data, h = TX / 2 - 0.01, w = 1 / poses.length;
   for (let k = 0; k < p.length; k += 4) {
     if (!p[k + 3]) continue; const X = p[k], Y = p[k + 1], Z = p[k + 2]; let R = 0, G = 0, B = 0;
     for (const m of poses) { const z = Math.abs(X * m[6] + Y * m[7] + Z * m[8]), f = LIFT[Math.min(256, (z * 256) | 0)] * h, u = Math.max(0, Math.min(TX - 1, (h + (X * m[0] + Y * m[1] + Z * m[2]) * f) | 0)), v = Math.max(0, Math.min(TX - 1, (h + (X * m[3] + Y * m[4] + Z * m[5]) * f) | 0)), i = (v * TX + u) * 4; R += t[i]; G += t[i + 1]; B += t[i + 2]; }

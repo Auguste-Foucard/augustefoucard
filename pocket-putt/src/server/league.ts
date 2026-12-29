@@ -6,7 +6,7 @@ import { BALL, ballOf, BALLS, diffOf, POWERS, params, QUICK, STANDARD, statsOf, 
 import { ratingOf } from '../shared/ai.ts';
 import { baseId, CLASSICS, COURSES as ALL } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
-import { newMatch, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot } from '../shared/match.ts';
+import { newMatch, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot, type Talk } from '../shared/match.ts';
 import * as pr from '../shared/progress.ts';
 import { VERSION } from '../shared/news.ts';
 import { RIVAL, RIVALS } from '../shared/rivals.ts';
@@ -15,7 +15,7 @@ import type { BotCfg } from '../shared/ai.ts';
 interface User { id: string; code: string; name: string; created: number; p: pr.Profile }
 type Seat = { uid: string } | null;
 /** Messagerie : longueur d'un message, et nombre gardé par conversation. */
-const DM_LEN = 300, DM_KEEP = 300;
+const DM_LEN = 300, DM_KEEP = 300, TALK_LEN = 160, TALK_KEEP = 60;
 interface Opts { bo: number; std: boolean; diff: number; /** niveau des bots : -1 = celui des joueurs, sinon un niveau de TRAIN_ELO */ lvl?: number; course: string | null; powers: boolean; size: number; team: number; /** compétition : adversaires choisis selon le classement, aucun réglage */ comp?: boolean; /** mode Mort (absent = actif) */ mort?: boolean; /** « event » : uniquement les parcours de l'événement en cours */ pool?: 'mix' | 'event' }
 type Bot = BotCfg & { name: string };
 interface Room { code: string; host: string; mode: Mode | 'tour'; kind: Match['kind']; opts: Opts; seats: Seat[]; ready: string[]; match: string | null; tour: string | null; ts: number }
@@ -28,6 +28,8 @@ const SEATS: Record<Mode, number> = { solo: 1, duel: 2, duo: 4, trio: 6, ffa: 4 
 /** 3v3 : temps de recherche d'une autre équipe de joueurs avant de lancer contre des adversaires virtuels (ms). */
 const TRIO_WAIT = 6000;
 /** Un adversaire virtuel porte le cadre d'un joueur de son classement. */
+/** Texte écrit par un joueur : sans caractères invisibles ni retours à la ligne, et de longueur limitée. */
+const clean = (t: unknown, n: number) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, n);
 const botPres = (r: number) => pr.PRESTIGE.filter((x) => r >= x.elo + 40).length;
 const DAILY_TRIES = 3, MAX_CHESTS = 12, PHOTO_MAX = 26000, PHOTO_DAY = 12;
 const shuffle = <T,>(a: T[]): T[] => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -315,7 +317,15 @@ export class League extends DurableObject<Env> {
   // --- spectateurs : ils reçoivent les mêmes messages que les joueurs, et aucune de leurs actions ne vise la partie (matchOf ne les connaît pas)
   watch = new Map<string, { /** ami suivi */ f: string; /** partie observée */ mid: string }>();
   eyes(mid: string) { return [...this.watch].filter(([, w]) => w.mid === mid).map(([u]) => u); }
-  view(m: Match): Match { return { ...m, eyes: this.eyes(m.id).length }; }
+  view(m: Match): Match { return { ...m, eyes: this.eyes(m.id).length, talk: this.talks.get(m.id) ?? [] }; }
+  // --- conversation de la partie : joueurs et spectateurs, le temps de la partie. Elle ne touche jamais à la partie elle-même, ni à ses chronomètres.
+  talks = new Map<string, Talk[]>();
+  /** Ajoute un message et l'envoie à tous ceux qui jouent ou regardent. */
+  tell(m: Match, uid: string, txt: string, now: number) {
+    const s = m.slots.find((q) => q.uid === uid && !q.left), l = this.talks.get(m.id) ?? [], d: Talk = { id: (l.at(-1)?.id ?? 0) + 1, uid, name: this.user(uid).name, ...(s ? { team: s.team } : {}), ts: now, txt };
+    this.talks.set(m.id, [...l, d].slice(-TALK_KEEP)); for (const q of m.slots) if (q.uid && !q.left) this.send(q.uid, { t: 'talk', mid: m.id, d }); for (const u of this.eyes(m.id)) this.send(u, { t: 'talk', mid: m.id, d });
+  }
+  chatty(m: Match, uid: string, now: number) { return (this.talks.get(m.id) ?? []).filter((d) => d.uid === uid && now - d.ts < 10e3).length >= 6; }
   unwatch(uid: string) { const w = this.watch.get(uid); if (!w) return; this.watch.delete(uid); this.tellEyes(w.mid); }
   tellEyes(mid: string) { const r = this.runs.get(mid); if (!r) return; const l = this.eyes(mid), msg = { t: 'eyes', n: l.length, mid }; for (const s of r.m.slots) if (s.uid && !s.left) this.send(s.uid, msg); for (const u of l) this.send(u, msg); }
   /** Cœur temporel : applique ce qui est échu, fait réfléchir les bots par petites tranches, puis se reprogramme. */
@@ -325,7 +335,7 @@ export class League extends DurableObject<Env> {
     const nudge = now - this.nudged > 5000; if (nudge) this.nudged = now; for (const t of [...this.tours.values()]) if (!t.done && t.next && now >= t.next) this.tourStage(t, now); else if (nudge && !t.done && !t.next && t.stages.length) this.tourMatches(t, now, true); this.matchmake(now);
     for (const [id, r] of [...this.runs]) {
       r.advance(now);
-      if (r.m.phase === 'done') { this.runs.delete(id); this.dirty.delete(id); this.drop('match', id); this.finish(r.m, now); continue; }
+      if (r.m.phase === 'done') { this.runs.delete(id); this.dirty.delete(id); this.talks.delete(id); this.drop('match', id); this.finish(r.m, now); continue; }
       let k = 0; if (r.work(() => k++ >= 10, now)) busy = true;
       wake = Math.min(wake, r.nextWake(now));
     }
@@ -512,7 +522,12 @@ export class League extends DurableObject<Env> {
     go(uid, _m, now) { this.matchOf(uid)?.go(uid, now); },
     /** Visée en direct, relayée telle quelle aux autres joueurs du match (sur Supabase, les clients se l'envoient par le canal du match). */
     aim(uid, m) { const r = this.matchOf(uid), d = m.d; if (!r || !(d === null || (Array.isArray(d) && d.length === 3 && d.every(Number.isFinite)))) return; const s = r.m.slots.findIndex((q) => q.uid === uid); for (const q of [...r.m.slots.map((x) => x.uid), ...this.eyes(r.m.id)]) if (q && q !== uid) this.send(q, { t: 'live', s, d }); },
-    say(uid, m) { const i = clampInt(m.i, 0, QUICK.length - 1, 0), r = this.matchOf(uid), room = this.roomOf(uid), to = r ? r.m.slots.map((s) => s.uid) : room ? room.seats.map((s) => s?.uid) : []; for (const o of to) if (o) this.send(o, { t: 'say', uid, i }); },
+    say(uid, m, now) { const i = clampInt(m.i, 0, QUICK.length - 1, 0), r = this.matchOf(uid), room = this.roomOf(uid), to = r ? [...r.m.slots.map((s) => (s.left ? null : s.uid)), ...this.eyes(r.m.id)] : room ? room.seats.map((s) => s?.uid) : []; if (r) { if (this.chatty(r.m, uid, now)) return 'Doucement ! Attends quelques secondes.'; this.tell(r.m, uid, QUICK[i], now); } for (const o of to) if (o) this.send(o, { t: 'say', uid, i }); },
+    /** Message libre dans la conversation de la partie, joueur ou spectateur. */
+    talk(uid, m, now) {
+      const r = this.matchOf(uid) ?? this.runs.get(this.watch.get(uid)?.mid ?? ''); if (!r) return 'La partie est terminée.'; const txt = clean(m.txt, TALK_LEN); if (!txt) return 'Écris d’abord un message.';
+      if (this.chatty(r.m, uid, now)) return 'Doucement ! Attends quelques secondes.'; this.tell(r.m, uid, txt, now); return { sent: this.talks.get(r.m.id)!.at(-1)!.id };
+    },
     /** Observer un ami en pleine partie. */
     watch(uid, m, now) {
       const f = String(m.uid); if (!this.friendIds(uid).includes(f)) return 'Tu ne peux observer que tes amis.'; if (this.matchOf(uid)) return 'Tu es déjà en match.';
@@ -529,7 +544,7 @@ export class League extends DurableObject<Env> {
     tourgo(uid, _m, now) { const r = this.roomOf(uid), t = r?.tour ? this.tours.get(r.tour) : null; if (!t || t.done) return 'Ce tournoi est terminé.'; if (this.matchOf(uid)) return 'Ton match est en cours.'; t.go ??= []; if (!t.go.includes(uid)) t.go.push(uid); this.tourMatches(t, now); },
     // --- messagerie privée, entre amis seulement
     dm(uid, m, now) {
-      const f = String(m.uid), txt = String(m.txt ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, DM_LEN); if (!txt) return 'Écris d’abord un message.'; if (!this.friendIds(uid).includes(f)) return 'Tu ne peux écrire qu’à tes amis.';
+      const f = String(m.uid), txt = clean(m.txt, DM_LEN); if (!txt) return 'Écris d’abord un message.'; if (!this.friendIds(uid).includes(f)) return 'Tu ne peux écrire qu’à tes amis.';
       if ((this.sql.exec('SELECT COUNT(*) AS n FROM dm WHERE a=? AND ts>?', uid, now - 10e3).one().n as number) >= 8) return 'Doucement ! Attends quelques secondes.';
       const k = [uid, f].sort().join('|'), id = (this.sql.exec('SELECT COALESCE(MAX(id),0) AS n FROM dm').one().n as number) + 1; this.sql.exec('INSERT INTO dm(id,k,a,b,ts,txt) VALUES(?,?,?,?,?,?)', id, k, uid, f, now, txt); this.sql.exec('INSERT OR REPLACE INTO dmr VALUES(?,?,?)', uid, f, id);
       this.sql.exec('DELETE FROM dm WHERE k=? AND id<=COALESCE((SELECT id FROM dm WHERE k=? ORDER BY id DESC LIMIT 1 OFFSET ?),0)', k, k, DM_KEEP);
