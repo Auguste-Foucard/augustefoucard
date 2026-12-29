@@ -1,8 +1,8 @@
-/** Zone de départ : un petit cercle autour du point de départ, coupé par les bordures et les obstacles. On y pose sa balle où l'on veut. */
+/** Zone de départ : un cercle autour du point de départ, coupé par les bordures et les obstacles. On y pose sa balle où l'on veut. */
 import type { Course, V } from './course.ts';
 import { BALL_R, compile, segDist2, surfaceAt } from './physics.ts';
 
-export const TEE_R = 40;
+export const TEE_R = 60;
 const N = 72, edges = new WeakMap<Course, number[]>();
 /** Un endroit où une balle tient : ni dans un mur, ni sur un portail, ni dans l'eau. */
 function free(c: Course, x: number, y: number): boolean {

@@ -1,23 +1,25 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
-import { BALL_R, compile, HZ, simulate, spread, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, compile, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
 import { teeClamp, teeEdge } from '../shared/tee.ts';
 import { POWERS, QUICK } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
 import type { Match, Seg } from '../shared/match.ts';
-import { ballOf, drawBall, paintStatic, Scene, type View } from './render.ts';
+import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, upright, type Rot, type View } from './render.ts';
 import { avatar, icon } from './icons.ts';
-import { buzz, prefs, sfx } from './audio.ts';
+import { buzz, prefs, rolling, sfx } from './audio.ts';
 import { net } from './net.ts';
 
+/** Autour de sa balle, en pixels : partir d'ici prépare un tir, partir de plus loin dans la zone de départ déplace la balle. */
+const GRAB = 30;
 export const TEAM = ['#2f86d6', '#e23f45', '#f0a21f', '#3f9d5a'];
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Trajet d'une balle pendant le tir en cours. */
 interface Track { path: number[]; at: number; holed: boolean; water: boolean; gone: boolean; hit: boolean; x: number; y: number }
 /** Visée affichée : direction (unitaire) et puissance de 0 à 1. */
 interface Aim { dx: number; dy: number; p: number }
-interface Ghost { tr: Track | null; x: number; y: number; roll: number; sunk: number; puff: boolean; trail: [number, number][]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+interface Ghost { tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
@@ -29,40 +31,50 @@ const $ = (s: string) => document.querySelector(s) as HTMLElement;
 export class Game {
   bg = $('#bg') as unknown as HTMLCanvasElement; fg = $('#fg') as unknown as HTMLCanvasElement; g = this.fg.getContext('2d')!; hud = $('#hud');
   v: View = { s: 1, ox: 0, oy: 0, w: 1, h: 1 }; dpr = 1; c: Course = course('potager'); scene = new Scene(this.c);
-  m: Match | null = null; /** balle en cours de placement : écart entre le doigt et la balle */ put: { id: number; ox: number; oy: number } | null = null; private placing = false; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
-  aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** geste retenu, plus lent que le doigt quand on affine */ vx: number; vy: number; lx: number; ly: number; lt: number } | null = null; armed = new Set<number>(); sent = false;
+  m: Match | null = null; /** doigt qui déplace la balle dans la zone de départ */ put: { id: number } | null = null; /** traces laissées sur le sol */ private marks: { x: number; y: number; X: number; Y: number; s: string; t: number }[] = []; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
+  aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number } | null = null; armed = new Set<number>(); sent = false;
   private last = 0; private begun = false; private hudKey = ''; fps = 60;
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = '';
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
-  private pvKey = ''; private pv: SimResult | null = null; private rings: { x: number; y: number; t: number; p: number }[] = [];
+  private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private rings: { x: number; y: number; t: number; p: number }[] = [];
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
     const f = this.fg;
     f.addEventListener('pointerdown', (e) => this.down(e)); f.addEventListener('pointermove', (e) => this.move(e)); f.addEventListener('pointerup', (e) => this.up(e)); f.addEventListener('pointercancel', () => (this.aim = null)); f.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const t of ['touchstart', 'touchmove']) f.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.aim = null; });
-    requestAnimationFrame((t) => this.frame(t));
+    this.fit(); requestAnimationFrame((t) => this.frame(t));
   }
   tick() { return this.m ? ((net.now() - this.m.t0) * HZ) / 1000 : (performance.now() * HZ) / 1000; }
   show(id: string) { this.c = course(id); this.scene = new Scene(this.c); this.layout(); }
+  /**
+   * Hauteur réelle de l'écran. Sur iPhone, l'appli installée sur l'écran d'accueil annonce une page plus courte que l'écran (de la hauteur de la barre d'état) :
+   * il restait une bande vide en bas. On prend alors la hauteur de l'écran lui-même.
+   */
+  fit() {
+    const h = innerHeight, full = (navigator as any).standalone === true && h > innerWidth && screen.height > h && screen.height - h < 90 ? screen.height : h; document.documentElement.style.setProperty('--vh', full + 'px'); return full;
+  }
   layout() {
-    if (!this.m) return;
-    const w = innerWidth, h = innerHeight, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
+    const h = this.fit(); if (!this.m) return;
+    const w = innerWidth, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
     const top = this.m ? st + (this.m.turn ? 88 : 62) : 0, bot = this.m ? sb + 62 : 0, s = this.m ? Math.min((w - 4) / (W - 14), (h - top - bot) / (H - 10)) : Math.max(w / W, h / H) * 1.02;
     this.v = { s, ox: (w - W * s) / 2, oy: top + (h - top - bot - H * s) / 2, w, h };
     const d = devicePixelRatio || 1, k = Math.min(d, 2.5); this.dpr = Math.min(d, 2);
     this.bg.width = w * k; this.bg.height = h * k; this.fg.width = w * this.dpr; this.fg.height = h * this.dpr;
-    paintStatic(this.bg.getContext('2d')!, this.c, this.v, k); document.documentElement.style.setProperty('--edge', getComputedStyle(this.bg).backgroundColor);
+    paintStatic(this.bg.getContext('2d')!, this.c, this.v, k); document.documentElement.style.setProperty('--edge', palOf(this.c).bg); document.documentElement.classList.add('course');
   }
 
   // ------------------------------------------------------------ messages du serveur
   setMatch(m: Match, uid: string) {
-    const same = this.m && this.m.id === m.id && this.m.round === m.round && this.m.t0 === m.t0; this.m = m; this.uid = uid; this.me = m.slots.findIndex((s) => s.uid === uid); this.aim = this.put = null; this.placing = false; this.far = this.bot = null; net.live(m.turn && m.phase !== 'done' && m.slots.filter((s) => s.uid && !s.left).length > 1 ? m.id : null);
-    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; }
+    const same = this.m && this.m.id === m.id && this.m.round === m.round && this.m.t0 === m.t0, old = this.m, mine = m.slots.findIndex((s) => s.uid === uid);
+    // Simple remise à jour pendant mon tour : ma visée et la place choisie restent en l'état.
+    const keep = !!same && !!old && old.turn?.i === m.turn?.i && old.turn?.at === m.turn?.at && old.balls[mine]?.shots === m.balls[mine]?.shots && !old.balls[mine]?.place === !m.balls[mine]?.place; if (keep && m.balls[mine]?.place) { m.balls[mine].x = old!.balls[mine].x; m.balls[mine].y = old!.balls[mine].y; }
+    this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = this.put = null; this.far = this.bot = null; net.live(m.turn && m.phase !== 'done' && m.slots.filter((s) => s.uid && !s.left).length > 1 ? m.id : null);
+    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     this.play = null; this.told = '';
-    this.gh = m.balls.map((b) => ({ tr: null, x: b.x, y: b.y, roll: 0, sunk: 0, puff: false, trail: [], ox: 0, oy: 0, v: 0, a: 0 }));
+    this.gh = m.balls.map((b) => ({ tr: null, x: b.x, y: b.y, rot: upright(), poses: [upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, trail: [], ox: 0, oy: 0, v: 0, a: 0 }));
     const i = m.balls.findIndex((b) => b.seg); if (i >= 0) { const p = this.start(i, m.balls[i].seg!, this.tick()); p.ev = p.r.events.filter((e) => e.t < p.view).length; m.balls.forEach((b, k) => { if (b.fin !== null && b.fin < p.view) this.gh[k].sunk = 1; if (b.out && p.view > p.r.end) this.gh[k].puff = true; }); }
     this.hudKey = ''; this.drawHud();
   }
@@ -76,7 +88,7 @@ export class Game {
   /** Le tir affiché est-il fini, balles immobiles ? */
   get still() { return !this.play || this.play.view >= this.play.r.end; }
   onShot(q: any) {
-    const m = this.m; if (!m) return; const old = this.play, seg: Seg = q.seg, a = old?.seg.shot, b = seg.shot, same = !!old && old.s === q.s && a!.tick === b.tick && a!.dx === b.dx && a!.dy === b.dy && a!.mods === b.mods;
+    const m = this.m; if (!m) return; if (q.s0 !== undefined) m.s0 = q.s0; const old = this.play, seg: Seg = q.seg, a = old?.seg.shot, b = seg.shot, same = !!old && old.s === q.s && a!.tick === b.tick && a!.dx === b.dx && a!.dy === b.dy && a!.mods === b.mods;
     m.balls = q.balls; m.turn = q.turn; this.far = this.bot = null; if (q.s === this.me) this.sent = false;
     if (old?.pend && old.s === q.s) return this.confirm(old, seg);
     const p = this.start(q.s, seg, same ? old!.view : q.s === this.me && old?.s === q.s ? this.tick() : b.tick); if (same) p.ev = old!.ev;
@@ -94,7 +106,7 @@ export class Game {
   }
   onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.trail = []; if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
   /** Une balle vient d'être posée dans la zone de départ. */
-  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); if (q.s === this.me) { this.placing = false; this.put = null; } this.drawHud(); }
+  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); if (q.s === this.me) this.put = null; this.drawHud(); }
   onSkip(q: any) { const m = this.m; if (!m) return; m.balls = q.balls; m.turn = q.turn; if (q.s === this.me) { this.aim = null; this.sent = false; this.flash('Temps écoulé'); sfx('error'); } this.drawHud(); }
   onSlot(q: any) { const s = this.m?.slots[q.s]; if (!s) return; s.away = q.away ?? undefined; s.relay = q.relay; s.left = q.left; this.drawHud(); }
   onSay(q: any) { const m = this.m; if (!m) return; const i = q.s ?? m.slots.findIndex((s) => s.uid === q.uid); if (i >= 0) setTimeout(() => { if (this.m === m) { this.gh[i].say = { text: QUICK[q.i], t: performance.now() }; sfx('say'); } }, q.at ? Math.max(0, ((q.at - this.tick()) * 1000) / HZ) + 500 : 0); }
@@ -113,33 +125,49 @@ export class Game {
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
   private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || m.slots.filter((s) => s.uid && !s.left && !s.away).length < 2) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
-  close() { net.live(null); this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); this.hud.hidden = true; }
+  close() { net.live(null); this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
 
   // ------------------------------------------------------------ visée
   private mine() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me], t = this.tick(); return b.fin === null && !this.sent && this.still && (m.turn ? m.turn.i === this.me && t >= m.turn.at - 1 : t >= b.rest - 1); }
-  /** Ma balle est-elle à poser ? Tant que ce n'est pas validé, on ne peut pas tirer. */
-  canPlace() { return !this.placing && this.mine() && !!this.m!.balls[this.me].place; }
-  canShoot() { return this.mine() && !this.m!.balls[this.me].place; }
+  /** Ma balle peut-elle encore être déplacée dans la zone de départ ? C'est le tir qui confirme sa position. */
+  canPlace() { return this.mine() && !!this.m!.balls[this.me].place; }
+  canShoot() { return this.mine(); }
   private taken(s = this.me) { return this.field(s).map(([, x, y]): [number, number] => [x, y]); }
-  async confirmPlace() {
-    if (!this.canPlace()) return; const m = this.m!, b = m.balls[this.me], [x, y] = teeClamp(this.c, b.x, b.y, this.taken()); this.placing = true; this.put = null; b.x = x; b.y = y; this.drawHud(); buzz(12);
-    const r = await net.ask('place', { x, y }); if (this.m !== m) return; if (r.error) { this.placing = false; this.flash(r.error); this.drawHud(); }
-  }
   /** Autres balles sur le terrain. Au départage, elles ne se touchent pas. */
   private field(s = this.me): [number, number, number][] { const m = this.m!; return m.turn && !m.tb ? m.balls.flatMap((b, k): [number, number, number][] => (k !== s && !b.out && b.fin === null ? [[k, b.x, b.y]] : [])) : []; }
+  /** Course du doigt pour la pleine puissance, à partir de cette hauteur d'écran : jamais plus que la place disponible. */
+  span(y: number) { const h = this.v.h; return Math.max(96, Math.min(215, this.v.w * 0.52, h * 0.34, h - y - 14)); }
+  /** Point du terrain sous le doigt. */
+  private at(e: PointerEvent): [number, number] { return [(e.clientX - this.v.ox) / this.v.s, (e.clientY - this.v.oy) / this.v.s]; }
+  /** Refus visible : le bandeau du haut secoue la tête. */
+  private nope() { const e = document.querySelector<HTMLElement>('#turn'); e?.classList.remove('no'); void e?.offsetWidth; e?.classList.add('no'); }
+  /**
+   * Un geste ne fait qu'une chose, décidée au premier contact. Balle pas encore jouée : partir de la balle prépare le tir, toucher la zone
+   * déplace la balle, toucher ailleurs ne fait rien. Un deuxième doigt annule.
+   */
   private down(e: PointerEvent) {
-    e.preventDefault(); if (this.aim) { this.aim = null; return; }
-    if (this.canPlace()) { const b = this.m!.balls[this.me]; try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ } const wx = (e.clientX - this.v.ox) / this.v.s, wy = (e.clientY - this.v.oy) / this.v.s; [b.x, b.y] = teeClamp(this.c, b.x, b.y, this.taken()); this.put = { id: e.pointerId, ox: b.x - wx, oy: b.y - wy }; return; }
-    if (this.placing) return; if (!this.canShoot()) { if (this.m?.phase === 'play' && this.m.turn && this.m.turn.i >= 0 && this.m.turn.i !== this.me && this.me >= 0) { const e = document.querySelector('#turn'); e?.classList.remove('no'); void (e as HTMLElement)?.offsetWidth; e?.classList.add('no'); } return; } const b = this.m!.balls[this.me], bx = b.x * this.v.s + this.v.ox, by = b.y * this.v.s + this.v.oy;
-    if (!prefs.anywhere && Math.hypot(e.clientX - bx, e.clientY - by) > 52) return;
-    $('#flash').classList.remove('on'); try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ } this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, p: 0, ok: false, max: Math.max(110, Math.min(215, innerWidth * 0.52, innerHeight * 0.34, innerHeight - e.clientY - 10)), vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp };
+    e.preventDefault(); if (this.aim || this.put) { this.aim = this.put = null; return; } const m = this.m; if (!m) return;
+    if (!this.canShoot()) { if (m.phase === 'play' && m.turn && m.turn.i >= 0 && m.turn.i !== this.me && this.me >= 0) this.nope(); return; }
+    const b = m.balls[this.me], d = Math.hypot(e.clientX - b.x * this.v.s - this.v.ox, e.clientY - b.y * this.v.s - this.v.oy);
+    if (this.canPlace() && d > GRAB) {
+      const [x, y] = this.at(e), c = teeClamp(this.c, x, y, this.taken());
+      if (Math.hypot(x - c[0], y - c[1]) * this.v.s < 16) { this.grab(e); this.put = { id: e.pointerId }; this.slide(e); sfx('click'); buzz(6); return; }
+      if (d > 52) return this.nope();
+    } else if (!prefs.anywhere && d > 52) return;
+    $('#flash').classList.remove('on'); this.grab(e); this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, p: 0, ok: false, max: this.span(e.clientY), dead: this.canPlace() ? 18 : 12 };
+  }
+  private grab(e: PointerEvent) { try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ } }
+  /** La balle vient sous le doigt, sans sortir de la zone. */
+  private slide(e: PointerEvent) {
+    const b = this.m!.balls[this.me], [x, y] = teeClamp(this.c, ...this.at(e), this.taken()); if (x === b.x && y === b.y) return;
+    const g = this.gh[this.me]; g.ox += b.x - x; g.oy += b.y - y; b.x = x; b.y = y; this.sharePlace();
   }
   private move(e: PointerEvent) {
-    const q = this.put; if (q && q.id === e.pointerId) { if (!this.canPlace()) { this.put = null; return; } const b = this.m!.balls[this.me], [x, y] = teeClamp(this.c, (e.clientX - this.v.ox) / this.v.s + q.ox, (e.clientY - this.v.oy) / this.v.s + q.oy, this.taken()); if (x !== b.x || y !== b.y) { b.x = x; b.y = y; this.sharePlace(); } return; }
-    const a = this.aim; if (!a || a.id !== e.pointerId) return; const ev = e.getCoalescedEvents?.().at(-1) ?? e, mx = a.lx - ev.clientX, my = a.ly - ev.clientY, v = Math.hypot(mx, my) / Math.max(1, ev.timeStamp - a.lt), fine = a.ok ? Math.max(0.35, Math.min(1, 0.35 + (v - 0.03) / 0.25)) : 1; a.lx = ev.clientX; a.ly = ev.clientY; a.lt = ev.timeStamp;
-    // Geste lent : la visée avance trois fois moins vite que le doigt, pour choisir l'angle et la force au plus juste.
-    a.vx += mx * fine; a.vy += my * fine; if (Math.hypot(a.x - ev.clientX, a.y - ev.clientY) < 12) { a.vx = a.x - ev.clientX; a.vy = a.y - ev.clientY; } const x = a.vx, y = a.vy, l = Math.hypot(x, y), dead = 12, was = Math.round(a.p * 10);
-    a.ok = l > dead; if (!a.ok) { a.p = 0; return; } const u = Math.min(1, (l - dead) / (a.max - dead)), t = u * (0.55 + 0.45 * u); // départ doux pour doser les petits tirs, puis la force monte de plus en plus vite
+    if (this.put?.id === e.pointerId) { if (this.canPlace()) this.slide(e); else this.put = null; return; }
+    const a = this.aim; if (!a || a.id !== e.pointerId) return;
+    // La visée est exactement sous le doigt : aucun lissage, aucun retard.
+    const x = a.x - e.clientX, y = a.y - e.clientY, l = Math.hypot(x, y), was = Math.round(a.p * 10);
+    a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), t = u * (0.55 + 0.45 * u); // départ doux pour doser les petits tirs, puis la force monte de plus en plus vite
     a.p = Math.max(0.01, t); a.dx = x / l; a.dy = y / l;
     if (Math.round(a.p * 10) !== was) { sfx('aim', a.p); buzz(a.p === 1 ? 14 : 4); }
   }
@@ -148,11 +176,12 @@ export class Game {
     if (this.put?.id === e.pointerId) { this.put = null; this.sharePlace(true); return; }
     const a = this.aim; if (!a || a.id !== e.pointerId) return; this.move(e); if (!a.ok || !this.canShoot()) { this.aim = null; return; }
     if (this.tick() < 0) { this.aim = null; this.flash('Attends le départ !'); return; }
-    const m = this.m!, b = m.balls[this.me], shot = this.shotFor(); shot.tick = Math.max(shot.tick, m.turn ? m.turn.at : b.rest); this.aim = null;
+    const m = this.m!, b = m.balls[this.me], shot = this.shotFor(); shot.tick = Math.max(shot.tick, m.turn ? m.turn.at : b.rest); this.aim = null; const at = b.place ? teeClamp(this.c, b.x, b.y, this.taken()) : null;
     if (!net.up) { this.flash('Reconnexion…'); return; }
+    if (at) { [b.x, b.y] = at; delete b.place; delete b.out; } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
     this.start(this.me, { x: b.x, y: b.y, shot, o: this.field() }, this.tick()).pend = true; this.sent = true;
-    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed] }); this.armed.clear(); sfx('shot', a.p); buzz(14); this.scene.burst(b.x, b.y, 7, '#ffffff', 70, 2); this.drawHud();
+    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); sfx('shot', a.p); buzz(14); this.gh[this.me].hit = { t: performance.now(), a: Math.atan2(shot.dy, shot.dx), p: a.p }; this.scene.burst(b.x, b.y, 7, '#ffffff', 70, 2); this.drawHud();
     setTimeout(() => { if (this.sent && this.m === m) void net.ask('sync').then((r) => { if (this.sent && r.match) this.setMatch(r.match, this.uid); }); }, 2500);
   }
   usePower(k: number) {
@@ -177,9 +206,10 @@ export class Game {
       // Pendant le tir d'un autre, les obstacles sont montrés à l'instant du tir : ce que la balle touche est bien là où on le voit.
       if (p.view < p.r.end) tick = p.view;
     }
-    this.scene.under(g, tick, time);
+    this.scene.under(g, tick, time); this.ground(g);
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), [hx, hy] = this.c.hole, near = items.some((o) => o.vis && Math.hypot(o.x - hx, o.y - hy) < 46);
     if (this.aim && !this.canShoot()) this.aim = null; this.tee(g, time); this.aims(g, time, dt);
+    const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (performance.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
@@ -188,29 +218,58 @@ export class Game {
     for (const o of items) if (o.q.say && performance.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 24, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);
   }
-  /** Zone de départ : visible tant que la balle du joueur en cours n'est pas posée. */
+  /** Zone de départ : visible tant que le joueur en cours n'a pas tiré. */
   private tee(g: CanvasRenderingContext2D, time: number) {
     if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
     const m = this.m!, t = m.turn, i = t ? t.i : this.me; if (i < 0 || !m.balls[i]?.place || !this.still || m.phase === 'between' || m.phase === 'done') return; const [cx, cy] = this.c.start, e = teeEdge(this.c), mine = i === this.me, col = mine ? '#fff' : TEAM[m.slots[i].team], u = 0.5 + 0.5 * Math.sin(time * 4);
     g.beginPath(); e.forEach((r, k) => { const a = (k / e.length) * Math.PI * 2, x = cx + Math.cos(a) * (r + BALL_R), y = cy + Math.sin(a) * (r + BALL_R); if (k) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath();
-    g.fillStyle = mine ? `rgba(255,255,255,${0.2 + 0.1 * u})` : 'rgba(255,255,255,.14)'; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(10,60,35,.16)'; for (let x = -6; x < 6; x++) for (let y = -6; y < 6; y++) if ((x + y) & 1) g.fillRect(cx + x * 9, cy + y * 9, 9, 9); g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,42,99,.45)'; g.lineWidth = 4; g.stroke(); g.setLineDash([7, 5]); g.lineDashOffset = -time * 14; g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
-    if (mine && this.canPlace()) { const b = m.balls[i]; [b.x, b.y] = teeClamp(this.c, b.x, b.y, this.taken()); const d = 17 + 3 * u; g.fillStyle = '#fff'; g.strokeStyle = '#0b2a63'; g.lineWidth = 1.2; for (let k = 0; k < 4; k++) { g.save(); g.translate(b.x, b.y); g.rotate((k * Math.PI) / 2); g.beginPath(); g.moveTo(d + 6, 0); g.lineTo(d, -4.5); g.lineTo(d, 4.5); g.closePath(); g.fill(); g.stroke(); g.restore(); } }
+    g.fillStyle = mine ? `rgba(255,255,255,${0.2 + 0.1 * u})` : 'rgba(255,255,255,.14)'; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(10,60,35,.16)'; for (let x = -8; x < 8; x++) for (let y = -8; y < 8; y++) if ((x + y) & 1) g.fillRect(cx + x * 9, cy + y * 9, 9, 9); g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,42,99,.45)'; g.lineWidth = 4; g.stroke(); g.setLineDash([7, 5]); g.lineDashOffset = -time * 14; g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
+    if (mine && this.canPlace() && !this.aim?.ok) { const b = m.balls[i]; const q = this.gh[i], X = b.x + q.ox, Y = b.y + q.oy, d = 17 + 3 * u; g.fillStyle = '#fff'; g.strokeStyle = '#0b2a63'; g.lineWidth = 1.2; for (let k = 0; k < 4; k++) { g.save(); g.translate(X, Y); g.rotate((k * Math.PI) / 2); g.beginPath(); g.moveTo(d + 6, 0); g.lineTo(d, -4.5); g.lineTo(d, 4.5); g.closePath(); g.fill(); g.stroke(); g.restore(); } }
   }
   private advance(q: Ghost, i: number, dt: number) {
     const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y, vis = b.fin === null && (!b.out || mine);
     if (t && p) {
       const n = t.path.length / 2 - 1, f = Math.max(0, p.view - p.seg.shot.tick), k = Math.min(n, Math.floor(f)), k2 = Math.min(n, k + 1), u = f - Math.floor(f), ax = t.path[k * 2], ay = t.path[k * 2 + 1], bx = t.path[k2 * 2], by = t.path[k2 * 2 + 1], jump = Math.hypot(bx - ax, by - ay) > 26, end = p.view >= p.r.end;
-      x = jump ? bx : ax + (bx - ax) * u; y = jump ? by : ay + (by - ay) * u; vis = true; if (Math.hypot(x - q.x, y - q.y) < 60) q.roll += Math.hypot(x - q.x, y - q.y) / BALL_R / 2;
+      x = jump ? bx : ax + (bx - ax) * u; y = jump ? by : ay + (by - ay) * u; vis = true;
       if (p.view >= t.at) { if (t.holed) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
       if (t.gone && p.view >= p.r.end - 6) { if (!q.puff) { q.puff = true; this.scene.burst(x, y, 26, ['#ffffff', '#dff1ff', TEAM[m.slots[i].team]], 120, 4, 0.7); sfx('poof'); buzz(18); if (m.mort && m.slots[i].team !== m.slots[p.s].team) { this.elim = { x, y, t: performance.now(), c: TEAM[m.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); } else this.gh[p.s].say = { t: performance.now(), text: 'Place prise !' }; } vis = false; }
       if (end && (t.gone || t.water)) { x = b.x; y = b.y; if (t.gone) vis = mine; }
     }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
     const tr = TRAILS[m.slots[i].trail], step = Math.hypot(x - q.x, y - q.y); if (step > 60) q.trail = []; else if (tr?.colors.length && vis && step > 0.5) q.trail.push([x, y]); if (q.trail.length > 22 || (q.trail.length && step < 0.2)) q.trail.shift();
-    const sp = step > 60 || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); q.x = x; q.y = y; return { x, y, vis };
+    const sp = step > 60 || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; return { x, y, vis };
   }
-  private event(e: { k: string; x: number; y: number; v: number; b?: number }, i: number) {
-    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, e.v / 700), s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
+  /**
+   * Roulement. La surface de la balle rejoint la vitesse de déplacement : tout de suite sur la pelouse et dans le sable, lentement sur la glace,
+   * où la balle patine. Après un rebond, elle tourne donc encore un instant dans l'ancien sens, comme une vraie balle lourde.
+   */
+  private spin(q: Ghost, dx: number, dy: number, dt: number, vis: boolean) {
+    const l = Math.hypot(dx, dy), s = surfaceAt(this.c, q.x + dx, q.y + dy); if (l > 60 || dt <= 0 || !vis) { q.sx = q.sy = 0; q.mark = null; q.poses = [q.rot]; return; }
+    const vx = dx / dt, vy = dy / dt, v = l / dt, k = 1 - Math.exp(-dt * (v < 4 ? 20 : s === 'ice' ? 1.8 : s === 'grass' ? 17 : 32)); q.sx += (vx - q.sx) * k; q.sy += (vy - q.sy) * k;
+    const w = Math.hypot(q.sx, q.sy); q.poses = [q.rot];
+    if (w > 1.5) {
+      // Angle réel : distance / rayon. Au-delà de 40 rad/s l'œil ne suit plus : la rotation monte moins vite et le motif file.
+      const r = w / BALL_R, a = Math.min(1.5, (r < 40 ? r : 40 + (r - 40) * 0.3) * dt), n = Math.max(1, Math.min(5, Math.ceil(a / 0.24))), ux = q.sx / w, uy = q.sy / w; let m = q.rot; q.poses = []; for (let i = 0; i < n; i++) q.poses.push((m = rolled(m, ux, uy, a / n))); q.rot = m;
+    }
+    if (v < 12 || this.still) { q.mark = null; return; } const x = q.x + dx, y = q.y + dy;
+    if (!q.mark) q.mark = [x, y]; else if (Math.hypot(x - q.mark[0], y - q.mark[1]) > 4) { if (s !== 'water') this.marks.push({ x: q.mark[0], y: q.mark[1], X: x, Y: y, s, t: performance.now() }); q.mark = [x, y]; if (this.marks.length > 500) this.marks.splice(0, 100); }
+    if (v > 70 && Math.random() < dt * Math.min(60, v / 8)) { if (s === 'sand' || s === 'snow' || s === 'mud') this.scene.burst(x - (dx / l) * 5, y - (dy / l) * 5, 2, s === 'sand' ? ['#f3dd98', '#d9b96a'] : s === 'snow' ? '#fff' : '#7b5b39', 45, 1.7, 0.4); else if (s === 'ice' && Math.random() < 0.4) this.scene.burst(x, y, 1, '#fff', 40, 1.2, 0.35); }
+  }
+  /** Traces au sol : l'herbe se relève vite, la glace garde une rayure, le sable un vrai sillon. */
+  private ground(g: CanvasRenderingContext2D) {
+    if (!this.marks.length) return; const now = performance.now(), life: Record<string, number> = { grass: 900, ice: 2600, sand: 9000, snow: 9000, mud: 6000 }; this.marks = this.marks.filter((m) => now - m.t < (life[m.s] ?? 900)); g.lineCap = 'butt';
+    for (const m of this.marks) {
+      const u = 1 - (now - m.t) / (life[m.s] ?? 900), line = (w: number, c: string, a: number, o = 0) => { g.globalAlpha = a * Math.min(1, u * 2); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(m.x + o, m.y + o); g.lineTo(m.X + o, m.Y + o); g.stroke(); };
+      if (m.s === 'grass') line(6.5, '#fff', 0.1 * u); else if (m.s === 'ice') line(1.6, '#fff', 0.7); else { line(8.5, m.s === 'snow' ? '#9db7cc' : m.s === 'mud' ? '#3c2a18' : '#a9803a', 0.2); line(4.5, m.s === 'snow' ? '#86a5be' : m.s === 'mud' ? '#2c1e10' : '#8f6a2c', 0.2, -0.5); }
+    }
+    g.globalAlpha = 1;
+  }
+  /** La balle s'écrase dans le sens du choc : direction du changement de vitesse. */
+  private squash(k: number, tick: number, p: number) {
+    const q = this.gh[k], t = q?.tr, c = this.play; if (!t || !c) return; const i = Math.max(1, Math.min(t.path.length / 2 - 2, tick - c.seg.shot.tick + 1)), P = t.path, d = (j: number) => P[i * 2 + j + 2] - 2 * P[i * 2 + j] + P[i * 2 + j - 2]; q.hit = { t: performance.now(), a: Math.atan2(d(1), d(0)), p };
+  }
+  private event(e: { k: string; t: number; x: number; y: number; v: number; b?: number }, i: number) {
+    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, e.v / 700); if (['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) this.squash(i, e.t, p); const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
     if (p > 0.12 && ['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); }
     if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(20); }
@@ -222,8 +281,8 @@ export class Game {
     const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], r = BALL_R * (1 - o.q.sunk * 0.6), mine = o.i === this.me, aiming = m.turn?.i === o.i && this.still && (this.far?.s === o.i || this.bot?.s === o.i); // son nom gênerait le pourcentage
     const tc = TRAILS[s.trail]?.colors ?? []; o.q.trail.forEach(([x, y], k) => { g.globalAlpha = (k / o.q.trail.length) * 0.7; g.fillStyle = tc[k % tc.length]; g.beginPath(); g.arc(x, y, 1.5 + (k / o.q.trail.length) * 4, 0, 7); g.fill(); }); g.globalAlpha = 1;
     g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, r * 0.95, r * 0.7, 0, 0, 7); g.fill();
-    if (!mine) g.globalAlpha = 0.86; g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke(); // Une balle rapide s'étire un peu dans le sens de sa course.
-    const st = Math.max(0, Math.min(0.2, (o.q.v - 160) / 3200)); if (st) { g.save(); g.translate(o.x, o.y); g.rotate(o.q.a); g.scale(1 + st, 1 - st * 0.6); g.rotate(-o.q.a); drawBall(g, ballOf(s.ball), 0, 0, r, o.q.roll); g.restore(); } else drawBall(g, ballOf(s.ball), o.x, o.y, r, o.q.roll); g.globalAlpha = 1;
+    if (!mine) g.globalAlpha = 0.86; g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
+    const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } drawRoll(g, ballOf(s.ball), 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1;
     if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !this.aim && !this.sent : mine && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     if (this.c.target && m.balls[o.i].shots && this.still) { const [tx, ty] = this.c.target, t = cm(Math.hypot(o.x - tx, o.y - ty)); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); g.font = 'italic 900 15px Kanit, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = '#0b2a63'; g.strokeText(t, o.x, o.y + 25); g.fillStyle = '#ffe27a'; g.fillText(t, o.x, o.y + 25); }
     if (!mine && !aiming) { g.font = '700 9.500px Nunito Variable, sans-serif'; g.textAlign = 'center'; const t = s.name; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round'; g.strokeText(t, o.x, o.y - 13); g.fillStyle = c; g.fillText(t, o.x, o.y - 13); }
@@ -231,14 +290,16 @@ export class Game {
   /** Trait de visée d'un joueur : trajet exact jusqu'au premier rebond ou jusqu'à l'arrêt, puis un aperçu plus court après le rebond. */
   private drawAim(g: CanvasRenderingContext2D, time: number, i: number, a: Aim, s: Shot) {
     const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, hue = a.p < 0.5 ? '#5cd06a' : a.p < 0.82 ? '#ffc93c' : '#ff5a4a', line = mine ? '#fff' : TEAM[m.slots[i].team], key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join();
-    if (key !== this.pvKey) { this.pvKey = key; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * 9, others: this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
+    if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * 9, others: this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
     }
-    const pv = this.pv!, p = pv.path, n = p.length / 2, turn = pv.events.filter((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, turn.length ? Math.max(1, turn[0].t - s.tick) : n - 1); g.lineCap = 'round'; g.lineJoin = 'round';
+    const pv = this.pv!, p = pv.path, n = p.length / 2, turn = pv.events.filter((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, turn.length ? Math.max(1, turn[0].t - this.pvAt) : n - 1); g.lineCap = 'round'; g.lineJoin = 'round';
     // Pouvoir Prisme : lui seul montre la suite de la course, rebonds compris.
     if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     // Faisceau : sa longueur suit la puissance, son ouverture est la vraie dispersion du tir. Il s'efface au loin et s'arrête au premier obstacle.
-    const reach = 38 + a.p * 150 + P.aim, open = Math.sin(spread(P, a.p)), L: number[] = [], R: number[] = [], mid: number[] = []; let d = 0, ex = b.x, ey = b.y;
+    const reach = 34 + a.p * 170 + P.aim, open = Math.sin(spread(P, a.p)), L: number[] = [], R: number[] = [], mid: number[] = []; let d = 0, ex = b.x, ey = b.y;
     for (let k = 1; k <= k1 && d < reach; k++) { const x = p[k * 2], y = p[k * 2 + 1], vx = x - ex, vy = y - ey, l = Math.hypot(vx, vy); if (l > 26) break; if (l < 1.5 && k < k1) continue; if (!l) break; const f = Math.min(1, (reach - d) / l); d += l * f; ex += vx * f; ey += vy * f; if (d < BALL_R) continue; const h = 1.9 + d * open; L.push(ex - (vy / l) * h, ey + (vx / l) * h); R.push(ex + (vy / l) * h, ey - (vx / l) * h); mid.push(ex, ey); }
+    // Obstacle au contact : le trait reste visible, court et droit.
+    if (d < 24) for (L.length = R.length = mid.length = 0, d = BALL_R; d <= 24; d += 8) { const x = b.x + a.dx * d, y = b.y + a.dy * d, h = 1.9 + d * open; L.push(x - a.dy * h, y + a.dx * h); R.push(x + a.dy * h, y - a.dx * h); mid.push(x, y); }
     if (mid.length > 2) {
       const fade = (c: string, top: number) => { const q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, c + top + ')'); q.addColorStop(0.55, c + top * 0.6 + ')'); q.addColorStop(1, c + '0)'); return q; }, poly = (q: number[]) => { g.beginPath(); for (let k = 0; k < q.length; k += 2) g.lineTo(q[k], q[k + 1]); }, tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, back: number[] = []; for (let k = R.length - 2; k >= 0; k -= 2) back.push(R[k], R[k + 1]);
       poly([...L, ...back]); g.closePath(); g.fillStyle = fade(tint, 0.5); g.fill(); g.strokeStyle = fade('rgba(15,40,60,', 0.7); g.lineWidth = 1; for (const q of [L, R]) { poly(q); g.stroke(); }
@@ -279,9 +340,9 @@ export class Game {
   private clock(tick: number) {
     const m = this.m!, el = $('#clock'); if (m.phase === 'between' || m.phase === 'done') return;
     if (tick < -40) { if (!m.turn) el.textContent = '0:00'; return; }
-    if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash('Départage !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
+    if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash('Tie-break !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
     if (!m.turn) {
-      if (m.balls[Math.max(0, this.me)].place) el.textContent = '0:00'; else { const end = this.c.limit * HZ, left = (end - tick) / HZ, s = left < 15 ? Math.max(0, left) : tick / HZ, txt = left < 15 ? Math.ceil(s) + ' s' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('hot', left < 15); } }
+      if (m.balls[Math.max(0, this.me)].place) el.textContent = '0:00'; else { tick -= m.s0 ?? 0; const end = this.c.limit * HZ, left = (end - tick) / HZ, s = left < 15 ? Math.max(0, left) : tick / HZ, txt = left < 15 ? Math.ceil(s) + ' s' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('hot', left < 15); } }
     } else {
       const t = m.turn, on = t.i >= 0 && this.still && tick >= t.at, left = Math.max(0, Math.ceil((t.end - tick) / HZ)), bar = document.querySelector<HTMLElement>('#turn i');
       if (on && this.told !== t.i + ':' + t.at) { this.told = t.i + ':' + t.at; if (t.i === this.me) { if (tick > 90 && !m.balls[this.me].place) this.flash('À toi !'); sfx('turn'); buzz(12); } this.drawHud(); }
@@ -293,13 +354,12 @@ export class Game {
   private holed(i: number) { const b = this.m!.balls[i], p = this.play; return b.fin !== null && (!p || !this.gh[i].tr || p.view >= b.fin); }
   drawHud() {
     const m = this.m; if (!m) return; const t = m.turn, tot = (k: number) => m.wins[k], now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1;
-    const chip = (i: number) => { const s = m.slots[i], b = m.balls[i], fin = this.holed(i), n = b.shots + (b.shots > 1 ? ' tirs' : ' tir'), st = s.left ? 'parti' : s.away ? 'hors ligne' : m.tb ? (m.tb.includes(s.team) ? (b.shots ? 'a joué' : 'un tir') : '') : fin ? 'rentrée en ' + b.shots : n; return `<div class="chip${i === this.me ? ' mine' : ''}${fin ? ' fin' : ''}${now === i ? ' now' : ''}" style="--c:${TEAM[s.team]}">${avatar(s.avatar, TEAM[s.team])}<div><b>${esc(s.name)}</b><small>${st}</small></div>${m.mode === 'ffa' && m.bo > 1 ? `<i>${tot(s.team)}</i>` : ''}</div>`; };
+    const chip = (i: number) => { const s = m.slots[i], b = m.balls[i], fin = this.holed(i), n = b.shots + (b.shots > 1 ? ' tirs' : ' tir'), st = m.tb && !m.tb.includes(s.team) ? '' : n + (s.left ? ', parti' : s.away ? ', hors ligne' : fin ? ', au trou' : ''); return `<div class="chip${i === this.me ? ' mine' : ''}${fin ? ' fin' : ''}${now === i ? ' now' : ''}" style="--c:${TEAM[s.team]}">${avatar(s.avatar, TEAM[s.team])}<div><b>${esc(s.name)}</b><small>${st}</small></div>${m.mode === 'ffa' ? `<i>${tot(s.team)}</i>` : ''}</div>`; };
     const idx = m.slots.map((_, i) => i), L = m.mode === 'duo' ? idx.filter((i) => m.slots[i].team === 0) : idx.filter((i) => i % 2 === 0), R = idx.filter((i) => !L.includes(i)), who = t && t.i >= 0 && m.phase === 'play' ? m.slots[t.i] : null;
-    const place = m.tb ? 'Au plus près' : m.bo > 1 ? `Parcours ${m.round + 1}/${m.bo}` : 'Premier au trou', mid = !t ? `<div id="clock"></div><small>${esc(this.c.name)}</small>` : m.mode === 'ffa' || m.bo < 2 || m.tb ? `<small class="one">${esc(place)}</small><div id="clock" hidden></div>` : `<div class="tot"><b style="--c:${TEAM[0]}">${tot(0)}</b><b style="--c:${TEAM[1]}">${tot(1)}</b></div><small>${esc(place)}</small><div id="clock" hidden></div>`;
-    const pill = !t ? (m.balls[this.me]?.place ? '<div id="turn" class="me"><span>Placez votre balle</span><em></em><i hidden></i></div>' : '') : who && this.still ? `<div id="turn" class="${t!.i === this.me ? 'me' : ''}" style="--c:${TEAM[who.team]}"><span>${t!.i === this.me ? (m.balls[this.me].place ? 'Placez votre balle' : 'À toi de jouer') : `Au tour de ${esc(who.name)}`}</span><em></em><i></i></div>` : '';
+    const place = m.tb ? 'Tie-break' : m.bo > 1 ? `Manche ${m.round + 1}/${m.bo}` : 'Une manche', mid = !t ? `<div id="clock"></div><small>${esc(this.c.name)}</small>` : m.mode === 'ffa' ? `<small class="one">${esc(place)}</small><div id="clock" hidden></div>` : `<div class="tot"><b style="--c:${TEAM[0]}">${tot(0)}</b><b style="--c:${TEAM[1]}">${tot(1)}</b></div><small>${esc(place)}</small><div id="clock" hidden></div>`;
+    const pill = !t ? (m.balls[this.me]?.place ? '<div id="turn" class="me"><span>Place ta balle, puis tire</span><em></em><i hidden></i></div>' : '') : who && this.still ? `<div id="turn" class="${t!.i === this.me ? 'me' : ''}" style="--c:${TEAM[who.team]}"><span>${t!.i === this.me ? (m.balls[this.me].place ? 'Place ta balle, puis tire' : 'À toi de jouer') : `Au tour de ${esc(who.name)}`}</span><em></em><i></i></div>` : '';
     $('#hudtop').innerHTML = `<div class="side">${L.map(chip).join('')}</div><div class="mid">${mid}</div><div class="side r">${R.map(chip).join('')}</div>${pill}`;
-    $('#place').hidden = !(this.canPlace() || (this.placing && !!m.balls[this.me]?.place)); ($('#place') as HTMLButtonElement).disabled = this.placing;
-    const me = m.slots[this.me], b = m.balls[this.me]; $('#powers').innerHTML = me && !m.tb && !b.place ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${b.uses[k] > 0 && b.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${b.uses[k]}</em><span>${POWERS[p].name.split(' ')[0]}</span></button>`).join('') : ''; if (!t) this.clockNow();
+    const me = m.slots[this.me], b = m.balls[this.me]; $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${b.uses[k] > 0 && b.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${b.uses[k]}</em><span>${POWERS[p].name.split(' ')[0]}</span></button>`).join('') : ''; if (!t) this.clockNow();
   }
   private clockNow() { const e = $('#clock'); if (!e.textContent) e.textContent = '0:00'; }
 }

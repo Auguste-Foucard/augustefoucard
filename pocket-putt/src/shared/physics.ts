@@ -20,10 +20,10 @@ const CELL = 30, GX = Math.ceil(W / CELL), GY = Math.ceil(H / CELL);
 const VCAP = 1600;
 
 export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number }> = {
-  grass: { a: 112, k: 0.65 }, sand: { a: 330, k: 3.4 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 }, snow: { a: 230, k: 2.9 },
+  grass: { a: 138, k: 0.58 }, sand: { a: 400, k: 3.9 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 }, snow: { a: 230, k: 2.9 },
 };
 /** Rebond : gain sur une touche légère, perte par unité de vitesse d'impact. */
-export const SOFT = 0.04, HARD = 0.00009;
+export const SOFT = 0.045, HARD = 0.00013;
 export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62, candy: 0.93 };
 
 /** Caractéristiques effectives d'une balle pendant une manche. */
@@ -252,7 +252,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       let e = s.e >= 1 ? s.e : Math.min(0.96, s.e + P.bounce + SOFT - HARD * -vn);
       if (b.strong && vn < -30) { e = 1.25; b.strong = false; }
       vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
-      if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * 0.985 + tvn * nx; vy = (vy - tvn * ny) * 0.985 + tvn * ny; }
+      if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * 0.975 + tvn * nx; vy = (vy - tvn * ny) * 0.975 + tvn * ny; }
       if (vn < -12) { b.bounces++; ev?.(b, s.k, tick, x, y, -vn); }
     }
     for (let j = 0; j < movers.length; j++) {

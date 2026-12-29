@@ -94,8 +94,8 @@ const AT /*     */ = [800, 1100, 1220, 1350, 1500, 1680, 1880, 2150];
 const CURVES = {
   /** tirs simulés avant de choisir */ sims: [20, 60, 120, 210, 340, 520, 760, 1000],
   /** rebonds suivis de tête */ bounces: [0, 2, 3, 6, 9, 12, 16, 20],
-  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.034, 0.02, 0.014, 0.0095, 0.006, 0.0035, 0.002, 0.001],
-  /** erreur de dosage (part) */ pow: [0.17, 0.1, 0.062, 0.04, 0.024, 0.013, 0.0068, 0.0035],
+  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.034, 0.02, 0.014, 0.0095, 0.006, 0.0042, 0.002, 0.001],
+  /** erreur de dosage (part) */ pow: [0.17, 0.1, 0.062, 0.04, 0.024, 0.0155, 0.0068, 0.0035],
   /** grosses fautes */ blunder: [0.24, 0.12, 0.065, 0.035, 0.018, 0.008, 0.002, 0],
   /** essais de chaque idée avec sa propre dispersion */ robust: [0, 0, 2, 4, 6, 9, 16, 24],
   /** positions d'arrivée dont il étudie le tir suivant */ look: [0, 0, 0, 0, 3, 5, 7, 9],

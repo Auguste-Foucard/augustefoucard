@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INTRO, MAX_SHOTS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
+import { INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
 import { BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
 import { spread } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
@@ -34,7 +34,7 @@ test('tirs invalides refusés, chacun son tour, latence bornée', () => {
   assert.equal(r.shoot(1, 0, -300, m.turn!.at, [], at(m.turn!.at)), null); assert.equal(m.turn!.i, 0);
 });
 test('temps de tour écoulé : le tour passe et compte un tir', () => {
-  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]), { r, log, at } = human(m); r.advance(at(TURN - 1)); assert.equal(m.turn!.i, 0); r.advance(at(TURN + 60)); assert.equal(m.turn!.i, 1); assert.equal(m.balls[0].shots, 1); assert.ok(log.some((e) => e.t === 'skip'));
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]), { r, log, at } = human(m); const fin = m.turn!.end; assert.ok(fin > TURN, 'du temps en plus pour placer sa balle'); r.advance(at(fin - 1)); assert.equal(m.turn!.i, 0); r.advance(at(fin + 60)); assert.equal(m.turn!.i, 1); assert.equal(m.balls[0].shots, 1); assert.ok(log.some((e) => e.t === 'skip'));
   for (let i = 0; i < 400 && m.winner < 0; i++) r.advance(r.nextWake(m.t0 + i)); let n = m.t0; while (m.phase !== 'done') { n = r.nextWake(n); r.advance(n); } assert.ok(m.winner >= 0, 'deux joueurs absents : le match se termine quand même');
 });
 test('premier dans le trou : le parcours s’arrête aussitôt, sans tour de plus', () => {
@@ -42,11 +42,24 @@ test('premier dans le trou : le parcours s’arrête aussitôt, sans tour de plu
   r.shoot(0, 0, -100, 10, [], at(10)); let t = m.turn!.at; r.shoot(1, 0, -100, t, [], at(t)); t = m.turn!.at; Object.assign(m.balls[0], { x: hx + 30, y: hy }); assert.equal(r.shoot(0, -120, 0, t, [], at(t)), null); assert.ok(m.balls[0].fin !== null); assert.equal(m.turn!.i, -1); assert.ok(r.shoot(1, 0, -100, m.turn!.at, [], at(m.turn!.at)));
   r.advance(at(m.turn!.at + 90)); assert.equal(m.winner, 0); assert.deepEqual(m.wins, [1, 0]); assert.deepEqual(m.results[0].teams, [2, 1]); assert.deepEqual(m.place, [0, 1]);
 });
-test('trois parcours : le premier à deux gagne', () => {
+test('ancien format en trois manches : le premier à deux gagne', () => {
   for (let n = 0; n < 5; n++) { const m = run(mk('duel', [slot(0, 3), slot(1, 1)], 3)); assert.ok(m.results.length <= 3); if (!m.tb) assert.ok(m.wins[m.winner] > m.wins[1 - m.winner]); if (m.results.length === 2 && !m.tb) assert.equal(Math.max(...m.wins), 2); }
 });
-test('personne ne rentre sa balle : départage', () => {
-  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 1), { r, at } = human(m); m.courses[0] = 'chenes'; let n = 0; while (m.turn!.i >= 0 && n < 50) { const t = m.turn!.at, i = m.turn!.i; delete m.balls[i].place; assert.equal(r.shoot(i, 10, 0, t, [], at(t)), null); n++; } assert.equal(n, 2 * MAX_SHOTS); r.advance(at(m.turn!.at + 90)); assert.deepEqual(m.tb, [0, 1]); assert.equal(m.winner, -1);
+test('personne ne rentre sa balle : la plus proche du trou gagne la manche', () => {
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], ROUNDS), { r, at } = human(m); m.courses[0] = 'chenes'; const [sx, sy] = r.course.start, [, hy] = r.course.hole; let n = 0; m.balls[0].x = sx - 20; m.balls[1].y = sy + (hy < sy ? -30 : 30);
+  while (m.turn!.i >= 0 && n < 50) { const t = m.turn!.at, i = m.turn!.i; delete m.balls[i].place; assert.equal(r.shoot(i, 10, 0, t, [], at(t)), null); n++; } assert.equal(n, 2 * MAX_SHOTS); r.advance(at(m.turn!.at + 90)); assert.equal(m.results[0].win, 1); assert.deepEqual(m.wins, [0, 1]); assert.equal(m.winner, -1); assert.equal(m.phase, 'between');
+});
+test('rencontre : deux manches sur deux parcours, puis tie-break à une partout ; score final 2-0 ou 2-1', () => {
+  const seen = new Set<string>(); for (let n = 0; n < 60 && seen.size < 2; n++) {
+    const log: any[] = [], m = mk('duel', [slot(0, 3), slot(1, 3)], ROUNDS), r = new Runner(m, Math.random, (e) => e.t === 'round' && log.push(structuredClone(e))); m.courses.length = ROUNDS; r.startRound(1, 0); let now = 1; while (m.phase !== 'done') { while (r.work(() => false, now)); now = r.nextWake(now); r.advance(now); }
+    assert.equal(log[0].winner, -1, 'une manche gagnée ne termine jamais la rencontre'); assert.equal(m.results.length, 2); assert.notEqual(m.courses[0], m.courses[1]); const score = [...m.wins].sort().join('-'); assert.ok(['0-2', '1-2'].includes(score), score); assert.equal(m.wins[m.winner], 2); assert.equal(!!m.tie, score === '1-2'); if (m.tie) assert.deepEqual(log[1].wins, [1, 1]); seen.add(score);
+  }
+  assert.equal(seen.size, 2);
+});
+test('le tir confirme la position choisie, sans autre validation', () => {
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], ROUNDS), r = new Runner(m, Math.random, () => {}); r.startRound(0, 0); m.turn!.i = 0; m.courses[0] = 'chenes'; const at = (t: number) => m.t0 + (t * 1000) / 120, [sx, sy] = r.course.start; r.advance(m.t0);
+  assert.ok(r.shoot(0, 0, -100, 1, [], at(1), [sx, sy - 90]), 'hors zone'); assert.ok(r.shoot(0, 0, -100, 1, [], at(1), [NaN, 0])); assert.ok(r.shoot(0, 0, 0, 1, [], at(1), [sx, sy]), 'tir nul'); assert.equal(m.balls[0].place, true); assert.equal(m.balls[0].shots, 0);
+  assert.equal(r.shoot(0, 0, -100, 1, [], at(1), [sx + 25, sy]), null); assert.deepEqual([m.balls[0].seg!.x, m.balls[0].seg!.y, m.balls[0].place, m.balls[0].shots], [sx + 25, sy, undefined, 1]);
 });
 test('placement : dans la zone seulement, avant le premier tir, au départage aussi', () => {
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 1), r = new Runner(m, Math.random, () => {}); r.startRound(0, 0); m.first = 0; m.turn!.i = 0; m.courses[0] = 'chenes'; const at = (t: number) => m.t0 + (t * 1000) / 120, [sx, sy] = r.course.start; r.advance(m.t0);
@@ -81,7 +94,7 @@ test('l’ancrage pendant un choc recalcule toutes les balles', () => {
   r.shoot(0, 400, 0, t, [], at(t)); assert.ok(m.balls[1].x !== 200 || m.balls[1].out); assert.equal(r.power(0, 0, t + 20, at(t + 20)), null); assert.equal(m.balls[1].x, 200); assert.equal(m.balls[1].out, undefined); assert.ok(m.balls[0].x < 186); assert.equal(m.turn!.i, 1);
 });
 test('égalité : départage au plus près du centre, avec les distances', () => {
-  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 1), { r, at } = human(m); m.courses[0] = 'chenes'; r.shoot(0, 0, -30, 5, [], at(5)); let t = m.turn!.at; r.shoot(1, 0, -30, t, [], at(t)); for (const b of m.balls) b.shots = MAX_SHOTS; m.turn!.i = -1; t = m.turn!.at; r.advance(at(t + 90));
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 1), { r, at } = human(m); m.courses[0] = 'chenes'; r.shoot(0, 0, -30, 5, [], at(5)); let t = m.turn!.at; r.shoot(1, 0, -30, t, [], at(t)); for (const b of m.balls) { b.shots = MAX_SHOTS; b.x = m.balls[0].x; b.y = m.balls[0].y; } m.turn!.i = -1; t = m.turn!.at; r.advance(at(t + 90));
   assert.deepEqual(m.tb, [0, 1]); assert.equal(m.winner, -1); r.advance(m.until); assert.ok(r.course.target); assert.ok(m.balls.every((b) => b.place)); r.advance(m.t0); for (const b of m.balls) delete b.place; const a = m.turn!.i, b = 1 - a, cx = r.course.target![0];
   assert.equal(r.shoot(a, 0, -40, 0, [], at(0)), null); t = m.turn!.at; assert.equal(m.turn!.i, b); assert.equal(r.shoot(b, cx - 180, -420, t, [], at(t)), null); assert.deepEqual(m.balls[b].seg!.o, undefined); assert.equal(m.turn!.i, -1); r.advance(at(m.turn!.at + 90));
   assert.equal(m.winner, b); assert.ok(m.tie!.order[0].d! < m.tie!.order[1].d!); assert.equal(m.results.length, 1);

@@ -14,9 +14,9 @@ Tout est interpolé en continu selon son classement (800 à 2150) : chaque point
 | Argent | 89 / 57 | 2 | 3,0 |
 | Or | 98 / 79 | 3 | 2,2 |
 | Platine | | 4 | 1,95 |
-| Diamant | 118 / 94 | 5 | 1,7 |
+| Diamant | 118 / 94 | 5 | 1,8 |
 | Master | | 6 | 1,65 |
-| Légende | 126 / 111 | 7 à 8 | 1,5 |
+| Légende | 126 / 111 | 7 à 8 | 1,6 |
 
 Les moyennes de Force et Précision sont prises par cinquième du classement des 157 adversaires. Le nombre de tirs simulés, de rebonds suivis et l'erreur de lecture sont dans `skillOf()` de `ai.ts`.
 
@@ -33,7 +33,7 @@ S'y ajoutent : dès l'Or, la lecture des surfaces, des obstacles mobiles et des 
 Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart moyen mesuré : 135 en Bronze, 35 en Or, 3 en Légende (largeur du terrain : 360). Au départage, chacun a un seul tir et les balles ne se touchent pas.
 
 ## Tour par tour et chocs
-Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. La première balle dans le trou gagne le parcours, sans tour de plus. Si personne ne rentre en dix tirs, départage sur une cible.
+Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte deux manches sur deux parcours différents : 2-0, c'est gagné ; à une manche partout, un tie-break sur une cible (un tir chacun, le plus près du centre) donne le 2-1. La première balle dans le trou gagne la manche, sans tour de plus. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.
 
 - Commencer est un avantage : à niveau égal, celui qui commence gagne 78 % des parties en Or et 85 % en Légende (40 parties simulées par grade). `opener()` fait donc commencer chacun à tour de rôle, d'une partie à l'autre.
 - Avant le premier tir, chacun pose sa balle dans la zone de départ (`src/shared/tee.ts`, rayon 40). Le bot compare plusieurs positions en imaginant quelques tirs depuis chacune.

@@ -21,6 +21,12 @@ function noise(b: Bus, t: number, o: { v?: number; d?: number; f?: number; q?: n
   if (!ctx) return; const { v = 0.3, d = 0.1, f = 1200, q = 1, type = 'bandpass', to } = o, s = ctx.createBufferSource(), g = ctx.createGain(), l = ctx.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true; l.type = type; l.Q.value = q; l.frequency.setValueAtTime(f, t); if (to) l.frequency.exponentialRampToValueAtTime(to, t + d);
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(l).connect(g).connect(bus[b]); s.start(t, Math.random()); s.stop(t + d);
 }
+/** Bruit de roulement continu : feutré sur la pelouse, crissant dans le sable, clair et léger sur la glace. Il suit la vitesse de la balle. */
+let run: { f: BiquadFilterNode; g: GainNode } | null = null; const GROUND: Record<string, [number, number, number]> = { grass: [420, 0.7, 0.085], sand: [2300, 0.6, 0.26], ice: [5200, 3.5, 0.1], mud: [300, 1, 0.2], snow: [1100, 0.7, 0.2] };
+export function rolling(s: string, v: number) {
+  if (!ctx || ctx.state !== 'running') return; if (!run) { if (v < 8) return; const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; f.type = 'bandpass'; g.gain.value = 0; n.connect(f).connect(g).connect(bus.ball); n.start(); run = { f, g }; }
+  const [f, q, a] = GROUND[s] ?? GROUND.grass, u = Math.min(1, v / 650), t = ctx.currentTime; run.f.Q.setTargetAtTime(q, t, 0.04); run.f.frequency.setTargetAtTime(f * (0.6 + 0.8 * u), t, 0.04); run.g.gain.setTargetAtTime(v < 8 ? 0 : a * Math.sqrt(u), t, 0.05);
+}
 let lastHit = 0;
 export function sfx(k: string, p = 0.5, far = 1) {
   if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, v = far;
