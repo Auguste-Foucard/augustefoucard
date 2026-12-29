@@ -18,6 +18,8 @@ export const MIGRATIONS = [
   // Elo : le 2v2 contre les bots devient un classement par joueur, repris de son meilleur duo ; les points de tournoi rejoignent la même échelle que les autres.
   `INSERT OR IGNORE INTO ladders(uid,l,season,rating,peak,w,x,streak,best) SELECT u,'botduo',1,MAX(rating),MAX(peak),SUM(w),SUM(x),0,MAX(best) FROM (SELECT a AS u,rating,peak,w,x,best FROM duos UNION ALL SELECT b,rating,peak,w,x,best FROM duos) GROUP BY u;
    UPDATE ladders SET rating=rating+1000, peak=peak+1000 WHERE l='tour';`,
+  // Photos de profil : une petite image par joueur, remplacée à chaque changement.
+  `CREATE TABLE photos(uid TEXT PRIMARY KEY, v INTEGER, data TEXT);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

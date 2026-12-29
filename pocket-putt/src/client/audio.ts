@@ -65,6 +65,13 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => { tone('ui', f, t + i * 0.11, { v: 0.24, d: 0.5, type: 'triangle' }); tone('ui', f / 2, t + i * 0.11, { v: 0.1, d: 0.5 }); }); break;
     case 'lose': [494, 440, 392, 330].forEach((f, i) => tone('ui', f, t + i * 0.17, { v: 0.2, d: 0.35, type: 'triangle' })); break;
     case 'chest': noise('ui', t, { v: 0.2, d: 0.4, f: 600, to: 4000 }); [659, 831, 988, 1319].forEach((f, i) => tone('ui', f, t + 0.25 + i * 0.07, { v: 0.2, d: 0.5 })); break;
+    // Coffres : un roulement qui monte, puis un accord d'autant plus riche que la balle est rare.
+    case 'unbox': noise('ui', t, { v: 0.16, d: 0.85, f: 260, q: 1.2, to: 3200 }); for (let i = 0; i < 9; i++) tone('ui', 150 + i * (18 + 22 * p), t + 0.12 + 0.72 * (1 - (1 - i / 9) ** 1.6), { v: 0.1 + 0.012 * i, d: 0.07, type: 'triangle' }); break;
+    case 'loot0': case 'loot1': case 'loot2': case 'loot3': case 'loot4': {
+      const n = Number(k[4]), notes = [[659, 988], [659, 831, 988], [587, 740, 880, 1175], [523, 659, 784, 1047, 1319], [440, 554, 659, 831, 1109, 1319, 1661]][n]; noise('ui', t, { v: 0.16 + 0.05 * n, d: 0.2 + 0.12 * n, f: 900, q: 0.6, to: 5200 }); if (n >= 3) tone('ui', 98, t, { v: 0.4, d: 0.7, to: 40 });
+      if (n === 4) { noise('ui', t, { v: 0.45, d: 1, f: 2600, q: 0.5, to: 120 }); tone('ui', 1700, t, { v: 0.13, d: 0.5, type: 'sawtooth', to: 110 }); for (let i = 0; i < 5; i++) noise('ui', t + 0.08 + i * 0.09, { v: 0.2, d: 0.05, f: 4200 + 900 * (i % 3), q: 3 }); }
+      notes.forEach((f, i) => { const s = t + 0.06 + i * 0.065; tone('ui', f, s, { v: 0.2, d: 0.5 + 0.15 * n, type: 'triangle' }); tone('ui', f * 2, s, { v: 0.06, d: 0.35 + 0.15 * n }); }); break;
+    }
     case 'level': [392, 523, 659, 784, 1047].forEach((f, i) => tone('ui', f, t + i * 0.08, { v: 0.22, d: 0.6 })); break;
   }
 }

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'; import { chromium, log, player, sleep, 
 const b = await chromium.launch(), A = await player(b, uniq('Leo')); await A.page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(screen, 'height', { get: () => innerHeight + 47 }); }); await A.signup();
 await A.a('sheet:train'); await A.a('so:tm:duel'); await A.a('so:course:chenes'); await A.a('go'); await A.wait(() => !!__ppl.game.m); await A.ready(); await A.wait(() => __ppl.game.canPlace(), null, 60000); await sleep(300);
 assert.equal(await A.page.locator('#place, [data-a="poser"]').count(), 0, 'plus de bouton Valider');
-// L'appli installée sur iPhone annonce une page trop courte : le terrain doit quand même couvrir tout l'écran.
-assert.deepEqual(await A.state(() => [document.querySelector('#fg').getBoundingClientRect().height, document.querySelector('#bg').getBoundingClientRect().height, __ppl.game.v.h].map((h) => h - innerHeight)), [47, 47, 47]); log('plein écran');
+// L'appli installée sur iPhone a une page plus courte que l'écran : rien ne dépasse de la page, et le fond prolonge la couleur du terrain.
+assert.deepEqual(await A.state(() => [document.querySelector('#fg').getBoundingClientRect().height, document.querySelector('#bg').getBoundingClientRect().height, __ppl.game.v.h].map((h) => h - innerHeight)), [0, 0, 0]); assert.ok(await A.state(() => document.documentElement.classList.contains('short') && getComputedStyle(document.documentElement).backgroundColor !== 'rgb(47, 140, 240)')); log('plein écran');
 const st = () => A.state(() => { const G = __ppl.game, q = G.m.balls[G.me]; return { x: q.x, y: q.y, place: !!q.place, shots: q.shots, aim: !!G.aim?.ok, p: G.aim?.p ?? 0, sent: G.sent }; });
 // Le trait est-il dessiné ? On lit les pixels du calque de jeu, à cette distance devant la balle.
 const beam = (d) => A.state((d) => { const G = __ppl.game, a = G.aim, q = G.m.balls[G.me], k = G.dpr, v = G.v; if (!a?.ok) return -1; const X = (q.x + a.dx * d) * v.s + v.ox, Y = (q.y + a.dy * d) * v.s + v.oy; return G.g.getImageData(Math.round(X * k), Math.round(Y * k), 1, 1).data[3]; }, d);

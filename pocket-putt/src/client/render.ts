@@ -2,7 +2,8 @@
 import { H, inPoly, inShape, W, type Course, type Shape, type Theme, type V } from '../shared/course.ts';
 import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BALL_R } from '../shared/physics.ts';
 import { teesOf } from '../shared/tee.ts';
-import { BALL, type Ball } from '../shared/data.ts';
+import { ballOf, type Ball } from '../shared/data.ts';
+import { art, effect, ready, texture } from './balls.ts';
 
 type Ctx = CanvasRenderingContext2D;
 export interface View { s: number; ox: number; oy: number; w: number; h: number }
@@ -139,8 +140,6 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
     g.save(); shape(g, f); g.clip();
     const cx = bx + bw / 2, cy = by + bh / 2, hx = (f.dir[0] * bw) / 2, hy = (f.dir[1] * bh) / 2, q = g.createLinearGradient(cx - hx, cy - hy, cx + hx, cy + hy);
     q.addColorStop(0, `rgba(255,255,220,${0.08 + 0.16 * k})`); q.addColorStop(1, `rgba(20,60,30,${0.1 + 0.16 * k})`); g.fillStyle = q; g.fillRect(bx, by, bw, bh);
-    g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 2; const nx = Math.max(1, Math.round(bw / 19)), ny = Math.max(1, Math.round(bh / 19));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) chevron(g, bx + ((i + 0.5) * bw) / nx, by + ((j + 0.5) * bh) / ny, f.dir, 4);
     g.restore();
   }
   // Ombre portée de la bordure vers l'intérieur : donne le léger relief.
@@ -238,7 +237,11 @@ export class Scene {
     for (const q of this.ripples) { const u = (time * 0.35 + q.o) % 2; if (u > 1) continue; g.globalAlpha = Math.sin(u * Math.PI) * 0.6; const w = 4 + u * 6; g.beginPath(); g.moveTo(q.x - w, q.y); g.quadraticCurveTo(q.x, q.y - 4, q.x + w, q.y); g.stroke(); }
     g.globalAlpha = 1;
     for (const f of c.forces ?? []) {
-      if (f.k === 'slope') continue;
+      if (f.k === 'slope') { // chevrons qui glissent lentement dans le sens de la pente, avec une onde lumineuse
+        const [bx, by, bw, bh] = bbox(f), nx = Math.max(1, Math.round(bw / 19)), ny = Math.max(1, Math.round(bh / 19)), sx = bw / nx, sy = bh / ny, [dx, dy] = f.dir, st = Math.abs(dx) * sx + Math.abs(dy) * sy, o = (time * 15) % st; g.save(); shape(g, f); g.clip(); g.strokeStyle = '#fff'; g.lineWidth = 2;
+        for (let l = 0; l < 4; l++) { g.globalAlpha = 0.26 + 0.12 * l; g.beginPath(); for (let i = -1; i <= nx; i++) for (let j = -1; j <= ny; j++) { const u = i * Math.sign(dx) + j * Math.sign(dy), w = (((time * 2.4 - u) % 6) + 6) % 6, q = w < 1 ? 3 : w < 2 ? 2 : w < 3 ? 1 : 0; if (q !== l) continue; const x = bx + (i + 0.5) * sx + dx * o, y = by + (j + 0.5) * sy + dy * o; g.moveTo(x - dy * 4 - dx * 2, y + dx * 4 - dy * 2); g.lineTo(x + dx * 2, y + dy * 2); g.lineTo(x + dy * 4 - dx * 2, y - dx * 4 - dy * 2); } g.stroke(); }
+        g.restore(); g.globalAlpha = 1; continue;
+      }
       const [bx, by, bw, bh] = bbox(f), on = pulseOn(f.pulse, tick), hor = f.dir[0] !== 0;
       g.save(); shape(g, f);
       if (f.k === 'boost') { g.fillStyle = '#f2b91f'; g.fill(); } else if (f.k === 'belt') { g.fillStyle = '#5d6470'; g.fill(); g.strokeStyle = '#3c424c'; g.lineWidth = 3; g.stroke(); }
@@ -300,17 +303,13 @@ function pattern(g: Ctx, b: Ball, r: number) {
   else if (b.pat === 'santa') { g.fillStyle = '#f6c9a4'; g.fillRect(-r, -r * 0.22, 2 * r, r * 0.6); g.fillStyle = b.c2; g.fillRect(-r, -r * 0.42, 2 * r, r * 0.26); g.beginPath(); g.moveTo(-r, r * 0.05); g.quadraticCurveTo(0, r * 0.55, r, r * 0.05); g.lineTo(r, r); g.lineTo(-r, r); g.fill(); for (const s of [-1, 1]) disc(g, s * r * 0.26, r * 0.0, r * 0.09, '#2b1a12'); disc(g, 0, r * 0.18, r * 0.13, '#ef9a86'); }
   else if (b.pat === 'gold') { const q = g.createLinearGradient(-r, -r, r, r); q.addColorStop(0, '#fff0a8'); q.addColorStop(0.5, '#f2b92e'); q.addColorStop(1, '#b87412'); g.fillStyle = q; g.fillRect(-r, -r, 2 * r, 2 * r); star(g, 0, 0, r * 0.8, r * 0.36, 5, '#fff6cf'); g.strokeStyle = '#c98518'; g.lineWidth = r * 0.07; g.stroke(); }
   else if (b.pat === 'gift') { g.fillRect(-r * 0.17, -r, r * 0.34, 2 * r); g.fillRect(-r, -r * 0.17, 2 * r, r * 0.34); for (const s of [-1, 1]) { g.save(); g.rotate(s * 0.7); g.beginPath(); g.ellipse(0, -r * 0.42, r * 0.17, r * 0.32, 0, 0, 7); g.fill(); g.restore(); } disc(g, 0, 0, r * 0.18, '#fff6cf'); }
-  else if (b.pat === 'stripe') g.fillRect(-r, -r * 0.3, 2 * r, r * 0.6);
-  else if (b.pat === 'half') g.fillRect(-r, 0, 2 * r, r);
-  else if (b.pat === 'dots') for (const [a, c] of [[0, 0], [0.62, 0.3], [-0.6, 0.35], [0.25, -0.62], [-0.4, -0.5], [0, 0.72]]) { g.beginPath(); g.arc(a * r, c * r, r * 0.17, 0, 7); g.fill(); }
-  else if (b.pat === 'ring') { g.beginPath(); g.arc(0, 0, r * 0.55, 0, 7); g.lineWidth = r * 0.26; g.stroke(); }
-  else if (b.pat === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.57, q = i % 2 ? r * 0.3 : r * 0.74; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); }
-  else if (b.pat === 'swirl') { g.lineWidth = r * 0.3; g.lineCap = 'round'; for (const o of [0, 3.14]) { g.beginPath(); for (let t = 0; t < 1; t += 0.1) g.lineTo(Math.cos(o + t * 2.6) * t * r, Math.sin(o + t * 2.6) * t * r); g.stroke(); } }
-  else if (b.pat === 'facet') { g.globalAlpha = 0.75; for (let i = 0; i < 6; i += 2) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(i * 1.047) * r * 1.2, Math.sin(i * 1.047) * r * 1.2); g.lineTo(Math.cos((i + 1) * 1.047) * r * 1.2, Math.sin((i + 1) * 1.047) * r * 1.2); g.fill(); } }
+  else if (b.pat === 'img') { g.globalAlpha = 0.5; g.beginPath(); g.arc(0, 0, r * 0.5, 0, 7); g.fill(); g.globalAlpha = 1; } // le temps que l'illustration arrive
 }
 /** Dessin d'une balle immobile, dans les menus. `turn` incline le motif. */
-export function drawBall(g: Ctx, b: Ball, x: number, y: number, r: number, turn = 0) {
-  g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = b.c1; g.fill(); g.save(); g.clip(); g.rotate(turn); pattern(g, b, r); g.restore();
+export function drawBall(g: Ctx, b: Ball, x: number, y: number, r: number, turn = 0, time = -1) {
+  g.save(); g.translate(x, y); if (time >= 0) effect(g, b, r, time, 1, true);
+  if (b.img !== undefined) { g.save(); g.rotate(turn); const ok = art(g, b, r); g.restore(); if (ok) { if (time >= 0) effect(g, b, r, time, 1, false); g.restore(); return; } }
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = b.c1; g.fill(); g.save(); g.clip(); g.rotate(turn); pattern(g, b, r); g.restore();
   if (r > 20) { g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); for (let j = -5; j < 6; j++) for (let i = -5; i < 6; i++) { const x = (i + (j % 2 ? 0.5 : 0)) * r * 0.27, y = j * r * 0.235, d = Math.hypot(x, y) / r; if (d > 0.93) continue; const k = Math.sqrt(1 - d * d), a = Math.atan2(y, x); g.save(); g.translate(x, y); g.rotate(a); g.scale(Math.max(0.35, k), 1); disc(g, 0, 0, r * 0.082, 'rgba(20,20,60,.13)'); disc(g, 0, r * 0.024, r * 0.07, 'rgba(255,255,255,.15)'); g.restore(); } g.restore(); }
   gloss(g, r); g.restore();
 }
@@ -333,9 +332,9 @@ export function rolled(m: Rot, dx: number, dy: number, a: number): Rot {
 }
 const TX = 96, skins = new Map<string, Uint8ClampedArray>(), balls = new Map<number, { cv: HTMLCanvasElement; g: Ctx; img: ImageData; p: Float32Array }>();
 function skin(b: Ball): Uint8ClampedArray {
-  let d = skins.get(b.id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
+  let d = skins.get(b.id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; if (texture(g, b, TX)) { d = g.getImageData(0, 0, TX, TX).data; skins.set(b.id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
   for (let i = 0; i < 38; i++) { const u = Math.sqrt((i + 0.5) / 38) * r * 0.96, a = i * 2.39996; disc(g, Math.cos(a) * u, Math.sin(a) * u, r * 0.06, 'rgba(20,20,60,.16)'); } // alvéoles
-  d = g.getImageData(0, 0, TX, TX).data; skins.set(b.id, d); return d;
+  d = g.getImageData(0, 0, TX, TX).data; if (b.img === undefined) skins.set(b.id, d); else void ready.then(() => skins.delete(b.id)); return d;
 }
 /** acos(z) / (sin × π/2) : place un point de la sphère sur la texture, sans déformer le motif près du bord. */
 const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0.99999, i / 256), s = Math.sqrt(1 - z * z); return (Math.acos(z) * 2) / Math.PI / s; });
@@ -358,5 +357,5 @@ export function thumb(c: Course, w: number): HTMLCanvasElement {
   const cv = document.createElement('canvas'), k = 2, h = Math.round((w * 620) / 380); cv.width = w * k; cv.height = h * k; cv.style.aspectRatio = '380/620';
   const s = w / 380, v = { s, ox: 10 * s, oy: 10 * s, w, h }, g = cv.getContext('2d')!; paintStatic(g, c, v, k); g.setTransform(s * k, 0, 0, s * k, v.ox * k, v.oy * k); const sc = new Scene(c); sc.under(g, 260, 0); sc.over(g, 260, 0, false); return cv;
 }
-export const ballOf = (id: string) => BALL.get(id) ?? BALL.get('atlas')!;
+export { ballOf };
 export { BALL_R, inShape };

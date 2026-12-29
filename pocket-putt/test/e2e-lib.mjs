@@ -36,7 +36,9 @@ export async function player(browser, name, o = {}) {
   p.nudge = async () => { if (!(await p.state(() => __ppl.game.canShoot() || __ppl.game.canPlace()))) return false; if (!(await p.state(() => __ppl.game.canShoot() && __ppl.game.tick() > 5))) return false; await p.drag(30, -90); return true; };
   /** Attend son tour pendant que les autres font de petits tirs. */
   p.until = async (...o) => { for (let k = 0; k < 500; k++) { if (await p.state(() => __ppl.game.canShoot() || __ppl.game.canPlace())) return p.myTurn(); for (const q of o) await q.nudge(); await sleep(100); } throw new Error('jamais son tour'); };
-  p.playMatch = async (max = 240000) => { const t = Date.now(); let n = 0; while (Date.now() - t < max) { if (await p.state(() => !!document.querySelector('.board h1') && __ppl.game.m?.phase === 'done')) return n; if (await p.playTurn()) n++; await sleep(120); } throw new Error(name + ' : match non terminé'); };
+  /** Équité, vérifiée sur chaque manche réellement jouée : personne n'est jugé avec moins de tirs que la première balle rentrée. */
+  p.fair = async () => { const l = await p.state(() => __ppl.game.m.results.filter((r) => !r.tie).map((r) => r.order.map((o) => [o.t !== null, o.shots]))); for (const r of l) { const inn = r.filter((o) => o[0]).map((o) => o[1]), min = Math.min(...inn); for (const [ok, n] of r) assert.ok(!inn.length || ok || n >= min, 'tirs égaux : ' + JSON.stringify(r)); } };
+  p.playMatch = async (max = 240000) => { const t = Date.now(); let n = 0; while (Date.now() - t < max) { if (await p.state(() => !!document.querySelector('.board h1') && __ppl.game.m?.phase === 'done')) { await p.fair(); return n; } if (await p.playTurn()) n++; await sleep(120); } throw new Error(name + ' : match non terminé'); };
   return p;
 }
 /** À chaque taille d'écran, le terrain tient en entier et aucun élément d'affichage ne le recouvre ni n'en recouvre un autre. */

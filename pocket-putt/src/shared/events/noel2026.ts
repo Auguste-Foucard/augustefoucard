@@ -116,8 +116,8 @@ export const NOEL: EventDef = {
   deco: { props: ['giftpile', 'litpine', 'candycane', 'giftpile'], lights: ['#ffd45e', '#ff6b5e', '#7fe08a', '#7cc8ff'], dust: '#f7fbff' },
   balls: [
     ball('xneige', 'Boule de neige', 0, 'snow', '#f4faff', '#c3dcec', 'Roulée à la main, jamais fondue.'), ball('xnoel', 'Boule de Noël', 1, 'bauble', '#d8343c', '#ffe08a', 'Décrochée du plus haut sapin.'),
-    ball('xepices', 'Pain d’épices', 1, 'ginger', '#b56d35', '#fff4e2', 'Encore tiède. Ne pas croquer.'), ball('xrenne', 'Renne', 2, 'deer', '#9a6238', '#e23f45', 'Son nez éclaire le chemin.'),
-    ball('xpere', 'Père Noël', 2, 'santa', '#d8343c', '#ffffff', 'Il passe par tous les trous.'), ball('xetoile', 'Étoile dorée', 3, 'gold', '#f2b92e', '#fff3bf', 'Celle qui trône tout en haut.'), ball('xcadeau', 'Cadeau légendaire', 4, 'gift', '#7a3fb5', '#ffd45e', 'Personne ne sait ce qu’il contient.'),
+    ball('xepices', 'Pain d’épices', 0, 'ginger', '#b56d35', '#fff4e2', 'Encore tiède. Ne pas croquer.'), ball('xrenne', 'Renne', 1, 'deer', '#9a6238', '#e23f45', 'Son nez éclaire le chemin.'),
+    ball('xpere', 'Père Noël', 2, 'santa', '#d8343c', '#ffffff', 'Il passe par tous les trous.'), ball('xetoile', 'Étoile dorée', 3, 'gold', '#f2b92e', '#fff3bf', 'Celle qui trône tout en haut.'), ball('xcadeau', 'Cadeau légendaire', 3, 'gift', '#7a3fb5', '#ffd45e', 'Personne ne sait ce qu’il contient.'),
   ],
   avatars: {
     xbonhomme: ['#7cc0e8', '<circle cx="20" cy="30" r="10" fill="#fff"/><circle cx="20" cy="17" r="7.500" fill="#fff"/><path d="M12 11h16M15 11V4h10v7" fill="#2b2a33"/><path d="M20 17l7 2-7 1z" fill="#ee8a3a"/><circle cx="17.500" cy="15" r=".8" fill="#2b2a33"/><circle cx="22.500" cy="15" r=".8" fill="#2b2a33"/><path d="M13 23c4 2 10 2 14 0" stroke="#e23f45" stroke-width="3"/>'],

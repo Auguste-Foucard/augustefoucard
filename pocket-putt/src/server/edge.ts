@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     const op = String(b.op ?? ''), ip = (req.headers.get('x-forwarded-for') ?? 'local').split(',')[0].trim(), tk = typeof b.tk === 'string' && /^[0-9a-f]{64}$/.test(b.tk) ? b.tk : '';
     const inner = (path, body) => new Request('https://jeu' + BASE + '/api/' + path, { method: body ? 'POST' : 'GET', headers: { Cookie: 'pp=' + tk, 'CF-Connecting-IP': ip, 'X-Admin-Key': req.headers.get('x-admin-key') ?? '' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     if (op === 'api') {
-      const path = String(b.path); if (!/^(session|code|signup|login|recover|logout|admin\/event)$/.test(path)) return reply({ error: 'Introuvable.' }, t0, 404);
+      const path = String(b.path); if (!/^(session|code|signup|login|recover|logout|photo|admin\/event)$/.test(path)) return reply({ error: 'Introuvable.' }, t0, 404);
       const { out, status, token } = await locked(async (l) => { const r = await l.fetch(inner(path, path === 'session' ? null : b.body ?? {})); return { out: await r.json(), status: r.status, token: /pp=([0-9a-f]{64})/.exec(r.headers.get('Set-Cookie') ?? '')?.[1] }; });
       return reply(token ? { ...out, tk: token } : out, t0, status);
     }

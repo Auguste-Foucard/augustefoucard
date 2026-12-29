@@ -52,11 +52,11 @@ export function matchPoints(e: EventDef, m: Match, i: number): number {
 export const tourPoints = (place: number, diff: number) => Math.round((place === 1 ? 40 : place === 2 ? 22 : place <= 4 ? 12 : 5) * (0.5 + 0.15 * diff));
 export function rewardLabel(r: Reward): string[] {
   const o: string[] = []; if (r.ball) o.push('Balle « ' + BALL.get(r.ball)!.name + ' »'); if (r.avatar) o.push('Avatar'); if (r.title) o.push('Titre « ' + r.title + ' »'); if (r.trail) o.push('Traînée « ' + TRAILS[r.trail].name + ' »'); if (r.victory) o.push('Victoire « ' + VICTORIES[r.victory].name + ' »');
-  if (r.coins) o.push(r.coins + ' pièces'); if (r.gems) o.push(r.gems + ' jetons'); return o;
+  if (r.coins) o.push(r.coins + ' pièces'); if (r.gems) o.push(r.gems + ' diamants'); return o;
 }
 function give(p: Profile, g: Gains, r: Reward) {
   const add = (l: string[], v?: string) => { if (v && !l.includes(v)) l.push(v); };
-  if (r.ball && !p.balls[r.ball]) p.balls[r.ball] = { lvl: 1, cards: 0 };
+  if (r.ball && !p.balls[r.ball]) p.balls[r.ball] = { lvl: 1 };
   add(p.avatars, r.avatar); add(p.titles, r.title); add(p.trails, r.trail); add(p.victories, r.victory); grant(p, g, { coins: r.coins, gems: r.gems }); g.unlocks.push(...rewardLabel({ ...r, coins: 0, gems: 0 }));
 }
 /** Ajoute des points et de l'avancée. Tout ce qui est gagné est donné aussitôt : rien ne se perd si l'événement se termine. */

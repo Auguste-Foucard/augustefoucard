@@ -127,6 +127,7 @@ export interface BotView {
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
   /** sa balle est à poser : zone de départ, et balles déjà présentes */ place?: { taken: [number, number][] };
   /** mode Mort : une balle adverse poussée dans l'eau repart de la zone de départ */ mort?: boolean;
+  /** son dernier essai de la manche : une balle est déjà rentrée, il faut rentrer la sienne maintenant */ last?: boolean;
   /** simple comparaison de positions : réflexion abrégée */ brief?: boolean;
 }
 export type Rng = () => number;
@@ -191,7 +192,9 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
   const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.water ? (v.mort && o.foe ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
   /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
   const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) / 20;
-  const score = (r: SimResult, w: number) => (goal ? near(r) : TIME * w + value(n, cc, r, t0 + w * HZ, risk, sees) + table(r));
+  const score = (r: SimResult, w: number) => (goal ? near(r) : v.last ? final(r) : TIME * w + value(n, cc, r, t0 + w * HZ, risk, sees) + table(r));
+  /** Dernier essai : rentrer passe avant tout ; à défaut, finir près du trou, car la distance départage les équipes. */
+  const final = (r: SimResult) => (r.holed ? 0 : 3 + (r.water ? 0.4 : 0) + distAt(n, r.x, r.y) / 400) + table(r) * 0.4;
   const evalAt = (a: number, p: number, w: number, mods: number) => score(run(a, p, w, mods), w);
   let used = 0;
   const test = (a: number, p: number, w: number, mods = 0) => { p = Math.max(0.05, Math.min(1, p)); used++; const r = run(a, p, w, mods), s = score(r, w); cands.push({ a, p, w, s, mods, r, q: s - (sees && !goal && !r.holed && r.miss < 70 ? 1.3 * (1 - r.miss / 70) : 0) }); };
@@ -241,7 +244,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
     for (let i = 0, o = rnd(); i < 14; i++) go(((i + o) / 14) * Math.PI * 2, i % 2 ? 1 : 0.6);
     return m;
   };
-  if (!goal && !v.brief) for (const c of picked.slice(0, Math.round(sk.look))) if (!c.r.holed && c.r.stopped) { c.s = (TIME * (c.r.end - t0)) / HZ + (c.r.water ? 1.2 * risk : 0) + table(c.r) + next(c.r); yield; }
+  if (!goal && !v.brief && !v.last) for (const c of picked.slice(0, Math.round(sk.look))) if (!c.r.holed && c.r.stopped) { c.s = (TIME * (c.r.end - t0)) / HZ + (c.r.water ? 1.2 * risk : 0) + table(c.r) + next(c.r); yield; }
   // 6. Il préfère un tir qui reste bon partout dans sa zone de dispersion.
   picked.sort((a, b) => a.s - b.s); let best = picked[0], sure = best.s;
   const rob = Math.max(0, Math.round(sk.robust ? sk.robust * (v.brief ? 0.4 : 1) + st.robust : 0));

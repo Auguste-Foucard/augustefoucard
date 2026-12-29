@@ -1,12 +1,13 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CLASSICS, COURSES } from './courses.ts';
-import { BALLS, BALL, BALL_MAX, MAX_STAT, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
+import { BALLS, BALL, BALL_MAX, EPIC, LEGEND, MAX_STAT, MOVED, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
 export interface Profile {
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
-  balls: Record<string, { lvl: number; cards: number }>; ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
+  balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
+  ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
   powers: PowerId[]; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
   ach: Record<string, number>;
@@ -19,8 +20,8 @@ export interface Profile {
   ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>;
 }
 export const freshProfile = (): Profile => ({
-  v: 1, coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
-  balls: { atlas: { lvl: 1, cards: 0 } }, ball: 'atlas', trail: 'aucune', trails: ['aucune'], avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
+  v: 2, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
+  balls: { atlas: { lvl: 1 } }, ball: 'atlas', trail: 'aucune', trails: ['aucune'], avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
   powers: ['ancrage', 'prisme'], chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], ev: {},
@@ -28,7 +29,21 @@ export const freshProfile = (): Profile => ({
 /** Une mise à jour du jeu ajoute des champs mais ne retire jamais rien : les valeurs enregistrées priment toujours. */
 export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number> }): Profile {
   const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
-  return { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
+  const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
+  return (raw.v ?? 1) < 2 ? recast(p) : p;
+}
+/** Avant la collection à cinq raretés : rang des 30 anciennes balles, cartes et pièces dépensées par niveau, valeur d'une carte en éclats. */
+const OLD_RAR: Record<string, number> = Object.fromEntries(['atlas galet noisette cerise citron menthe sabot marine', 'sillage coquille trefle brique pollen brume reglisse', 'comete quartz flocon ambre mousse boussole', 'orage lagon braise givre rouage', 'eclipse aurore couronne titan'].flatMap((l, r) => l.split(' ').map((id) => [id, r])));
+const OLD_CARDS = [[0, 4, 10, 24, 60], [0, 3, 8, 18, 44], [0, 3, 6, 13, 30], [0, 2, 5, 10, 20], [0, 2, 4, 7, 12]], OLD_COINS = [[0, 60, 160, 400, 900], [0, 100, 260, 620, 1400], [0, 180, 450, 1000, 2200], [0, 320, 800, 1700, 3600], [0, 600, 1500, 3000, 6000]], CARD = [1, 2, 5, 15, 40];
+/** Passage à la nouvelle collection : chaque balle garde son niveau, les cartes deviennent des éclats, et une balle fondue dans une autre déjà possédée est remboursée. */
+function recast(p: Profile): Profile {
+  const balls: Profile['balls'] = {}; let shards = p.shards, coins = p.coins;
+  for (const [id, o] of Object.entries(p.balls)) {
+    const r = OLD_RAR[id], to = MOVED[id] ?? id; if (r === undefined) { balls[id] = { ...o }; continue; } shards += (o.cards ?? 0) * CARD[r];
+    const had = balls[to]; if (!had) { balls[to] = { lvl: o.lvl }; continue; }
+    for (let l = 1; l < Math.min(had.lvl, o.lvl); l++) { shards += OLD_CARDS[r][l] * CARD[r]; coins += OLD_COINS[r][l]; } shards += RARITIES[BALL.get(to)!.rar].dup; had.lvl = Math.max(had.lvl, o.lvl);
+  }
+  return { ...p, v: 2, balls, shards, coins, ball: MOVED[p.ball] ?? p.ball };
 }
 
 /**
@@ -69,27 +84,26 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
 }
 
 // ------------------------------------------------------------ coffres, améliorations, boutique
+/** Chaque coffre contient une vraie balle. `w` : chances (%) par rareté, de Commune à Mythique. */
 export const CHESTS = [
-  { name: 'Coffre en bois', coins: [40, 90], packs: 2, cards: [2, 4], w: [62, 28, 9, 1, 0], gems: 0 },
-  { name: 'Coffre de cuivre', coins: [100, 200], packs: 3, cards: [2, 5], w: [44, 34, 17, 4.4, 0.6], gems: 0.25 },
-  { name: 'Coffre royal', coins: [260, 480], packs: 4, cards: [3, 6], w: [26, 34, 27, 10.5, 2.5], gems: 1 },
+  { name: 'Coffre en bois', coins: [40, 90], w: [48, 36, 12.5, 3, 0.5], gems: [0.35, 1, 2] },
+  { name: 'Coffre de cuivre', coins: [120, 220], w: [18, 47, 26, 7.5, 1.5], gems: [0.7, 2, 4] },
+  { name: 'Coffre royal', coins: [300, 500], w: [0, 40, 39, 16, 5], gems: [1, 4, 8] },
 ];
-export interface ChestLoot { type: number; coins: number; gems: number; cards: { id: string; n: number; isNew: boolean }[] }
+/** 3v3 classé : nombre de victoires pour un butin d'équipe (un coffre de cuivre). */
+export const CREW = 3;
+/** Garantie progressive : au plus tard au 8e coffre sans balle épique ou mieux, puis au 30e sans légendaire ou mieux. */
+export const PITY = [8, 30] as const;
+export interface ChestLoot { type: number; coins: number; gems: number; ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number }
 export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot | null {
-  const type = p.chests[i], c = CHESTS[type];
-  if (!c) return null;
-  p.chests.splice(i, 1);
-  const r = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1)), coins = r(c.coins[0], c.coins[1]), gems = rnd() < c.gems ? r(2, 5) : 0, cards: ChestLoot['cards'] = [];
-  for (let k = 0; k < c.packs; k++) {
-    let q = rnd() * 100, rar = 0; while (rar < 4 && (q -= c.w[rar]) > 0) rar++;
-    const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas' && !cards.some((x) => x.id === b.id)), b = pool[Math.floor(rnd() * pool.length)];
-    if (!b) continue;
-    const n = rar >= 3 ? 1 : rar === 2 ? r(1, 2) : r(c.cards[0], c.cards[1]), own = p.balls[b.id];
-    if (own) own.cards += n; else p.balls[b.id] = { lvl: 1, cards: n - 1 };
-    cards.push({ id: b.id, n, isNew: !own });
-  }
-  p.coins += coins; p.gems += gems;
-  return { type, coins, gems, cards };
+  const type = p.chests[i], c = CHESTS[type]; if (!c) return null; p.chests.splice(i, 1);
+  const r = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1)), coins = r(c.coins[0], c.coins[1]), gems = rnd() < c.gems[0] ? r(c.gems[1], c.gems[2]) : 0;
+  let q = rnd() * 100, rar = 0; while (rar < c.w.length - 1 && (q -= c.w[rar]) > 0) rar++;
+  const floor = p.pity[1] + 1 >= PITY[1] ? LEGEND : p.pity[0] + 1 >= PITY[0] ? EPIC : 0, sure = rar < floor; rar = Math.max(rar, floor);
+  // À rareté égale, une balle qui manque à la collection a trois fois plus de chances de sortir.
+  const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
+  p.pity = [rar >= EPIC ? 0 : p.pity[0] + 1, rar >= LEGEND ? 0 : p.pity[1] + 1]; if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; p.coins += coins; p.gems += gems;
+  return { type, coins, gems, ball: b.id, rar, isNew, shards, ...(sure ? { sure } : {}), left: PITY[0] - p.pity[0] };
 }
 export function upgradeStat(p: Profile, s: Stat): string | null {
   if (!STATS.includes(s)) return 'Caractéristique inconnue.';
@@ -100,9 +114,9 @@ export function upgradeStat(p: Profile, s: Stat): string | null {
 export function upgradeBall(p: Profile, id: string): string | null {
   const o = p.balls[id], d = BALL.get(id); if (!o || !d || d.skin) return 'Balle non débloquée.';
   if (o.lvl >= BALL_MAX) return 'Niveau maximal atteint.';
-  const cards = RARITIES[d.rar].cards[o.lvl], coins = RARITIES[d.rar].coins[o.lvl];
-  if (o.cards < cards) return 'Il te manque ' + (cards - o.cards) + ' cartes.'; if (p.coins < coins) return 'Il te manque ' + (coins - p.coins) + ' pièces.';
-  o.cards -= cards; p.coins -= coins; o.lvl++; return null;
+  const n = RARITIES[d.rar].up[o.lvl], coins = RARITIES[d.rar].coins[o.lvl];
+  if (p.shards < n) return 'Il te manque ' + (n - p.shards) + ' éclats.'; if (p.coins < coins) return 'Il te manque ' + (coins - p.coins) + ' pièces.';
+  p.shards -= n; p.coins -= coins; o.lvl++; return null;
 }
 export const VICTORIES: Record<string, { name: string; kind: 'confetti' | 'snow' | 'lights' | 'gifts'; colors: string[] }> = { confettis: { name: 'Confettis', kind: 'confetti', colors: ['#e8473a', '#f6d23b', '#3fa9dc', '#5cb257', '#ffffff'] } };
 export const TRAILS: Record<string, { name: string; colors: string[]; price: number; cur: 'coins' | 'gems'; ev?: boolean }> = {
@@ -114,28 +128,31 @@ export const AVATAR_PRICE: Record<string, number> = { etoile: 30, couronne: 80 }
 export function buy(p: Profile, kind: string, id: string): string | null {
   if (kind === 'trail') {
     const t = TRAILS[id]; if (!t || t.ev) return 'Article inconnu.'; if (p.trails.includes(id)) return 'Déjà possédé.';
-    if (p[t.cur] < t.price) return t.cur === 'gems' ? 'Pas assez de jetons.' : 'Pas assez de pièces.'; p[t.cur] -= t.price; p.trails.push(id); p.trail = id; return null;
+    if (p[t.cur] < t.price) return t.cur === 'gems' ? 'Pas assez de diamants.' : 'Pas assez de pièces.'; p[t.cur] -= t.price; p.trails.push(id); p.trail = id; return null;
   }
+  if (kind === 'ball') { const b = BALLS.find((x) => x.id === id), c = b && RARITIES[b.rar].gems; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
   const c = AVATAR_PRICE[id]; if (kind !== 'avatar' || !c) return 'Article inconnu.'; if (p.avatars.includes(id)) return 'Déjà possédé.';
-  if (p.gems < c) return 'Pas assez de jetons.'; p.gems -= c; p.avatars.push(id); p.avatar = id; return null;
+  if (p.gems < c) return 'Pas assez de diamants.'; p.gems -= c; p.avatars.push(id); p.avatar = id; return null;
 }
 
 // ------------------------------------------------------------ missions, succès, connexion quotidienne
 export const dayOf = (ms: number) => Math.floor((ms + 3600e3) / 864e5); // journée à l'heure d'hiver de Paris
 export const weekOf = (ms: number) => Math.floor((dayOf(ms) + 3) / 7);
-type Key = 'play' | 'win' | 'fin' | 'bounce' | 'friend' | 'power' | 'under' | 'daily' | 'tour';
+type Key = 'play' | 'win' | 'fin' | 'bounce' | 'friend' | 'power' | 'under' | 'daily' | 'tour' | 'trio' | 'trioWin';
 interface MissionDef { name: string; key: Key; goal: number; coins: number; xp: number; chest?: number; gems?: number }
 export const MISSIONS: Record<string, MissionDef> = {
   play3: { name: 'Joue 3 matchs', key: 'play', goal: 3, coins: 60, xp: 30 }, win2: { name: 'Gagne 2 matchs', key: 'win', goal: 2, coins: 90, xp: 40 }, fin6: { name: 'Rentre 3 balles', key: 'fin', goal: 3, coins: 60, xp: 30 },
   bounce30: { name: 'Fais 30 rebonds', key: 'bounce', goal: 30, coins: 60, xp: 30 }, friend1: { name: 'Joue un match avec un ami', key: 'friend', goal: 1, coins: 100, xp: 50 }, power4: { name: 'Utilise 4 pouvoirs', key: 'power', goal: 4, coins: 60, xp: 30 },
   under2: { name: 'Rentre 2 balles en 2 tirs ou moins', key: 'under', goal: 2, coins: 100, xp: 50 }, daily1: { name: 'Tente le défi quotidien', key: 'daily', goal: 1, coins: 60, xp: 30 },
+  trio1: { name: 'Joue un 3v3', key: 'trio', goal: 1, coins: 80, xp: 40 },
+  wTrio: { name: 'Gagne 5 rencontres en 3v3', key: 'trioWin', goal: 5, coins: 350, xp: 200, gems: 8, chest: 1 },
   wPlay: { name: 'Joue 20 matchs', key: 'play', goal: 20, coins: 300, xp: 150, chest: 1 }, wWin: { name: 'Gagne 10 matchs', key: 'win', goal: 10, coins: 400, xp: 200, chest: 1 }, wFriend: { name: 'Joue 6 matchs avec un ami', key: 'friend', goal: 6, coins: 300, xp: 200, gems: 5 }, wTour: { name: 'Termine un tournoi', key: 'tour', goal: 1, coins: 250, xp: 150, gems: 5 },
 };
-const DAILY = ['play3', 'win2', 'fin6', 'bounce30', 'friend1', 'power4', 'under2', 'daily1'];
+const DAILY = ['play3', 'win2', 'fin6', 'bounce30', 'friend1', 'power4', 'under2', 'daily1', 'trio1'];
 export function refreshMissions(p: Profile, now: number): boolean {
   const d = dayOf(now), w = weekOf(now); let ch = false;
   if (p.missions.day !== d) { p.missions.day = d; p.missions.d = [0, 3, 6].map((o) => ({ id: DAILY[(d * 3 + o + (d % 2)) % DAILY.length], n: 0, got: false })); ch = true; }
-  if (p.missions.week !== w) { p.missions.week = w; p.missions.w = ['wPlay', 'wWin', 'wFriend', 'wTour'].map((id) => ({ id, n: 0, got: false })); ch = true; }
+  if (p.missions.week !== w) { p.missions.week = w; p.missions.w = ['wPlay', 'wWin', 'wTrio', 'wFriend', 'wTour'].map((id) => ({ id, n: 0, got: false })); ch = true; }
   return ch;
 }
 export function track(p: Profile, now: number, k: Partial<Record<Key, number>>) {
@@ -164,14 +181,14 @@ export const ACH: Record<string, { name: string; desc: string; ok: (p: Profile) 
   tour1: { name: 'Champion du jour', desc: 'Remporte un tournoi', ok: (p) => p.tot.tourWins >= 1, coins: 400 }, tour10: { name: 'Vitrine pleine', desc: 'Remporte 10 tournois', ok: (p) => p.tot.tourWins >= 10, coins: 1500 },
   tour_plus: { name: 'Explorateur', desc: 'Termine 25 parcours différents', ok: (p) => COURSES.filter((c) => p.best[c.id]).length >= 25, coins: 600 },
   tour_all: { name: 'Grand tour', desc: 'Termine les 10 parcours classiques', ok: (p) => CLASSICS.every((c) => p.best[c.id]), coins: 400 }, balls10: { name: 'Collectionneur', desc: 'Possède 10 balles', ok: (p) => ownedBalls(p) >= 10, coins: 300 },
-  balls30: { name: 'Collection complète', desc: 'Possède les 30 balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
+  balls30: { name: 'Collection complète', desc: 'Possède toutes les balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
 };
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, xp: 25 }); } }
 
 // ------------------------------------------------------------ classement
-/** Quatre classements Elo indépendants (1v1 et 2v2, contre les bots ou entre vrais joueurs), plus la partie à quatre et les tournois. */
-export type Ladder = 'bots' | 'botduo' | 'duel' | 'duo' | 'ffa' | 'tour';
-export const LADDERS: Record<Ladder, string> = { bots: '1v1, joueurs virtuels', botduo: '2v2, joueurs virtuels', duel: '1v1, vrais joueurs', duo: '2v2, vrais joueurs', ffa: 'À quatre, vrais joueurs', tour: 'Tournois' };
+/** Six classements Elo indépendants (1v1 et 2v2, contre les bots ou entre vrais joueurs), plus la partie à quatre et les tournois. */
+export type Ladder = 'bots' | 'botduo' | 'duel' | 'duo' | 'trio' | 'ffa' | 'tour';
+export const LADDERS: Record<Ladder, string> = { bots: '1v1, joueurs virtuels', botduo: '2v2, joueurs virtuels', duel: '1v1, vrais joueurs', duo: '2v2, vrais joueurs', trio: '3v3 classé', ffa: 'À quatre, vrais joueurs', tour: 'Tournois' };
 export const ladderName = (l: string) => LADDERS[l as Ladder] ?? (l === 'duos' ? 'Duos, joueurs virtuels' : l);
 /** `peak` est le record de toujours : il ne redescend jamais, même d'une saison à l'autre. */
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }

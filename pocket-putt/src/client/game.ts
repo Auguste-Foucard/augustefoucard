@@ -1,12 +1,13 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
-import { BALL_R, compile, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, compile, flowAt, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
 import type { Match, Seg } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, upright, type Rot, type View } from './render.ts';
+import { effect, wake, wakeLen } from './balls.ts';
 import { avatar, icon } from './icons.ts';
 import { buzz, prefs, rolling, savePrefs, sfx } from './audio.ts';
 import { net } from './net.ts';
@@ -17,7 +18,7 @@ const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;',
 interface Track { path: number[]; at: number; holed: boolean; water: boolean; hit: boolean; x: number; y: number }
 /** Visée affichée : direction (unitaire) et puissance de 0 à 1. */
 interface Aim { dx: number; dy: number; p: number }
-interface Ghost { tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+interface Ghost { tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** traînée propre à la rareté de la balle */ wake: [number, number][]; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
@@ -47,11 +48,11 @@ export class Game {
   tick() { return this.m ? ((net.now() - this.m.t0) * HZ) / 1000 : (performance.now() * HZ) / 1000; }
   show(id: string) { this.c = course(id); this.scene = new Scene(this.c); this.layout(); }
   /**
-   * Hauteur réelle de l'écran. Sur iPhone, l'appli installée sur l'écran d'accueil annonce une page plus courte que l'écran (de la hauteur de la barre d'état) :
-   * il restait une bande vide en bas. On prend alors la hauteur de l'écran lui-même.
+   * Hauteur visible. Sur iPhone, l'appli installée a parfois une page plus courte que l'écran : tout ce qui dépasse est coupé.
+   * L'interface tient donc dans la page, et le fond se fond avec le bas de l'écran (voir --under dans style.css).
    */
   fit() {
-    const h = innerHeight, full = (navigator as any).standalone === true && h > innerWidth && screen.height > h && screen.height - h < 90 ? screen.height : h; document.documentElement.style.setProperty('--vh', full + 'px'); return full;
+    const h = innerHeight, r = document.documentElement, gap = (navigator as any).standalone === true && h > innerWidth && screen.height - h > 8; r.style.setProperty('--vh', h + 'px'); r.classList.toggle('short', gap); return h;
   }
   layout() {
     const h = this.fit(); if (!this.m) return;
@@ -73,7 +74,7 @@ export class Game {
     if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     this.play = null; this.told = '';
-    this.gh = m.balls.map((b) => ({ tr: null, x: b.x, y: b.y, rot: upright(), poses: [upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, trail: [], ox: 0, oy: 0, v: 0, a: 0 }));
+    this.gh = m.balls.map((b) => ({ tr: null, x: b.x, y: b.y, rot: upright(), poses: [upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, trail: [], wake: [], flow: 0, dir: [0, 1], ox: 0, oy: 0, v: 0, a: 0 }));
     const i = m.balls.findIndex((b) => b.seg); if (i >= 0) { const p = this.start(i, m.balls[i].seg!, this.tick()); p.ev = p.r.events.filter((e) => e.t < p.view).length; m.balls.forEach((b, k) => { if (b.fin !== null && b.fin < p.view) this.gh[k].sunk = 1; if (b.out && p.view > p.r.end) this.gh[k].puff = true; }); }
     this.hudKey = ''; this.drawHud();
   }
@@ -226,6 +227,8 @@ export class Game {
     }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
     const tr = TRAILS[m.slots[i].trail], step = Math.hypot(x - q.x, y - q.y); if (step > 60) q.trail = []; else if (tr?.colors.length && vis && step > 0.5) q.trail.push([x, y]); if (q.trail.length > 22 || (q.trail.length && step < 0.2)) q.trail.shift();
+    const wl = wakeLen(ballOf(m.slots[i].ball)), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null, len = Math.max(wl, zone ? 14 : 0); if (step > 60) q.wake = []; else if (len && vis && step > 0.5) q.wake.push([x, y]); if (q.wake.length > len || (q.wake.length && step < 0.2)) q.wake.shift();
+    q.flow += ((zone ? 1 : 0) - q.flow) * Math.min(1, dt * 9); if (zone) { q.dir = zone.dir; if (Math.random() < dt * 26) { const [dx, dy] = zone.dir, k = (Math.random() - 0.5) * 16; this.scene.parts.push({ x: x - dy * k - dx * 6, y: y + dx * k - dy * 6, vx: dx * (70 + Math.random() * 70), vy: dy * (70 + Math.random() * 70), life: 0.42, max: 0.42, r: 1.3 + Math.random(), c: Math.random() < 0.5 ? '#ffffff' : '#fff3b0', g: 0 }); } }
     const sp = step > 60 || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; return { x, y, vis };
   }
   /**
@@ -269,9 +272,14 @@ export class Game {
   private drawOne(g: CanvasRenderingContext2D, o: { q: Ghost; i: number; x: number; y: number }, time: number) {
     const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], r = BALL_R * (1 - o.q.sunk * 0.6), mine = o.i === this.me, aiming = m.turn?.i === o.i && this.still && (this.far?.s === o.i || this.bot?.s === o.i); // son nom gênerait le pourcentage
     const tc = TRAILS[s.trail]?.colors ?? []; o.q.trail.forEach(([x, y], k) => { g.globalAlpha = (k / o.q.trail.length) * 0.7; g.fillStyle = tc[k % tc.length]; g.beginPath(); g.arc(x, y, 1.5 + (k / o.q.trail.length) * 4, 0, 7); g.fill(); }); g.globalAlpha = 1;
+    const B = ballOf(s.ball), fx = (1 - o.q.sunk) * (this.aim ? 0.55 : 0.85);
+    if (wakeLen(B)) wake(g, B, o.q.wake, r, time); else if (o.q.flow > 0.05 && o.q.wake.length > 2) { g.lineCap = 'round'; g.strokeStyle = '#fff'; o.q.wake.forEach(([x, y], k, l) => { if (!k) return; g.globalAlpha = 0.5 * o.q.flow * (k / l.length); g.lineWidth = r * 1.5 * (k / l.length); g.beginPath(); g.moveTo(l[k - 1][0], l[k - 1][1]); g.lineTo(x, y); g.stroke(); }); g.globalAlpha = 1; }
+    // Entraînée par une zone à flèches : trois chevrons filent autour d'elle dans le sens du mouvement.
+    if (o.q.flow > 0.05) { const [dx, dy] = o.q.dir; g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.lineCap = g.lineJoin = 'round'; for (let k = 0; k < 3; k++) { const u = (time * 1.9 + k / 3) % 1, d = -13 + u * 30, w = 5.5 + 3 * Math.sin(u * Math.PI); g.globalAlpha = Math.sin(u * Math.PI) * 0.75 * o.q.flow; g.beginPath(); g.moveTo(o.x + dx * (d - 4) - dy * w, o.y + dy * (d - 4) + dx * w); g.lineTo(o.x + dx * d, o.y + dy * d); g.lineTo(o.x + dx * (d - 4) + dy * w, o.y + dy * (d - 4) - dx * w); g.stroke(); } g.globalAlpha = 1; }
+    if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, true); g.restore(); }
     g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, r * 0.95, r * 0.7, 0, 0, 7); g.fill();
     if (!mine) g.globalAlpha = 0.86; g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
-    const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } drawRoll(g, ballOf(s.ball), 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1;
+    const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } drawRoll(g, B, 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1; if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, false); g.restore(); }
     if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !m.balls[o.i].place && !this.aim && !this.sent : mine && !m.balls[o.i].place && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     if (this.c.target && m.balls[o.i].shots && this.still) { const [tx, ty] = this.c.target, t = cm(Math.hypot(o.x - tx, o.y - ty)); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); g.font = 'italic 900 15px Kanit, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = '#0b2a63'; g.strokeText(t, o.x, o.y + 25); g.fillStyle = '#ffe27a'; g.fillText(t, o.x, o.y + 25); }
     if (!mine && !aiming && !this.aim) { g.font = '700 9.500px Nunito Variable, sans-serif'; g.textAlign = 'center'; const t = s.name; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round'; g.strokeText(t, o.x, o.y - 13); g.fillStyle = c; g.fillText(t, o.x, o.y - 13); }
@@ -329,12 +337,12 @@ export class Game {
   private clock(tick: number) {
     const m = this.m!, el = $('#clock') as HTMLElement | null; if (m.phase === 'between' || m.phase === 'done') return;
     if (tick < -40) { if (!m.turn && el) el.textContent = '0:00'; return; }
-    if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash('Tie-break !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
+    if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash(m.dec ? 'Départage !' : 'Tie-break !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
     if (!m.turn && el) {
       if (m.balls[Math.max(0, this.me)].place) el.textContent = '0:00'; else { tick -= m.s0 ?? 0; const end = this.c.limit * HZ, left = (end - tick) / HZ, s = left < 15 ? Math.max(0, left) : tick / HZ, txt = left < 15 ? Math.ceil(s) + ' s' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('hot', left < 15); } }
     } else if (m.turn) {
       const t = m.turn, on = t.i >= 0 && this.still && tick >= t.at, left = Math.max(0, Math.ceil((t.end - tick) / HZ)), bar = document.querySelector<HTMLElement>('#turn i');
-      if (on && this.told !== t.i + ':' + t.at) { this.told = t.i + ':' + t.at; if (t.i === this.me) { if (tick > 90 && !m.balls[this.me].place) this.flash('À toi !'); sfx('turn'); buzz(12); } this.drawHud(); }
+      if (on && this.told !== t.i + ':' + t.at) { this.told = t.i + ':' + t.at; if (t.i === this.me) { const one = !m.tb && m.balls.some((b) => b.fin !== null); if (tick > 90 && (one || !m.balls[this.me].place)) this.flash(one ? 'Dernière chance !' : 'À toi !'); sfx('turn'); buzz(12); } this.drawHud(); }
       if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); const e = document.querySelector('#turn em')!, x = left <= 10 ? String(left) : ''; if (e.textContent !== x) { e.textContent = x; if (x && left <= 5 && t.i === this.me) sfx('count'); } }
     }
     const k = m.balls.map((b, i) => (this.holed(i) ? 1 : 0)).join('') + (this.still ? 'r' : 'm') + (this.canPlace() ? 'p' : '') + (m.turn ? 0 : tick >= m.balls[Math.max(0, this.me)].rest); if (k !== this.hudKey) { this.hudKey = k; this.drawHud(); }
@@ -347,7 +355,7 @@ export class Game {
     const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${avatar(s.avatar, TEAM[s.team])}</button>`; };
     const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}">${l.map(face).join('')}<b>${esc(s.name)}</b><em></em><small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong><i></i></div>`; };
     const idx = m.slots.map((_, i) => i), rows = m.mode === 'duo' ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
-    const cap = this.me < 0 ? 'Tu observes' : m.tb ? 'Tie-break' : m.bo > 1 ? `Manche ${m.round + 1}/${m.bo}` : '';
+    const n = m.results.filter((r) => !r.tie).length + 1, last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? (m.dec ? 'Départage' : 'Tie-break') : m.bo > 1 ? `Manche ${Math.min(n, m.bo)}/${m.bo}` : '';
     $('#board').className = m.mode; $('#board').innerHTML = t ? `<p>${cap}${eyes}</p>${rows.map(line).join('')}` : `<p>${esc(this.c.name)}${eyes}</p><div class="sr solo"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
     $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${mb.uses[k]}</em></button>`).join('') : '';
     $('#hint').hidden = !(prefs.shots < 3 && this.canPlace() && !this.aim); if (!t) this.clockNow();
