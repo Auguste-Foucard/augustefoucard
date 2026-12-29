@@ -36,6 +36,8 @@ Tout est interpolé en continu (800 à 2 400) : chaque point compte.
 | 2 150 | 122 / 106 | 49 | 1,42 |
 | 2 350 | 132 / 114 | 59 | non mesuré |
 
+Mesures antérieures à la version 2.1 (visée, physique et tactique revues depuis) : à refaire avant de s'en servir pour un réglage.
+
 Rencontres complètes simulées : avec 200 points d'avance, un bot gagne 60 à 81 % du temps selon le niveau (l'Elo théorique prévoit 76 %).
 
 ## Qui affronte-t-on ?
@@ -66,3 +68,4 @@ Manche nulle : si le meilleur résultat est partagé, personne ne marque, mais l
 
 Une fois son tir décidé, le bot « ajuste » sa visée à l'écran jusqu'au moment de frapper. C'est un simple affichage : le tir est déjà calculé par le serveur.
 - **Atouts :** un adversaire virtuel n'a que des cartes qu'un joueur de son niveau peut avoir (`lvl` dans `POWERS`). Il n'en reçoit jamais de spéciale.
+- **Prestige :** un adversaire virtuel porte le cadre d'un joueur de son classement (`botPres`). Purement visuel, la pastille de robot reste affichée.

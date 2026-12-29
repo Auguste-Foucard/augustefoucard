@@ -9,6 +9,7 @@ const SIZE = 192, LIMIT = 25500, OK = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$
 const known = new Map<string, string>();
 const img = (d: string) => `<img src="${d}" alt="" draggable="false">`;
 export function face(o: Who | Record<string, any>, ring = '', c = ''): string {
+  const n = (o as { pres?: number }).pres; if (n) c += ` pr p${n}`;
   const h = avatar(o.avatar, ring, c); if (!o.ph || !o.uid || !/^[\w-]+$/.test(o.uid)) return h; const k = `${o.uid}:${+o.ph}`, d = known.get(k);
   if (d) return h.replace(/<svg[\s\S]*<\/svg>/, img(d)); if (d === undefined) void load(o.uid, k); return h.replace('<span', `<span data-ph="${k}"`);
 }

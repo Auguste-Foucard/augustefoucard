@@ -23,7 +23,7 @@ export interface Slot {
   uid: string | null; name: string; avatar: string; /** version de sa photo de profil */ ph?: number; ball: string; lvl: number; victory?: string; team: number;
   bot?: BotCfg; P: Params; /** Force et Précision, balle comprise */ st?: StatLevels; powers: PowerId[];
   /** classement contre les bots, pour qu'un bot relais joue au niveau du joueur */ rk?: number;
-  /** présentation avant le match : niveau, titre, classement affiché, cinq derniers résultats (le plus récent d'abord) */ pl?: number; title?: string; gr?: number; rec?: Recent[];
+  /** présentation avant le match : niveau, titre, classement affiché, cinq derniers résultats (le plus récent d'abord) */ pl?: number; title?: string; gr?: number; rec?: Recent[]; /** prestige, visuel seulement */ pres?: number;
   /** heure de déconnexion d'un humain */ away?: number;
   /** un bot joue temporairement à sa place */ relay?: boolean;
   /** a quitté volontairement */ left?: boolean;

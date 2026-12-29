@@ -17,16 +17,17 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
   seasons: SeasonRow[];
   /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string; /** a commencé sa dernière partie : l'autre commencera la suivante */ led?: boolean;
   victory: string; victories: string[];
+  /** prestige : rang permanent, 0 à 6 */ pres: number;
   ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>;
 }
 /** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
 export const CARD_MAX = 3;
 export const freshProfile = (): Profile => ({
-  v: 3, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
+  v: 4, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
   balls: { atlas: { lvl: 1 } }, ball: 'atlas', avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
   powers: ['ancrage', 'prisme'], cards: ['ancrage', 'prisme'], dry: CARD_MAX - 1, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
-  best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], ev: {},
+  best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], pres: 0, ev: {},
 });
 /** Une mise à jour du jeu ajoute des champs mais ne retire jamais rien : les valeurs enregistrées priment toujours. */
 export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>; trail?: string; trails?: string[] }): Profile {
@@ -34,12 +35,12 @@ export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>
   const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
   // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
   if (!raw.cards) p.cards = POWER_IDS.filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
-  const q = (raw.v ?? 1) < 2 ? recast(p) : p; return (raw.v ?? 1) < 3 ? refund(q, raw.trails) : q;
+  const q = (raw.v ?? 1) < 2 ? recast(p) : p; const r = (raw.v ?? 1) < 3 ? refund(q, raw.trails) : q; return (raw.v ?? 1) < 4 ? { ...r, v: 4, chests: r.chests.map((c) => (c === 2 ? 4 : c)) } : r; // six coffres : le royal change de place
 }
 /** Prix d'achat des anciennes traînées. Chaque balle a maintenant la sienne : tout ce qui a été dépensé est rendu, et une traînée gagnée pendant un événement vaut 10 diamants. */
 const OLD_TRAILS: Record<string, [coins: number, gems: number]> = { craie: [300, 0], herbe: [500, 0], ecume: [800, 0], bonbon: [1500, 0], etincelle: [0, 25], confettis: [0, 40], aurore: [0, 70], xflocons: [0, 10], xsucre: [0, 10], xguirlande: [0, 10] };
 function refund(p: Profile, trails: string[] = []): Profile {
-  const q = { ...p, v: 3 } as Profile & { trail?: string; trails?: string[] }; for (const id of new Set(trails)) { const [c, g] = OLD_TRAILS[id] ?? [0, 0]; q.coins += c; q.gems += g; } delete q.trail; delete q.trails; return q;
+  const q = { ...p } as Profile & { trail?: string; trails?: string[] }; for (const id of new Set(trails)) { const [c, g] = OLD_TRAILS[id] ?? [0, 0]; q.coins += c; q.gems += g; } delete q.trail; delete q.trails; return q;
 }
 /** Avant la collection à cinq raretés : rang des 30 anciennes balles, cartes et pièces dépensées par niveau, valeur d'une carte en éclats. */
 const OLD_RAR: Record<string, number> = Object.fromEntries(['atlas galet noisette cerise citron menthe sabot marine', 'sillage coquille trefle brique pollen brume reglisse', 'comete quartz flocon ambre mousse boussole', 'orage lagon braise givre rouage', 'eclipse aurore couronne titan'].flatMap((l, r) => l.split(' ').map((id) => [id, r])));
@@ -73,7 +74,7 @@ export function levelOf(xp: number) { let l = 1; while (l < MAX_LEVEL && xp >= x
 export const TITLES: Record<number, string> = { 5: 'Joueur du dimanche', 10: 'Habitué du green', 20: 'Fine gâchette', 35: 'Roi des bandes', 50: 'Maître du putt', 75: 'Virtuose', 100: 'Légende du club' };
 export const AVATARS = ['balle', 'soleil', 'vague', 'feuille', 'montagne', 'flamme', 'flocon', 'couronne', 'engrenage', 'etoile', 'lune', 'cactus'];
 const LEVEL_AVATAR: Record<number, string> = { 7: 'montagne', 14: 'cactus', 22: 'flamme', 30: 'flocon', 45: 'engrenage', 60: 'lune' };
-export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number }
+export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number; /** nouveau rang de prestige */ pres?: number }
 export const noGains = (): Gains => ({ xp: 0, coins: 0, gems: 0, chests: [], levels: [], unlocks: [], ach: [] });
 export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; gems?: number; chest?: number }) {
   if (o.coins) { p.coins += o.coins; g.coins += o.coins; }
@@ -83,7 +84,7 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
     const a = levelOf(p.xp).lvl; p.xp += o.xp; g.xp += o.xp; const b = levelOf(p.xp).lvl;
     for (let l = a + 1; l <= b; l++) {
       g.levels.push(l); p.coins += 40 + 6 * l; g.coins += 40 + 6 * l;
-      if (l % 5 === 0) { const c = l % 20 === 0 ? 2 : l % 10 === 0 ? 1 : 0; p.chests.push(c); g.chests.push(c); }
+      if (l % 5 === 0) { const c = l % 20 === 0 ? 4 : l % 10 === 0 ? 2 : 1; p.chests.push(c); g.chests.push(c); }
       if (l % 10 === 0) { p.gems += 10; g.gems += 10; }
       if (TITLES[l]) { p.titles.push(TITLES[l]); g.unlocks.push('Titre « ' + TITLES[l] + ' »'); }
       if (LEVEL_AVATAR[l] && !p.avatars.includes(LEVEL_AVATAR[l])) { p.avatars.push(LEVEL_AVATAR[l]); g.unlocks.push('Nouvel avatar'); }
@@ -96,12 +97,18 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
 export const CHESTS = [
   { name: 'Coffre en bois', coins: [40, 90], w: [48, 36, 12.45, 3, 0.5, 0.05], gems: [0.35, 1, 2], card: 0.4 },
   { name: 'Coffre de cuivre', coins: [120, 220], w: [18, 47, 25.8, 7.5, 1.5, 0.2], gems: [0.7, 2, 4], card: 0.65 },
-  { name: 'Coffre royal', coins: [300, 500], w: [0, 40, 38.2, 16, 5, 0.8], gems: [1, 4, 8], card: 1 },
+  { name: 'Coffre d’émeraude', coins: [180, 300], w: [8, 44, 33.4, 11.5, 2.7, 0.4], gems: [0.85, 3, 5], card: 0.8 },
+  { name: 'Coffre d’améthyste', coins: [240, 400], w: [0, 40, 40.2, 15, 4.1, 0.7], gems: [1, 3, 7], card: 0.9 },
+  { name: 'Coffre royal', coins: [350, 600], w: [0, 24, 45, 22, 7.6, 1.4], gems: [1, 5, 10], card: 1 },
+  { name: 'Coffre d’obsidienne', coins: [600, 1000], w: [0, 0, 42, 37, 16, 5], gems: [1, 10, 18], card: 1 },
 ];
 /** 3v3 classé : nombre de victoires pour un butin d'équipe (un coffre de cuivre). */
 export const CREW = 3;
 /** Garantie progressive : au plus tard au 8e coffre sans balle épique ou mieux, puis au 30e sans légendaire ou mieux. */
 export const PITY = [8, 30] as const;
+/** Coffre d'une victoire, tiré au sort par le serveur : chances (%) de chaque catégorie. */
+export const CHEST_DROP = [44, 29, 15, 7.5, 3.5, 1];
+export const dropChest = (rnd: () => number) => { let q = rnd() * 100, i = 0; while (i < CHEST_DROP.length - 1 && (q -= CHEST_DROP[i]) > 0) i++; return i; };
 export interface ChestLoot { type: number; coins: number; gems: number; ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number; /** carte d'atout trouvée en plus, éclats si elle était déjà possédée */ card?: { id: PowerId; isNew: boolean; shards: number } }
 /** Chances relatives des cartes d'atout, de Commune à Légendaire. Tant qu'il en manque, une carte absente sort plus souvent et les deux cartes de départ ne sortent pas. */
 const CARD_W = [40, 30, 20, 10], START: PowerId[] = ['ancrage', 'prisme'];
@@ -152,7 +159,7 @@ export const MISSIONS: Record<string, MissionDef> = {
   bounce30: { name: 'Fais 30 rebonds', key: 'bounce', goal: 30, coins: 60, xp: 30 }, friend1: { name: 'Joue un match avec un ami', key: 'friend', goal: 1, coins: 100, xp: 50 }, power4: { name: 'Utilise 4 pouvoirs', key: 'power', goal: 4, coins: 60, xp: 30 },
   under2: { name: 'Rentre 2 balles en 2 tirs ou moins', key: 'under', goal: 2, coins: 100, xp: 50 }, daily1: { name: 'Tente le défi quotidien', key: 'daily', goal: 1, coins: 60, xp: 30 },
   trio1: { name: 'Joue un 3v3', key: 'trio', goal: 1, coins: 80, xp: 40 },
-  wTrio: { name: 'Gagne 5 rencontres en 3v3', key: 'trioWin', goal: 5, coins: 350, xp: 200, gems: 8, chest: 1 },
+  wTrio: { name: 'Gagne 5 rencontres en 3v3', key: 'trioWin', goal: 5, coins: 350, xp: 200, gems: 8, chest: 3 },
   wPlay: { name: 'Joue 20 matchs', key: 'play', goal: 20, coins: 300, xp: 150, chest: 1 }, wWin: { name: 'Gagne 10 matchs', key: 'win', goal: 10, coins: 400, xp: 200, chest: 1 }, wFriend: { name: 'Joue 6 matchs avec un ami', key: 'friend', goal: 6, coins: 300, xp: 200, gems: 5 }, wTour: { name: 'Termine un tournoi', key: 'tour', goal: 1, coins: 250, xp: 150, gems: 5 },
 };
 const DAILY = ['play3', 'win2', 'fin6', 'bounce30', 'friend1', 'power4', 'under2', 'daily1', 'trio1'];
@@ -175,7 +182,7 @@ export function claimMission(p: Profile, id: string, now: number): Gains | null 
 export function claimLogin(p: Profile, now: number): Gains | null {
   const d = dayOf(now); if (p.login.day === d) return null;
   p.login.streak = p.login.day === d - 1 ? p.login.streak + 1 : 1; p.login.day = d;
-  const k = (p.login.streak - 1) % 7, g = noGains(); grant(p, g, { coins: 50 + 20 * k, gems: k === 6 ? 5 : 0, chest: k === 6 ? 1 : k === 2 || k === 4 ? 0 : undefined }); return g;
+  const k = (p.login.streak - 1) % 7, g = noGains(); grant(p, g, { coins: 50 + 20 * k, gems: k === 6 ? 5 : 0, chest: k === 6 ? 2 : k === 2 || k === 4 ? 0 : undefined }); return g;
 }
 export const ownedBalls = (p: Profile) => BALLS.filter((b) => p.balls[b.id]).length;
 export const ACH: Record<string, { name: string; desc: string; ok: (p: Profile) => boolean; coins: number }> = {
@@ -191,6 +198,15 @@ export const ACH: Record<string, { name: string; desc: string; ok: (p: Profile) 
   balls30: { name: 'Collection complète', desc: 'Possède toutes les balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
 };
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, xp: 25 }); } }
+
+// ------------------------------------------------------------ prestige
+/** Exploits de compétition. Avec le record Elo, ils ouvrent les rangs de prestige. */
+export const FEATS: [name: string, ok: (t: Profile['tot']) => boolean][] = [['10 victoires', (t) => t.wins >= 10], ['5 victoires d’affilée', (t) => t.best >= 5], ['5 trous en un', (t) => t.hio >= 5], ['50 victoires', (t) => t.wins >= 50], ['Un tournoi gagné', (t) => t.tourWins >= 1], ['10 victoires d’affilée', (t) => t.best >= 10], ['25 trous en un', (t) => t.hio >= 25], ['250 victoires', (t) => t.wins >= 250], ['10 tournois gagnés', (t) => t.tourWins >= 10]];
+/** Ce qu'il faut pour chaque rang : un record Elo, tous classements confondus, et un nombre d'exploits. */
+export const PRESTIGE = [{ elo: 1200, feats: 1 }, { elo: 1400, feats: 2 }, { elo: 1600, feats: 3 }, { elo: 1800, feats: 4 }, { elo: 2000, feats: 5 }, { elo: 2300, feats: 6 }];
+export const featsOf = (p: Profile) => FEATS.filter(([, ok]) => ok(p.tot)).length;
+/** Met à jour le rang à partir du meilleur record : il monte, il ne redescend jamais. Rend le nouveau rang s'il vient de monter. */
+export function checkPrestige(p: Profile, peak: number): number { const f = featsOf(p); let n = 0; while (n < PRESTIGE.length && peak >= PRESTIGE[n].elo && f >= PRESTIGE[n].feats) n++; if (n <= (p.pres ?? 0)) return 0; p.pres = n; return n; }
 
 // ------------------------------------------------------------ classement
 /** Six classements Elo indépendants (1v1 et 2v2, contre les bots ou entre vrais joueurs), plus la partie à quatre et les tournois. */
@@ -219,4 +235,4 @@ export const SEASON_MS = 28 * 864e5, SEASON_0 = Date.UTC(2026, 11, 27, 23);
 export const seasonOf = (now: number) => Math.max(1, Math.floor((now - SEASON_0) / SEASON_MS) + 1);
 export const seasonEnd = (s: number) => SEASON_0 + s * SEASON_MS;
 /** Récompense de fin de saison selon l'emblème porté. Le classement, lui, continue sans être remis à zéro. */
-export const seasonReward = (rating: number) => { const t = Math.max(0, tierOf(rating) - 1); return { coins: 150 + 150 * t, gems: 3 * t, chest: t >= 4 ? 2 : t >= 2 ? 1 : 0 }; };
+export const seasonReward = (rating: number) => { const t = Math.max(0, tierOf(rating) - 1); return { coins: 150 + 150 * t, gems: 3 * t, chest: t >= 6 ? 5 : t >= 4 ? 4 : t >= 2 ? 2 : 1 }; };

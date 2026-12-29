@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '2.4', date: '2026-12-29', title: 'Coffres et prestige',
+    feat: [['chest', 'Six coffres : bois, cuivre, émeraude, améthyste, royal et obsidienne. Chaque victoire peut donner n’importe lequel.'], ['spark', 'Une nouvelle balle se dévoile pas à pas : couvercle, silhouette, aura de sa rareté, puis apparition.'], ['cup', 'Prestige : six cadres permanents pour ton portrait, ouverts par ton record Elo et tes exploits. Aucun avantage en jeu.']],
+    play: [['target', 'Le bouton Jouer change de matière avec ton classement, du métal argenté à l’énergie royale.'], ['podium', 'Les emblèmes gagnent des reflets, des étincelles et des anneaux d’énergie à mesure que tu montes.'], ['chest', 'L’écran de fin montre le coffre que tu as vraiment gagné. Les vraies chances de chaque coffre se consultent dans ta collection.'], ['duel', 'Avant un match, les joueurs prestigieux entrent avec une bordure animée.']] },
   { v: '2.3', date: '2026-12-29', title: 'Des balles qui ont du caractère',
     feat: [['spark', 'Chaque balle a maintenant son propre effet de déplacement : discret sur un petit coup, intense sur un tir puissant, avec des éclats à chaque rebond.'], ['gem', 'Nouvelle rareté, Ancestrale : trois collections, Ténèbres, Glace et Feu.']],
     more: [['bag', '20 nouvelles balles, dont 6 ancestrales : Kintsugi, Vitrail, Méduse, Opale, Phénix…']],
