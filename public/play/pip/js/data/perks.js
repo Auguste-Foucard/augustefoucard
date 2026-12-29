@@ -19,4 +19,13 @@ export const PERKS = {
   chasse: { name: 'Chasse au gros', text: '+35 % de dégâts contre les boss', icon: 'boss', mods: { boss: 0.35 }, max: 1 },
   coupdegrace: { name: 'Coup de grâce', text: 'Achève les ennemis sous 12 % de vie, sauf les boss', icon: 'execute', mods: { execute: 0.12 }, max: 1 },
   contagion: { name: 'Contagion', text: 'À la mort, le poison saute sur les ennemis proches', icon: 'spread', mods: { spread: 1 }, max: 1, needs: ['venin'] },
+  invite: { name: 'Nouveau venu', text: 'Une famille au hasard rejoint la partie, avec un dé de niveau 3', icon: 'kin', guest: true, max: 2 },
+  folie: { name: 'Coup de folie', text: 'À chaque vague, un dé de niveau 1 ou 2 grandit', icon: 'luck', mods: { madness: 1 }, max: 1 },
+  doublon: { name: 'Jumeaux', text: 'Une invocation sur cinq arrive en double', icon: 'merge', mods: { twins: 0.2 }, max: 2 },
+  popcorn: { name: 'Pop-corn', text: 'Un ennemi vaincu sur huit explose', icon: 'chain', mods: { popcorn: 0.125 }, max: 2 },
+  noel: { name: 'Noël en avance', text: 'Trois fois plus de cadeaux', icon: 'save', mods: { gifts: 2 }, max: 1 },
+  tombola: { name: 'Tombola', text: 'De 0 à 80 énergies au début de chaque vague', icon: 'star', mods: { lottery: 80 }, max: 1 },
+  bouquet: { name: 'Bouquet final', text: 'Une fusion rend tout le monde frénétique 3 secondes', icon: 'rate', mods: { party: 3 }, max: 1 },
+  critique: { name: 'Fusion critique', text: 'Les fusions sautent un niveau une fois sur cinq', icon: 'peak', mods: { critMerge: 0.12 }, max: 1 },
+  casting: { name: 'Grand casting', text: 'Tous les nouveaux dés ont un caractère', icon: 'solo', mods: { casting: 1 }, max: 1 },
 };

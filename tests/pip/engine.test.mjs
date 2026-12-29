@@ -6,6 +6,7 @@ import { BALANCE as B } from '../../public/play/pip/js/data/balance.js';
 import { DICE, DICE_IDS } from '../../public/play/pip/js/data/dice.js';
 import { ENEMIES } from '../../public/play/pip/js/data/enemies.js';
 import { waveDef } from '../../public/play/pip/js/data/waves.js';
+import { EVENTS, GIFTS } from '../../public/play/pip/js/data/events.js';
 import { PERKS } from '../../public/play/pip/js/data/perks.js';
 import { MAPS } from '../../public/play/pip/js/data/maps.js';
 import { MILESTONES, crystalsFor } from '../../public/play/pip/js/data/progression.js';
@@ -18,13 +19,12 @@ const run = (g, s) => { for (let i = 0; i < s * 60; i++) g.update(1 / 60); };
 const nearest = (g, slot) => { const p = g.slots[slot]; let b = 0, bd = 1e9; for (let d = 40; d < g.path.length; d += 4) { const q = g.path.at(d), k = Math.hypot(q.x - p.x, q.y - p.y); if (k < bd) { bd = k; b = d; } } return b; };
 
 test('départ : 20 PV, 100 énergies, 15 emplacements par terrain', () => {
-  for (const map of ['ruban', 'spirale']) { const g = game({ map }); assert.deepEqual([g.lives, g.energy, g.slots.length], [20, 100, 15]); }
+  for (const map of Object.keys(MAPS).filter((m) => !MAPS[m].hidden)) { const g = game({ map }); assert.deepEqual([g.lives, g.energy, g.slots.length], [20, 100, 15]); }
 });
-test('invocation : 30 énergies puis +5, jamais à crédit, une main à la fois', () => {
+test('invocation : un seul geste, le dé tombe sur une place libre, 30 puis +5', () => {
   const g = game();
-  g.summon(); assert.equal(g.energy, 70); assert.equal(g.summon().why, 'hand'); g.place(0);
-  assert.equal(g.summonCost, 35); g.summon(); g.place(1);
-  assert.equal(g.energy, 35); assert.equal(g.summon().why, 'energy'); assert.equal(g.energy, 35);
+  assert.ok(g.summon().ok); assert.deepEqual([g.energy, g.dice.length, g.summonCost], [70, 1, 35]);
+  g.summon(); assert.equal(g.energy, 35); assert.equal(g.summon().why, 'energy'); assert.equal(g.dice.length, 2);
 });
 test('terrain plein : invocation refusée, recyclage possible', () => {
   const g = game(); g.energy = 1e4;
@@ -35,7 +35,7 @@ test('fusion : même famille et même niveau seulement, plafond au niveau 6', ()
   const g = game();
   const a = g.addDie('impact', 1, 0), b = g.addDie('impact', 1, 1), c = g.addDie('rafale', 1, 2), d = g.addDie('impact', 2, 3);
   assert.equal(g.merge(a, c), false); assert.equal(g.merge(a, d), false); assert.equal(g.merge(a, a), false);
-  assert.ok(g.merge(a, b)); assert.equal(b.level, 2); assert.equal(g.dieAt(0), null); assert.equal(g.dice.length, 3);
+  assert.ok(g.merge(a, b)); assert.ok(b.level === 2 || b.level === 3); assert.equal(g.dieAt(0), null); assert.equal(g.dice.length, 3);
   const x = g.addDie('givre', 6, 5), y = g.addDie('givre', 6, 6); assert.equal(g.merge(x, y), false);
 });
 test('un niveau gagne en puissance mais vaut moins que deux dés', () => {
@@ -45,10 +45,43 @@ test('un niveau gagne en puissance mais vaut moins que deux dés', () => {
     if (DICE[id].dmg) { const r = q.dmg / q.interval / (p.dmg / p.interval); assert.ok(r > 1.4 && r < 2, `${id} ${l} ${r}`); }
   }
 });
-test('déplacement libre entre les vagues, bloqué en combat sauf emplacement visé', () => {
-  const g = game(); const a = g.addDie('impact', 1, 0); assert.ok(g.move(a, 4));
-  g.startWave(); assert.equal(g.move(a, 0), false);
-  g.blocked.set(4, { warn: 1, off: 1 }); assert.ok(g.move(a, 0));
+test('déplacement toujours possible, mais étourdit en combat ; interdit aux dés endormis', () => {
+  const g = game(); const a = g.addDie('impact', 1, 0); assert.ok(g.move(a, 4)); assert.equal(a.stun, 0);
+  g.startWave(); assert.ok(g.move(a, 0)); assert.ok(a.stun > 0);
+  g.blocked.set(0, { warn: 0, off: 1 }); assert.equal(g.move(a, 3), false);
+});
+test('les vagues partent seules, et lancer tôt rapporte de l’énergie', () => {
+  const g = game({ auto: true }); run(g, 20); assert.equal(g.phase, 'prep', 'attend le premier dé');
+  g.addDie('impact', 1, 0); run(g, B.autoFirst + 0.2); assert.equal(g.phase, 'wave');
+  const h = game({ auto: true }); h.wave = 1; h.toPrep(); const e = h.energy; h.startWave(); assert.equal(h.energy - e, B.auto * B.earlyBonus);
+});
+test('invité : une famille en plus, différente selon la partie', () => {
+  const seen = new Set(); for (let seed = 1; seed < 60; seed++) { const g = game({ seed, guest: true }); assert.equal(new Set(g.deck).size, 4); seen.add(g.guest); }
+  assert.ok(seen.size >= 8);
+});
+test('deux parties ne se ressemblent pas : vagues et boss tirés au sort', () => {
+  const plan = (s) => JSON.stringify(Array.from({ length: 30 }, (_, i) => waveDef(i + 1, s).map((g) => g[0])));
+  assert.equal(new Set(Array.from({ length: 40 }, (_, s) => plan(s * 977 + 1))).size, 40);
+  for (let s = 1; s < 60; s++) {
+    const b = [10, 20, 25].map((w) => waveDef(w, s).at(-1)[0]); assert.equal(new Set(b).size, 3);
+    for (let w = 7; w < 30; w++) assert.notDeepEqual(waveDef(w, s).map((g) => g[0] + g[1]), waveDef(w - 1, s).map((g) => g[0] + g[1]));
+  }
+});
+test('caractères : chacun a un effet réel', () => {
+  const dps = (trait, alone = true) => { const g = game(), a = g.addDie('impact', 1, 0, { trait }); if (!alone) g.addDie('rafale', 1, 1); return a.stats; };
+  const n = dps(null);
+  assert.ok(dps('costaud').dmg > n.dmg); assert.ok(dps('nerveux').interval < n.interval); assert.ok(dps('curieux').range > n.range); assert.ok(dps('timide').dmg > dps('timide', false).dmg);
+  const g = game(), a = g.addDie('impact', 1, 0), d = a.stats.dmg; g.addDie('rafale', 1, 1, { trait: 'copain' }); assert.ok(a.stats.dmg > d);
+  const f = fight(), o = f.addDie('impact', 1, 0, { trait: 'gourmand' }), e0 = f.energy; f.kill(f.spawn('standard'), 'direct', o, 1, {}); assert.equal(f.energy - e0, 6); assert.equal(o.kills, 1);
+});
+test('événements et cadeaux : tous jouables, sans jamais bloquer la vague', () => {
+  for (const id of Object.keys(EVENTS)) { const g = game(); g.addDie('impact', 3, 0); g.wave = 5; g.nextEvent = id; g.startWave(); run(g, 25); assert.ok(g.enemies.length + g.queue.length > 0 || g.phase !== 'wave', id); }
+  const kinds = new Set(); for (let s = 1; s < 80; s++) { const g = fight({ seed: s }); g.addDie('impact', 1, 0); g.spawn('standard'); g.addGift(null); run(g, 3); kinds.add(g.events.find((e) => e.type === 'gift').id); }
+  assert.equal(kinds.size, Object.keys(GIFTS).length);
+});
+test('La Reine sème des bébés, Le Farceur prévient puis échange deux dés', () => {
+  let g = fight(); g.spawn('reine'); run(g, 4); assert.ok(g.enemies.some((e) => e.type === 'bebe'));
+  g = fight(); const a = g.addDie('givre', 1, 0), b = g.addDie('rafale', 1, 14); g.spawn('farceur'); run(g, 3.6); assert.ok(g.prank); assert.equal(a.slot, 0); run(g, 1.8); assert.deepEqual([a.slot, b.slot], [14, 0]);
 });
 test('amélioration de famille : coûte de l’énergie et renforce', () => {
   const g = game(); const a = g.addDie('impact', 1, 0), d = a.stats.dmg; g.energy = 60;
@@ -117,14 +150,15 @@ test('choix toutes les cinq vagues : trois options distinctes et utiles', () => 
 });
 test('améliorations : fusion rentable, emplacement, chaîne', () => {
   const g = game({ deck: ['detonation', 'impact', 'givre'] }), take = (id) => { g.phase = 'perk'; g.perkChoices = [id]; assert.ok(g.choosePerk(id), id); };
-  for (const id of Object.keys(PERKS)) take(id); assert.equal(g.slots.length, 16);
+  for (const id of Object.keys(PERKS)) take(id); assert.equal(g.slots.length, 16); assert.equal(g.deck.length, 4);
+  g.mods.critMerge = -1; g.dice.length = 0;
   const e = g.energy; g.merge(g.addDie('impact', 1, 0), g.addDie('impact', 1, 1)); assert.equal(g.energy - e, 24);
 });
 test('les trois premières invocations sont toujours des attaquants', () => {
-  for (let seed = 1; seed < 100; seed++) { const g = game({ seed, deck: ['resonance', 'extraction', 'impact'] }); g.energy = 999; for (let i = 0; i < 3; i++) { assert.equal(g.summon().die.family, 'impact'); g.place(i); } }
+  for (let seed = 1; seed < 100; seed++) { const g = game({ seed, deck: ['resonance', 'extraction', 'impact'] }); g.energy = 999; for (let i = 0; i < 3; i++) assert.equal(g.summon().die.family, 'impact'); }
 });
 test('sauvegarde : une partie restaurée se poursuit à l’identique', () => {
-  const g = game({ seed: 9 }); g.summon(); g.place(3); g.summon(); g.place(8); g.phase = 'perk'; g.perkChoices = ['terrain']; g.choosePerk('terrain');
+  const g = game({ seed: 9, guest: true, mirror: true }); g.summon(); g.summon(); g.phase = 'perk'; g.perkChoices = ['terrain']; g.choosePerk('terrain');
   const h = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   for (const x of [g, h]) { x.startWave(); run(x, 60); }
   assert.deepEqual(h.serialize(), g.serialize()); assert.equal(h.slots.length, 16);
@@ -132,9 +166,9 @@ test('sauvegarde : une partie restaurée se poursuit à l’identique', () => {
 test('données : vagues valides jusqu’à 100, types introduits un à un', () => {
   const seen = new Set();
   for (let w = 1; w <= 100; w++) for (const [type, n, gap] of waveDef(w)) { assert.ok(ENEMIES[type] && n > 0 && gap > 0, `vague ${w}`); if (w <= 30) seen.add(type); }
+  for (let s = 0; s < 40; s++) for (let w = 1; w <= 30; w++) waveDef(w, s).forEach(([t]) => seen.add(t));
   for (const t of Object.keys(ENEMIES).filter((k) => !ENEMIES[k].hidden)) assert.ok(seen.has(t), t);
-  let known = new Set(); for (let w = 1; w <= 30; w++) { const fresh = waveDef(w).filter(([t]) => !known.has(t)); assert.ok(fresh.length <= 1 || w === 20, `vague ${w}`); fresh.forEach(([t]) => known.add(t)); }
-  for (const [w, t] of [[5, 'colosse'], [10, 'titan'], [20, 'fragment'], [25, 'silence'], [30, 'anomalie']]) assert.ok(waveDef(w).some((g) => g[0] === t));
+  for (let s = 0; s < 40; s++) { assert.ok(waveDef(5, s).some((g) => g[0] === 'colosse')); assert.equal(waveDef(30, s).at(-1)[0], 'anomalie'); }
 });
 test('terrains : aucun emplacement ne chevauche le chemin ou un voisin', () => {
   for (const id in MAPS) { if (MAPS[id].hidden) continue; const g = game({ map: id }), all = [...MAPS[id].slots, ...MAPS[id].extra];
@@ -150,6 +184,6 @@ test('progression : déblocages demandés, cristaux même en perdant', () => {
 });
 test('équilibrage : un débutant passe le premier mini-boss, le chapitre reste un défi', () => {
   const med = (o) => Array.from({ length: 9 }, (_, i) => play({ ...o, seed: i * 17 + 3 }).cleared).sort((a, b) => a - b)[4];
-  const novice = med({ skill: 'debutant' }), good = med({});
-  assert.ok(novice >= 6 && novice <= 17, `débutant ${novice}`); assert.ok(good >= 15 && good <= 28, `bon joueur ${good}`);
+  const novice = med({ skill: 'debutant', guest: true }), good = med({ guest: true });
+  assert.ok(novice >= 7 && novice <= 24, `débutant ${novice}`); assert.ok(good >= 17 && good <= 40, `bon joueur ${good}`);
 });

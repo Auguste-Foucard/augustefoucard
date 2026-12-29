@@ -1,10 +1,11 @@
 // Les trois écrans hors partie : Jouer, Collection, Progression.
 import { DICE, DICE_IDS } from '../data/dice.js';
+import { CHARACTERS } from '../data/characters.js';
 import { MAPS } from '../data/maps.js';
 import { MILESTONES, UPGRADES, MASTERY } from '../data/progression.js';
 import { BALANCE as B } from '../data/balance.js';
 import { Game } from '../engine/game.js';
-import { save, persist, isUnlocked, mapUnlocked, deckSize, toggleDeck, swapDeck, buyUpgrade, buyMastery } from '../save.js';
+import { save, persist, isUnlocked, deckSize, toggleDeck, swapDeck, buyUpgrade, buyMastery } from '../save.js';
 import { $, $$, icon, die, hydrate, openSheet, closeSheet, shake, fr } from './dom.js';
 import { play, unlockAudio } from '../audio.js';
 
@@ -36,12 +37,12 @@ const deckRow = () => {
   return `<div class="deckrow">${slots.map((id, i) => (id ? `<button data-do="slot" data-arg="${i}" aria-label="Changer ${DICE[id].name}">${die(id, 1, 52)}</button>` : `<button class="empty" data-do="slot" data-arg="${i}" aria-label="Ajouter un dé">${icon('slot')}</button>`)).join('')}</div>`;
 };
 function jouer() {
-  const maps = Object.keys(MAPS).filter(mapUnlocked), run = save.run;
+  const run = save.run;
   const next = nextMilestone();
   $('#jouer .panel').innerHTML = `
-    <div class="record">${save.best ? `<span>Record <b>vague ${save.best}</b></span>` : '<span>Invoquez, placez, fusionnez.</span>'}${next && save.best ? `<span class="soft">Vague ${next.wave} : ${next.type === 'die' ? DICE[next.id].name : MAPS[next.id].name}</span>` : ''}</div>
+    <div class="record">${save.best ? `<span>Record <b>vague ${save.best}</b></span>` : '<span>Une petite troupe, un Pip qui dort.</span>'}${next && save.best ? `<span class="soft">Vague ${next.wave} : ${next.type === 'die' ? CHARACTERS[next.id].nick : MAPS[next.id].name}</span>` : ''}</div>
     ${deckRow()}
-    ${maps.length > 1 ? `<div class="seg" role="group" aria-label="Terrain">${maps.map((m) => `<button data-do="map" data-arg="${m}" aria-pressed="${save.map === m}">${MAPS[m].name}</button>`).join('')}</div>` : ''}
+    <p class="soft">Un invité surprise vous rejoint à chaque partie.</p>
     ${run ? `<button class="big" data-do="resume">Reprendre à la vague ${run.wave + 1}</button><button class="link" data-do="new">Nouvelle partie</button>` : '<button class="big" data-do="play">Jouer</button>'}`;
   $('#jouer .snd').innerHTML = icon(save.sound ? 'sound' : 'mute');
   $('#jouer .snd').setAttribute('aria-label', save.sound ? 'Couper le son' : 'Activer le son');
@@ -50,7 +51,7 @@ function jouer() {
 function collection() {
   $('#collection').innerHTML = `<h1>Collection</h1><div class="grid">${DICE_IDS.map((id) => {
     const open = isUnlocked(id), f = DICE[id];
-    return `<button class="tile${open ? '' : ' locked'}${save.fresh.includes(id) ? ' new' : ''}" data-do="die" data-arg="${id}">${die(id, 1, 60, !open)}<b>${f.name}</b><small>${open ? (save.deck.includes(id) ? 'En jeu' : '') : `Vague ${f.unlock}`}</small></button>`;
+    return `<button class="tile${open ? '' : ' locked'}${save.fresh.includes(id) ? ' new' : ''}" data-do="die" data-arg="${id}">${die(id, 1, 60, !open)}<b>${open ? CHARACTERS[id].nick : '?'}</b><small>${open ? f.name : `Vague ${f.unlock}`}</small></button>`;
   }).join('')}</div>`;
   hydrate($('#collection'));
 }
@@ -95,8 +96,8 @@ function dieSheet(id, level = 1) {
   const f = DICE[id], open = isUnlocked(id), m = save.mastery[id] || 0, inDeck = save.deck.includes(id);
   const s = Game.baseStats(id, level, { mastery: m });
   const cost = MASTERY.cost(m);
-  openSheet(`<div class="hero">${die(id, level, 96, !open)}<div><h2>${f.name}</h2><p>${f.role}</p></div></div>
-    <p>${f.desc}</p>
+  openSheet(`<div class="hero">${die(id, level, 96, !open)}<div><h2>${open ? CHARACTERS[id].nick : f.name}</h2><p>${open ? `${f.name}. ` : ''}${f.role}</p></div></div>
+    <p>${open ? `<strong>${CHARACTERS[id].bio}</strong> ` : ''}${f.desc}</p>
     <div class="levels" role="group" aria-label="Niveau">${[1, 2, 3, 4, 5, 6].map((l) => `<button data-act="level" data-arg="${l}" aria-pressed="${l === level}">${l}</button>`).join('')}</div>
     <dl class="stats">${statRows(id, level, s).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <h3>Synergies</h3><ul class="syn">${f.synergies.map(([o, t]) => `<li>${die(o, 1, 30, !isUnlocked(o))}<span><b>${DICE[o].name}.</b> ${t}</span></li>`).join('')}</ul>
@@ -124,11 +125,8 @@ function onClick(e) {
   switch (b.dataset.do) {
     case 'play': launch(false); break;
     case 'resume': launch(true); break;
-    case 'new':
-      openSheet(`<h2>Abandonner la partie en cours ?</h2><p class="soft">Elle s’arrête à la vague ${save.run.cleared}. Vos cristaux sont comptés.</p><button class="big" data-act="yes">Nouvelle partie</button><button class="link" data-act="close">Garder la partie</button>`,
-        { yes() { closeSheet(); launch(false); } }, { close() {} }); break;
+    case 'new': launch(false); break;
     case 'slot': play('tap'); pickFor(+arg); break;
-    case 'map': save.map = arg; persist(); play('tap'); render(); break;
     case 'die': play('tap'); save.fresh = save.fresh.filter((x) => x !== arg); persist(); dieSheet(arg); break;
     case 'buy': if (buyUpgrade(arg)) { play('upgrade'); render(); } else { play('no'); shake(b); } break;
     case 'sound': save.sound = !save.sound; persist(); unlockAudio(); play('tap'); jouer(); break;

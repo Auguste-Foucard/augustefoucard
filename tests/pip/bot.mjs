@@ -9,20 +9,13 @@ function coverage(g, slot, range) {
   for (let i = 0; i < g.path.xs.length; i += 4) if ((g.path.xs[i] - p.x) ** 2 + (g.path.ys[i] - p.y) ** 2 < range * range) n++;
   return n;
 }
-const PRIORITY = ['cadence', 'puissance', 'essaim', 'portee', 'bris', 'chaine', 'contagion', 'coupdegrace', 'forge', 'rabais', 'chance', 'famille', 'terrain', 'sommet', 'coeur', 'chasse', 'interets', 'solitaire'];
+const PRIORITY = ['folie', 'critique', 'doublon', 'popcorn', 'tombola', 'noel', 'cadence', 'puissance', 'essaim', 'portee', 'bris', 'chaine', 'contagion', 'coupdegrace', 'forge', 'rabais', 'chance', 'famille', 'terrain', 'sommet', 'coeur', 'chasse', 'interets', 'solitaire'];
 
 // skill : 'debutant' (place au hasard, n'améliore pas, fusionne tout de suite) ou 'bon'.
 export function think(g, skill, rnd) {
   const good = skill === 'bon';
   if (g.phase === 'perk') { const c = g.perkChoices; g.choosePerk(good ? [...c].sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b))[0] : c[Math.floor(rnd() * c.length)]); return; }
   for (let guard = 0; guard < 60; guard++) {
-    if (g.hand) {
-      const free = g.freeSlots, f = DICE[g.hand.family];
-      const slot = good ? free.sort((a, b) => coverage(g, b, f.range || 1) - coverage(g, a, f.range || 1))[0] : free[Math.floor(rnd() * free.length)];
-      if (f.kind === 'support' && f.range && good) free.sort((a, b) => g.dice.filter((d) => Math.hypot(g.slots[d.slot].x - g.slots[b].x, g.slots[d.slot].y - g.slots[b].y) < 80).length - g.dice.filter((d) => Math.hypot(g.slots[d.slot].x - g.slots[a].x, g.slots[d.slot].y - g.slots[a].y) < 80).length);
-      g.place(f.kind === 'support' && good ? free[0] : slot);
-      continue;
-    }
     // Fusions : le bon joueur attend d'avoir besoin de place.
     if (!good || g.freeSlots.length <= 1) {
       let done = false;
@@ -38,13 +31,23 @@ export function think(g, skill, rnd) {
       }).filter(Boolean).sort((a, b) => b.v - a.v)[0];
       if (up && g.dice.length >= 7 && up.c <= g.summonCost * 1.15) { if (g.energy >= up.c) { g.upgrade(up.f); continue; } else return; }
     }
-    if (!g.canSummon()) { g.summon(); continue; }
+    if (!g.canSummon()) {
+      const { die } = g.summon(), f = DICE[die.family];
+      // Le bon joueur déplace le nouveau venu là où il couvre le plus de chemin.
+      if (good && f.range) {
+        const near = (i) => g.dice.filter((d) => d !== die && Math.hypot(g.slots[d.slot].x - g.slots[i].x, g.slots[d.slot].y - g.slots[i].y) < 80).length;
+        const val = (i) => (f.kind === 'support' ? near(i) : coverage(g, i, f.range));
+        const best = [...g.freeSlots, die.slot].sort((a, b) => val(b) - val(a))[0];
+        if (best !== die.slot) g.move(die, best);
+      }
+      continue;
+    }
     if (g.canSummon() === 'full' && good) { const up = g.deck.map((f) => [f, g.upgradeCost(f)]).filter((x) => x[1] !== null).sort((a, b) => a[1] - b[1])[0]; if (up && g.upgrade(up[0])) continue; }
     return;
   }
 }
-export function play({ skill = 'bon', deck = ['impact', 'rafale', 'givre'], map = 'ruban', seed = 1, meta = {}, max = 120, log } = {}) {
-  const g = new Game({ deck, map, seed, meta });
+export function play({ skill = 'bon', deck = ['impact', 'rafale', 'givre'], map = 'ruban', seed = 1, meta = {}, max = 80, guest = false, mirror = false, log } = {}) {
+  const g = new Game({ deck, map, seed, meta, guest, mirror });
   let s = seed * 7919; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   let ticks = 0;
   const per = [];

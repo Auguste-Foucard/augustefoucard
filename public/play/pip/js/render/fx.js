@@ -42,6 +42,12 @@ export class Fx {
       } else if (p.k === 'bolt') {
         c.lineJoin = 'round';
         for (const [w, col] of [[5, 'rgba(190,159,248,.5)'], [2, '#8B5FE0']]) { c.globalAlpha = out; c.lineWidth = w * out + 0.4; c.strokeStyle = col; c.beginPath(); p.pts.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0], q[1])); c.stroke(); }
+      } else if (p.k === 'bubble') {
+        const pop = Math.min(1, p.t * 9), w = p.w, x = p.x, y = p.y - 34;
+        c.globalAlpha = Math.min(1, out * 5); c.save(); c.translate(x, y + 9); c.scale(pop, pop); c.translate(0, -9);
+        c.fillStyle = 'rgba(70,60,45,.14)'; c.beginPath(); c.roundRect(-w / 2, -8.5, w, 20, 10); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-w / 2, -10.5, w, 20, 10); c.moveTo(-4, 7); c.lineTo(0, 13); c.lineTo(5, 7); c.fill();
+        c.fillStyle = '#2E3145'; c.font = `700 12px ${p.font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.text, 0, 0); c.textBaseline = 'alphabetic'; c.restore();
       } else if (p.k === 'symbol') { c.globalAlpha = out; drawSymbol(c, p.family, p.x, p.y - ease * 16, 7, DICE[p.family].color); }
       else if (p.k === 'text') { c.globalAlpha = Math.min(1, out * 2); c.fillStyle = p.color; c.font = `700 12px ${p.font}`; c.textAlign = 'center'; c.fillText(p.text, p.x, p.y - ease * 18); }
       else if (p.k === 'glow') { c.globalAlpha = out * 0.8; const g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r); g.addColorStop(0, '#fff'); g.addColorStop(0.35, p.color); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); }

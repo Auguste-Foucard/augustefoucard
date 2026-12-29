@@ -5,19 +5,20 @@ import { DICE_IDS } from '../../public/play/pip/js/data/dice.js';
 
 const full = { energy: 45, lives: 6, mastery: Object.fromEntries(DICE_IDS.map((d) => [d, 5])) };
 const N = +process.argv[2] || 16;
+const quick = process.argv.includes('rapide'); // seulement les sept premières lignes
 const JOBS = [
-  ['Débutant, dés de départ', { skill: 'debutant' }],
-  ['Bon joueur, dés de départ', {}],
-  ['Bon joueur, départ + progression', { meta: full }],
+  ['Débutant, départ + invité', { skill: 'debutant', guest: true }],
+  ['Bon joueur, départ + invité', { guest: true }],
+  ['Bon joueur, départ + invité + progression', { guest: true, meta: full }],
+  ...['jardin', 'colonnes', 'eclair', 'spirale'].map((map) => [`Terrain ${map}, départ + invité`, { map, guest: true }]),
   ...DICE_IDS.slice(3).map((d) => [`Impact + Rafale + ${d}`, { deck: ['impact', 'rafale', d], meta: full }]),
   ...DICE_IDS.slice(3).map((d) => [`Impact + Givre + ${d}`, { deck: ['impact', 'givre', d], meta: full }]),
   ['5 dés : impact givre détonation arc venin', { deck: ['impact', 'givre', 'detonation', 'arc', 'venin'], meta: full }],
   ['4 dés : éclipse givre prisme résonance', { deck: ['eclipse', 'givre', 'prisme', 'resonance'], meta: full }],
   ['4 dés : gravité détonation arc éclipse', { deck: ['gravite', 'detonation', 'arc', 'eclipse'], meta: full }],
-  ['Spirale, départ + progression', { map: 'spirale', meta: full }],
 ];
 if (isMainThread) {
-  const todo = JOBS.map((_, i) => i), out = [];
+  const todo = (quick ? JOBS.slice(0, 7) : JOBS).map((_, i) => i), out = [];
   await Promise.all(Array.from({ length: Math.min(os.cpus().length, JOBS.length) }, () => new Promise((ok, ko) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { N } });
     const next = () => (todo.length ? w.postMessage(todo.shift()) : (w.terminate(), ok()));

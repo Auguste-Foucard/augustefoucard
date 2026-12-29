@@ -1,5 +1,5 @@
 // Aides d'interface : icônes, images de dés, feuille modale.
-import { dieSprite } from '../render/dice.js';
+import { dieSprite, drawFace, PAD } from '../render/dice.js';
 import { drawEnemy } from '../render/enemies.js';
 import { ENEMIES } from '../data/enemies.js';
 export const $ = (s, r = document) => r.querySelector(s);
@@ -40,14 +40,15 @@ P.energy = P.bolt; P.lives = P.heart; P.deck = P.die;
 export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
 // <i data-die="impact:3:48"> et <i data-foe="tank:48"> sont remplacés par leur dessin.
-export const die = (id, level = 1, size = 48, locked = false) => `<i class="die" data-die="${id}:${level}:${size}:${locked ? 1 : ''}" style="--z:${size}px"></i>`;
+export const die = (id, level = 1, size = 48, locked = false, trait = '', mood = '') => `<i class="die" data-die="${id}:${level}:${size}:${locked ? 1 : ''}:${trait || ''}:${mood}" style="--z:${size}px"></i>`;
 export const foe = (type, size = 44) => `<i class="foe" data-foe="${type}:${size}" style="width:${size}px;height:${size}px"></i>`;
 export function hydrate(root) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   for (const el of $$('[data-die]', root)) {
-    const [id, lv, size, locked] = el.dataset.die.split(':');
+    const [id, lv, size, locked, trait, mood] = el.dataset.die.split(':');
     const src = dieSprite(id, +lv, +size, dpr, !!locked), cv = document.createElement('canvas');
-    cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
+    cv.width = src.width; cv.height = src.height; const c = cv.getContext('2d'); c.drawImage(src, 0, 0);
+    if (!locked) { c.translate(src.width / 2, src.height / 2); drawFace(c, id, src.width / PAD, { trait, mood: mood || 'idle', look: 1.2, gaze: 0.5 }); }
     el.replaceChildren(cv);
   }
   for (const el of $$('[data-foe]', root)) {

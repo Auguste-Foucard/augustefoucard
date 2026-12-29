@@ -1,7 +1,7 @@
 // Sauvegarde locale. Sans stockage disponible (navigation privée), le jeu reste jouable.
 import { DICE, DICE_IDS } from './data/dice.js';
 import { MAPS } from './data/maps.js';
-import { UPGRADES, BASE_DECK, MASTERY } from './data/progression.js';
+import { UPGRADES, BASE_DECK, MASTERY, crystalsFor } from './data/progression.js';
 
 const KEY = 'pip.save.v1';
 const fresh = () => ({
@@ -48,6 +48,8 @@ export function buyMastery(id) {
   if (n >= MASTERY.max || save.crystals < MASTERY.cost(n) || !isUnlocked(id)) return false;
   save.crystals -= MASTERY.cost(n); save.mastery[id] = n + 1; persist(); return true;
 }
+// Partie d'une ancienne version : elle ne peut pas reprendre, mais ses cristaux sont versés.
+if (save.run && save.run.v !== 2) { save.crystals += crystalsFor({ cleared: save.run.cleared || 0, bosses: save.run.bosses || 0, previousBest: save.run.prevBest ?? save.best }).total; save.run = null; persist(); }
 // Une sauvegarde modifiée à la main ou ancienne ne doit jamais bloquer le jeu.
 save.deck = [...new Set(save.deck)].filter((id) => DICE_IDS.includes(id) && isUnlocked(id)).slice(0, deckSize());
 for (const id of DICE_IDS) if (save.deck.length < BASE_DECK && !save.deck.includes(id)) save.deck.push(id);
