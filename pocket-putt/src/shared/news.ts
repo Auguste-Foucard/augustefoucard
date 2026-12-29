@@ -6,6 +6,10 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '2.1', date: '2026-12-29', title: 'De vraies sensations',
+    feat: [['flag', '26 nouveaux parcours : murs en biais, îlots, longs couloirs, raccourcis risqués.'], ['spark', 'Le scotch orange arrive : il avale presque toute la vitesse de ta balle.'], ['chest', 'Nouvel atout Huile : le temps d’un tir, ta balle ignore scotch, sable, boue, glace et flèches.']],
+    play: [['target', 'Roulement refait : départ vif, ralentissement progressif, et la Force compte vraiment.'], ['spark', 'Chaque balle roule sur elle-même, dans le sens de sa course, jusqu’à l’arrêt.'], ['target', 'Visée plus fine : la longueur montre la portée, la largeur montre la précision. Le pourcentage reste sous la balle.'], ['duel', 'Les joueurs virtuels posent leur balle, hésitent parfois, et visent chacun à leur façon.'], ['trio', 'Les meilleurs joueurs virtuels poussent les balles vers l’eau, protègent leurs équipiers et choisissent mieux leurs atouts.'], ['music', 'Le son des frappes suit leur puissance.']],
+    fix: [['check', 'Le motif d’une balle ne revient plus à zéro au changement de tour.']] },
   { v: '2.0', date: '2026-12-29', title: 'La ligue prend vie',
     feat: [['mail', 'Messagerie privée entre amis, sur la page Amis et pendant les parties.'], ['news', 'Les nouveautés s’affichent à chaque mise à jour. Leur historique est dans les réglages.']],
     play: [['cup', 'Tournois : les participants sont tirés au sort, du débutant au champion, sans tenir compte de ton classement.'], ['trio', '2v2 et 3v3 : plus ton équipe monte, plus ses adversaires jouent les chocs et l’entraide.'], ['clock', 'Un chronomètre discret suit chaque tour, avec un compte à rebours sur les cinq dernières secondes.'], ['flag', 'Fin de partie : touche l’écran pour revenir au menu. Plus rien ne s’enchaîne sans toi.'], ['podium', 'En tournoi, tu reviens au tableau et tu lances chaque match quand tu veux.']],

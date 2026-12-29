@@ -122,16 +122,19 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
       shape(g, s); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2; g.stroke();
       continue;
     }
-    const col = s.s === 'sand' ? [p.sand, p.sand2] : s.s === 'ice' ? ['#cdeefb', '#a9dcf1'] : s.s === 'snow' ? ['#ffffff', '#a9c4d8'] : s.s === 'mud' ? ['#94714a', '#7b5b39'] : [p.liquid, p.liquid2];
+    const col = s.s === 'sand' ? [p.sand, p.sand2] : s.s === 'ice' ? ['#cdeefb', '#a9dcf1'] : s.s === 'snow' ? ['#ffffff', '#a9c4d8'] : s.s === 'mud' ? ['#94714a', '#7b5b39'] : s.s === 'tape' ? ['#f59a23', '#c96a0c'] : [p.liquid, p.liquid2];
     if (c.theme === 'iles' && s.s === 'water') { g.fillStyle = p.bg; g.fillRect(-9, -9, W + 18, H + 18); for (let i = 0; i < 13; i++) { g.save(); g.translate(62 + r() * (W - 124), 56 + r() * (H - 112)); g.scale(1.3, 1.1); PROPS.cloud(g, r); g.restore(); } continue; }
     shape(g, s); g.fillStyle = col[1]; g.fill(); g.save(); g.clip();
     shape(g, s, s.s === 'water' ? 5 : 3); g.fillStyle = col[0]; g.fill();
     const [bx, by, bw, bh] = bbox(s), n = Math.min(90, (bw * bh) / 90);
     if (s.s === 'sand' || s.s === 'mud') for (let i = 0; i < n; i++) disc(g, bx + r() * bw, by + r() * bh, s.s === 'mud' ? 1 + r() * 3 : 0.9, i % 3 ? col[1] : s.s === 'mud' ? '#a88259' : 'rgba(255,255,255,.5)');
     if (s.s === 'ice') { g.strokeStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < bw * bh / 3500; i++) { const x = bx + r() * bw, y = by + r() * bh, l = 8 + r() * 26; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * 0.6); g.stroke(); } }
+    // Scotch : bandes parallèles un peu brillantes, bords dentelés, pour le reconnaître même sans la couleur.
+    if (s.s === 'tape') { const hor = bw >= bh, q = 18; for (let k = 0, o = hor ? by : bx, e = hor ? by + bh : bx + bw; o < e; o += q, k++) { g.fillStyle = k % 2 ? 'rgba(255,214,130,.34)' : 'rgba(190,84,0,.16)'; if (hor) g.fillRect(bx, o, bw, q); else g.fillRect(o, by, q, bh); g.fillStyle = 'rgba(255,255,255,.5)'; if (hor) g.fillRect(bx, o + 3, bw, 1.6); else g.fillRect(o + 3, by, 1.6, bh); g.fillStyle = 'rgba(140,60,0,.35)'; if (hor) g.fillRect(bx, o + q - 1.2, bw, 1.2); else g.fillRect(o + q - 1.2, by, 1.2, bh); } }
     // Neige épaisse : congères bombées et ombrées, pour ne jamais la confondre avec la glace ni avec le décor.
     if (s.s === 'snow') { for (let y = by - 6; y < by + bh + 14; y += 17) for (let x = bx - 6 + (Math.round(y / 17) % 2) * 13; x < bx + bw + 14; x += 26) { g.fillStyle = '#c4d9e7'; g.beginPath(); g.ellipse(x, y + 3, 12, 8, 0, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x - 1, y, 11.5, 7, 0, 0, 7); g.fill(); } }
     g.restore();
+    if (s.s === 'tape') { shape(g, s); g.strokeStyle = '#a95306'; g.lineWidth = 2; g.stroke(); shape(g, s); g.strokeStyle = 'rgba(255,236,190,.9)'; g.lineWidth = 2; g.setLineDash([3, 4]); g.stroke(); g.setLineDash([]); }
     if (s.s === 'snow') { shape(g, s); g.strokeStyle = '#8fb0c6'; g.lineWidth = 2.5; g.stroke(); }
     if (s.s === 'water') { shape(g, s); g.strokeStyle = c.theme === 'volcan' ? '#6b2a1a' : p.foam; g.lineWidth = 3; g.stroke(); }
   }
@@ -331,10 +334,22 @@ export function rolled(m: Rot, dx: number, dy: number, a: number): Rot {
   return o;
 }
 const skins = new Map<string, Uint8ClampedArray>(), balls = new Map<number, { cv: HTMLCanvasElement; g: Ctx; img: ImageData; p: Float32Array }>();
+/**
+ * Repères de roulement. Une balle au flanc uni aurait l'air de glisser dès que son motif passe dessous : on mesure le relief de la couronne extérieure
+ * de la texture (le flanc de la sphère) et, s'il manque, on y pose des touches de sa couleur d'effet. Toute balle ajoutée plus tard en profite.
+ */
+function marksOn(g: Ctx, b: Ball, TX: number) {
+  const d = g.getImageData(0, 0, TX, TX).data, h = TX / 2, l: number[] = []; for (let k = 0; k < 48; k++) { const a = (k / 48) * 6.283, i = (Math.round(h + Math.sin(a) * h * 0.8) * TX + Math.round(h + Math.cos(a) * h * 0.8)) * 4; l.push(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11); }
+  const m = [...l].sort((a, x) => a - x)[24], part = l.filter((x) => Math.abs(x - m) > 38).length / 48, turns = l.filter((x, i) => Math.abs(x - l[(i + 45) % 48]) > 40).length; if (part > 0.42 && turns > 20) return; // le flanc a déjà du relief, et il alterne
+  const lum = (c: string) => [1, 3, 5].reduce((a, i, j) => a + parseInt(c.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j], 0), c = Math.abs(lum(b.c2) - m) > 45 ? b.c2 : m > 128 ? '#2a3350' : '#ffffff';
+  g.save(); g.setTransform(1, 0, 0, 1, h, h); g.fillStyle = g.strokeStyle = c; g.lineCap = 'round';
+  for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.0472 + 0.52); g.translate(0, -h * 0.79); g.globalAlpha = Math.max(0.65, 0.9 - part); if (i % 2) { g.beginPath(); g.moveTo(0, -h * 0.19); g.lineTo(h * 0.13, 0); g.lineTo(0, h * 0.19); g.lineTo(-h * 0.13, 0); g.fill(); } else { g.lineWidth = h * 0.09; g.beginPath(); g.arc(0, h * 0.3, h * 0.36, -2.1, -1.04); g.stroke(); g.beginPath(); g.arc(0, h * 0.12, h * 0.06, 0, 7); g.fill(); } g.restore(); }
+  g.restore();
+}
 function skin(b: Ball, TX = 96): Uint8ClampedArray {
-  const id = TX === 96 ? b.id : b.id + TX; let d = skins.get(id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; if (texture(g, b, TX)) { d = g.getImageData(0, 0, TX, TX).data; skins.set(id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
+  const id = TX === 96 ? b.id : b.id + TX; let d = skins.get(id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; if (texture(g, b, TX)) { marksOn(g, b, TX); d = g.getImageData(0, 0, TX, TX).data; skins.set(id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
   for (let i = 0; i < 38; i++) { const u = Math.sqrt((i + 0.5) / 38) * r * 0.96, a = i * 2.39996; disc(g, Math.cos(a) * u, Math.sin(a) * u, r * 0.06, 'rgba(20,20,60,.16)'); } // alvéoles
-  d = g.getImageData(0, 0, TX, TX).data; if (b.img === undefined) skins.set(id, d); else void ready.then(() => skins.delete(id)); return d;
+  marksOn(g, b, TX); d = g.getImageData(0, 0, TX, TX).data; if (b.img === undefined) skins.set(id, d); else void ready.then(() => skins.delete(id)); return d;
 }
 /** acos(z) / (sin × π/2) : place un point de la sphère sur la texture, sans déformer le motif près du bord. */
 const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0.99999, i / 256), s = Math.sqrt(1 - z * z); return (Math.acos(z) * 2) / Math.PI / s; });

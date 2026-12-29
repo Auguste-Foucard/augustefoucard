@@ -9,7 +9,7 @@ import { baseId, course, COURSES, TARGETS } from './courses.ts';
 import { ownerOf } from './events.ts';
 import { BALL_R, compile, HZ, simulate, spread, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk } from './tee.ts';
-import { CLOSE, distAt, nav, think, type BotCfg, type Rng } from './ai.ts';
+import { CLOSE, distAt, nav, think, type BotCfg, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
 
 export type Mode = 'duel' | 'duo' | 'trio' | 'ffa' | 'solo';
@@ -72,7 +72,7 @@ type Emit = (msg: Record<string, unknown>) => void;
 
 export class Runner {
   m: Match; rnd: Rng; emit: Emit;
-  private brains = new Map<number, Generator<void, { shot: Shot; expected: number; at?: [number, number] }>>();
+  private brains = new Map<number, Generator<void, Plan>>();
   private plans = new Map<number, Shot>();
   constructor(m: Match, rnd: Rng, emit: Emit) {
     this.m = m; this.rnd = rnd; this.emit = emit;
@@ -241,10 +241,10 @@ export class Runner {
         const s = m.slots[i], b = m.balls[i];
         let mods = 0; if (s.bot) s.powers.forEach((p, k) => { if (b.uses[k] > 0 && POWERS[p].when === 'next') mods |= POWERS[p].mod; });
         const others = m.tb ? [] : m.balls.flatMap((q, k) => (k !== i && !q.out && q.fin === null ? [{ k, x: q.x, y: q.y, P: m.slots[k].P, foe: m.slots[k].team !== s.team }] : []));
-        g = think({ squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: s.P, cfg: s.bot ?? { diff: 1, profile: 0, r: s.rk }, last: !m.tb && b.shots + 1 >= this.cap(), mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd);
+        g = think({ squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: s.P, cfg: s.bot ?? { diff: 1, profile: 0, r: s.rk }, last: !m.tb && b.shots + 1 >= this.cap(), mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd);
         this.brains.set(i, g);
       }
-      while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); if (m.balls[i].place) { const [x, y] = r.value.at ?? teeClamp(this.course, ...this.course.start, this.taken(i)); this.put(i, x, y); this.emit({ t: 'placed', s: i, x, y, turn: m.turn }); } if (m.turn) r.value.shot.tick = Math.min(r.value.shot.tick, Math.max(m.turn.end - 1, this.tick(now))); /* même temps de jeu que les joueurs */ this.plans.set(i, r.value.shot); if (this.turns) this.emit({ t: 'aim', s: i, shot: r.value.shot }); break; } }
+      while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); if (m.balls[i].place) { const [x, y] = r.value.at ?? teeClamp(this.course, ...this.course.start, this.taken(i)); this.put(i, x, y); this.emit({ t: 'placed', s: i, x, y, turn: m.turn, sit: r.value.sit }); } if (m.turn) r.value.shot.tick = Math.min(r.value.shot.tick, Math.max(m.turn.end - 1, this.tick(now))); /* même temps de jeu que les joueurs */ this.plans.set(i, r.value.shot); if (this.turns) this.emit({ t: 'aim', s: i, shot: r.value.shot, from: r.value.aim }); break; } }
       if (!this.plans.has(i)) busy = true;
       if (over()) return true;
     }

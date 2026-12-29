@@ -19,10 +19,14 @@ export const WATER_TICKS = 150;
 /** Une balle encore entraînée par une zone à flèches a droit à ce temps en plus : elle ne s'arrête jamais dedans. */
 const EXTRA = HZ * 12;
 const CELL = 30, GX = Math.ceil(W / CELL), GY = Math.ceil(H / CELL);
-const VCAP = 1600;
+const VCAP = 2600;
 
+/**
+ * Freinage : `a` constant, `k` proportionnel à la vitesse. Sur la pelouse, c'est surtout `k` qui compte : départ vif, puis long roulement qui s'éteint en douceur.
+ * `tape` (scotch) retient presque tout, mais un tir y reste toujours possible : la balle avance d'une cinquantaine d'unités au moins.
+ */
 export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number }> = {
-  grass: { a: 138, k: 0.58 }, sand: { a: 400, k: 3.9 }, ice: { a: 15, k: 0.2 }, mud: { a: 120, k: 2.5 }, snow: { a: 230, k: 2.9 },
+  grass: { a: 46, k: 1.12 }, sand: { a: 330, k: 4.6 }, ice: { a: 12, k: 0.24 }, mud: { a: 105, k: 3 }, snow: { a: 200, k: 3.4 }, tape: { a: 760, k: 11.5 },
 };
 /** Rebond : gain sur une touche légère, perte par unité de vitesse d'impact. */
 export const SOFT = 0.045, HARD = 0.00013;
@@ -32,10 +36,10 @@ export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62, candy: 0.93 };
 export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** demi-angle de la zone de tir à pleine puissance (rad) ; absent = tir exact */ dev?: number }
 /** Demi-angle de la zone de tir pour une puissance p (0 à 1) : un petit tir reste sûr, même avec peu de précision. */
 export const spread = (P: Params, p: number) => (P.dev ?? 0) * (0.1 + 0.9 * p * Math.sqrt(p));
-export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16 } as const;
+export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16, oil: 64 } as const;
 /** dx, dy : entiers, norme ≤ 1000 (= pleine puissance). */
 export interface Shot { tick: number; dx: number; dy: number; mods: number; anchor?: number }
-export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'splash' | 'boost' | 'portal' | 'lip' | 'hole' | 'anchor' | 'hit';
+export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'tape' | 'splash' | 'boost' | 'portal' | 'lip' | 'hole' | 'anchor' | 'hit';
 export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: number; /** balle concernée, si ce n'est pas celle du tireur */ b?: number }
 export interface SimResult {
   x: number; y: number; /** tick où tout est immobile */ end: number; /** tick où la balle du tireur s'arrête ou entre */ at: number;
@@ -219,11 +223,12 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   const c = cc.c, P = b.P; let { x, y, vx, vy } = b; b.px = x; b.py = y;
   // --- Forces et surfaces
   let fx = 0, fy = 0;
-  const surf: Surface = surfaceAt(c, x, y);
+  let surf: Surface = surfaceAt(c, x, y); const oil = !!(b.mods & MODS.oil);
   if (surf === 'water') { ev?.(b, 'splash', tick, x, y, 0); b.water = true; halt(b, x, y, tick, true); return; }
+  if (oil) surf = 'grass'; // huilée : elle ne sent plus que de la pelouse
   if (surf !== b.last && surf !== 'grass') ev?.(b, surf, tick, x, y, Math.sqrt(vx * vx + vy * vy));
   b.last = surf;
-  let boost = false; const zone = flowAt(c, x, y), v0 = Math.sqrt(vx * vx + vy * vy);
+  let boost = false; const zone = oil ? null : flowAt(c, x, y), v0 = Math.sqrt(vx * vx + vy * vy);
   if (zone) {
     // Zone à flèches : la balle est entraînée sans relâche dans leur sens, et ne peut pas s'y arrêter.
     b.flow++; const rx = x - b.rx, ry = y - b.ry; if (b.flow === 1 || rx * rx + ry * ry > 324) { b.rx = x; b.ry = y; b.rt = 0; } else b.rt++;
@@ -260,7 +265,10 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     vx *= ns / sp; vy *= ns / sp; sp = ns;
   }
   // Arrêt : immobile, hors de toute zone à flèches.
-  if (sp < 5 && !zone) { halt(b, x, y, tick, false); return; }
+  if (sp < 5 && !zone) {
+    if (oil && flowAt(c, x, y)) { b.mods &= ~MODS.oil; b.last = surfaceAt(c, x, y); b.x = x; b.y = y; b.vx = b.vy = 0; return; } // l'huile s'épuise quand la balle s'arrête : les flèches la reprennent
+    halt(b, x, y, tick, false); return;
+  }
   // --- Déplacement en sous-pas : jamais plus d'un demi-rayon à la fois, donc aucun mur traversé.
   const tv = Math.sqrt(vx * vx + vy * vy);
   const sub = Math.max(1, Math.ceil((tv * DT) / 3.4)), h = DT / sub;

@@ -1,5 +1,6 @@
 import { mirror, type Course, type V } from './course.ts';
 import { TERRAINS } from './terrains.ts';
+import { TERRAINS2 } from './terrains2.ts';
 
 /**
  * Les parcours. Repère : 360 × 600, le départ est en bas.
@@ -146,8 +147,8 @@ export const CLASSICS: Course[] = [
   },
 ];
 
-/** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts. */
-export const COURSES: Course[] = [...CLASSICS, ...TERRAINS];
+/** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts et terrains2.ts. */
+export const COURSES: Course[] = [...CLASSICS, ...TERRAINS, ...TERRAINS2];
 const byId = new Map<string, Course>();
 /** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }

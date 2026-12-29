@@ -1,7 +1,7 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
-import { BALL_R, compile, flowAt, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, compile, flowAt, FRICTION, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
@@ -25,7 +25,7 @@ interface Track { path: number[]; at: number; holed: boolean; water: boolean; hi
 interface Aim { dx: number; dy: number; p: number }
 /** Balle côté client : `set` = posée dans la zone de départ mais encore déplaçable. */
 type Ball = Match['balls'][number] & { set?: boolean };
-interface Ghost { /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** traînée propre à la rareté de la balle */ wake: [number, number][]; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+interface Ghost { /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** traînée propre à la rareté de la balle */ wake: [number, number][]; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
@@ -84,7 +84,9 @@ export class Game {
     if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     this.play = null; this.told = '';
-    this.gh = m.balls.map((b) => ({ tr: null, x: b.x, y: b.y, rot: upright(), poses: [upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, trail: [], wake: [], flow: 0, dir: [0, 1], ox: 0, oy: 0, v: 0, a: 0 }));
+    // L'orientation des balles survit aux manches, aux tours et aux resynchronisations.
+    const kept = old && old.id === m.id && this.gh.length === m.balls.length ? this.gh.map((g) => g.rot) : null;
+    this.gh = m.balls.map((b, i) => ({ tr: null, x: b.x, y: b.y, rot: kept?.[i] ?? upright(), poses: [kept?.[i] ?? upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, trail: [], wake: [], flow: 0, dir: [0, 1], ox: 0, oy: 0, v: 0, a: 0 }));
     const i = m.balls.findIndex((b) => b.seg); if (i >= 0) { const p = this.start(i, m.balls[i].seg!, this.tick()); p.ev = p.r.events.filter((e) => e.t < p.view).length; m.balls.forEach((b, k) => { if (b.fin !== null && b.fin < p.view) this.gh[k].sunk = 1; if (b.out && p.view > p.r.end) this.gh[k].puff = true; }); }
     this.hudKey = ''; this.drawHud();
   }
@@ -102,6 +104,7 @@ export class Game {
     m.balls = q.balls; m.turn = q.turn; this.far = this.bot = null; if (q.s === this.me) this.sent = false;
     if (old?.pend && old.s === q.s) return this.confirm(old, seg);
     const p = this.start(q.s, seg, same ? old!.view : q.s === this.me && old?.s === q.s ? this.tick() : b.tick); if (same) p.ev = old!.ev;
+    if (!same) { const [dx, dy] = [b.dx, b.dy], f = Math.min(1, Math.hypot(dx, dy) / 1000); this.kick(seg.x, seg.y, dx, dy, f); sfx('shot', f, 0.7); this.gh[q.s].hit = { t: performance.now(), a: Math.atan2(dy, dx), p: f }; delete this.gh[q.s].sit; }
     this.verify(p, q.s, q); this.drawHud();
   }
   /** Le serveur donne la direction réelle, dans la zone affichée. La balle est déjà partie : elle rejoint sa vraie trajectoire en douceur. */
@@ -116,20 +119,20 @@ export class Game {
   }
   onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.trail = []; if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
   /** Une balle vient d'être posée dans la zone de départ. */
-  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (g.seen && Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
+  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (q.sit?.length) { const at = this.tick(), late = Math.max(0, at + 24 - q.sit[0][2]); g.sit = q.sit.map(([x, y, t]: number[]) => [x, y, t + late]); g.tr = null; g.trail = []; g.wake = []; g.seen = false; this.drawHud(); return; } if (g.seen && Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
   onSkip(q: any) { const m = this.m; if (!m) return; m.balls = q.balls; m.turn = q.turn; if (q.s === this.me) { this.aim = null; this.sent = false; this.flash('Temps écoulé'); sfx('error'); } this.drawHud(); }
   onSlot(q: any) { const s = this.m?.slots[q.s]; if (!s) return; s.away = q.away ?? undefined; s.relay = q.relay; s.left = q.left; this.drawHud(); }
   onSay(q: any) { const m = this.m; if (!m) return; const i = q.s ?? m.slots.findIndex((s) => s.uid === q.uid); if (i >= 0) setTimeout(() => { if (this.m === m) { this.gh[i].say = { text: QUICK[q.i], t: performance.now() }; sfx('say'); } }, q.at ? Math.max(0, ((q.at - this.tick()) * 1000) / HZ) + 500 : 0); }
   onLive(q: any) {
     const m = this.m, d = q.d; if (!m?.turn || q.s === this.me || q.s !== m.turn.i || !m.slots[q.s]?.uid) return; if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite)) { this.far = null; return; }
     if (d[2] === -1) { const b = m.balls[q.s]; if (b.place) this.put(q.s, d[0], d[1]); return; } // il place sa balle
-    let [x, y] = d; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const f = this.far; this.far = f && f.s === q.s ? { ...f, tx: x, ty: y, mods: d[2] & 63, t: performance.now() } : { s: q.s, x, y, tx: x, ty: y, mods: d[2] & 63, t: performance.now() };
+    let [x, y] = d; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const f = this.far; this.far = f && f.s === q.s ? { ...f, tx: x, ty: y, mods: d[2] & 127, t: performance.now() } : { s: q.s, x, y, tx: x, ty: y, mods: d[2] & 127, t: performance.now() };
   }
   /** Le canal des visées en direct ne sert que si quelqu'un d'autre regarde : un autre joueur ou un spectateur. */
   private crowd() { const m = this.m!; return this.me < 0 || (m.eyes ?? 0) > 0 || m.slots.filter((s) => s.uid && !s.left && !s.away).length > 1; }
   private tune() { const m = this.m!; net.live(m.turn && m.phase !== 'done' && (this.crowd() || m.slots.filter((s) => s.uid && !s.left).length > 1) ? m.id : null); }
   onEyes(q: any) { const m = this.m; if (!m || m.id !== q.mid || m.eyes === q.n) return; m.eyes = q.n; this.tune(); this.drawHud(); }
-  onBotAim(q: any) { const m = this.m; if (m?.turn && m.slots[q.s] && q.shot) this.bot = { s: q.s, shot: q.shot, from: Math.max(this.tick(), m.turn.at) + 20, side: q.shot.dx & 1 ? 1 : -1 }; }
+  onBotAim(q: any) { const m = this.m; if (m?.turn && m.slots[q.s] && q.shot) this.bot = { s: q.s, shot: q.shot, from: Math.max(this.tick() + 20, m.turn.at + 20, q.from ?? 0), side: q.shot.dx & 1 ? 1 : -1 }; }
   /** Envoie ma visée aux autres, au plus huit fois par seconde et seulement quand elle change. */
   private share() {
     const m = this.m!, a = this.aim, o = this.sentAim, t = performance.now(); if (!m.turn || !this.crowd()) return;
@@ -201,8 +204,13 @@ export class Game {
     if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
     this.start(this.me, { x: b.x, y: b.y, shot, o: this.field() }, this.tick()).pend = true; this.sent = true;
-    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); sfx('shot', a.p); buzz(14); this.gh[this.me].hit = { t: performance.now(), a: Math.atan2(shot.dy, shot.dx), p: a.p }; this.scene.burst(b.x, b.y, 7, '#ffffff', 70, 2); this.drawHud();
+    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); sfx('shot', a.p); buzz(14); this.gh[this.me].hit = { t: performance.now(), a: Math.atan2(shot.dy, shot.dx), p: a.p }; this.kick(b.x, b.y, shot.dx, shot.dy, a.p); this.drawHud();
     setTimeout(() => { if (this.sent && this.m === m) void net.ask('sync').then((r) => { if (this.sent && r.match) this.setMatch(r.match, this.uid); }); }, 2500);
+  }
+  /** Frappe : onde au sol, éclats projetés vers l'arrière, d'autant plus vifs que le tir est fort. */
+  private kick(x: number, y: number, dx: number, dy: number, p: number) {
+    const l = Math.hypot(dx, dy) || 1; this.rings.push({ x, y, t: performance.now(), p: 0.25 + p * 0.9 }); const n = Math.round(4 + p * 12);
+    for (let i = 0; i < n; i++) { const a = Math.atan2(-dy / l, -dx / l) + (Math.random() - 0.5) * 1.5, v = (50 + Math.random() * 190) * (0.35 + p), t = 0.22 + Math.random() * 0.25; this.scene.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: t, max: t, r: 1.1 + Math.random() * 1.4, c: i % 3 ? '#ffffff' : '#fff0a8', g: 0 }); }
   }
   usePower(k: number) {
     const m = this.m; if (!m || this.me < 0) return; const id = m.slots[this.me].powers[k], b = m.balls[this.me]; if (!id || b.uses[k] <= 0 || b.fin !== null || this.sent) return; const w = POWERS[id].when;
@@ -238,8 +246,14 @@ export class Game {
     for (const o of items) if (o.q.say && performance.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 24, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);
   }
+  /** Un adversaire virtuel pose sa balle : elle apparaît à son heure, et glisse s'il se ravise. */
+  private seat(q: Ghost, i: number) {
+    const now = this.tick(), l = q.sit!; while (l.length && now >= l[0][2]) { const [x, y] = l.shift()!; if (q.seen) { q.ox += q.x - x; q.oy += q.y - y; sfx('click', 0.5, 0.5); } else { q.ox = q.oy = 0; q.pop = performance.now(); this.scene.burst(x, y, 8, ['#ffffff', TEAM[this.m!.slots[i].team]], 60, 1.8, 0.35); sfx('drop'); } q.x = x; q.y = y; q.seen = true; (q as Ghost & { base?: number[] }).base = [x, y]; }
+    if (!l.length) delete q.sit;
+  }
   private advance(q: Ghost, i: number, dt: number) {
-    const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y, there = b.place ? !!(b as Ball).set : true; let vis = b.fin === null && there && (!b.out || mine);
+    if (q.sit) this.seat(q, i); if (q.sit) { const b = (q as Ghost & { base?: number[] }).base, s = !!q.seen; if (!s || !b) return { x: q.x, y: q.y, vis: false }; }
+    const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y; if (q.sit) [x, y] = (q as Ghost & { base?: number[] }).base as [number, number]; const there = b.place ? !!(b as Ball).set : true; let vis = b.fin === null && there && (!b.out || mine);
     if (t && p) {
       const n = t.path.length / 2 - 1, f = Math.max(0, p.view - p.seg.shot.tick), k = Math.min(n, Math.floor(f)), k2 = Math.min(n, k + 1), u = f - Math.floor(f), ax = t.path[k * 2], ay = t.path[k * 2 + 1], bx = t.path[k2 * 2], by = t.path[k2 * 2 + 1], jump = Math.hypot(bx - ax, by - ay) > 26, end = p.view >= p.r.end;
       x = jump ? bx : ax + (bx - ax) * u; y = jump ? by : ay + (by - ay) * u; vis = true;
@@ -254,23 +268,24 @@ export class Game {
     const tr = TRAILS[m.slots[i].trail], step = Math.hypot(x - q.x, y - q.y); if (step > 60) q.trail = []; else if (tr?.colors.length && vis && step > 0.5) q.trail.push([x, y]); if (q.trail.length > 22 || (q.trail.length && step < 0.2)) q.trail.shift();
     const wl = wakeLen(ballOf(m.slots[i].ball)), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null, len = Math.max(wl, zone ? 14 : 0); if (step > 60) q.wake = []; else if (len && vis && step > 0.5) q.wake.push([x, y]); if (q.wake.length > len || (q.wake.length && step < 0.2)) q.wake.shift();
     q.flow += ((zone ? 1 : 0) - q.flow) * Math.min(1, dt * 9); if (zone) { q.dir = zone.dir; if (Math.random() < dt * 26) { const [dx, dy] = zone.dir, k = (Math.random() - 0.5) * 16; this.scene.parts.push({ x: x - dy * k - dx * 6, y: y + dx * k - dy * 6, vx: dx * (70 + Math.random() * 70), vy: dy * (70 + Math.random() * 70), life: 0.42, max: 0.42, r: 1.3 + Math.random(), c: Math.random() < 0.5 ? '#ffffff' : '#fff3b0', g: 0 }); } }
-    const sp = step > 60 || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; q.seen = vis; return { x, y, vis };
+    const sp = step > Math.max(60, dt * 3000) || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; q.seen = vis; return { x, y, vis };
   }
   /**
    * Roulement. La surface de la balle rejoint la vitesse de déplacement : tout de suite sur la pelouse et dans le sable, lentement sur la glace,
    * où la balle patine. Après un rebond, elle tourne donc encore un instant dans l'ancien sens, comme une vraie balle lourde.
    */
   private spin(q: Ghost, dx: number, dy: number, dt: number, vis: boolean) {
-    const l = Math.hypot(dx, dy), s = surfaceAt(this.c, q.x + dx, q.y + dy); if (l > 60 || dt <= 0 || !vis) { q.sx = q.sy = 0; q.mark = null; q.poses = [q.rot]; return; }
+    const l = Math.hypot(dx, dy), s = surfaceAt(this.c, q.x + dx, q.y + dy); if (l > Math.max(60, dt * 3000) || dt <= 0 || !vis) { q.sx = q.sy = 0; q.mark = null; q.poses = [q.rot]; return; }
     const vx = dx / dt, vy = dy / dt, v = l / dt, k = 1 - Math.exp(-dt * (v < 4 ? 20 : s === 'ice' ? 1.8 : s === 'grass' ? 17 : 32)); q.sx += (vx - q.sx) * k; q.sy += (vy - q.sy) * k;
     const w = Math.hypot(q.sx, q.sy); q.poses = [q.rot];
     if (w > 1.5) {
-      // Angle réel : distance / rayon. Au-delà de 40 rad/s l'œil ne suit plus : la rotation monte moins vite et le motif file.
-      const r = w / BALL_R, a = Math.min(1.5, (r < 40 ? r : 40 + (r - 40) * 0.3) * dt), n = Math.max(1, Math.min(5, Math.ceil(a / 0.24))), ux = q.sx / w, uy = q.sy / w; let m = q.rot; q.poses = []; for (let i = 0; i < n; i++) q.poses.push((m = rolled(m, ux, uy, a / n))); q.rot = m;
+      // Angle réel : distance parcourue / rayon. Très vite, le motif ferait plus d'un demi-tour par image et semblerait figé, voire tourner à l'envers :
+      // la rotation affichée se tasse alors vers 34 rad/s, là où l'œil suit encore le motif. Deux poses rapprochées donnent un léger filé, jamais une bouillie.
+      const r = w / BALL_R, a = Math.min(0.75, (r < 16 ? r : 16 + 18 * (1 - Math.exp((16 - r) / 40))) * dt), n = a > 0.3 ? 2 : 1, ux = q.sx / w, uy = q.sy / w; let m = q.rot; q.poses = []; for (let i = 0; i < n; i++) q.poses.push((m = rolled(m, ux, uy, i ? a * 0.22 : n > 1 ? a * 0.78 : a))); q.rot = m;
     }
     if (v < 12 || this.still) { q.mark = null; return; } const x = q.x + dx, y = q.y + dy;
     if (!q.mark) q.mark = [x, y]; else if (Math.hypot(x - q.mark[0], y - q.mark[1]) > 4) { if (s !== 'water') this.marks.push({ x: q.mark[0], y: q.mark[1], X: x, Y: y, s, t: performance.now() }); q.mark = [x, y]; if (this.marks.length > 500) this.marks.splice(0, 100); }
-    if (v > 70 && Math.random() < dt * Math.min(60, v / 8)) { if (s === 'sand' || s === 'snow' || s === 'mud') this.scene.burst(x - (dx / l) * 5, y - (dy / l) * 5, 2, s === 'sand' ? ['#f3dd98', '#d9b96a'] : s === 'snow' ? '#fff' : '#7b5b39', 45, 1.7, 0.4); else if (s === 'ice' && Math.random() < 0.4) this.scene.burst(x, y, 1, '#fff', 40, 1.2, 0.35); }
+    if (v > 70 && Math.random() < dt * Math.min(60, v / 8)) { if (s === 'sand' || s === 'snow' || s === 'mud' || s === 'tape') this.scene.burst(x - (dx / l) * 5, y - (dy / l) * 5, 2, s === 'sand' ? ['#f3dd98', '#d9b96a'] : s === 'snow' ? '#fff' : s === 'tape' ? ['#ffb347', '#fff0c8'] : '#7b5b39', 45, 1.7, 0.4); else if (s === 'ice' && Math.random() < 0.4) this.scene.burst(x, y, 1, '#fff', 40, 1.2, 0.35); }
   }
   /** Le damier respire doucement tant que ma balle n'est pas posée, puis l'effet s'efface. */
   private glow(g: CanvasRenderingContext2D, time: number, dt: number) {
@@ -279,10 +294,10 @@ export class Game {
   }
   /** Traces au sol : l'herbe se relève vite, la glace garde une rayure, le sable un vrai sillon. */
   private ground(g: CanvasRenderingContext2D) {
-    if (!this.marks.length) return; const now = performance.now(), life: Record<string, number> = { grass: 900, ice: 2600, sand: 9000, snow: 9000, mud: 6000 }; this.marks = this.marks.filter((m) => now - m.t < (life[m.s] ?? 900)); g.lineCap = 'butt';
+    if (!this.marks.length) return; const now = performance.now(), life: Record<string, number> = { grass: 900, ice: 2600, sand: 9000, snow: 9000, mud: 6000, tape: 1400 }; this.marks = this.marks.filter((m) => now - m.t < (life[m.s] ?? 900)); g.lineCap = 'butt';
     for (const m of this.marks) {
       const u = 1 - (now - m.t) / (life[m.s] ?? 900), line = (w: number, c: string, a: number, o = 0) => { g.globalAlpha = a * Math.min(1, u * 2); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(m.x + o, m.y + o); g.lineTo(m.X + o, m.Y + o); g.stroke(); };
-      if (m.s === 'grass') line(6.5, '#fff', 0.1 * u); else if (m.s === 'ice') line(1.6, '#fff', 0.7); else { line(8.5, m.s === 'snow' ? '#9db7cc' : m.s === 'mud' ? '#3c2a18' : '#a9803a', 0.2); line(4.5, m.s === 'snow' ? '#86a5be' : m.s === 'mud' ? '#2c1e10' : '#8f6a2c', 0.2, -0.5); }
+      if (m.s === 'grass') line(6.5, '#fff', 0.1 * u); else if (m.s === 'ice') line(1.6, '#fff', 0.7); else { line(8.5, m.s === 'snow' ? '#9db7cc' : m.s === 'mud' ? '#3c2a18' : m.s === 'tape' ? '#b85e0a' : '#a9803a', 0.2); line(4.5, m.s === 'snow' ? '#86a5be' : m.s === 'mud' ? '#2c1e10' : m.s === 'tape' ? '#a35208' : '#8f6a2c', 0.2, -0.5); }
     }
     g.globalAlpha = 1;
   }
@@ -291,9 +306,9 @@ export class Game {
     const q = this.gh[k], t = q?.tr, c = this.play; if (!t || !c) return; const i = Math.max(1, Math.min(t.path.length / 2 - 2, tick - c.seg.shot.tick + 1)), P = t.path, d = (j: number) => P[i * 2 + j + 2] - 2 * P[i * 2 + j] + P[i * 2 + j - 2]; q.hit = { t: performance.now(), a: Math.atan2(d(1), d(0)), p };
   }
   private event(e: { k: string; t: number; x: number; y: number; v: number; b?: number }, i: number) {
-    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, e.v / 700); if (['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) this.squash(i, e.t, p); const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
+    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, e.v / 850); if (['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) this.squash(i, e.t, p); const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
     if (p > 0.12 && ['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); }
-    if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
+    if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'tape') s.burst(e.x, e.y, 9, ['#ffb347', '#fff0c8'], 55, 2, 0.4); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(20); }
     else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') s.burst(e.x, e.y, 12, ['#7a4fd0', '#f09a2c'], 90, 2.4); else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
     else if (e.k === 'hole') { s.burst(e.x, e.y, 34, ['#f7c948', '#e23f45', '#3fa9dc', '#fff', '#5cb257'], 190, 3.2, 0.95, 90); if (i === this.me) buzz(30); }
@@ -309,7 +324,8 @@ export class Game {
     if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, true); g.restore(); }
     g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, r * 0.95, r * 0.7, 0, 0, 7); g.fill();
     if (!mine) g.globalAlpha = 0.86; g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
-    const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } drawRoll(g, B, 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1; if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, false); g.restore(); }
+    const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } const st = Math.min(0.14, Math.max(0, o.q.v - 420) / 6500); if (st) { g.rotate(o.q.a); g.scale(1 + st, 1 - st * 0.7); g.rotate(-o.q.a); } if (o.q.pop) { const u = (performance.now() - o.q.pop) / 340; if (u >= 1) o.q.pop = undefined; else { const k = u < 0.6 ? 0.2 + u * 1.65 : 1.19 - (u - 0.6) * 0.475; g.scale(k, k); } } drawRoll(g, B, 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1; if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, false); g.restore(); }
+    if (this.oily(o.i)) { for (let k = 0; k < 5; k++) { const u = (time * 0.8 + k * 0.2) % 1, a = k * 1.257 + time * 1.3, q = r + 2.5 + u * 5, x = o.x + Math.cos(a) * q, y = o.y + Math.sin(a) * q + u * u * 5, s = 1.9 * (1 - u * 0.5); g.globalAlpha = Math.sin(u * Math.PI) * 0.9; g.fillStyle = '#e8a71c'; g.beginPath(); g.moveTo(x, y - s * 1.9); g.quadraticCurveTo(x + s * 1.3, y, x, y + s); g.quadraticCurveTo(x - s * 1.3, y, x, y - s * 1.9); g.fill(); g.fillStyle = '#fff6cf'; g.beginPath(); g.arc(x - s * 0.25, y - s * 0.1, s * 0.3, 0, 7); g.fill(); } g.globalAlpha = 1; }
     if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !m.balls[o.i].place && !this.aim && !this.sent : mine && !m.balls[o.i].place && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     // Tie-break : chaque balle porte le nom de son joueur et sa distance, du côté opposé à la cible pour ne pas passer pour la balle du centre.
     const b = m.balls[o.i]; if (this.c.target && b.prev && !b.out && this.still) {
@@ -319,44 +335,47 @@ export class Game {
     } else
     if (!mine && !aiming && !this.aim) { g.font = '700 9.500px Nunito Variable, sans-serif'; g.textAlign = 'center'; const t = s.name; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round'; g.strokeText(t, o.x, o.y - 13); g.fillStyle = c; g.fillText(t, o.x, o.y - 13); }
   }
+  /** Balle huilée : pendant son tir, et pendant la visée quand l'atout est armé. */
+  private oily(i: number) { const p = this.play; if (p && !this.still) return p.s === i && !!(p.seg.shot.mods & 64); if (this.m!.turn && this.m!.turn.i !== i) return false; return i === this.me ? [...this.armed].some((k) => this.m!.slots[i].powers[k] === 'huile') : this.far?.s === i ? !!(this.far.mods & 64) : this.bot?.s === i && !!(this.bot.shot.mods & 64); }
   /** Trait de visée d'un joueur : trajet exact jusqu'au premier rebond ou jusqu'à l'arrêt, puis un aperçu plus court après le rebond. */
   private drawAim(g: CanvasRenderingContext2D, time: number, i: number, a: Aim, s: Shot) {
-    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, hue = a.p < 0.5 ? '#5cd06a' : a.p < 0.82 ? '#ffc93c' : '#ff5a4a', line = mine ? '#fff' : TEAM[m.slots[i].team], key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join();
+    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, line = mine ? '#fff' : TEAM[m.slots[i].team], key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join();
     if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * 9, others: this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
     }
     const pv = this.pv!, p = pv.path, n = p.length / 2, turn = pv.events.filter((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, turn.length ? Math.max(1, turn[0].t - this.pvAt) : n - 1); g.lineCap = 'round'; g.lineJoin = 'round';
     // Pouvoir Prisme : lui seul montre la suite de la course, rebonds compris.
     if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
-    // Faisceau : sa longueur suit la puissance, son ouverture est la vraie dispersion du tir. Il s'efface au loin et s'arrête au premier obstacle.
-    const reach = 34 + a.p * 170 + P.aim, open = Math.sin(spread(P, a.p)), L: number[] = [], R: number[] = [], mid: number[] = []; let d = 0, ex = b.x, ey = b.y;
-    for (let k = 1; k <= k1 && d < reach; k++) { const x = p[k * 2], y = p[k * 2 + 1], vx = x - ex, vy = y - ey, l = Math.hypot(vx, vy); if (l > 26) break; if (l < 1.5 && k < k1) continue; if (!l) break; const f = Math.min(1, (reach - d) / l); d += l * f; ex += vx * f; ey += vy * f; if (d < BALL_R) continue; const h = 1.9 + d * open; L.push(ex - (vy / l) * h, ey + (vx / l) * h); R.push(ex + (vy / l) * h, ey - (vx / l) * h); mid.push(ex, ey); }
+    // Faisceau : sa longueur est une part fixe de la portée réelle du tir (balle forte = faisceau plus long), son ouverture est la vraie dispersion du tir. Il s'efface au loin et s'arrête au premier obstacle.
+    const v0 = (P.vmax * a.p) * (s.mods & 1 ? 1.25 : 1), f0 = FRICTION.grass, far = v0 / f0.k - (f0.a / (f0.k * f0.k)) * Math.log(1 + (f0.k * v0) / f0.a), reach = 24 + far * 0.3, open = Math.sin(spread(P, a.p)), L: number[] = [], R: number[] = [], mid: number[] = []; let d = 0, ex = b.x, ey = b.y;
+    for (let k = 1; k <= k1 && d < reach; k++) { const x = p[k * 2], y = p[k * 2 + 1], vx = x - ex, vy = y - ey, l = Math.hypot(vx, vy); if (l > 26) break; if (l < 1.5 && k < k1) continue; if (!l) break; const f = Math.min(1, (reach - d) / l); d += l * f; ex += vx * f; ey += vy * f; if (d < BALL_R) continue; const h = 1.5 + d * open; L.push(ex - (vy / l) * h, ey + (vx / l) * h); R.push(ex + (vy / l) * h, ey - (vx / l) * h); mid.push(ex, ey); }
     // Obstacle au contact : le trait reste visible, court et droit.
-    if (d < 24) for (L.length = R.length = mid.length = 0, d = BALL_R; d <= 24; d += 8) { const x = b.x + a.dx * d, y = b.y + a.dy * d, h = 1.9 + d * open; L.push(x - a.dy * h, y + a.dx * h); R.push(x + a.dy * h, y - a.dx * h); mid.push(x, y); }
+    if (d < 24) for (L.length = R.length = mid.length = 0, d = BALL_R; d <= 24; d += 8) { const x = b.x + a.dx * d, y = b.y + a.dy * d, h = 1.5 + d * open; L.push(x - a.dy * h, y + a.dx * h); R.push(x + a.dy * h, y - a.dx * h); mid.push(x, y); }
     if (mid.length > 2) {
-      const fade = (c: string, top: number) => { const q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, c + top + ')'); q.addColorStop(0.55, c + top * 0.6 + ')'); q.addColorStop(1, c + '0)'); return q; }, poly = (q: number[]) => { g.beginPath(); for (let k = 0; k < q.length; k += 2) g.lineTo(q[k], q[k + 1]); }, tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, back: number[] = []; for (let k = R.length - 2; k >= 0; k -= 2) back.push(R[k], R[k + 1]);
-      poly([...L, ...back]); g.closePath(); g.fillStyle = fade(tint, 0.5); g.fill(); g.strokeStyle = fade('rgba(15,40,60,', 0.7); g.lineWidth = 1; for (const q of [L, R]) { poly(q); g.stroke(); }
-      poly(mid); g.strokeStyle = fade('rgba(15,40,60,', 0.35); g.lineWidth = 3.2; g.stroke(); g.strokeStyle = fade(tint, 1); g.lineWidth = 1.5; g.stroke();
+      const fade = (c: string, top: number) => { const q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, c + top + ')'); q.addColorStop(0.35, c + top * 0.72 + ')'); q.addColorStop(0.75, c + top * 0.24 + ')'); q.addColorStop(1, c + '0)'); return q; }, poly = (q: number[]) => { g.beginPath(); for (let k = 0; k < q.length; k += 2) g.lineTo(q[k], q[k + 1]); }, tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, back: number[] = []; for (let k = R.length - 2; k >= 0; k -= 2) back.push(R[k], R[k + 1]);
+      poly([...L, ...back]); g.closePath(); g.save(); g.translate(0.8, 1.6); g.fillStyle = fade('rgba(10,35,50,', 0.2); g.fill(); g.restore(); const hot = Math.max(0, (a.p - 0.55) / 0.45), warm = mine ? `rgba(255,${Math.round(255 - 95 * hot)},${Math.round(255 - 150 * hot)},` : tint, q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, tint + '0.92)'); q.addColorStop(0.3, tint + '0.62)'); q.addColorStop(0.72, warm + '0.3)'); q.addColorStop(1, warm + '0)'); g.fillStyle = q; g.fill();
+      poly(mid); g.strokeStyle = fade(tint, 0.95); g.lineWidth = 1.4; g.stroke();
     }
     // Choc prévu : où les deux balles se touchent, et vers où part l'autre.
     const hit = turn[0]?.k === 'hit' ? turn[0] : null, o = pv.others.find((q) => q.hit); if (hit && o && d >= Math.min(reach - 1, Math.hypot(p[k1 * 2] - b.x, p[k1 * 2 + 1] - b.y) - 2) && d < reach) {
       g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.globalAlpha = 0.9; g.beginPath(); g.arc(p[k1 * 2], p[k1 * 2 + 1], BALL_R, 0, 7); g.stroke(); const q = this.field(i).find(([k]) => k === o.k)!, at = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[at * 2] - q[1], ey = o.path[at * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = Math.max(18, Math.min(52, l * 1.5)); g.strokeStyle = TEAM[m.slots[o.k].team]; g.lineWidth = 2.4; const X = q[1] + (ex / l) * (L + 9), Y = q[2] + (ey / l) * (L + 9); g.beginPath(); g.moveTo(q[1] + (ex / l) * 11, q[2] + (ey / l) * 11); g.lineTo(X, Y); for (const w of [2.5, -2.5]) { const a2 = Math.atan2(ey, ex) + w; g.moveTo(X, Y); g.lineTo(X + Math.cos(a2) * 7, Y + Math.sin(a2) * 7); } g.stroke(); g.globalAlpha = 1;
     }
-    if (mine) this.percent(g, b.x, b.y, a.dx, a.dy, a.p, hue); // la force des autres reste leur secret
+    if (mine) this.percent(g, b.x, b.y, a.dx, a.dy, a.p); // la force des autres reste leur secret
   }
-  /** Pourcentage de la force maximale de la balle, écrit sur le terrain, à côté de la balle et jamais sous la flèche. */
-  private percent(g: CanvasRenderingContext2D, bx: number, by: number, dx: number, dy: number, p: number, hue: string) {
-    const [x0, y0, X, Y] = this.see, side = bx + dy * 38 > X - 30 || (dx * (bx > W / 2 ? 1 : -1) < 0 && bx - dy * 38 > x0 + 30 && dy > 0) ? -1 : 1; let x = bx + dy * 38 * side, y = by - dx * 38 * side; x = Math.max(x0 + 30, Math.min(X - 30, x)); y = Math.max(y0 + 16, Math.min(Y - 14, y));
-    g.font = 'italic 900 22px Kanit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#0b2a63'; const t = Math.round(p * 100) + ' %'; g.strokeText(t, x, y); g.fillStyle = hue; g.fillText(t, x, y); g.textBaseline = 'alphabetic';
+  /** Pourcentage de la force maximale de la balle : une petite pastille sous la balle, ou au-dessus si le tir part vers le bas ou si la place manque. */
+  private percent(g: CanvasRenderingContext2D, bx: number, by: number, dx: number, dy: number, p: number) {
+    const [x0, , X, Y] = this.see, up = dy > 0.5 || by + 30 > Math.min(Y, H + 6), t = Math.round(p * 100) + ' %', y = by + (up ? -23 : 23); g.font = '900 13px Nunito Variable, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = Math.max(40, g.measureText(t).width + 18), x = Math.max(x0 + w / 2 + 3, Math.min(X - w / 2 - 3, bx)); g.fillStyle = 'rgba(16,46,34,.62)'; g.beginPath(); g.roundRect(x - w / 2, y - 9.5, w, 19, 9.5); g.fill(); g.fillStyle = '#fff'; g.fillText(t, x, y + 0.8); g.textBaseline = 'alphabetic';
   }
   /** Visée à montrer cette image : la mienne, celle d'un autre joueur ou celle d'un adversaire virtuel. */
   private aims(g: CanvasRenderingContext2D, time: number, dt: number) {
     const m = this.m!, tick = this.tick(), t = m.turn; if (this.me >= 0) this.share();
-    if (this.aim?.ok) this.drawAim(g, time, this.me, this.aim, this.shotFor()); else if (this.aim) { if (!this.aim.far) return; const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0, '#5cd06a'); }
+    if (this.aim?.ok) this.drawAim(g, time, this.me, this.aim, this.shotFor()); else if (this.aim) { if (!this.aim.far) return; const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0); }
     else if (this.far && t?.i === this.far.s && this.still && m.phase === 'play' && performance.now() - this.far.t < 4000) {
       const f = this.far, k = Math.min(1, dt * 13); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; const p = Math.hypot(f.x, f.y); if (p > 0.02) { this.drawAim(g, time, f.s, { dx: f.x / p, dy: f.y / p, p: Math.min(1, p) }, { tick: Math.floor(tick), dx: Math.trunc(f.x * 1000), dy: Math.trunc(f.y * 1000), mods: f.mods }); }
-    } else if (this.bot && t?.i === this.bot.s && this.still && m.phase === 'play') {
+    } else if (this.bot && t?.i === this.bot.s && !this.gh[this.bot.s].sit && this.still && m.phase === 'play') {
       const q = this.bot, h = q.shot, end = h.tick - 10, l = Math.hypot(h.dx, h.dy) || 1; if (tick < q.from) { /* il regarde le terrain */ } else if (tick < h.tick + 2 * HZ) {
-        const u = Math.min(1, (tick - q.from) / Math.max(30, end - q.from)), w = (1 - u) ** 2, ang = Math.atan2(h.dy, h.dx) + q.side * (0.5 * w + 0.05 * Math.sin(u * 11) * (1 - u)), p = Math.max(0.03, (l / 1000) * Math.min(1, u * 1.9) * (1 + 0.12 * Math.sin(u * 8) * (1 - u))), P = Math.min(1, p), dx = Math.cos(ang), dy = Math.sin(ang); this.drawAim(g, time, q.s, { dx, dy, p: P }, u >= 1 ? { ...h, tick: Math.max(h.tick, Math.floor(tick)) } : { tick: Math.floor(tick), dx: Math.trunc(dx * P * 1000), dy: Math.trunc(dy * P * 1000), mods: h.mods });
+        // Trois mains différentes : l'une vise d'un trait, l'autre balaie large, la dernière s'arrête, se ravise, puis corrige.
+        const u = Math.min(1, (tick - q.from) / Math.max(30, end - q.from)), e = Math.abs(h.dx * 7 + h.dy * 13), kind = e % 3, step = kind === 2 ? (u < 0.4 ? u * 1.25 : u < 0.58 ? 0.5 : 0.5 + (u - 0.58) * 1.19) : kind ? u : Math.min(1, u * 1.35), w = (1 - step) ** 2, ang = Math.atan2(h.dy, h.dx) + q.side * ([0.3, 0.75, 0.5][kind] * w + 0.045 * Math.sin(u * 11 + (e % 7)) * (1 - step)), p = Math.max(0.03, (l / 1000) * Math.min(1, step * [2.2, 1.5, 1.9][kind]) * (1 + (0.08 + 0.02 * (e % 6)) * Math.sin(u * 8) * (1 - step))), P = Math.min(1, p), dx = Math.cos(ang), dy = Math.sin(ang); this.drawAim(g, time, q.s, { dx, dy, p: P }, u >= 1 ? { ...h, tick: Math.max(h.tick, Math.floor(tick)) } : { tick: Math.floor(tick), dx: Math.trunc(dx * P * 1000), dy: Math.trunc(dy * P * 1000), mods: h.mods });
       }
     }
   }

@@ -83,7 +83,7 @@ const GRADES: [string, number][] = [1000, 1200, 1400, 1600, 1800, 2050, 2350].ma
 test('les bots finissent tous les parcours, et chaque niveau fait mieux que le précédent', () => {
   const avg: number[] = [], hio: number[] = [];
   for (const [name, r] of GRADES) {
-    let tot = 0, one = 0, line = ''; const N = 8;
+    let tot = 0, one = 0, line = ''; const N = process.env.N ? +process.env.N : 8;
     for (const c of COURSES) {
       let sh = 0, dnf = 0;
       for (let i = 0; i < N; i++) { const p = play(c.id, r, i * 31 + r, i % 5); if (p.t === Infinity) dnf++; sh += p.shots; if (p.shots === 1) one++; }

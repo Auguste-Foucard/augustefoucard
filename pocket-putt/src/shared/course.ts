@@ -3,7 +3,7 @@ export const W = 360;
 export const H = 600;
 export type V = [number, number];
 export type Mat = 'wood' | 'rubber' | 'stone' | 'candy';
-export type Surface = 'grass' | 'sand' | 'ice' | 'mud' | 'snow' | 'water';
+export type Surface = 'grass' | 'sand' | 'ice' | 'mud' | 'snow' | 'tape' | 'water';
 export type Theme = 'jardin' | 'plage' | 'foret' | 'desert' | 'montagne' | 'neige' | 'iles' | 'chateau' | 'volcan' | 'usine';
 export type Shape = { rect: [number, number, number, number] } | { circle: [number, number, number] } | { poly: V[] };
 

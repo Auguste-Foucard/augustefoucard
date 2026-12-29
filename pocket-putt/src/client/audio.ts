@@ -22,7 +22,7 @@ function noise(b: Bus, t: number, o: { v?: number; d?: number; f?: number; q?: n
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(l).connect(g).connect(bus[b]); s.start(t, Math.random()); s.stop(t + d);
 }
 /** Bruit de roulement continu : feutré sur la pelouse, crissant dans le sable, clair et léger sur la glace. Il suit la vitesse de la balle. */
-let run: { f: BiquadFilterNode; g: GainNode } | null = null; const GROUND: Record<string, [number, number, number]> = { grass: [420, 0.7, 0.085], sand: [2300, 0.6, 0.26], ice: [5200, 3.5, 0.1], mud: [300, 1, 0.2], snow: [1100, 0.7, 0.2] };
+let run: { f: BiquadFilterNode; g: GainNode } | null = null; const GROUND: Record<string, [number, number, number]> = { grass: [420, 0.7, 0.085], sand: [2300, 0.6, 0.26], ice: [5200, 3.5, 0.1], mud: [300, 1, 0.2], snow: [1100, 0.7, 0.2], tape: [1900, 1.8, 0.24] };
 export function rolling(s: string, v: number) {
   if (!ctx || ctx.state !== 'running') return; if (!run) { if (v < 8) return; const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; f.type = 'bandpass'; g.gain.value = 0; n.connect(f).connect(g).connect(bus.ball); n.start(); run = { f, g }; }
   const [f, q, a] = GROUND[s] ?? GROUND.grass, u = Math.min(1, v / 650), t = ctx.currentTime; run.f.Q.setTargetAtTime(q, t, 0.04); run.f.frequency.setTargetAtTime(f * (0.6 + 0.8 * u), t, 0.04); run.g.gain.setTargetAtTime(v < 8 ? 0 : a * Math.sqrt(u), t, 0.05);
@@ -32,7 +32,9 @@ export function sfx(k: string, p = 0.5, far = 1) {
   if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, v = far;
   if (['wall', 'stone', 'rubber', 'candy', 'mover'].includes(k)) { if (t - lastHit < 0.025) return; lastHit = t; }
   switch (k) {
-    case 'shot': tone('ball', 520 + 320 * p, t, { v: 0.42 * v, d: 0.07, type: 'triangle', to: 260 }); noise('ball', t, { v: (0.18 + 0.3 * p) * v, d: 0.045, f: 2600 }); break;
+    case 'shot': tone('ball', 520 + 320 * p, t, { v: (0.3 + 0.16 * p) * v, d: 0.07, type: 'triangle', to: 260 }); noise('ball', t, { v: (0.14 + 0.36 * p) * v, d: 0.045, f: 2600 }); if (p > 0.3) { tone('ball', 150, t, { v: 0.5 * p * v, d: 0.16, to: 52 }); noise('ball', t + 0.02, { v: 0.2 * p * v, d: 0.16 + 0.14 * p, f: 900, q: 0.8, to: 3200 }); } break;
+    case 'drop': tone('ball', 900, t, { v: 0.16 * v, d: 0.05, type: 'triangle', to: 620 }); tone('ball', 620, t + 0.07, { v: 0.09 * v, d: 0.05, type: 'triangle', to: 480 }); break;
+    case 'tape': noise('field', t, { v: 0.34 * v, d: 0.2, f: 3000, q: 1.6, to: 900 }); tone('field', 260, t, { v: 0.14 * v, d: 0.16, type: 'triangle', to: 120 }); break;
     case 'aim': tone('ball', 300 + 500 * p, t, { v: 0.05, d: 0.03, type: 'triangle' }); break;
     case 'wall': tone('field', 330 + 120 * p, t, { v: (0.08 + 0.35 * p) * v, d: 0.08, type: 'triangle', to: 190 }); noise('field', t, { v: 0.16 * p * v, d: 0.03, f: 1800 }); break;
     case 'stone': tone('field', 720, t, { v: (0.06 + 0.2 * p) * v, d: 0.05, type: 'square', to: 420 }); noise('field', t, { v: 0.25 * p * v, d: 0.04, f: 3600 }); break;

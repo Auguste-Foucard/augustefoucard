@@ -28,7 +28,7 @@ export const TRAITS: Record<Trait, { name: string; desc: string }> = {
 /** Traduit Force et Précision en grandeurs physiques. Joueurs et adversaires virtuels passent tous par ici. */
 export function params(v: StatLevels, special?: Trait): Params {
   const f = Math.max(0, Math.min(CAP.pow, v.pow)), q = Math.max(0, Math.min(CAP.pre, v.pre)), u = (140 - q) / 110;
-  return { vmax: 200 + 8 * f, dev: ((0.25 + 5.75 * u * u) * Math.PI) / 180, aim: q / 3.5, capture: special === 'trou' ? 431 : 385, brake: 1, bounce: special === 'bande' ? 0.1 : 0.044, resist: special === 'sable' ? 0.55 : 0.856, grip: special === 'ice' ? 1.7 : 1 };
+  return { vmax: 20 + 13.3 * f, dev: ((0.25 + 5.75 * u * u) * Math.PI) / 180, aim: q / 3.5, capture: special === 'trou' ? 431 : 385, brake: 1, bounce: special === 'bande' ? 0.1 : 0.044, resist: special === 'sable' ? 0.55 : 0.856, grip: special === 'ice' ? 1.7 : 1 };
 }
 /** Valeurs identiques pour tous : défi du jour, matchs classés entre vrais joueurs, option « Identiques ». */
 export const STD: StatLevels = { pow: 90, pre: 70 };
@@ -93,7 +93,7 @@ export function statsOf(up: StatLevels, ball: string, lvl: number): StatLevels {
 }
 export const playerParams = (up: StatLevels, ball: string, lvl: number): Params => params(statsOf(up, ball, lvl), ballOf(ball).special);
 
-export type PowerId = 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier';
+export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier';
 /**
  * Atouts : des cartes à trouver dans les coffres.
  * when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt.
@@ -102,8 +102,9 @@ export type PowerId = 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebon
 export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; lvl: number; color: string }> = {
   ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : freine très fort jusqu’à l’arrêt.', uses: 1, when: 'fly', mod: 0, rar: 0, lvl: 1, color: '#1f8a9c' },
   prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, rar: 0, lvl: 1, color: '#a1479f' },
-  protection: { name: 'Protection', desc: 'Prochain tir : le sable et la boue se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, lvl: 5, color: '#b98a34' },
+  protection: { name: 'Protection', desc: 'Prochain tir : le sable, la boue et la neige se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, lvl: 5, color: '#b98a34' },
   impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, rar: 1, lvl: 3, color: '#e0561f' },
+  huile: { name: 'Huile', desc: 'Prochain tir : scotch, sable, boue, glace et flèches ne changent plus rien à ta balle.', uses: 1, when: 'next', mod: 64, rar: 1, lvl: 7, color: '#d99a12' },
   rebond: { name: 'Rebond renforcé', desc: 'Prochain tir : le premier rebond renvoie la balle plus vite qu’elle n’arrive.', uses: 1, when: 'next', mod: 4, rar: 1, lvl: 12, color: '#d63a72' },
   assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, rar: 2, lvl: 8, color: '#2f9a4e' },
   retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, rar: 2, lvl: 16, color: '#5458c4' },
