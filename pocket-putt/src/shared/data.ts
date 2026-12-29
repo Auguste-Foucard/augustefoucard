@@ -94,16 +94,20 @@ export function statsOf(up: StatLevels, ball: string, lvl: number): StatLevels {
 export const playerParams = (up: StatLevels, ball: string, lvl: number): Params => params(statsOf(up, ball, lvl), ballOf(ball).special);
 
 export type PowerId = 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier';
-/** when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt. */
-export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; level: number; color: string }> = {
-  ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : freine très fort jusqu’à l’arrêt.', uses: 1, when: 'fly', mod: 0, level: 1, color: '#2f6f8f' },
-  prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, level: 1, color: '#a1479f' },
-  impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, level: 3, color: '#d9562b' },
-  protection: { name: 'Protection', desc: 'Prochain tir : le sable et la boue se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, level: 5, color: '#b98a34' },
-  assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, level: 8, color: '#3f9d5a' },
-  rebond: { name: 'Rebond renforcé', desc: 'Prochain tir : le premier rebond renvoie la balle plus vite qu’elle n’arrive.', uses: 1, when: 'next', mod: 4, level: 12, color: '#d64a7b' },
-  retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, level: 16, color: '#6b6fb5' },
-  bouclier: { name: 'Bouclier', desc: 'Prochain tir : la balle traverse les obstacles mobiles.', uses: 1, when: 'next', mod: 16, level: 20, color: '#4a8fd0' },
+/**
+ * Atouts : des cartes à trouver dans les coffres.
+ * when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt.
+ * lvl : niveau à partir duquel un adversaire virtuel peut avoir la carte. C'était aussi le niveau de déblocage avant les cartes.
+ */
+export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; lvl: number; color: string }> = {
+  ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : freine très fort jusqu’à l’arrêt.', uses: 1, when: 'fly', mod: 0, rar: 0, lvl: 1, color: '#1f8a9c' },
+  prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, rar: 0, lvl: 1, color: '#a1479f' },
+  protection: { name: 'Protection', desc: 'Prochain tir : le sable et la boue se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, lvl: 5, color: '#b98a34' },
+  impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, rar: 1, lvl: 3, color: '#e0561f' },
+  rebond: { name: 'Rebond renforcé', desc: 'Prochain tir : le premier rebond renvoie la balle plus vite qu’elle n’arrive.', uses: 1, when: 'next', mod: 4, rar: 1, lvl: 12, color: '#d63a72' },
+  assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, rar: 2, lvl: 8, color: '#2f9a4e' },
+  retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, rar: 2, lvl: 16, color: '#5458c4' },
+  bouclier: { name: 'Bouclier', desc: 'Prochain tir : la balle traverse les obstacles mobiles.', uses: 1, when: 'next', mod: 16, rar: 3, lvl: 20, color: '#7a36c9' },
 };
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
 

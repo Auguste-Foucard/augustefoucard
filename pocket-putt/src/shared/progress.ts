@@ -1,6 +1,6 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CLASSICS, COURSES } from './courses.ts';
-import { BALLS, BALL, BALL_MAX, EPIC, LEGEND, MAX_STAT, MOVED, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
+import { BALLS, BALL, BALL_MAX, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
@@ -8,7 +8,7 @@ export interface Profile {
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
   ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
-  powers: PowerId[]; chests: number[]; login: { day: number; streak: number };
+  /** les deux atouts équipés */ powers: PowerId[]; /** cartes d'atout possédées */ cards: PowerId[]; /** coffres ouverts depuis la dernière carte d'atout */ dry: number; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
   ach: Record<string, number>;
   tot: { games: number; wins: number; losses: number; rounds: number; fins: number; time: number; shots: number; hio: number; water: number; bounces: number; tours: number; tourWins: number; duo: number; dailies: number; streak: number; best: number; quits: number };
@@ -19,10 +19,12 @@ export interface Profile {
   victory: string; victories: string[];
   ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>;
 }
+/** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
+export const CARD_MAX = 3;
 export const freshProfile = (): Profile => ({
   v: 2, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
   balls: { atlas: { lvl: 1 } }, ball: 'atlas', trail: 'aucune', trails: ['aucune'], avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
-  powers: ['ancrage', 'prisme'], chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
+  powers: ['ancrage', 'prisme'], cards: ['ancrage', 'prisme'], dry: CARD_MAX - 1, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], ev: {},
 });
@@ -30,6 +32,8 @@ export const freshProfile = (): Profile => ({
 export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number> }): Profile {
   const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
   const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
+  // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
+  if (!raw.cards) p.cards = POWER_IDS.filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
   return (raw.v ?? 1) < 2 ? recast(p) : p;
 }
 /** Avant la collection à cinq raretés : rang des 30 anciennes balles, cartes et pièces dépensées par niveau, valeur d'une carte en éclats. */
@@ -78,23 +82,30 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
       if (l % 10 === 0) { p.gems += 10; g.gems += 10; }
       if (TITLES[l]) { p.titles.push(TITLES[l]); g.unlocks.push('Titre « ' + TITLES[l] + ' »'); }
       if (LEVEL_AVATAR[l] && !p.avatars.includes(LEVEL_AVATAR[l])) { p.avatars.push(LEVEL_AVATAR[l]); g.unlocks.push('Nouvel avatar'); }
-      for (const q of Object.values(POWERS)) if (q.level === l) g.unlocks.push('Pouvoir « ' + q.name + ' »');
     }
   }
 }
 
 // ------------------------------------------------------------ coffres, améliorations, boutique
-/** Chaque coffre contient une vraie balle. `w` : chances (%) par rareté, de Commune à Mythique. */
+/** Chaque coffre contient une vraie balle. `w` : chances (%) par rareté, de Commune à Mythique. `card` : chance d'y trouver aussi une carte d'atout. */
 export const CHESTS = [
-  { name: 'Coffre en bois', coins: [40, 90], w: [48, 36, 12.5, 3, 0.5], gems: [0.35, 1, 2] },
-  { name: 'Coffre de cuivre', coins: [120, 220], w: [18, 47, 26, 7.5, 1.5], gems: [0.7, 2, 4] },
-  { name: 'Coffre royal', coins: [300, 500], w: [0, 40, 39, 16, 5], gems: [1, 4, 8] },
+  { name: 'Coffre en bois', coins: [40, 90], w: [48, 36, 12.5, 3, 0.5], gems: [0.35, 1, 2], card: 0.4 },
+  { name: 'Coffre de cuivre', coins: [120, 220], w: [18, 47, 26, 7.5, 1.5], gems: [0.7, 2, 4], card: 0.65 },
+  { name: 'Coffre royal', coins: [300, 500], w: [0, 40, 39, 16, 5], gems: [1, 4, 8], card: 1 },
 ];
 /** 3v3 classé : nombre de victoires pour un butin d'équipe (un coffre de cuivre). */
 export const CREW = 3;
 /** Garantie progressive : au plus tard au 8e coffre sans balle épique ou mieux, puis au 30e sans légendaire ou mieux. */
 export const PITY = [8, 30] as const;
-export interface ChestLoot { type: number; coins: number; gems: number; ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number }
+export interface ChestLoot { type: number; coins: number; gems: number; ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number; /** carte d'atout trouvée en plus, éclats si elle était déjà possédée */ card?: { id: PowerId; isNew: boolean; shards: number } }
+/** Chances relatives des cartes d'atout, de Commune à Légendaire. Tant qu'il en manque, une carte absente sort plus souvent et les deux cartes de départ ne sortent pas. */
+const CARD_W = [40, 30, 20, 10], START: PowerId[] = ['ancrage', 'prisme'];
+function drawCard(p: Profile, chance: number, rnd: () => number): ChestLoot['card'] {
+  if (p.dry + 1 < CARD_MAX && rnd() >= chance) { p.dry++; return undefined; }
+  const full = p.cards.length >= POWER_IDS.length, pool = POWER_IDS.filter((id) => full || !START.includes(id)).map((id) => [id, CARD_W[POWERS[id].rar] * (p.cards.includes(id) ? 1 : 3)] as const);
+  let q = rnd() * pool.reduce((a, x) => a + x[1], 0), k = 0; while (k < pool.length - 1 && (q -= pool[k][1]) > 0) k++;
+  const id = pool[k][0], isNew = !p.cards.includes(id), shards = isNew ? 0 : RARITIES[POWERS[id].rar].dup; p.dry = 0; if (isNew) p.cards.push(id); p.shards += shards; return { id, isNew, shards };
+}
 export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot | null {
   const type = p.chests[i], c = CHESTS[type]; if (!c) return null; p.chests.splice(i, 1);
   const r = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1)), coins = r(c.coins[0], c.coins[1]), gems = rnd() < c.gems[0] ? r(c.gems[1], c.gems[2]) : 0;
@@ -102,8 +113,8 @@ export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot |
   const floor = p.pity[1] + 1 >= PITY[1] ? LEGEND : p.pity[0] + 1 >= PITY[0] ? EPIC : 0, sure = rar < floor; rar = Math.max(rar, floor);
   // À rareté égale, une balle qui manque à la collection a trois fois plus de chances de sortir.
   const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
-  p.pity = [rar >= EPIC ? 0 : p.pity[0] + 1, rar >= LEGEND ? 0 : p.pity[1] + 1]; if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; p.coins += coins; p.gems += gems;
-  return { type, coins, gems, ball: b.id, rar, isNew, shards, ...(sure ? { sure } : {}), left: PITY[0] - p.pity[0] };
+  p.pity = [rar >= EPIC ? 0 : p.pity[0] + 1, rar >= LEGEND ? 0 : p.pity[1] + 1]; if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; p.coins += coins; p.gems += gems; const card = drawCard(p, c.card, rnd);
+  return { type, coins, gems, ball: b.id, rar, isNew, shards, ...(sure ? { sure } : {}), left: PITY[0] - p.pity[0], ...(card ? { card } : {}) };
 }
 export function upgradeStat(p: Profile, s: Stat): string | null {
   if (!STATS.includes(s)) return 'Caractéristique inconnue.';

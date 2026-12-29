@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
-import { BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
+import { POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
 import { spread } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
 import { COURSES, course, TARGETS } from '../src/shared/courses.ts';
@@ -147,7 +147,7 @@ test('Force plafonnée à 150, Précision à 130, pour toutes les balles, joueur
   assert.deepEqual(params({ pow: 500, pre: 500 }), params({ pow: 150, pre: 130 }));
 });
 test('coffres : une vraie balle à chaque fois, doublons utiles, garantie progressive', () => {
-  const N = 6000, freq = [0, 1, 2].map((type) => { const p = pr.freshProfile(), n = [0, 0, 0, 0, 0]; let dry = 0, dry2 = 0; for (let i = 0; i < N; i++) { p.chests = [type]; const had = { ...p.balls }, c0 = p.coins, s0 = p.shards, g0 = p.gems, l = pr.openChest(p, 0, Math.random)!; const b = BALLS.find((x) => x.id === l.ball)!; assert.equal(b.rar, l.rar); assert.ok(p.balls[l.ball]); assert.equal(l.isNew, !had[l.ball]); assert.equal(p.shards - s0, l.shards); assert.equal(l.shards > 0, !l.isNew); assert.equal(p.coins - c0, l.coins); assert.ok(l.coins > 0); assert.equal(p.gems - g0, l.gems); n[l.rar]++; dry = l.rar >= 2 ? 0 : dry + 1; dry2 = l.rar >= 3 ? 0 : dry2 + 1; assert.ok(dry < pr.PITY[0] && dry2 < pr.PITY[1]); assert.equal(l.left, pr.PITY[0] - dry); } assert.equal(pr.openChest(p, 0, Math.random), null); assert.equal(Object.keys(p.balls).length, type === 2 ? 22 : 27, 'la collection se complète'); return n.map((x) => (100 * x) / N); });
+  const N = 6000, freq = [0, 1, 2].map((type) => { const p = pr.freshProfile(), n = [0, 0, 0, 0, 0]; let dry = 0, dry2 = 0; for (let i = 0; i < N; i++) { p.chests = [type]; const had = { ...p.balls }, c0 = p.coins, s0 = p.shards, g0 = p.gems, l = pr.openChest(p, 0, Math.random)!; const b = BALLS.find((x) => x.id === l.ball)!; assert.equal(b.rar, l.rar); assert.ok(p.balls[l.ball]); assert.equal(l.isNew, !had[l.ball]); assert.equal(p.shards - s0, l.shards + (l.card?.shards ?? 0)); assert.equal(l.shards > 0, !l.isNew); assert.equal(p.coins - c0, l.coins); assert.ok(l.coins > 0); assert.equal(p.gems - g0, l.gems); n[l.rar]++; dry = l.rar >= 2 ? 0 : dry + 1; dry2 = l.rar >= 3 ? 0 : dry2 + 1; assert.ok(dry < pr.PITY[0] && dry2 < pr.PITY[1]); assert.equal(l.left, pr.PITY[0] - dry); } assert.equal(pr.openChest(p, 0, Math.random), null); assert.equal(Object.keys(p.balls).length, type === 2 ? 22 : 27, 'la collection se complète'); return n.map((x) => (100 * x) / N); });
   console.log('raretés par coffre :', freq.map((f) => f.map((x) => x.toFixed(1)).join('/')).join(' ')); assert.ok(freq[0].every((x) => x > 0) && freq[2][4] > freq[1][4] && freq[1][4] > freq[0][4]);
   const p = pr.freshProfile(); p.gems = 29; assert.ok(pr.buy(p, 'ball', 'comete')); p.gems = 30; assert.equal(pr.buy(p, 'ball', 'comete'), null); assert.equal(p.gems, 0); assert.ok(p.balls.comete); assert.ok(pr.buy(p, 'ball', 'comete')); assert.ok(pr.buy(p, 'ball', 'atlas')); p.shards = 10; p.coins = 180; assert.equal(pr.upgradeBall(p, 'comete'), null); assert.deepEqual([p.shards, p.coins, p.balls.comete.lvl], [0, 0, 2]);
 });
@@ -204,4 +204,15 @@ test('migration Elo : duos et tournois existants sont repris, rien n’est perdu
   db.exec("INSERT INTO ladders VALUES('a','bots',1,1234,1300,9,4,1,3),('a','tour',1,60,90,2,3,0,1); INSERT INTO duos VALUES('a|b','a','b',1100,1150,5,2,1,2),('a|c','a','c',1040,1200,1,1,0,1)"); db.exec(MIGRATIONS[n]);
   const g = (u: string, l: string) => { const r = db.prepare('SELECT rating,peak,w,x FROM ladders WHERE uid=? AND l=?').get(u, l) as Record<string, number>; return r && [r.rating, r.peak, r.w, r.x]; };
   assert.deepEqual([g('a', 'bots'), g('a', 'tour'), g('a', 'botduo'), g('b', 'botduo'), g('c', 'botduo')], [[1234, 1300, 9, 4], [1060, 1090, 2, 3], [1100, 1200, 6, 3], [1100, 1150, 5, 2], [1040, 1200, 1, 1]]); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM duos').get()!.n, 2);
+});
+
+test('atouts : cartes trouvées dans les coffres, sans rien retirer aux anciens joueurs', () => {
+  for (const type of [0, 1, 2]) for (let k = 0; k < 300; k++) {
+    const p = pr.freshProfile(); let dry = 0, n = 0; assert.deepEqual(p.cards, ['ancrage', 'prisme']);
+    while (p.cards.length < POWER_IDS.length && n < 200) { p.chests = [type]; const had = [...p.cards], l = pr.openChest(p, 0, Math.random)!; if (!n) assert.ok(l.card?.isNew, 'le premier coffre donne une nouvelle carte'); n++; dry = l.card ? 0 : dry + 1; assert.ok(dry < pr.CARD_MAX); if (l.card) { assert.equal(l.card.isNew, !had.includes(l.card.id)); assert.equal(l.card.shards > 0, !l.card.isNew); assert.ok(!['ancrage', 'prisme'].includes(l.card.id)); } assert.equal(new Set(p.cards).size, p.cards.length); }
+    assert.equal(p.cards.length, POWER_IDS.length, 'la collection se complète');
+  }
+  const xp = (l: number) => { let x = 0; for (let i = 1; i < l; i++) x += pr.xpNeed(i); return x; }, old = (l: number, powers: string[]) => pr.hydrate({ v: 2, xp: xp(l), powers } as never);
+  assert.deepEqual(new Set(old(8, ['impulsion', 'prisme']).cards), new Set(['ancrage', 'prisme', 'impulsion', 'protection', 'assistance'])); assert.equal(old(20, ['bouclier', 'retour']).cards.length, 8); assert.deepEqual(old(8, ['impulsion', 'prisme']).powers, ['impulsion', 'prisme']);
+  const p = pr.freshProfile(); p.xp = xp(30); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).cards, ['ancrage', 'prisme'], 'monter de niveau ne donne plus de carte');
 });

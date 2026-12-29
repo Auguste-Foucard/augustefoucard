@@ -10,6 +10,6 @@ try {
   const had = await A.state(() => Object.keys(__ppl.S.me.p.balls).filter((x) => x[0] === 'x'));
   await set({ start: START, end: Date.now() + 3500 }); await A.wait(() => !document.body.classList.contains('festive'), null, 12000); await sleep(400); await A.shot('53-apres'); assert.equal(await A.page.locator('[data-a="event"]').count(), 0); log('thème classique rétabli');
   assert.deepEqual(await A.state(() => Object.keys(__ppl.S.me.p.balls).filter((x) => x[0] === 'x')), had); await A.a('tab:comp'); await A.a('evrank'); await A.wait(() => __ppl.S.evr?.rows.length >= 1); await sleep(200); await A.shot('54-archive'); await A.tap('.x'); log('cadeaux et classement conservés', had);
-  await A.a('tab:play'); await A.a('sheet:train'); await A.a('so:course:xlac'); await A.a('go'); await A.wait(() => __ppl.game.m?.courses[0] === 'xlac'); log('parcours archivé jouable en entraînement'); await A.a('askquit'); await A.a('quit');
+  await A.a('tab:play'); await A.a('sheet:train'); await A.a('so:course:xlac'); await A.a('go'); await A.wait(() => __ppl.game.m?.courses[0] === 'xlac'); log('parcours archivé jouable en entraînement'); await A.a('pause'); await A.a('askquit'); await A.a('quit');
   assert.deepEqual(A.errors, []); log('événement ok');
 } finally { await set({ start: START, end: END }); await b.close(); }

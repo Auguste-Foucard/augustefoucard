@@ -63,3 +63,4 @@ Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi
 `scripts/rivals.mjs` génère `src/shared/rivals.ts` : pseudo, avatar, niveau, balle et classement fixes. Leurs cinq derniers résultats de départ viennent de matchs réellement joués par le moteur, puis sont remplacés par leurs vraies parties contre les joueurs (table `bm`). Les réglages du jeu précisent que ces adversaires sont virtuels et que le mode classé n'oppose que de vraies personnes.
 
 Une fois son tir décidé, le bot « ajuste » sa visée à l'écran jusqu'au moment de frapper. C'est un simple affichage : le tir est déjà calculé par le serveur.
+- **Atouts :** un adversaire virtuel n'a que des cartes qu'un joueur de son niveau peut avoir (`lvl` dans `POWERS`). Il n'en reçoit jamais de spéciale.

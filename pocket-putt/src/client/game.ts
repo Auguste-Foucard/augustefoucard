@@ -3,9 +3,9 @@ import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
 import { BALL_R, compile, flowAt, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
-import { POWERS, QUICK } from '../shared/data.ts';
+import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
-import { TEAM as TEAMS, type Match, type Seg } from '../shared/match.ts';
+import { TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, upright, type Rot, type View } from './render.ts';
 import { effect, wake, wakeLen } from './balls.ts';
 import { icon } from './icons.ts';
@@ -13,6 +13,10 @@ import { face as pic } from './photo.ts';
 import { buzz, prefs, rolling, savePrefs, sfx } from './audio.ts';
 import { net } from './net.ts';
 
+/** Durée de l'alerte de fin de tour, en secondes. */
+const HURRY = 5;
+/** Un atout dans son hexagone, comme sur sa carte. */
+export const hex = (id: PowerId, c = '') => `<span class="hex ${c}" style="color:${POWERS[id].color}"><i>${icon(id)}</i></span>`;
 export const TEAM = ['#2f86d6', '#e23f45', '#f0a21f', '#3f9d5a'];
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Trajet d'une balle pendant le tir en cours. */
@@ -34,7 +38,7 @@ export class Game {
   m: Match | null = null; /** traces laissées sur le sol */ private marks: { x: number; y: number; X: number; Y: number; s: string; t: number }[] = []; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
   aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number; /** le doigt a déjà quitté cette zone : ce n'est plus une simple pression */ far: boolean } | null = null; armed = new Set<number>(); sent = false;
   /** rectangle du terrain visible sous le tableau de marque, en unités du terrain */ private see = [0, 0, W, H]; private last = 0; private begun = false; private hudKey = ''; fps = 60;
-  /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = '';
+  /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = ''; private secs = 0;
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
   private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private rings: { x: number; y: number; t: number; p: number }[] = [];
@@ -59,7 +63,7 @@ export class Game {
     const h = this.fit(); if (!this.m) return;
     const w = innerWidth, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
     // Le terrain occupe tout l'écran sous le tableau de marque ; les petits parcours sont agrandis, sans excès.
-    const top = st + 74, bot = sb + 6, X = this.c.outline.map((p) => p[0]), Y = this.c.outline.map((p) => p[1]), x0 = Math.min(...X) - 13, x1 = Math.max(...X) + 13, y0 = Math.min(...Y) - 13, y1 = Math.max(...Y) + 15, fw = w - 4, fh = h - top - bot, s = Math.min(fw / (x1 - x0), fh / (y1 - y0), 1.35 * Math.min(fw / (W - 16), fh / (H - 14)));
+    const top = st + (parseFloat(cs.getPropertyValue('--hh')) || 104), bot = sb + 6, X = this.c.outline.map((p) => p[0]), Y = this.c.outline.map((p) => p[1]), x0 = Math.min(...X) - 13, x1 = Math.max(...X) + 13, y0 = Math.min(...Y) - 13, y1 = Math.max(...Y) + 15, fw = w - 4, fh = h - top - bot, s = Math.min(fw / (x1 - x0), fh / (y1 - y0), 1.35 * Math.min(fw / (W - 16), fh / (H - 14)));
     this.v = { s, ox: w / 2 - (s * (x0 + x1)) / 2, oy: top + fh / 2 - (s * (y0 + y1)) / 2, w, h }; this.see = [-this.v.ox / s, (top - this.v.oy) / s, (w - this.v.ox) / s, (h - sb - this.v.oy) / s];
     const d = devicePixelRatio || 1, k = Math.min(d, 2.5); this.dpr = Math.min(d, 2);
     this.bg.width = w * k; this.bg.height = h * k; this.fg.width = w * this.dpr; this.fg.height = h * this.dpr;
@@ -130,7 +134,7 @@ export class Game {
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
   private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || !this.crowd()) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
-  close() { net.live(null); this.far = this.bot = null; this.m = null; $('#hint').hidden = true; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
+  close() { net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; $('#hint').hidden = true; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
 
   // ------------------------------------------------------------ visée
   private mine() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me], t = this.tick(); return b.fin === null && !this.sent && this.still && (m.turn ? m.turn.i === this.me && t >= m.turn.at - 1 : t >= b.rest - 1); }
@@ -342,9 +346,10 @@ export class Game {
     if (!m.turn && el) {
       if (m.balls[Math.max(0, this.me)].place) el.textContent = '0:00'; else { tick -= m.s0 ?? 0; const end = this.c.limit * HZ, left = (end - tick) / HZ, s = left < 15 ? Math.max(0, left) : tick / HZ, txt = left < 15 ? Math.ceil(s) + ' s' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('hot', left < 15); } }
     } else if (m.turn) {
-      const t = m.turn, on = t.i >= 0 && this.still && tick >= t.at, left = Math.max(0, Math.ceil((t.end - tick) / HZ)), bar = document.querySelector<HTMLElement>('#turn i');
+      const t = m.turn, on = t.i >= 0 && this.still && tick >= t.at, left = Math.max(0, Math.ceil((t.end - tick) / HZ)), bar = document.querySelector<HTMLElement>('#turn>i');
       if (on && this.told !== t.i + ':' + t.at) { this.told = t.i + ':' + t.at; if (t.i === this.me) { const one = !m.tb && m.balls.some((b) => b.fin !== null); if (tick > 90 && (one || !m.balls[this.me].place)) this.flash(one ? 'Dernière chance !' : 'À toi !'); sfx('turn'); buzz(12); } this.drawHud(); }
-      if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); const e = document.querySelector('#turn em')!, x = left <= 10 ? String(left) : ''; if (e.textContent !== x) { e.textContent = x; if (x && left <= 5 && t.i === this.me) sfx('count'); } }
+      if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); }
+      this.hurry(on && t.i === this.me && !this.sent ? (t.end - tick) / HZ : 99);
     }
     const k = m.balls.map((b, i) => (this.holed(i) ? 1 : 0)).join('') + (this.still ? 'r' : 'm') + (this.canPlace() ? 'p' : '') + (m.turn ? 0 : tick >= m.balls[Math.max(0, this.me)].rest); if (k !== this.hudKey) { this.hudKey = k; this.drawHud(); }
   }
@@ -353,13 +358,23 @@ export class Game {
   /** Tableau de marque : une ligne par joueur (par équipe en 2v2) avec tirs et manches gagnées. Le chrono du tour est dans la ligne de celui qui joue. */
   drawHud() {
     const m = this.m; if (!m) return; const t = m.turn, now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1, me = m.slots[this.me], mb = m.balls[this.me];
-    const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}</button>`; };
-    const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}">${l.map(face).join('')}<b>${esc(s.name)}</b><em></em><small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong><i></i></div>`; };
+    const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}${s.uid ? '' : `<i class="vb">${icon('bot')}</i>`}</button>`; };
+    const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, m.balls[i].uses[k] > 0 ? '' : 'off')).join('')}</span>`);
+    const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong></div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
-    const n = m.results.filter((r) => !r.tie).length + 1, last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? (m.dec ? 'Départage' : 'Tie-break') : m.bo > 1 ? `Manche ${Math.min(n, m.bo)}/${m.bo}` : '';
-    $('#board').className = m.mode; $('#board').innerHTML = t ? `<p>${cap}${eyes}</p>${rows.map(line).join('')}` : `<p>${esc(this.c.name)}${eyes}</p><div class="sr solo"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
-    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${mb.uses[k]}</em></button>`).join('') : '';
+    const n = Math.min(m.results.filter((r) => !r.tie).length + 1, m.bo), last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? (m.dec ? 'Manche à égalité' : 'Tie-break') : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
+    // Un point par manche, allumé dès qu'elle commence, puis un dernier pour le tie-break.
+    const dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb && !m.dec ? 'Tie-break' : `Manche ${n} sur ${m.bo}`}">${Array.from({ length: m.bo + 1 }, (_, k) => `<i class="${k < n || (m.tb && !m.dec) ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
+    $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
+    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
     $('#hint').hidden = !(prefs.shots < 3 && this.canPlace() && !this.aim); if (!t) this.clockNow();
+  }
+  /** « Joue vite ! » : les cinq dernières secondes de mon tour, tant que je ne suis pas en train de viser. */
+  private hurry(left: number) {
+    const e = $('#hurry'), show = left <= HURRY && left > 0 && !this.aim, n = Math.ceil(left); if (e.hidden === show) e.hidden = !show; if (left > HURRY) { this.secs = 0; return; }
+    if (show) $('#ring').style.strokeDashoffset = String(100 - (100 * left) / HURRY);
+    if (n !== this.secs && n >= 0) { this.secs = n; $('#secs').textContent = String(n); if (n <= 5 && n) sfx('count'); }
   }
   private clockNow() { const e = $('#clock'); if (!e.textContent) e.textContent = '0:00'; }
 }

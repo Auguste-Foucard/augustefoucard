@@ -45,8 +45,8 @@ export async function player(browser, name, o = {}) {
 export async function tailles(p) {
   for (const [w, h] of [[320, 568], [375, 548], [390, 664], [430, 932], [844, 390], [820, 1180]]) {
     await p.page.setViewportSize({ width: w, height: h }); await sleep(150);
-    const o = await p.state(() => { const G = __ppl.game, v = G.v, xs = G.c.outline.map((q) => q[0] * v.s + v.ox), ys = G.c.outline.map((q) => q[1] * v.s + v.oy), f = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }, r = [...document.querySelectorAll('#board, #powers, .tools')].map((e) => e.getBoundingClientRect()).filter((q) => q.width), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-      return { fits: f.left >= 0 && f.right <= innerWidth && f.top >= 0 && f.bottom <= innerHeight, over: r.filter((q) => hit(q, f)).length, each: r.some((a, i) => r.some((b, k) => k > i && hit(a, b))), out: r.some((q) => q.left < 0 || q.right > innerWidth + 1), scroll: document.documentElement.scrollWidth > innerWidth }; });
+    const o = await p.state(() => { const G = __ppl.game, v = G.v, xs = G.c.outline.map((q) => q[0] * v.s + v.ox), ys = G.c.outline.map((q) => q[1] * v.s + v.oy), f = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }, top = document.querySelector('#hudtop').getBoundingClientRect(), r = [...document.querySelectorAll('#band, #board, #powers, .tools')].map((e) => e.getBoundingClientRect()).filter((q) => q.width), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      return { fits: f.left >= 0 && f.right <= innerWidth && f.top >= 0 && f.bottom <= innerHeight, over: [top, ...r].filter((q) => hit(q, f)).length, each: r.some((a, i) => r.some((b, k) => k > i && hit(a, b))), out: r.some((q) => q.left < 0 || q.right > innerWidth + 1), scroll: document.documentElement.scrollWidth > innerWidth }; });
     assert.deepEqual(o, { fits: true, over: 0, each: false, out: false, scroll: false }, `${w}x${h}`);
   }
 }

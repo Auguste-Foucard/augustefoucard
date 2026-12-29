@@ -182,7 +182,7 @@ export class Runner {
   }
   power(i: number, slot: number, claim: number, now: number): string | null {
     const m = this.m, b = m.balls[i], id = m.slots[i].powers[slot], nt = this.tick(now);
-    if (m.phase !== 'play' || !id || b.uses[slot] <= 0) return 'Pouvoir indisponible.';
+    if (m.phase !== 'play' || !id || b.uses[slot] <= 0) return 'Atout indisponible.';
     if (POWERS[id].when === 'fly') {
       const at = Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim))), before = b.seg && this.replay(i);
       if (!b.seg || !before || !Number.isFinite(at) || at <= b.seg.shot.tick || at >= before.at || b.seg.shot.anchor !== undefined) return 'La balle est déjà arrêtée.';
@@ -199,7 +199,7 @@ export class Runner {
       this.forget();
       this.emit({ t: 'ball', s: i, b }); return null;
     }
-    return 'Ce pouvoir s’active avec le prochain tir.';
+    return 'Cet atout s’active avec le prochain tir.';
   }
   /** De temps en temps, un bot réagit avec les mêmes messages rapides que les joueurs. */
   private chat(i: number, r: SimResult) {
