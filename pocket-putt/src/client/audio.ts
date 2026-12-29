@@ -1,4 +1,4 @@
-/** Tout le son est synthétisé : aucun fichier, aucune licence. */
+/** Les bruitages et le thème de Noël sont synthétisés. La musique du jeu est un fichier fourni par le propriétaire du jeu. */
 export const prefs = Object.assign({ music: 0.35, ball: 0.9, field: 0.8, ui: 0.7, haptic: true, fest: true, /** premiers tirs joués : l'aide disparaît après trois */ shots: 0 }, JSON.parse(localStorage.getItem('ppl.prefs') ?? '{}') as object);
 export const savePrefs = () => { localStorage.setItem('ppl.prefs', JSON.stringify(prefs)); if (ctx) for (const b of ['music', 'ball', 'field', 'ui'] as const) bus[b].gain.setTargetAtTime(prefs[b] * (b === 'music' ? 0.5 : 1), ctx.currentTime, 0.05); };
 type Bus = 'music' | 'ball' | 'field' | 'ui';
@@ -79,21 +79,36 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'level': [392, 523, 659, 784, 1047].forEach((f, i) => tone('ui', f, t + i * 0.08, { v: 0.22, d: 0.6 })); break;
   }
 }
-// Musique : marimba et basse, une grille de huit mesures avec de légères variations.
+// Musique du jeu : un morceau en quatre parties, dans un fichier adouci et ralenti. On les enchaîne dans un autre ordre au second passage,
+// parfois feutrées, puis tout recommence sans coupure. Chaque partie commence sur un premier temps : [début, fin] en secondes.
+declare const __MUSIC__: string;
+const PARTS = [[0, 20.8], [20.8, 52.29], [52.29, 73.57], [73.57, 85.6]], ORDER: [number, boolean][] = [[0, false], [1, false], [2, true], [3, false], [0, true], [2, false], [1, true], [3, true]], FADE = 0.04, LEVEL = 0.5;
+let song: AudioBuffer | null = null, loading = false, retry = 0, out: GainNode | null = null, part = 0, at = 0;
+async function load() {
+  if (loading || Date.now() < retry) return; loading = true;
+  try { const r = await fetch(__MUSIC__); if (!r.ok) throw new Error(); song = await ctx!.decodeAudioData(await r.arrayBuffer()); } catch { retry = Date.now() + 20e3; } finally { loading = false; }
+}
+function playSong(c: AudioContext) {
+  if (!song) { void load(); return; }
+  if (!out) { out = c.createGain(); out.gain.setValueAtTime(0, c.currentTime); out.gain.linearRampToValueAtTime(LEVEL, c.currentTime + 2); out.connect(bus.music); at = c.currentTime + 0.1; }
+  if (at > c.currentTime + 1.5) return;
+  const [p, soft] = ORDER[part % ORDER.length], [a, b] = PARTS[p], t = Math.max(at, c.currentTime + 0.05), d = b - a, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), v = soft ? 0.85 : 1;
+  s.buffer = song; f.type = 'lowpass'; f.frequency.value = soft ? 1500 : 12000; f.Q.value = 0.3; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + FADE); g.gain.setValueAtTime(v, t + d); g.gain.linearRampToValueAtTime(0, t + d + FADE);
+  s.connect(f).connect(g).connect(out); s.start(t, a); s.stop(t + d + FADE); at = t + d + (p === 3 ? 1.5 : 0); part++;
+}
+function stopSong(c: AudioContext) { if (!out) return; const o = out; out = null; o.gain.cancelScheduledValues(c.currentTime); o.gain.setTargetAtTime(0, c.currentTime, 0.25); setTimeout(() => o.disconnect(), 2000); }
 let next = 0, step = 0, track: 'base' | 'noel' = 'base';
+export const playing = () => ({ track, song: !!song, on: !!out });
 export function setTrack(t: 'base' | 'noel') { if (t !== track) { track = t; step = 0; } }
 // Thème de Noël original : mélodie de célesta en fa, grelots et basse. [degré MIDI, doubles croches] sur huit mesures.
 const XM: [number, number][] = [[77, 4], [81, 2], [84, 2], [82, 4], [81, 4], [79, 4], [82, 2], [86, 2], [84, 8], [81, 4], [84, 2], [89, 2], [88, 4], [86, 4], [84, 6], [82, 2], [81, 8], [82, 4], [86, 2], [89, 2], [86, 4], [82, 4], [81, 4], [84, 2], [89, 2], [84, 8], [79, 4], [81, 2], [82, 2], [84, 4], [76, 4], [77, 12], [0, 4]], XT = new Map<number, number>(); { let at = 0; for (const [n, d] of XM) { if (n) XT.set(at, n); at += d; } }
 const XC = [[53, 60, 65, 69], [55, 58, 62, 67], [50, 57, 62, 65], [48, 60, 64, 67], [58, 62, 65, 70], [53, 60, 65, 69], [48, 58, 64, 67], [53, 60, 65, 69]];
-const CH = [[60, 64, 67, 71], [57, 60, 64, 67], [65, 69, 72, 76], [55, 59, 62, 67], [60, 64, 67, 72], [64, 67, 71, 74], [65, 69, 72, 74], [55, 62, 65, 71]], hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 setInterval(() => {
   if (!ctx || ctx.state !== 'running' || prefs.music <= 0.01) { if (ctx) next = ctx.currentTime + 0.2; return; }
+  if (track === 'base') { playSong(ctx); next = ctx.currentTime + 0.6; return; } stopSong(ctx);
   while (next < ctx.currentTime + 0.4) {
-    if (track === 'noel') { const s = step % 16, c = XC[Math.floor(step / 16) % 8], t = next, n = XT.get(step % 128), rest = Math.floor(step / 128) % 3 === 2; if (s % 8 === 0) tone('music', hz(c[0] - (s ? 5 : 12)), t, { v: 0.3, d: 0.6, type: 'triangle' }); if (s % 8 === 4) for (const q of c.slice(1)) tone('music', hz(q), t, { v: 0.07, d: 0.35, type: 'triangle' }); if (s % 4 === 0) { noise('music', t, { v: 0.09, d: 0.09, f: 8200, q: 3 }); noise('music', t + 0.15, { v: 0.04, d: 0.06, f: 9000, q: 3 }); } if (n && !rest) { tone('music', hz(n), t, { v: 0.19, d: 0.8 }); tone('music', hz(n) * 2, t, { v: 0.07, d: 0.5 }); tone('music', hz(n) * 4.02, t, { v: 0.03, d: 0.18 }); } if (rest && s % 2 === 0) tone('music', hz(c[1 + ((s / 2) % 3)] + 12), t, { v: 0.09, d: 0.4 }); next += 0.142; step++; continue; }
-    const s = step % 16, c = CH[Math.floor(step / 16) % 8], t = next + (s % 2 ? 0.035 : 0);
-    if (s === 0 || s === 10) tone('music', hz(c[0] - 12), t, { v: 0.34, d: 0.55, type: 'triangle' }); if (s === 6) tone('music', hz(c[2] - 24), t, { v: 0.25, d: 0.4, type: 'triangle' });
-    if ([0, 3, 6, 8, 11, 14].includes(s) && Math.random() < 0.86) { const n = c[(s * 3 + Math.floor(step / 32)) % 4] + (Math.random() < 0.25 ? 12 : 0); tone('music', hz(n), t, { v: 0.2, d: 0.42 }); tone('music', hz(n) * 4, t, { v: 0.045, d: 0.08 }); }
-    if (s % 4 === 2) noise('music', t, { v: 0.05, d: 0.05, f: 7000, type: 'highpass' }); next += 0.155; step++;
+    const s = step % 16, c = XC[Math.floor(step / 16) % 8], t = next, n = XT.get(step % 128), rest = Math.floor(step / 128) % 3 === 2; if (s % 8 === 0) tone('music', hz(c[0] - (s ? 5 : 12)), t, { v: 0.3, d: 0.6, type: 'triangle' }); if (s % 8 === 4) for (const q of c.slice(1)) tone('music', hz(q), t, { v: 0.07, d: 0.35, type: 'triangle' }); if (s % 4 === 0) { noise('music', t, { v: 0.09, d: 0.09, f: 8200, q: 3 }); noise('music', t + 0.15, { v: 0.04, d: 0.06, f: 9000, q: 3 }); } if (n && !rest) { tone('music', hz(n), t, { v: 0.19, d: 0.8 }); tone('music', hz(n) * 2, t, { v: 0.07, d: 0.5 }); tone('music', hz(n) * 4.02, t, { v: 0.03, d: 0.18 }); } if (rest && s % 2 === 0) tone('music', hz(c[1 + ((s / 2) % 3)] + 12), t, { v: 0.09, d: 0.4 }); next += 0.142; step++;
   }
 }, 120);
 // Retour haptique. iOS n'offre pas l'API Vibration : on déclenche l'interrupteur natif, qui vibre légèrement sur les versions récentes.

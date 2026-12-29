@@ -12,8 +12,8 @@ import { closeCrop, face, pickPhoto, savePhoto } from './photo.ts';
 import { TEAM as TEAMS } from '../shared/match.ts';
 import { ready } from './balls.ts';
 import { celebrate, snowfall, stopFx } from './fx.ts';
-import { activeEvent, EVENTS, isEventAvatar, pastEvents, register, rewardLabel, type EventDef } from '../shared/events.ts';
-import { buzz, prefs, savePrefs, setTrack, sfx, suspend, unlock } from './audio.ts';
+import { activeEvent, EVENTS, isEventAvatar, ownerOf, pastEvents, register, rewardLabel, type EventDef } from '../shared/events.ts';
+import { buzz, playing, prefs, savePrefs, setTrack, sfx, suspend, unlock } from './audio.ts';
 
 type Any = Record<string, any>;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
@@ -237,8 +237,11 @@ function profileHtml(d: Any | undefined, own: boolean): string {
 
 /** Un salon à afficher : les parties lancées seul n'en ont pas besoin. */
 const lobby = () => !!S.room && !['daily', 'training'].includes(S.room.kind) && !(S.room.opts.comp && !TEAMS[S.room.mode]);
+/** La musique du jeu partout ; le thème de Noël seulement pendant une rencontre jouée sur les parcours de l'événement. */
+function music() { const m = game.m; setTrack(prefs.fest && !!m && m.phase !== 'done' && m.courses.slice(0, 2).every((c) => ownerOf(c)?.music === 'noel') ? 'noel' : 'base'); }
+setInterval(music, 1000);
 function render(force = false) {
-  const fx = fest(); document.body.classList.toggle('festive', fx); document.body.classList.toggle('deep', !!S.me && S.tab !== 'play' && !lobby()); setTrack(ev()?.music === 'noel' && prefs.fest ? 'noel' : 'base');
+  const fx = fest(); document.body.classList.toggle('festive', fx); document.body.classList.toggle('deep', !!S.me && S.tab !== 'play' && !lobby()); music();
   const ui = $('#ui'), act = document.activeElement as HTMLInputElement | null; if (!force && act && act.tagName === 'INPUT' && ui.contains(act) && act.type !== 'range' && S.me && !S.dirtyTab) { S.pending = true; return; } S.pending = false; S.dirtyTab = false;
   const top = $('#sc')?.scrollTop ?? 0, shTop = ($('.sheet>div') as HTMLElement | null)?.scrollTop ?? 0, key = S.me ? (S.room ? 'room' : S.tab) + (S.sheet?.k ?? '') : S.authStep, keep = new Map([...document.querySelectorAll<HTMLElement>('[data-keep]')].map((e) => [e.dataset.keep, e.scrollLeft])), vals = new Map([...ui.querySelectorAll<HTMLInputElement>('input')].map((e) => [e.id, e.value]));
   const hadSheet = !!$('.sheet');
@@ -447,7 +450,7 @@ $('[data-a=chat]').innerHTML = icon('chat'); $('[data-a=pause]').innerHTML = ico
 // Jouer referme la fiche ouverte pendant la partie.
 $('#fg').addEventListener('pointerdown', () => { if ($('#qs .mini')) { S.sheet = null; render(true); } });
 // Accès de test (lecture seule) pour les scénarios automatisés.
-(window as Any).__ppl = { game, net, S, api };
+(window as Any).__ppl = { playing, game, net, S, api };
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});
 document.body.insertAdjacentHTML('afterbegin', DEFS); $('#world').innerHTML = world(); snowfall(() => !game.m && fest());
 render(true); void document.fonts.ready.then(() => render()); void api('session').then((r) => { S.auth = !!r.ok; applyEvents(r.events); if (r.now) net.skew(r.now); if (r.ok) net.start(); else { S.authStep = localStorage.getItem('ppl.known') ? 'login' : 'signup'; render(true); if (r.error) { toast(r.error, true); setTimeout(() => location.reload(), 6000); } } });
