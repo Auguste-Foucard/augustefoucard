@@ -1,36 +1,51 @@
 # Les bots
 
-Code : `src/shared/ai.ts` (intelligence), `level()` dans `src/server/league.ts` (niveau choisi), `tourGain()` et `botK()` dans `src/shared/progress.ts` (classement).
+Code : `src/shared/ai.ts` (intelligence), `level()` et `rival()` dans `src/server/league.ts` (choix des adversaires), `rateBots()` et `rank()` (calcul en fin de rencontre), `src/shared/progress.ts` (formules Elo, paliers d'emblème), `src/client/emblem.ts` (emblèmes).
 
 ## Aucune triche
 Un bot passe par le même simulateur, les mêmes tirs et les mêmes règles que les joueurs. Il a ses propres améliorations, sa balle et son niveau de balle, dans les mêmes limites qu'un joueur (Force 60 à 120, Précision 30 à 100, plus le bonus de la balle). La dispersion est tirée par le serveur au moment du tir, de la même façon pour tous (un test le vérifie). Il ne connaît pas la sienne d'avance.
 
-## Ce qui change avec le grade
-Tout est interpolé en continu selon son classement (800 à 2150) : chaque point compte, donc il progresse aussi à l'intérieur d'une division.
+## Classement
+Uniquement des nombres, sans grade. Tout le monde commence à 1 000. Le calcul est un Elo : `K × (résultat − chances de gagner)`, avec K = 64 les 30 premières rencontres, 56 jusqu'à 100, puis 48. Il a lieu une seule fois, à la fin de la rencontre complète. Abandonner compte comme une défaite.
 
-| Grade | Force / Précision moyennes | Positions de départ comparées | Tirs par trou mesurés |
+Avec K = 64 : battre un joueur à −200 / égal / +200 / +300 rapporte 15 / 32 / 49 / 54 ; perdre contre un joueur à −200 / égal / +200 coûte 49 / 32 / 15.
+
+| Classement | Adversaires | Mis à jour par |
+|---|---|---|
+| `bots` | 1v1, joueurs virtuels | Jouer |
+| `botduo` | 2v2, joueurs virtuels (par joueur, moyenne d'équipe) | 2v2 avec un ami |
+| `duel`, `duo`, `ffa` | vrais joueurs uniquement | Vrais joueurs |
+| `tour` | tournois | chaque match de tournoi |
+
+Les tables `duos` et `pairs` gardent en plus le classement de chaque équipe. Parties privées et entraînement ne changent rien. `peak` est le record de toujours. La saison distribue des récompenses selon l'emblème, sans remise à zéro.
+
+Emblèmes : l'apparence change à 1 000, 1 200, 1 400, 1 600, 1 800, 2 000 et 2 300 (`TIERS`), avec une pierre brute en dessous de 1 000. Les effets ne tournent que là où l'emblème est mis en avant, jamais pendant une partie, et s'arrêtent si l'appareil demande moins d'animations.
+
+## Ce qui change avec le classement
+Tout est interpolé en continu (800 à 2 400) : chaque point compte.
+
+| Classement | Force / Précision moyennes | Niveau moyen | Tirs par trou mesurés |
 |---|---|---|---|
-| Bronze | 69 / 41 | 1 | 3,55 |
-| Argent | 89 / 57 | 2 | 2,6 |
-| Or | 98 / 79 | 3 | 2,15 |
-| Platine | | 4 | 1,9 |
-| Diamant | 118 / 94 | 5 | 1,75 |
-| Master | | 6 | 1,55 |
-| Légende | 126 / 111 | 7 à 8 | 1,45 |
+| 900 | 66 / 36 | 5 | 3,92 |
+| 1 100 | 77 / 49 | 10 | 2,94 |
+| 1 300 | 91 / 58 | 18 | 2,23 |
+| 1 500 | 94 / 71 | 25 | 1,93 |
+| 1 700 | 100 / 84 | 32 | 1,63 |
+| 1 900 | 117 / 89 | 40 | 1,50 |
+| 2 150 | 122 / 106 | 49 | 1,42 |
+| 2 350 | 132 / 114 | 59 | non mesuré |
 
-Mesures sur les 42 parcours (12 parties par parcours et par grade). Les moyennes de Force et Précision sont prises par cinquième du classement des 157 adversaires. Le nombre de tirs simulés, de rebonds suivis et l'erreur de lecture sont dans `skillOf()` de `ai.ts`.
+Rencontres complètes simulées : avec 200 points d'avance, un bot gagne 60 à 81 % du temps selon le niveau (l'Elo théorique prévoit 76 %).
 
-S'y ajoutent : dès l'Or, la lecture des surfaces, des obstacles mobiles et des tirs « sûrs même si la main tremble » ; dès le Diamant, l'étude du tir suivant depuis chaque point d'arrivée.
-
-## Quel niveau affronte-t-on ?
-- **1v1 :** le classement solo du joueur (les couronnes).
-- **2v2 entre amis :** le classement du duo (table `duos`), qui part de 1000.
-- **Tournoi :** le meilleur des deux classements, solo ou tournoi, à une division près.
-- **Cinq premières parties :** adversaires un peu plus faibles.
-- **Entraînement :** seul endroit où l'on choisit le grade, sans couronnes ni récompenses.
+## Qui affronte-t-on ?
+- Un adversaire virtuel est choisi autour du classement du joueur, avec un écart tiré au sort (`spreadElo`) : 60 % à moins de 80 points, 28 % entre 80 et 160, 12 % entre 160 et 260, autant vers le haut que vers le bas. Ceux qu'on vient de rencontrer sont évités.
+- **2v2 :** la moyenne des classements 2v2 des deux amis.
+- **Tournoi :** le meilleur des deux classements, habituel ou tournoi.
+- **Vrais joueurs :** les plus proches de la file, avec une tolérance qui s'élargit avec l'attente.
+- **Entraînement :** seul endroit où l'on choisit le niveau.
 
 ## Départage
-Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart moyen mesuré : 135 en Bronze, 35 en Or, 3 en Légende (largeur du terrain : 360). Au départage, chacun a un seul tir et les balles ne se touchent pas.
+Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart moyen mesuré : 128 à 1 000, 81 à 1 400, 7 à 2 350 (largeur du terrain : 360). Au départage, chacun a un seul tir et les balles ne se touchent pas.
 
 ## Tour par tour et chocs
 Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte deux manches sur deux parcours différents : 2-0, c'est gagné ; à une manche partout, un tie-break sur une cible (un tir chacun, le plus près du centre) donne le 2-1. La première balle dans le trou gagne la manche, sans tour de plus. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.
@@ -40,7 +55,7 @@ Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi
 - 20 s par tour (8 s après un tour passé), et au moins 15 s pour viser après avoir posé sa balle. Un tour passé compte un tir.
 - Les balles se percutent, adversaires comme coéquipiers. Une balle poussée dans le trou compte pour son propriétaire, dans l'eau elle revient à sa place (hors mode Mort).
 - Mode Mort (actif partout, désactivable en partie privée) : percuter une balle ne l'élimine jamais, elle joue de sa nouvelle position. Une balle adverse poussée dans l'eau ou dans le vide est éliminée : elle repart de la zone de départ, à l'endroit choisi par son joueur, et ses tirs restent comptés. Un équipier, ou mode Mort coupé : la balle revient à sa position précédente.
-- Le bot voit les autres balles comme tout le monde. À partir de l'Or, il tient compte de ce que son tir leur fait.
+- Le bot voit les autres balles comme tout le monde. À partir d'environ 1 400, il tient compte de ce que son tir leur fait.
 
 ## Les 157 joueurs virtuels
 `scripts/rivals.mjs` génère `src/shared/rivals.ts` : pseudo, avatar, niveau, balle et classement fixes. Leurs cinq derniers résultats de départ viennent de matchs réellement joués par le moteur, puis sont remplacés par leurs vraies parties contre les joueurs (table `bm`). Les réglages du jeu précisent que ces adversaires sont virtuels et que le mode classé n'oppose que de vraies personnes.

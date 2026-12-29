@@ -85,17 +85,15 @@ export interface BotCfg { diff: number; profile: number; r?: number; /** adversa
 /**
  * Ses tirs partent dans la même zone de dispersion que ceux d'un joueur ayant sa Force et sa Précision (voir Runner.scatter).
  * Le reste n'est que du jugement : combien de tirs il imagine, jusqu'où il suit les rebonds, s'il pense au tir d'après, sa lecture de l'angle et son dosage.
- * Tout est interpolé selon son classement : il progresse donc aussi à l'intérieur d'une division.
+ * Tout est interpolé selon son classement : chaque point compte. Les courbes sont réglées pour que 200 points d'écart donnent environ 70 % de victoires, comme le prévoit l'Elo (docs/BOTS.md).
  * Le temps de réaction est le même pour tous : un bon bot n'est jamais avantagé par des réflexes inhumains.
- *
- *                     Bronze Argent    Or  Platine Diamant Master Légende  sommet
  */
-const AT /*     */ = [800, 1100, 1220, 1350, 1500, 1680, 1880, 2150];
+const AT = [800, 1100, 1250, 1420, 1620, 1850, 2100, 2400];
 const CURVES = {
   /** tirs simulés avant de choisir */ sims: [20, 60, 120, 210, 340, 520, 760, 1000],
   /** rebonds suivis de tête */ bounces: [0, 2, 3, 6, 9, 12, 16, 20],
-  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.044, 0.038, 0.032, 0.0255, 0.0195, 0.0145, 0.0105, 0.007],
-  /** erreur de dosage (part) */ pow: [0.21, 0.16, 0.13, 0.102, 0.08, 0.062, 0.047, 0.033],
+  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.044, 0.038, 0.034, 0.0275, 0.0205, 0.0145, 0.0085, 0.002],
+  /** erreur de dosage (part) */ pow: [0.21, 0.16, 0.14, 0.109, 0.08, 0.055, 0.031, 0.007],
   /** grosses fautes */ blunder: [0.24, 0.12, 0.065, 0.035, 0.018, 0.008, 0.002, 0],
   /** essais de chaque idée avec sa propre dispersion */ robust: [0, 0, 2, 4, 6, 9, 16, 24],
   /** positions d'arrivée dont il étudie le tir suivant */ look: [0, 0, 0, 0, 3, 5, 7, 9],

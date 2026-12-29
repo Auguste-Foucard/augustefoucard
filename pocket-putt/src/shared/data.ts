@@ -102,11 +102,11 @@ export const DIFFS = ['Débutant', 'Intermédiaire', 'Avancé', 'Expert', 'Champ
  * Les meilleurs ont donc une balle plus puissante et plus précise, jamais des règles différentes.
  */
 export function botUp(r: number, profile: number): StatLevels {
-  const u = Math.max(0, Math.min(1, (r - 850) / 1150)), t = 40 * u ** 0.85, k = [0.42, 0.64, 0.56, 0.36, 0.5][profile] ?? 0.5, a = Math.min(MAX_STAT, Math.round(t * k)); return { pow: a, pre: Math.min(MAX_STAT, Math.round(t - a)) };
+  const u = Math.max(0, Math.min(1, (r - 850) / 1450)), t = 40 * u ** 0.85, k = [0.42, 0.64, 0.56, 0.36, 0.5][profile] ?? 0.5, a = Math.min(MAX_STAT, Math.round(t * k)); return { pow: a, pre: Math.min(MAX_STAT, Math.round(t - a)) };
 }
 export const PROFILES = ['Prudent', 'Agressif', 'Rapide', 'Technique', 'Opportuniste'] as const;
 export const BOT_ELO = [800, 1000, 1200, 1450, 1700];
-/** Classement d'un bot choisi à la main : le milieu de chaque ligue. */
-export const GRADE_ELO = [950, 1160, 1285, 1425, 1590, 1780, 2000];
+/** Niveaux proposés à l'entraînement : un par emblème. */
+export const TRAIN_ELO = [1000, 1200, 1400, 1600, 1800, 2000, 2300];
 /** Niveau 0 à 5 équivalent, pour les récompenses. */
 export const diffOf = (r: number) => { const t = [...BOT_ELO, 2050]; if (r <= t[0]) return 0; for (let i = 1; i < t.length; i++) if (r < t[i]) return Math.round((i - 1 + (r - t[i - 1]) / (t[i] - t[i - 1])) * 10) / 10; return 5; };

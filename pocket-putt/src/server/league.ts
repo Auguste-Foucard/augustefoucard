@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker.ts';
 import { migrate } from './db.ts';
 import * as auth from './auth.ts';
-import { BALL, diffOf, GRADE_ELO, POWERS, params, QUICK, STANDARD, statsOf, STATS, STD, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
+import { BALL, diffOf, POWERS, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
 import { ratingOf } from '../shared/ai.ts';
 import { baseId, CLASSICS, COURSES as ALL } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
@@ -13,7 +13,7 @@ import type { BotCfg } from '../shared/ai.ts';
 
 interface User { id: string; code: string; name: string; created: number; p: pr.Profile }
 type Seat = { uid: string } | null;
-interface Opts { bo: number; std: boolean; diff: number; /** niveau des bots : -1 = celui des joueurs, sinon une ligue de 0 (Bronze) à 6 (Légende) */ lvl?: number; course: string | null; powers: boolean; size: number; team: number; /** compétition : adversaires choisis selon le classement, aucun réglage */ comp?: boolean; /** mode Mort (absent = actif) */ mort?: boolean; /** « event » : uniquement les parcours de l'événement en cours */ pool?: 'mix' | 'event' }
+interface Opts { bo: number; std: boolean; diff: number; /** niveau des bots : -1 = celui des joueurs, sinon un niveau de TRAIN_ELO */ lvl?: number; course: string | null; powers: boolean; size: number; team: number; /** compétition : adversaires choisis selon le classement, aucun réglage */ comp?: boolean; /** mode Mort (absent = actif) */ mort?: boolean; /** « event » : uniquement les parcours de l'événement en cours */ pool?: 'mix' | 'event' }
 type Bot = BotCfg & { name: string };
 interface Room { code: string; host: string; mode: Mode | 'tour'; kind: Match['kind']; opts: Opts; seats: Seat[]; ready: string[]; match: string | null; tour: string | null; ts: number }
 interface Entry { name: string; uids: string[]; bots: Bot[] }
@@ -134,12 +134,12 @@ export class League extends DurableObject<Env> {
   send(uid: string, m: Msg) { const s = JSON.stringify(m); for (const w of this.ctx.getWebSockets(uid)) try { w.send(s); } catch { /* fermé */ } }
   row(uid: string, l: pr.Ladder): pr.LadderRow {
     const cur = pr.seasonOf(Date.now()), r = this.sql.exec('SELECT * FROM ladders WHERE uid=? AND l=?', uid, l).toArray()[0];
-    if (!r) return pr.freshRow(l);
+    if (!r) return pr.freshRow();
     const o: pr.LadderRow = { rating: r.rating as number, peak: r.peak as number, w: r.w as number, l: r.x as number, streak: r.streak as number, best: r.best as number };
-    if ((r.season as number) < cur) { // nouvelle saison : archive, récompense, réinitialisation partielle
-      const u = this.user(uid), lg = pr.leagueOf(o.peak, l);
-      if (o.w + o.l > 0) { u.p.seasons.unshift({ season: r.season as number, ladder: l, rating: o.rating, peak: o.peak, w: o.w, l: o.l, league: lg.label }); const g = pr.noGains(); pr.grant(u.p, g, pr.seasonReward(lg.i)); this.save(u); this.send(uid, { t: 'season', ladder: l, season: r.season, league: lg.label, gains: g }); }
-      o.rating = pr.seasonReset(o.rating, l); o.peak = o.rating; o.w = o.l = o.streak = 0; this.putRow(uid, l, o);
+    if ((r.season as number) < cur) { // nouvelle saison : archive et récompense. Ni le classement ni le record ne bougent.
+      const u = this.user(uid), past = u.p.seasons.filter((s) => s.ladder === l), w = o.w - past.reduce((a, s) => a + s.w, 0), x = o.l - past.reduce((a, s) => a + s.l, 0);
+      if (w + x > 0) { u.p.seasons.unshift({ season: r.season as number, ladder: l, rating: o.rating, peak: o.peak, w, l: x }); const g = pr.noGains(); pr.grant(u.p, g, pr.seasonReward(o.rating)); this.save(u); this.send(uid, { t: 'season', ladder: l, season: r.season, rating: o.rating, gains: g }); }
+      this.putRow(uid, l, o);
     }
     return o;
   }
@@ -203,7 +203,7 @@ export class League extends DurableObject<Env> {
   matchOf(uid: string) { for (const r of this.runs.values()) if (r.m.slots.some((s) => s.uid === uid && !s.left)) return r; return null; }
   /** Reste-t-il une place à prendre ? Une équipe en compétition compte deux joueurs. */
   free(r: Room) { return r.opts.comp ? r.mode === 'duo' && r.seats.filter((s) => s).length < 2 : r.seats.some((s) => !s); }
-  roomMsg(r: Room): Msg { const h = r.seats.filter((s) => s) as { uid: string }[], t = r.tour ? this.tours.get(r.tour) : null; return { t: 'room', room: { ...r, seats: r.seats.map((s) => s && { ...this.mini(s.uid), on: this.online(s.uid) }), tour: t ? this.tourView(t) : null, duo: r.opts.comp && h.length === 2 ? this.duo(h[0].uid, h[1].uid) : null } }; }
+  roomMsg(r: Room): Msg { const h = r.seats.filter((s) => s) as { uid: string }[], t = r.tour ? this.tours.get(r.tour) : null; return { t: 'room', room: { ...r, seats: r.seats.map((s) => s && { ...this.mini(s.uid), on: this.online(s.uid) }), tour: t ? this.tourView(t) : null, duo: r.opts.comp && h.length === 2 ? { ...this.duo(h[0].uid, h[1].uid), elo: Math.round((this.row(h[0].uid, 'botduo').rating + this.row(h[1].uid, 'botduo').rating) / 2) } : null } }; }
   pushRoom(r: Room) { this.put('room', r.code, r); const m = this.roomMsg(r); for (const s of r.seats) if (s) this.send(s.uid, m); }
   put(kind: string, id: string, d: unknown) { this.sql.exec('INSERT OR REPLACE INTO live VALUES(?,?,?)', kind + id, kind, JSON.stringify(d)); }
   drop(kind: string, id: string) { this.sql.exec('DELETE FROM live WHERE id=?', kind + id); }
@@ -234,8 +234,8 @@ export class League extends DurableObject<Env> {
     if (r.opts.pool === 'event' && !activeEvent(now)) r.opts.pool = 'mix'; if (r.opts.course && !courseOpen(r.opts.course, now, r.kind === 'training')) r.opts.course = null;
     if (r.mode === 'tour') return this.startTour(r, now);
     const seats = r.seats, n = r.mode === 'solo' ? 1 : ROUNDS, used = new Set<string>();
-    const hum = seats.filter((x) => x).map((x) => x!.uid), lv = this.level(hum, r.opts, r.mode), mates = new Set(r.mode === 'duo' ? [0, 1].filter((t) => seats.slice(t * 2, t * 2 + 2).some((x) => x)) : []);
-    const pal = r.opts.comp && r.mode === 'duo' && hum.length === 2 ? this.duo(hum[0], hum[1]).rating : undefined, slots = seats.map((s, i) => this.slot(s ? s.uid : null, r.mode === 'duo' ? (i < 2 ? 0 : 1) : i, r.opts, s ? null : this.rival(lv, mates.has(i < 2 ? 0 : 1) ? 6 : 10, used, hum), r.kind === 'ranked' ? r.mode as pr.Ladder : 'bots', pal));
+    const hum = seats.filter((x) => x).map((x) => x!.uid), lv = this.level(hum, r.opts, r.mode), off = [pr.spreadElo(Math.random), pr.spreadElo(Math.random)], fixed = (r.opts.lvl ?? -1) >= 0, mates = new Set(r.mode === 'duo' ? [0, 1].filter((t) => seats.slice(t * 2, t * 2 + 2).some((x) => x)) : []);
+    const slots = seats.map((s, i) => this.slot(s ? s.uid : null, r.mode === 'duo' ? (i < 2 ? 0 : 1) : i, r.opts, s ? null : this.rival(lv + (fixed || (r.mode === 'duo' && mates.has(i < 2 ? 0 : 1)) ? 0 : r.mode === 'duo' ? off[i < 2 ? 0 : 1] : pr.spreadElo(Math.random)), used, hum), this.ladderFor(r.kind, r.mode)));
     const m = newMatch({ id: auth.token().slice(0, 12), room: r.code, mode: r.mode as Mode, kind: r.kind, ...(r.opts.comp ? { comp: true } : {}), mort: r.opts.mort !== false, std: r.opts.std, bo: n, slots, courses: r.kind === 'daily' ? [this.dailyCourse(now)] : pickCourses(n, r.opts.course, Math.random, poolAt(now, r.opts.pool === 'event')) });
     r.match = m.id; r.ready = []; const run = this.runner(m); this.runs.set(m.id, run); this.pushRoom(r); m.first = this.opener(m); run.startRound(now, 0); return null;
   }
@@ -247,19 +247,17 @@ export class League extends DurableObject<Env> {
     for (const s of hum) { const u = this.user(s.uid!); u.p.led = s.team === team; this.save(u); }
     return team + n * Math.floor(Math.random() * (m.slots.length / n));
   }
-  /**
-   * Niveau des adversaires virtuels : le classement de ceux qui jouent. Un duo d'amis a le sien ; en tournoi, le grade de tournoi compte aussi.
-   * Les toutes premières parties sont un peu plus faciles, le temps de prendre la main. Seul l'entraînement permet de choisir un grade.
-   */
+  /** Classement concerné par une rencontre. Les parties privées et l'entraînement montrent celui des bots sans jamais le modifier. */
+  ladderFor(kind: Match['kind'], mode: Room['mode']): pr.Ladder { return kind === 'ranked' ? (mode as pr.Ladder) : kind === 'tour' ? 'tour' : mode === 'duo' ? 'botduo' : 'bots'; }
+  /** Niveau visé pour les adversaires virtuels : le classement de ceux qui jouent, en moyenne d'équipe. Seul l'entraînement permet de le choisir. */
   level(uids: string[], o: Opts, mode: Room['mode']): number {
-    if ((o.lvl ?? -1) >= 0) return GRADE_ELO[o.lvl!]; if (!uids.length) return GRADE_ELO[1];
-    const ease = (n: number) => 30 * Math.min(0, n - 5), solo = uids.reduce((a, u) => { const b = this.row(u, 'bots'), r = b.rating + ease(b.w + b.l); return a + (mode === 'tour' ? Math.max(r, pr.tourElo(this.row(u, 'tour').rating)) : r); }, 0) / uids.length;
-    if (uids.length !== 2 || !(mode === 'duo' || (mode === 'tour' && o.team === 2))) return solo;
-    const d = this.duo(uids[0], uids[1]), r = d.rating + ease(d.w + d.l); return mode === 'tour' ? Math.max(r, solo) : r;
+    if ((o.lvl ?? -1) >= 0) return TRAIN_ELO[o.lvl!]; if (!uids.length) return pr.START_ELO;
+    const team = mode === 'duo' || (mode === 'tour' && o.team === 2), of = (u: string) => { const r = this.row(u, team ? 'botduo' : 'bots').rating; return mode === 'tour' ? Math.max(r, this.row(u, 'tour').rating) : r; };
+    return uids.reduce((a, u) => a + of(u), 0) / uids.length;
   }
-  /** Choisit un adversaire virtuel parmi les `n` plus proches du niveau demandé, en évitant ceux que ces joueurs viennent de rencontrer. */
-  rival(lv: number, n: number, used: Set<string>, humans: string[]): Bot {
-    const seen = new Set(humans.flatMap((h) => this.last(h, 3).flatMap((d) => d.slots.map((s: { bot?: BotCfg }) => s.bot?.id)))), free = RIVALS.filter((q) => !used.has(q.id)).sort((a, b) => Math.abs(a.r - lv) - Math.abs(b.r - lv)).slice(0, n), fresh = free.filter((q) => !seen.has(q.id)), q = (fresh.length ? fresh : free)[Math.floor(Math.random() * (fresh.length || free.length))];
+  /** Choisit un adversaire virtuel parmi les cinq plus proches du niveau visé, en évitant ceux que ces joueurs viennent de rencontrer. */
+  rival(lv: number, used: Set<string>, humans: string[]): Bot {
+    const seen = new Set(humans.flatMap((h) => this.last(h, 3).flatMap((d) => d.slots.map((s: { bot?: BotCfg }) => s.bot?.id)))), free = RIVALS.filter((q) => !used.has(q.id)).sort((a, b) => Math.abs(a.r - lv) - Math.abs(b.r - lv)).slice(0, 5), fresh = free.filter((q) => !seen.has(q.id)), q = (fresh.length ? fresh : free)[Math.floor(Math.random() * (fresh.length || free.length))];
     used.add(q.id); return { id: q.id, name: q.name, r: q.r, diff: diffOf(q.r), profile: q.profile };
   }
   last(uid: string, n: number) { return this.sql.exec('SELECT m.data FROM mp JOIN matches m ON m.id=mp.id WHERE mp.uid=? ORDER BY mp.ts DESC LIMIT ?', uid, n).toArray().map((r) => JSON.parse(r.data as string)); }
@@ -272,8 +270,8 @@ export class League extends DurableObject<Env> {
   logBots(m: Match, now: number) { for (const s of m.slots) if (s.bot?.id) { this.sql.exec('INSERT INTO bm VALUES(?,?,?)', s.bot.id, now, JSON.stringify(this.score(m, s.team))); this.sql.exec('DELETE FROM bm WHERE bot=? AND ts<(SELECT MIN(ts) FROM (SELECT ts FROM bm WHERE bot=? ORDER BY ts DESC LIMIT 6))', s.bot.id, s.bot.id); } }
   /** Force et Précision affichées, et leur traduction physique : le même calcul pour un joueur et pour un adversaire virtuel. */
   force(st: StatLevels, ball?: string): Pick<Slot, 'st' | 'P'> { return { st, P: ball ? params(st, BALL.get(ball)?.special) : STANDARD }; }
-  slot(uid: string | null, team: number, o: Opts,  bot: Bot | null, l: pr.Ladder = 'bots', duo?: number): Slot {
-    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, trail: p.trail, team, rk: this.row(uid, 'bots').rating, gr: duo ?? this.row(uid, l).rating, pl: pr.levelOf(p.xp).lvl, title: p.title, rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
+  slot(uid: string | null, team: number, o: Opts, bot: Bot | null, l: pr.Ladder = 'bots'): Slot {
+    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, trail: p.trail, team, rk: this.row(uid, 'bots').rating, gr: this.row(uid, l).rating, pl: pr.levelOf(p.xp).lvl, title: p.title, rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
     const pw = (['impulsion', 'protection', 'assistance', 'bouclier', 'rebond'] as PowerId[]), b = bot!, q = RIVAL.get(b.id ?? '') ?? RIVALS.reduce((x, y) => (Math.abs(y.r - ratingOf(b)) < Math.abs(x.r - ratingOf(b)) ? y : x)), titles = Object.entries(pr.TITLES).filter(([k]) => Number(k) <= q.lvl);
     return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, trail: q.trail, team, gr: ratingOf(b), pl: q.lvl, title: titles.at(-1)?.[1] ?? 'Apprenti', rec: this.recentBot(q.id), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball), powers: o.powers ? shuffle(pw).slice(0, 2) : [] };
   }
@@ -323,15 +321,9 @@ export class League extends DurableObject<Env> {
   finish(m: Match, now: number) {
     const humans = m.slots.map((s, i) => ({ s, i })).filter((x) => x.s.uid), room = this.rooms.get(m.room), real = humans.length > 1;
     const deltas: Record<string, { l: string; d: number; r: number }> = {}, gains: Record<string, pr.Gains> = {}, played = m.kind !== 'training' && m.kind !== 'daily';
+    // Le classement n'évolue qu'ici, une fois la rencontre entière terminée : jamais après une manche.
     if (m.kind === 'ranked') this.rank(m, deltas);
-    else if (m.comp && (m.mode === 'duel' || m.mode === 'duo')) {
-      // Compétition contre des adversaires virtuels : un duo d'amis fait évoluer son propre classement, un joueur seul le sien.
-      const t = humans[0].s.team, won = m.winner === t, opp = m.slots.filter((o) => o.team !== t).map((o) => (o.bot ? ratingOf(o.bot) : 1000)), avg = opp.reduce((a, r) => a + r, 0) / opp.length;
-      if (humans.length === 2) {
-        const p = this.duo(humans[0].s.uid!, humans[1].s.uid!), d = pr.eloDelta(p.rating, avg, won ? 1 : 0, p.w + p.l < 10 ? 36 : pr.botK(p.rating)); pr.applyRow(p, d, won); this.putDuo(p);
-        for (const { s } of humans) deltas[s.uid!] = { l: 'duos', d, r: p.rating };
-      } else { const u = humans[0].s.uid!, r = this.row(u, 'bots'), d = pr.eloDelta(r.rating, avg, won ? 1 : 0, pr.botK(r.rating)); pr.applyRow(r, d, won); this.putRow(u, 'bots', r); deltas[u] = { l: 'bots', d, r: r.rating }; }
-    }
+    else if ((m.comp || m.kind === 'tour') && (m.mode === 'duel' || m.mode === 'duo')) this.rateBots(m, deltas);
     if (played && m.mode === 'duo') for (const t of [0, 1]) { const q = humans.filter((x) => x.s.team === t); if (q.length === 2 && m.kind !== 'ranked') { const p = this.pair(q[0].s.uid!, q[1].s.uid!); if (m.winner === t) p.cw++; else p.cx++; this.putPair(p); } }
     for (const { s, i } of humans) {
       const u = this.user(s.uid!), p = u.p, g = pr.noGains(), won = m.winner === s.team, quit = !!s.left || !!s.relay; gains[u.id] = g;
@@ -359,6 +351,14 @@ export class League extends DurableObject<Env> {
     for (const u of this.eyes(m.id)) { const w = this.watch.get(u)!, t = m.tour ? this.tours.get(m.tour) : null, more = !!t && !t.done && m.slots.some((s) => s.uid === w.f && !s.left && s.team === m.winner); if (!more) this.watch.delete(u); this.send(u, { t: 'wend', sum, more }); }
     if (!m.tour && room) { room.match = null; if (room.kind === 'ranked') { room.kind = 'friendly'; room.opts.std = true; } if (room.kind === 'daily') { this.rooms.delete(room.code); this.drop('room', room.code); for (const s of room.seats) if (s) this.send(s.uid, { t: 'room', room: null }); } else this.pushRoom(room); }
   }
+  /** Elo contre des adversaires virtuels et en tournoi. En équipe, on compare les moyennes, puis chacun gagne ou perd selon son propre facteur K. */
+  rateBots(m: Match, out: Record<string, { l: string; d: number; r: number }>) {
+    const l = this.ladderFor(m.kind, m.mode), rows = m.slots.map((s) => (s.uid ? this.row(s.uid, l) : null)), rat = m.slots.map((s, i) => rows[i]?.rating ?? (s.bot ? ratingOf(s.bot) : pr.START_ELO));
+    const avg = (t: number) => { const q = rat.filter((_, i) => m.slots[i].team === t); return q.reduce((a, r) => a + r, 0) / q.length; }, side = [avg(0), avg(1)];
+    m.slots.forEach((s, i) => { const r = rows[i]; if (!r) return; const won = m.winner === s.team && !s.left && !s.relay, d = pr.eloDelta(side[s.team], side[1 - s.team], won ? 1 : 0, pr.kFactor(r.w + r.l)); pr.applyRow(r, d, won); this.putRow(s.uid!, l, r); out[s.uid!] = { l, d, r: r.rating }; });
+    // Deux amis ensemble : leur duo garde aussi son propre classement.
+    if (l === 'botduo') for (const t of [0, 1]) { const q = m.slots.filter((s) => s.team === t && s.uid); if (q.length !== 2) continue; const p = this.duo(q[0].uid!, q[1].uid!), won = m.winner === t; pr.applyRow(p, pr.eloDelta(p.rating, side[1 - t], won ? 1 : 0, pr.kFactor(p.w + p.l)), won); this.putDuo(p); }
+  }
   /** Elo entre humains uniquement. Un joueur parti ou remplacé par un bot perd le match. */
   rank(m: Match, out: Record<string, { l: string; d: number; r: number }>) {
     const l = m.mode as 'duel' | 'duo' | 'ffa', quit = (s: Slot) => !!s.left || !!s.relay, ids = m.slots.map((s) => s.uid!);
@@ -370,11 +370,11 @@ export class League extends DurableObject<Env> {
       else { const oppQuit = m.slots.filter((o) => o.team !== s.team).every(quit); if (quit(s)) won = false; else if (oppQuit) won = true; d = pr.eloDelta(avg(s.team), avg(1 - s.team), won ? 1 : 0, k); }
       pr.applyRow(rows[i], d, won); this.putRow(s.uid!, l, rows[i]); out[s.uid!] = { l, d, r: rows[i].rating };
     });
-    if (l === 'duo') { const ps = [0, 1].map((t) => { const q = m.slots.filter((s) => s.team === t); return this.pair(q[0].uid!, q[1].uid!); }), r0 = ps.map((p) => p.rating); ps.forEach((p, t) => { const won = m.winner === t; p.rating += pr.eloDelta(r0[t], r0[1 - t], won ? 1 : 0, 32); p.peak = Math.max(p.peak, p.rating); if (won) p.w++; else p.x++; this.putPair(p); }); }
+    if (l === 'duo') { const ps = [0, 1].map((t) => { const q = m.slots.filter((s) => s.team === t); return this.pair(q[0].uid!, q[1].uid!); }), r0 = ps.map((p) => p.rating); ps.forEach((p, t) => { const won = m.winner === t; p.rating += pr.eloDelta(r0[t], r0[1 - t], won ? 1 : 0, pr.kFactor(p.w + p.x)); p.peak = Math.max(p.peak, p.rating); if (won) p.w++; else p.x++; this.putPair(p); }); }
   }
   pair(x: string, y: string) { const [a, b] = [x, y].sort(), r = this.sql.exec('SELECT * FROM pairs WHERE k=?', a + b).toArray()[0]; return r ? (r as unknown as { k: string; a: string; b: string; rating: number; peak: number; w: number; x: number; cw: number; cx: number }) : { k: a + b, a, b, rating: 1000, peak: 1000, w: 0, x: 0, cw: 0, cx: 0 }; }
   /** Classement d'un duo d'amis contre les adversaires virtuels. Permanent : il ne repart pas à zéro à chaque saison. */
-  duo(x: string, y: string): pr.LadderRow & { k: string; a: string; b: string } { const [a, b] = [x, y].sort(), r = this.sql.exec('SELECT * FROM duos WHERE k=?', a + b).toArray()[0] as unknown as { rating: number; peak: number; w: number; x: number; streak: number; best: number } | undefined; return { k: a + b, a, b, ...(r ? { rating: r.rating, peak: r.peak, w: r.w, l: r.x, streak: r.streak, best: r.best } : pr.freshRow('duo')) }; }
+  duo(x: string, y: string): pr.LadderRow & { k: string; a: string; b: string } { const [a, b] = [x, y].sort(), r = this.sql.exec('SELECT * FROM duos WHERE k=?', a + b).toArray()[0] as unknown as { rating: number; peak: number; w: number; x: number; streak: number; best: number } | undefined; return { k: a + b, a, b, ...(r ? { rating: r.rating, peak: r.peak, w: r.w, l: r.x, streak: r.streak, best: r.best } : pr.freshRow()) }; }
   putDuo(p: ReturnType<League['duo']>) { this.sql.exec('INSERT OR REPLACE INTO duos VALUES(?,?,?,?,?,?,?,?,?)', p.k, p.a, p.b, p.rating, p.peak, p.w, p.l, p.streak, p.best); }
   putPair(p: ReturnType<League['pair']>) { this.sql.exec('INSERT OR REPLACE INTO pairs VALUES(?,?,?,?,?,?,?,?,?)', p.k, p.a, p.b, p.rating, p.peak, p.w, p.x, p.cw, p.cx); }
 
@@ -383,8 +383,9 @@ export class League extends DurableObject<Env> {
       const q = this.queue.filter((e) => e.mode === mode && e.uids.every((u) => this.online(u) && !this.matchOf(u))).sort((a, b) => a.ts - b.ts); if (!q.length) continue;
       const rate = (e: QEntry) => e.uids.reduce((a, u) => a + this.row(u, mode).rating, 0) / e.uids.length; let pick: (string | null)[] | null = null, used: QEntry[] = [];
       if (mode === 'duel' && q.length >= 2) { const o = q.slice(1).sort((a, b) => Math.abs(rate(a) - rate(q[0])) - Math.abs(rate(b) - rate(q[0])))[0]; used = [q[0], o]; pick = [q[0].uids[0], o.uids[0]]; }
-      if (mode === 'ffa' && q.length >= 4) { used = q.slice(0, 4); pick = used.map((e) => e.uids[0]); }
-      if (mode === 'duo') { const teams: QEntry[][] = [], solo: QEntry[] = []; for (const e of q) if (e.uids.length === 2) teams.push([e]); else { solo.push(e); if (solo.length === 2) teams.push(solo.splice(0, 2)); } if (teams.length >= 2) { used = [...teams[0], ...teams[1]]; pick = used.flatMap((e) => e.uids); } }
+      const near = (l: QEntry[][], n: number) => { const r = (t: QEntry[]) => t.reduce((a, e) => a + rate(e), 0) / t.length; return [l[0], ...l.slice(1).sort((a, b) => Math.abs(r(a) - r(l[0])) - Math.abs(r(b) - r(l[0]))).slice(0, n - 1)].flat(); };
+      if (mode === 'ffa' && q.length >= 4) { used = near(q.map((e) => [e]), 4); pick = used.map((e) => e.uids[0]); }
+      if (mode === 'duo') { const teams: QEntry[][] = [], solo: QEntry[] = []; for (const e of q) if (e.uids.length === 2) teams.push([e]); else { solo.push(e); if (solo.length === 2) teams.push(solo.splice(0, 2)); } if (teams.length >= 2) { used = near(teams, 2); pick = used.flatMap((e) => e.uids); } }
       if (!pick) continue;
       this.queue = this.queue.filter((e) => !used.includes(e)); for (const u of pick) this.send(u!, { t: 'queue', on: null });
       this.startRoom(this.makeRoom(pick, mode, 'ranked', { bo: ROUNDS, std: true, diff: 1, course: null, powers: true, size: 8, team: 1 }), now);
@@ -397,7 +398,7 @@ export class League extends DurableObject<Env> {
     const entries: Entry[] = [], used = new Set<string>(), hum = r.seats.filter((s) => s).map((s) => s!.uid), lv = this.level(hum, r.opts, 'tour'), diff = diffOf(lv);
     for (let i = 0; i < r.opts.size; i++) {
       const uids = r.seats.slice(i * r.opts.team, (i + 1) * r.opts.team).filter((s) => s).map((s) => s!.uid), bots: Entry['bots'] = [];
-      while (uids.length + bots.length < r.opts.team) bots.push(this.rival(lv, uids.length ? 6 : 26, used, uids.length ? hum : []));
+      while (uids.length + bots.length < r.opts.team) bots.push(this.rival(lv + (uids.length ? 0 : pr.spreadElo(Math.random)), used, uids.length ? hum : []));
       entries.push({ name: [...uids.map((u) => this.user(u).name), ...bots.map((b) => b.name)].join(' & '), uids, bots });
     }
     shuffle(entries); const t: Tour = { id: auth.token().slice(0, 12), room: r.code, size: r.opts.size, team: r.opts.team, diff, r: Math.round(lv), bo: ROUNDS, entries, stages: [], next: now, done: false, ts: now, ev: r.opts.pool === 'event' ? activeEvent(now)?.id ?? null : null };
@@ -413,7 +414,7 @@ export class League extends DurableObject<Env> {
     t.stages[st].forEach((p, i) => {
       if (p.win >= 0 || (p.match && this.runs.has(p.match)) || this.bg.has(t.id + i)) return;
       const es = [t.entries[p.a], t.entries[p.b]], hum = es.flatMap((e) => e.uids);
-      const slots = es.flatMap((e, team) => [...e.uids.map((u) => this.slot(u, team, o, null)), ...e.bots.map((b) => this.slot(null, team, o, b))]);
+      const slots = es.flatMap((e, team) => [...e.uids.map((u) => this.slot(u, team, o, null, 'tour')), ...e.bots.map((b) => this.slot(null, team, o, b))]);
       const m = newMatch({ id: auth.token().slice(0, 12), room: t.room, mode: t.team === 2 ? 'duo' : 'duel', kind: 'tour', std: o.std, bo: ROUNDS, mort: room?.opts.mort !== false, slots, courses: pickCourses(ROUNDS, null, Math.random, ev ? { id: ev.id, courses: ev.courses.map((c) => c.id), mix: ev.mix, only: true } : poolAt(now, false)), tour: t.id }); p.match = m.id;
       if (hum.length) { const r = this.runner(m); this.runs.set(m.id, r); m.first = this.opener(m); r.startRound(now, 0); } else this.play({ tour: t.id, stage: st, i, m, clock: { now: 0 } });
     });
@@ -434,8 +435,8 @@ export class League extends DurableObject<Env> {
       u.p.tot.tours++; if (rank === 3) u.p.tot.tourWins++;
       pr.grant(u.p, g, { xp: Math.round([20, 45, 80, 140][rank] * k), coins: Math.round([20, 60, 120, 240][rank] * k), gems: rank === 3 ? 2 + Math.round(t.diff) : 0, chest: rank === 3 ? (t.diff >= 3 ? 2 : 1) : rank === 2 ? 0 : undefined });
       const e = t.ev ? EVENTS.get(t.ev) : null; if (e) { const q = tourPoints(place, t.diff); advance(e, u.p, g, q, { evtour: rank === 3 ? 1 : 0 }); this.addEv(e, uid, q, rank === 3, 0, now); g.ev = q; }
-      pr.track(u.p, now, { tour: 1 }); pr.checkAch(u.p, g, now); this.save(u); const r = this.row(uid, 'tour'), pts = pr.tourGain(rank, k, r.rating); pr.applyRow(r, pts, rank === 3); this.putRow(uid, 'tour', r);
-      this.sql.exec('INSERT OR REPLACE INTO tp VALUES(?,?,?,?)', uid, t.id, now, place); this.send(uid, { t: 'prize', place, gains: g, pts, ev: t.ev ?? null }); this.send(uid, this.me(uid));
+      pr.track(u.p, now, { tour: 1 }); pr.checkAch(u.p, g, now); this.save(u);
+      this.sql.exec('INSERT OR REPLACE INTO tp VALUES(?,?,?,?)', uid, t.id, now, place); this.send(uid, { t: 'prize', place, gains: g, ev: t.ev ?? null }); this.send(uid, this.me(uid));
     }
   }
 
@@ -531,18 +532,18 @@ export class League extends DurableObject<Env> {
       const pairs = this.sql.exec('SELECT * FROM pairs WHERE a=? OR b=? ORDER BY (w+x+cw+cx) DESC LIMIT 5', f, f).toArray().map((r) => ({ ...r, mate: this.mini((r.a === f ? r.b : r.a) as string) })), duos = this.sql.exec('SELECT * FROM duos WHERE a=? OR b=? ORDER BY rating DESC LIMIT 8', f, f).toArray().map((r) => ({ rating: r.rating, w: r.w, l: r.x, peak: r.peak, mate: this.mini((r.a === f ? r.b : r.a) as string) })); return { ...this.mini(f), code: f === uid ? u.code : null, created: u.created, tot: p.tot, best: p.best, balls: pr.ownedBalls(p), ach: p.ach, seasons: p.seasons, ladders, hist, tours, pairs, duos, st: statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1) };
     },
     ladder(uid, m) {
-      const cur = pr.seasonOf(Date.now()), two = (r: Record<string, unknown>) => ({ a: this.mini(r.a as string), b: this.mini(r.b as string), rating: r.rating, w: r.w, l: r.x, mine: r.a === uid || r.b === uid });
+      const two = (r: Record<string, unknown>) => ({ a: this.mini(r.a as string), b: this.mini(r.b as string), rating: r.rating, w: r.w, l: r.x, mine: r.a === uid || r.b === uid });
       if (m.l === 'duos') return { rows: this.sql.exec('SELECT * FROM duos ORDER BY rating DESC LIMIT 50').toArray().map(two), mine: this.sql.exec('SELECT * FROM duos WHERE a=? OR b=? ORDER BY rating DESC LIMIT 8', uid, uid).toArray().map((r) => ({ rating: r.rating, peak: r.peak, w: r.w, l: r.x, mate: this.mini((r.a === uid ? r.b : r.a) as string) })) };
       if (m.l === 'pairs') return { rows: this.sql.exec('SELECT * FROM pairs WHERE w+x>0 ORDER BY rating DESC LIMIT 50').toArray().map(two) };
-      return { rows: this.sql.exec('SELECT uid,rating,w,x FROM ladders WHERE l=? AND season=? AND w+x>0 ORDER BY rating DESC LIMIT 50', String(m.l), cur).toArray().map((r) => ({ ...this.mini(r.uid as string), rating: r.rating, w: r.w, l: r.x })) };
+      return { rows: this.sql.exec('SELECT uid,rating,w,x FROM ladders WHERE l=? AND w+x>0 ORDER BY rating DESC LIMIT 50', String(m.l)).toArray().map((r) => ({ ...this.mini(r.uid as string), rating: r.rating, w: r.w, l: r.x })) };
     },
     /** Classement d'un événement, en cours ou terminé : l'historique est conservé. */
     evladder(uid, m) { const id = String(m.ev), rows = this.sql.exec('SELECT uid,pts,w,n FROM evpts WHERE ev=? ORDER BY pts DESC, ts LIMIT 50', id).toArray().map((r) => ({ ...this.mini(r.uid as string), rating: r.pts, w: r.w, n: r.n })), mine = this.sql.exec('SELECT pts FROM evpts WHERE ev=? AND uid=?', id, uid).toArray()[0]; return { rows, mine: mine ? { pts: mine.pts, rank: 1 + (this.sql.exec('SELECT COUNT(*) AS n FROM evpts WHERE ev=? AND pts>?', id, mine.pts).one().n as number) } : null }; },
     sync(uid, _m, now) { const r = this.matchOf(uid) ?? this.runs.get(this.watch.get(uid)?.mid ?? ''); return { match: r ? this.view(r.m) : null, now }; },
     /** Fiche publique d'un joueur, ouverte en touchant sa photo. */
     card(uid, m) {
-      const f = String(m.uid); if (!this.sql.exec('SELECT id FROM users WHERE id=?', f).toArray().length) return 'Joueur introuvable.'; const u = this.user(f), t = u.p.tot, r = (l: pr.Ladder) => this.row(f, l).rating, x = this.sql.exec('SELECT ok FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', uid, f, f, uid).toArray()[0];
-      return { ...this.mini(f), gr: r('bots'), duel: r('duel'), duo: r('duo'), ffa: r('ffa'), games: t.games, wins: t.wins, losses: t.losses, fins: t.fins, shots: t.shots, hio: t.hio, tours: t.tourWins, st: statsOf(u.p.up, u.p.ball, u.p.balls[u.p.ball]?.lvl ?? 1), rec: this.recent(f), rel: f === uid ? 'me' : x ? (x.ok ? 'ok' : 'wait') : 'none' };
+      const f = String(m.uid); if (!this.sql.exec('SELECT id FROM users WHERE id=?', f).toArray().length) return 'Joueur introuvable.'; const u = this.user(f), t = u.p.tot, ladders = Object.fromEntries((Object.keys(pr.LADDERS) as pr.Ladder[]).map((l) => { const r = this.row(f, l); return [l, { rating: r.rating, peak: r.peak }]; })), x = this.sql.exec('SELECT ok FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', uid, f, f, uid).toArray()[0];
+      return { ...this.mini(f), ladders, games: t.games, wins: t.wins, losses: t.losses, fins: t.fins, shots: t.shots, hio: t.hio, tours: t.tourWins, st: statsOf(u.p.up, u.p.ball, u.p.balls[u.p.ball]?.lvl ?? 1), rec: this.recent(f), rel: f === uid ? 'me' : x ? (x.ok ? 'ok' : 'wait') : 'none' };
     },
   };
 }

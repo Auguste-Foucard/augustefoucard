@@ -79,8 +79,8 @@ test('un trou : lente elle tombe, trop rapide elle passe', () => {
   assert.ok(HOLE_R > 7 && POWERS.ancrage.uses === 1);
 });
 
-const GRADES: [string, number][] = [['Bronze', 950], ['Argent', 1160], ['Or', 1285], ['Platine', 1425], ['Diamant', 1590], ['Master', 1780], ['Légende', 2000]];
-test('les bots finissent tous les parcours, et chaque grade fait mieux que le précédent', () => {
+const GRADES: [string, number][] = [1000, 1200, 1400, 1600, 1800, 2050, 2350].map((r) => [String(r), r]);
+test('les bots finissent tous les parcours, et chaque niveau fait mieux que le précédent', () => {
   const avg: number[] = [], hio: number[] = [];
   for (const [name, r] of GRADES) {
     let tot = 0, one = 0, line = ''; const N = 8;
@@ -92,12 +92,12 @@ test('les bots finissent tous les parcours, et chaque grade fait mieux que le pr
     }
     avg.push(tot / COURSES.length); hio.push(one); console.log(name, avg.at(-1)!.toFixed(2) + ' tirs,', one + ' trous en un,', line);
   }
-  // 336 parties par grade : l'erreur type d'un écart est d'environ 0,06 tir. Deux grades voisins peuvent donc se toucher, pas deux grades espacés.
+  // 336 parties par niveau : l'erreur type d'un écart est d'environ 0,06 tir. Deux niveaux voisins peuvent donc se toucher, pas deux niveaux espacés.
   for (let d = 1; d < avg.length; d++) { assert.ok(avg[d] < avg[d - 1] + 0.1, avg.join(' ')); if (d > 1) assert.ok(avg[d] < avg[d - 2], avg.join(' ')); }
   assert.ok(hio[6] > hio[3] && hio[3] > hio[0]);
 });
-test('à l’intérieur d’une division aussi, tout progresse sans palier', () => {
-  for (let r = 800; r < 2150; r += 10) { const a = skillOf(r), b = skillOf(r + 10); assert.ok(b.ang < a.ang && b.pow < a.pow && b.blunder < a.blunder && b.sims > a.sims && b.bounces >= a.bounces, String(r)); }
+test('le jugement progresse point par point, sans palier', () => {
+  for (let r = 800; r < 2400; r += 10) { const a = skillOf(r), b = skillOf(r + 10); assert.ok(b.ang < a.ang && b.pow < a.pow && b.blunder < a.blunder && b.sims > a.sims && b.bounces >= a.bounces, String(r)); }
 });
 test('même temps de réaction pour tous : aucun réflexe caché', () => {
   const c = course('chenes'), t = (r: number) => { let s = 0; for (let i = 0; i < 40; i++) { const g = think({ c, x: c.start[0], y: c.start[1], from: 0, P: STANDARD, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false }, rng(i)); let q = g.next(); while (!q.done) q = g.next(); assert.ok(q.value.shot.tick >= 0.8 * HZ); s += q.value.shot.tick; } return s / 40 / HZ; };

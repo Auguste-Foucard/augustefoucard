@@ -1,5 +1,5 @@
 /** Schéma versionné. On AJOUTE une entrée à la fin pour faire évoluer la base ; on ne modifie jamais une entrée existante. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `CREATE TABLE users(id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, lname TEXT UNIQUE, pw TEXT, salt TEXT, rec TEXT, created INTEGER, seen INTEGER, data TEXT);
    CREATE TABLE sessions(h TEXT PRIMARY KEY, uid TEXT, ts INTEGER); CREATE INDEX s_uid ON sessions(uid);
    CREATE TABLE friends(a TEXT, b TEXT, ok INTEGER, ts INTEGER, PRIMARY KEY(a,b)); CREATE INDEX f_b ON friends(b);
@@ -15,6 +15,9 @@ const MIGRATIONS = [
    CREATE TABLE evpts(ev TEXT, uid TEXT, pts INTEGER, w INTEGER, n INTEGER, ts INTEGER, PRIMARY KEY(ev,uid)); CREATE INDEX evp ON evpts(ev,pts);`,
   `CREATE TABLE bm(bot TEXT, ts INTEGER, data TEXT); CREATE INDEX bm_b ON bm(bot,ts);`,
   `CREATE TABLE duos(k TEXT PRIMARY KEY, a TEXT, b TEXT, rating INTEGER, peak INTEGER, w INTEGER, x INTEGER, streak INTEGER, best INTEGER); CREATE INDEX d_a ON duos(a); CREATE INDEX d_b ON duos(b);`,
+  // Elo : le 2v2 contre les bots devient un classement par joueur, repris de son meilleur duo ; les points de tournoi rejoignent la même échelle que les autres.
+  `INSERT OR IGNORE INTO ladders(uid,l,season,rating,peak,w,x,streak,best) SELECT u,'botduo',1,MAX(rating),MAX(peak),SUM(w),SUM(x),0,MAX(best) FROM (SELECT a AS u,rating,peak,w,x,best FROM duos UNION ALL SELECT b,rating,peak,w,x,best FROM duos) GROUP BY u;
+   UPDATE ladders SET rating=rating+1000, peak=peak+1000 WHERE l='tour';`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

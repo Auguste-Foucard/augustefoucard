@@ -175,3 +175,23 @@ body:has(.intro:not(.bye)) #hud{visibility:hidden}
 /* --- clavier ouvert : tout tient dans la partie visible (voir keyboard() dans main.ts) --- */
 .kb{--sb:0px}.kb #ui{height:var(--kh);transform:translateY(var(--kt))}.kb nav,.kb .empty,.kb .foot{display:none}.kb .sheet{height:100%}.kb .gate{justify-content:flex-start}.kb .gate .logo{font-size:30px;margin:4px 0}.kb .add{margin-top:8px}
 @media(max-width:400px) and (min-height:481px) and (max-height:620px){.low .poster{width:70px}.low .poster b{font-size:12px}.home .mini{gap:5px}.home .mini .btn{padding-inline:6px;font-size:12px}.pan.me .crown,.pan.me .tr{font-size:13px}}
+.emb{width:64px;height:56px}.emb.sm{width:32px;height:28px}
+.league .emb{width:178px;height:156px;filter:none}.league .cr{font-size:54px;margin:0 0 8px;color:#fff}.path{position:relative;display:flex;align-items:center;gap:10px;max-width:310px;margin:0 auto 8px}.path .bar{flex:1;margin:0;max-width:none}.league .path .emb{width:46px;height:40px;margin:0;opacity:.9}.path small{position:absolute;right:0;top:100%;width:46px;text-align:center;font-weight:800}.league .tri{margin-top:18px}
+.gobtn i{gap:0}.gobtn .emb{width:62px;height:54px}.gobtn i b{font:900 italic 19px/1 var(--disp)}.pan.me em .emb{width:27px;height:24px}.pan.me em .cr{font-size:15px}
+.seg.gr .emb{width:40px;height:35px}.pick .emb{width:44px;height:38px}.pick .cr{font-size:20px;min-width:52px;justify-content:flex-end}
+.gd{gap:7px}.gd .emb{width:48px;height:42px;margin:-6px 0 -6px -5px}.intro .gd .cr{margin-left:0;font-size:25px}.intro:not(.duel) .gd .emb{width:34px;height:30px;margin:-3px 0 -3px -4px}.intro:not(.duel) .gd .cr{font-size:17px;margin:0}
+.gdx .emb{width:104px;height:91px}.gdx{flex-direction:column;gap:2px}.gdx .cr{font-size:36px}.hunt p{flex-direction:column;gap:0}.hunt p .emb{width:92px;height:80px}.hunt p .cr{font-size:30px}
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 14px}.quad h4{grid-column:1/-1;font:800 13px/1 var(--txt,inherit);color:var(--mute);margin:5px 0 -1px;text-align:center}.quad>div{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:14px;background:rgba(7,28,82,.42);min-width:0}.quad .emb{width:58px;height:51px}.quad span{min-width:0}.quad small{display:block;font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}.quad .cr{display:block;font-size:24px;color:#fff;margin:1px 0}
+.rk .emb{width:84px;height:74px}.rk .cr{font-size:30px;color:#fff}.rk small{display:block}.rk>b{font-size:34px}.rk.up .emb{animation:tier .7s cubic-bezier(.2,.9,.3,1.5)}@keyframes tier{from{transform:scale(.2) rotate(-25deg);opacity:0}}
+.rank .val{display:flex;align-items:center;gap:7px}.duoline{display:flex;align-items:center;justify-content:center;gap:7px}.duoline .emb{width:40px;height:35px}
+/* Effets : seulement là où un emblème est mis en avant, et jamais pendant une partie. */
+.emb .e-sp,.emb .e-gl{transform-box:fill-box;transform-origin:center}.emb .e-au{transform-origin:60px 61px}
+:is(.league,.gdx,.gobtn i,.hunt p,.gd,.rk,.quad>div)>.emb .e-sp{animation:e-sp 2.6s ease-in-out infinite}:is(.league,.gdx,.gobtn i,.hunt p,.gd,.rk,.quad>div)>.emb .e-gl{animation:e-gl 3.2s ease-in-out infinite}:is(.league,.gdx,.gobtn i,.hunt p,.gd,.rk,.quad>div)>.emb .e-sh{animation:e-sh 4.6s ease-in-out infinite}:is(.league,.gdx,.gobtn i,.hunt p,.gd,.rk,.quad>div)>.emb .e-em{animation:e-em 1.9s ease-in-out infinite}:is(.league,.gdx,.gobtn i,.hunt p,.gd,.rk,.quad>div)>.emb .e-au{animation:e-au 11s linear infinite}
+.playing #ui .emb *{animation:none!important}
+@keyframes e-sp{50%{transform:scale(.25);opacity:.2}}@keyframes e-gl{50%{transform:scale(1.09);opacity:.65}}@keyframes e-sh{0%,58%{transform:none}100%{transform:translateX(178px)}}@keyframes e-em{50%{opacity:.55}}@keyframes e-au{to{transform:rotate(360deg)}}
+@media(max-height:720px){.gobtn .emb{width:52px;height:46px}.gobtn i b{font-size:16px}}@media(max-height:600px){.gobtn .emb{width:42px;height:37px}.gobtn i b{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.emb *{animation:none!important}}
+.tag.two{text-align:center;line-height:1.15;white-space:nowrap}
+.league .emb{width:150px;height:132px}.league .cr{font-size:46px;margin-bottom:4px}.league .tri{margin-top:12px}
+@media(max-width:350px){.pan.me em .emb{width:21px;height:19px}.pan.me em .cr{font-size:13px}.tag.two{font-size:11px;padding-inline:8px}}
+@media(max-width:350px){.ttl h2{font-size:26px}.ttl .art{width:42px;height:42px}}

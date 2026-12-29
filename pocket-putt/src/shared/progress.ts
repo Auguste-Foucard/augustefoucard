@@ -3,7 +3,7 @@ import { CLASSICS, COURSES } from './courses.ts';
 import { BALLS, BALL, BALL_MAX, MAX_STAT, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
-export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number; league: string }
+export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
 export interface Profile {
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards: number }>; ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
@@ -169,34 +169,30 @@ export const ACH: Record<string, { name: string; desc: string; ok: (p: Profile) 
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, xp: 25 }); } }
 
 // ------------------------------------------------------------ classement
-export type Ladder = 'duel' | 'duo' | 'ffa' | 'tour' | 'bots';
-export const LADDERS: Record<Ladder, string> = { duel: 'Duel 1v1', duo: 'Duo 2v2', ffa: 'Chacun pour soi', tour: 'Tournois', bots: 'Ligue solo' };
-/** Libellé d'un classement, y compris celui des duos d'amis, qui n'appartient pas à un seul joueur. */
-export const ladderName = (l: string) => (l === 'duos' ? 'Ligue duo' : LADDERS[l as Ladder] ?? l);
+/** Quatre classements Elo indépendants (1v1 et 2v2, contre les bots ou entre vrais joueurs), plus la partie à quatre et les tournois. */
+export type Ladder = 'bots' | 'botduo' | 'duel' | 'duo' | 'ffa' | 'tour';
+export const LADDERS: Record<Ladder, string> = { bots: '1v1, joueurs virtuels', botduo: '2v2, joueurs virtuels', duel: '1v1, vrais joueurs', duo: '2v2, vrais joueurs', ffa: 'À quatre, vrais joueurs', tour: 'Tournois' };
+export const ladderName = (l: string) => LADDERS[l as Ladder] ?? (l === 'duos' ? 'Duos, joueurs virtuels' : l);
+/** `peak` est le record de toujours : il ne redescend jamais, même d'une saison à l'autre. */
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }
-export const freshRow = (l: Ladder): LadderRow => ({ rating: l === 'tour' ? 0 : 1000, peak: l === 'tour' ? 0 : 1000, w: 0, l: 0, streak: 0, best: 0 });
-export const LEAGUES: [string, number, string][] = [['Bronze', 800, '#b87444'], ['Argent', 1100, '#9aa9b5'], ['Or', 1220, '#e0a92a'], ['Platine', 1350, '#4fb3a5'], ['Diamant', 1500, '#4d8fe0'], ['Master', 1680, '#a1479f'], ['Légende', 1880, '#d9432f']];
-/** Points de tournoi ramenés à l'échelle des autres classements. */
-export const tourElo = (pts: number) => 900 + pts;
-/** Ligue, division et avancée vers la suivante. Les tournois comptent des points : leur échelle est décalée. */
-export function leagueOf(rating: number, l: Ladder = 'duel') {
-  const r = l === 'tour' ? tourElo(rating) : rating; let i = LEAGUES.length - 1; while (i > 0 && r < LEAGUES[i][1]) i--;
-  const [name, lo, color] = LEAGUES[i];
-  if (i === LEAGUES.length - 1) return { i, name, div: '', color, pct: 1, next: 0, label: name };
-  const span = (LEAGUES[i + 1][1] - lo) / 3, k = Math.max(0, Math.min(2, Math.floor((r - lo) / span))), into = r - lo - k * span, div = ['III', 'II', 'I'][k];
-  return { i, name, div, color, pct: Math.max(0, Math.min(1, into / span)), next: Math.ceil(span - into), label: name + ' ' + div };
-}
-/** Contre des bots, chaque match pèse moins à partir de Diamant : une série de chance ne suffit pas à atteindre le sommet. */
-export const botK = (rating: number) => (rating < 1350 ? 24 : rating < 1500 ? 20 : 14);
-/** Points d'un tournoi selon la place (0 = premier tour, 3 = victoire). La mise monte avec le grade : en haut, il faut aller loin pour progresser. */
-export const tourGain = (rank: number, k: number, pts: number) => Math.round([4, 12, 24, 40][rank] * k) - [0, 3, 6, 10, 14, 18, 22][leagueOf(pts, 'tour').i];
-/** Elo classique. K = 32, puis 24 après 30 matchs et 16 après 100. */
-export const kFactor = (games: number) => (games < 30 ? 32 : games < 100 ? 24 : 16);
-export const eloDelta = (mine: number, theirs: number, score: number, k: number) => Math.round(k * (score - 1 / (1 + Math.pow(10, (theirs - mine) / 400))));
-export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(0, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
+export const START_ELO = 1000, MIN_ELO = 100;
+export const freshRow = (): LadderRow => ({ rating: START_ELO, peak: START_ELO, w: 0, l: 0, streak: 0, best: 0 });
+/** Seuils auxquels l'emblème change d'apparence. Les paliers n'ont pas de nom : seuls comptent les points et l'emblème. */
+export const TIERS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2300];
+export function tierOf(rating: number) { let i = TIERS.length - 1; while (i > 0 && rating < TIERS[i]) i--; return i; }
+/** Palier actuel, points restants avant le suivant et avancée (0 à 1). */
+export function rankOf(rating: number) { const i = tierOf(rating), lo = TIERS[i], hi = TIERS[i + 1]; return hi === undefined ? { i, next: 0, at: 0, pct: 1 } : { i, next: hi - rating, at: hi, pct: (rating - lo) / (hi - lo) }; }
+/** Elo : K = 64 pendant les 30 premières rencontres, puis 56 et 48, pour que le classement reste vivant sans s'affoler. */
+export const kFactor = (games: number) => (games < 30 ? 64 : games < 100 ? 56 : 48);
+/** Chances de gagner selon l'écart de classement : 50 % à égalité, 76 % avec 200 points d'avance. */
+export const expected = (mine: number, theirs: number) => 1 / (1 + Math.pow(10, (theirs - mine) / 400));
+export const eloDelta = (mine: number, theirs: number, score: number, k: number) => Math.round(k * (score - expected(mine, theirs)));
+/** Écart de niveau d'un adversaire virtuel : proche le plus souvent, parfois nettement plus fort ou plus faible, jamais biaisé d'un côté. */
+export function spreadElo(rnd: () => number): number { const u = rnd(), v = rnd(), m = u < 0.6 ? 80 * v : u < 0.88 ? 80 + 80 * v : 160 + 100 * v; return Math.round(rnd() < 0.5 ? -m : m); }
+export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(MIN_ELO, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
 
 export const SEASON_MS = 28 * 864e5, SEASON_0 = Date.UTC(2026, 11, 27, 23);
 export const seasonOf = (now: number) => Math.max(1, Math.floor((now - SEASON_0) / SEASON_MS) + 1);
 export const seasonEnd = (s: number) => SEASON_0 + s * SEASON_MS;
-export const seasonReset = (r: number, l: Ladder) => (l === 'tour' ? 0 : Math.round(1000 + (r - 1000) * 0.5));
-export const seasonReward = (league: number) => ({ coins: 150 + 150 * league, gems: 3 * league, chest: league >= 4 ? 2 : league >= 2 ? 1 : 0 });
+/** Récompense de fin de saison selon l'emblème porté. Le classement, lui, continue sans être remis à zéro. */
+export const seasonReward = (rating: number) => { const t = Math.max(0, tierOf(rating) - 1); return { coins: 150 + 150 * t, gems: 3 * t, chest: t >= 4 ? 2 : t >= 2 ? 1 : 0 }; };

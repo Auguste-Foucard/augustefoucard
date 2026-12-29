@@ -113,17 +113,25 @@ test('un joueur déconnecté est relayé par un bot puis reprend la main', () =>
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0)]); const r = new Runner(m, Math.random, () => {}); r.startRound(0, 0); r.advance(m.t0);
   r.presence('u', false, 4000); r.advance(18000); assert.ok(!m.slots[0].relay); r.advance(19001); assert.ok(m.slots[0].relay); r.presence('u', true, 20000); assert.ok(!m.slots[0].relay);
 });
-test('économie : 30 balles, montée de niveau, ligues, Elo', () => {
+test('économie : 30 balles, montée de niveau', () => {
   assert.equal(BALLS.length, 30); assert.equal(new Set(BALLS.map((b) => b.id)).size, 30);
   const p = pr.freshProfile(), g = pr.noGains(); pr.grant(p, g, { xp: 5000 }); assert.ok(g.levels.length > 10); assert.equal(pr.levelOf(1e9).lvl, 100);
   assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 60, pre: 30 }); assert.equal(pr.upgradeStat(p, 'pow'), null); assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 63, pre: 30 }); p.coins = 0; assert.ok(pr.upgradeStat(p, 'pow'));
   p.chests = [2]; assert.ok(pr.openChest(p, 0, Math.random)); assert.equal(pr.openChest(p, 0, Math.random), null);
-  assert.equal(pr.eloDelta(1000, 1000, 1, 32), 16); assert.ok(pr.eloDelta(1000, 1400, 1, 32) > 28); assert.equal(pr.leagueOf(1000).name, 'Bronze'); assert.equal(pr.leagueOf(2000).name, 'Légende');
-  assert.equal(pr.hydrate({ coins: 7 }).coins, 7);
+    assert.equal(pr.hydrate({ coins: 7 }).coins, 7);
 });
-test('classement contre les bots : progresser demande de vraies victoires', () => {
-  assert.ok(pr.botK(1600) < pr.botK(1000)); assert.ok(pr.tourGain(0, 0.75, 0) > 0, 'Bronze ne perd rien'); assert.ok(pr.tourGain(0, 1.75, 1000) < 0, 'en Légende, sortir au premier tour coûte'); assert.ok(pr.tourGain(3, 1.75, 1000) > 0);
-  assert.equal(pr.leagueOf(pr.LEAGUES[5][1]).name, 'Master');
+test('Elo : K = 64 au départ, un exploit rapporte beaucoup, une contre-performance coûte cher', () => {
+  const k = pr.kFactor(0), win = (d: number) => pr.eloDelta(1000, 1000 + d, 1, k), lose = (d: number) => pr.eloDelta(1000, 1000 + d, 0, k); assert.equal(k, 64); assert.equal(pr.freshRow().rating, 1000);
+  assert.deepEqual([-200, 0, 200, 300].map(win), [15, 32, 49, 54]); assert.deepEqual([-200, 0, 200].map(lose), [-49, -32, -15]); for (const d of [-300, -50, 0, 120]) assert.equal(win(d) + pr.eloDelta(1000 + d, 1000, 0, k), 0, 'ce que l’un gagne, l’autre le perd');
+  assert.ok(pr.kFactor(500) >= 48); const r = pr.freshRow(); pr.applyRow(r, 49, true); pr.applyRow(r, -32, false); assert.deepEqual([r.rating, r.peak, r.w, r.l], [1017, 1049, 1, 1], 'le record reste');
+});
+test('emblèmes : un palier par seuil, sans nom', () => {
+  assert.deepEqual([999, 1000, 1199, 1200, 1400, 1600, 1800, 2000, 2299, 2300, 3000].map(pr.tierOf), [0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 7]); assert.deepEqual(pr.rankOf(1300), { i: 2, next: 100, at: 1400, pct: 0.5 }); assert.equal(pr.rankOf(2500).next, 0);
+});
+test('adversaires proches du classement, avec des écarts des deux côtés', () => {
+  const l = Array.from({ length: 4000 }, () => pr.spreadElo(Math.random)), avg = l.reduce((a, b) => a + b, 0) / l.length; assert.ok(Math.abs(avg) < 8, String(avg)); assert.ok(l.every((x) => Math.abs(x) <= 260)); assert.ok(l.filter((x) => Math.abs(x) <= 80).length > 2200); assert.ok(l.some((x) => x > 200) && l.some((x) => x < -200));
+  assert.ok(RIVALS[0].r < 810 && RIVALS.at(-1)!.r > 2390); for (let r = 800; r <= 2400; r += 20) assert.ok(RIVALS.some((q) => Math.abs(q.r - r) <= 20), 'personne vers ' + r);
+  const third = RIVALS.length / 3, mean = (f: (q: (typeof RIVALS)[number]) => number, i: number) => RIVALS.slice(i * third, (i + 1) * third).reduce((a, q) => a + f(q), 0) / third; for (const f of [(q: any) => q.up.pow, (q: any) => q.up.pre, (q: any) => q.lvl]) assert.ok(mean(f, 0) < mean(f, 1) && mean(f, 1) < mean(f, 2), 'force, précision et expérience suivent le classement');
 });
 test('un bot relais joue au niveau du joueur, un ancien match sans classement reste lisible', () => {
   assert.equal(ratingOf({ diff: 4, profile: 0 }), 1700); assert.equal(ratingOf({ diff: 1, profile: 0, r: 1500 }), 1500);
@@ -154,4 +162,10 @@ test('adversaires virtuels : variés, et de plus en plus forts et précis', () =
   for (const r of RIVALS) assert.ok(r.up.pow >= 0 && r.up.pow <= MAX_STAT && r.up.pre >= 0 && r.up.pre <= MAX_STAT && r.blvl >= 1 && r.blvl <= 5 && r.rec.length === 5, r.name);
   const st = RIVALS.map((r) => statsOf(r.up, r.ball, r.blvl)), n = RIVALS.length, avg = (k: 'pow' | 'pre', a: number, b: number) => st.slice(a, b).reduce((s, x) => s + x[k], 0) / (b - a);
   const by = [0, 1, 2, 3, 4].map((i) => [avg('pow', (i * n / 5) | 0, ((i + 1) * n / 5) | 0), avg('pre', (i * n / 5) | 0, ((i + 1) * n / 5) | 0)]); console.log('Force / Précision par cinquième :', by.map((x) => x.map((y) => y.toFixed(0)).join('/')).join(' ')); for (let i = 1; i < 5; i++) assert.ok(by[i][0] > by[i - 1][0] && by[i][1] > by[i - 1][1]);
+});
+test('migration Elo : duos et tournois existants sont repris, rien n’est perdu', async () => {
+  const { DatabaseSync } = await import('node:sqlite'), { MIGRATIONS } = await import('../src/server/db.ts'), db = new DatabaseSync(':memory:'), n = MIGRATIONS.length - 1; for (const m of MIGRATIONS.slice(0, n)) db.exec(m);
+  db.exec("INSERT INTO ladders VALUES('a','bots',1,1234,1300,9,4,1,3),('a','tour',1,60,90,2,3,0,1); INSERT INTO duos VALUES('a|b','a','b',1100,1150,5,2,1,2),('a|c','a','c',1040,1200,1,1,0,1)"); db.exec(MIGRATIONS[n]);
+  const g = (u: string, l: string) => { const r = db.prepare('SELECT rating,peak,w,x FROM ladders WHERE uid=? AND l=?').get(u, l) as Record<string, number>; return r && [r.rating, r.peak, r.w, r.x]; };
+  assert.deepEqual([g('a', 'bots'), g('a', 'tour'), g('a', 'botduo'), g('b', 'botduo'), g('c', 'botduo')], [[1234, 1300, 9, 4], [1060, 1090, 2, 3], [1100, 1200, 6, 3], [1100, 1150, 5, 2], [1040, 1200, 1, 1]]); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM duos').get()!.n, 2);
 });
