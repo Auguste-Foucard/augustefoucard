@@ -22,14 +22,14 @@ const feather = (l, k, side) => { const [a, b, c, d] = l, m = [(a[0] + d[0]) / 2
 const shape = () => { const all = [[...O, ...flip(O).reverse()], ...wing.flatMap(([l]) => [l, flip(l)]), [[256, 34], [292, 112], [256, 166], [220, 112]], [[256, 392], [282, 424], [256, 482], [230, 424]]]; return all.map((l) => `M${l.map((p) => p.map(f1).join(' ')).join('L')}z`).join(''); };
 const ringR = ['#ffd75c', '#e39a1b', '#c87508', '#b96405'], ringL = ['#fff3bd', '#ffd45a', '#f0a826', '#dd8d12'];
 /** k : taille du motif ; les icônes « maskable » d'Android sont rognées, le motif y est plus petit. */
-export function icon(k = 1) {
+export function icon(k = 1, crest = false) {
   const ring = [0, 1, 2, 3].map((i) => { const l = [O[i], O[i + 1], I[i + 1], I[i]]; return poly(flip(l), ringL[i]) + poly(l, ringR[i]); }).join(''), out = shape();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>
   ${rad('lL', [[0, '#5fd0ff'], [0.55, '#1e86f2'], [1, '#0a3fae']], 'gradientUnits="userSpaceOnUse" cx="190" cy="230" r="330"')}${rad('lR', [[0, '#ff8f6b'], [0.55, '#f03b3f'], [1, '#9c0f2e']], 'gradientUnits="userSpaceOnUse" cx="322" cy="250" r="330"')}
   ${rad('lG', [[0, '#fff6c9', 0.95], [0.45, '#ffd977', 0.42], [1, '#ffd977', 0]])}${rad('lB', [[0, '#fff'], [0.5, '#f3f6ff'], [0.82, '#b7c6e8'], [1, '#7c91c6']], 'cx=".36" cy=".28" r=".8"')}${rad('lH', [[0, '#3a2a86'], [0.6, '#1b1150'], [1, '#0c0730']], 'cx=".5" cy=".42" r=".62"')}
   ${lin('lV', [[0, '#000', 0], [1, '#050b2a', 0.5]])}${lin('lE', [[0, '#fff'], [0.5, '#fff6cf'], [1, '#ffcf4d']])}<clipPath id="lC"><path d="M${[...I, ...flip(I).reverse()].map((p) => p.join(' ')).join('L')}z"/></clipPath><clipPath id="lA"><path d="${out}"/></clipPath></defs>
-  <path d="M0 0H${cut[0][0]}L${cut[1][0]} 512H0z" fill="url(#lL)"/><path d="M512 0H${cut[0][0]}L${cut[1][0]} 512H512z" fill="url(#lR)"/>${rays('#fff', 0.12)}
-  <path d="M${cut[0][0] - 5} 0h10L${cut[1][0] + 5} 512h-10z" fill="url(#lE)"/><circle cx="256" cy="250" r="262" fill="url(#lG)"/><rect y="330" width="512" height="182" fill="url(#lV)"/>
+  ${crest ? '' : `<path d="M0 0H${cut[0][0]}L${cut[1][0]} 512H0z" fill="url(#lL)"/><path d="M512 0H${cut[0][0]}L${cut[1][0]} 512H512z" fill="url(#lR)"/>${rays('#fff', 0.12)}
+  <path d="M${cut[0][0] - 5} 0h10L${cut[1][0] + 5} 512h-10z" fill="url(#lE)"/><circle cx="256" cy="250" r="262" fill="url(#lG)"/><rect y="330" width="512" height="182" fill="url(#lV)"/>`}
   <g transform="translate(256 258) scale(${(k * 0.95).toFixed(3)}) translate(-256 -258)"><path d="${out}" fill="#050b2a" opacity=".4" transform="translate(0 15)" stroke="#050b2a" stroke-width="22" stroke-linejoin="round"/><path d="${out}" fill="${N}" stroke="${N}" stroke-width="22" stroke-linejoin="round"/>
   ${wing.map(([l, c]) => feather(l, c, 0) + feather(l, c, 1)).join('')}${ring}
   <path d="M${[...I, ...flip(I).reverse()].map((p) => p.join(' ')).join('L')}z" fill="url(#lH)" stroke="${N}" stroke-width="5" stroke-linejoin="round"/>
@@ -37,5 +37,7 @@ export function icon(k = 1) {
   ${poly([[256, 34], [220, 112], [256, 166]], '#fff3bd')}${poly([[256, 34], [292, 112], [256, 166]], '#e8a01c')}${poly([[256, 392], [230, 424], [256, 482]], '#ffe58c')}${poly([[256, 392], [282, 424], [256, 482]], '#d5850f')}
   ${ball(256, 252, 64)}
   <g clip-path="url(#lA)"><path d="M118 512L262 0h44L162 512z" fill="#fff" opacity=".1"/></g></g>
-  ${star(92, 82, 30)}${star(432, 440, 24)}${star(130, 440, 14, '#d8f1ff')}${star(404, 62, 15, '#ffe3d6')}</svg>`;
+  ${crest ? '' : star(92, 82, 30) + star(432, 440, 24) + star(130, 440, 14, '#d8f1ff') + star(404, 62, 15, '#ffe3d6')}</svg>`;
 }
+/** Le blason seul, fond transparent, cadré au plus près : titre de l'accueil et de la connexion. */
+export const crest = () => icon(1, true).replace('viewBox="0 0 512 512" width="512" height="512"', 'viewBox="20 28 472 460" width="472" height="460"');

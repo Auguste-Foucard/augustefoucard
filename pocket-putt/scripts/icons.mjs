@@ -1,5 +1,7 @@
 // Génère les icônes de l'application à partir du dessin de logo.mjs (à relancer seulement si le dessin change, en augmentant ?v= dans static/index.html et le manifeste).
-import { createRequire } from 'node:module'; import { mkdirSync } from 'node:fs'; import { icon } from './logo.mjs'; const { chromium } = createRequire('/')('playwright');
+import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs'; import { crest, icon } from './logo.mjs'; const { chromium } = createRequire('/')('playwright');
 mkdirSync('static/icons', { recursive: true }); const b = await chromium.launch();
 for (const [n, s, k] of [['icon-192', 192, 1], ['icon-512', 512, 1], ['icon-maskable-512', 512, 0.82], ['apple-touch-icon', 180, 1]]) { const p = await b.newPage({ viewport: { width: s, height: s } }); await p.setContent(`<body style="margin:0"><style>svg{display:block;width:100vw;height:100vh}</style>${icon(k)}</body>`); await p.screenshot({ path: `static/icons/${n}.png` }); await p.close(); }
+// Blason seul, sur fond transparent (static/img/crest.webp).
+{ const p = await b.newPage({ viewport: { width: 472, height: 460 } }); await p.setContent(`<body style="margin:0">${crest()}</body>`); const png = await p.screenshot({ omitBackground: true }); await p.goto('about:blank'); const w = await p.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/webp', 0.88).split(',')[1]; }, png.toString('base64')); writeFileSync('static/img/crest.webp', Buffer.from(w, 'base64')); }
 await b.close();

@@ -1,7 +1,7 @@
 /** Illustrations des balles et effets par rareté : lueur, éclats, aura et éclairs. Aucun flou calculé en direct : tout reste fluide sur téléphone. */
 import { LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
 /** Adresses des trois planches, remplacées par la fabrication (scripts/build.mjs). */
-declare const __IMG__: { balls: string; aura: string; roll: string };
+declare const __IMG__: { balls: string; aura: string; roll: string; crest: string };
 type Ctx = CanvasRenderingContext2D;
 const N = 208, M = 264, TEX = 96, COLS = 7, S = 1.36, load = (src: string) => { const i = new Image(); i.decoding = 'async'; i.src = src; return i; };
 const sheet = load(__IMG__.balls), aura = load(__IMG__.aura), roll = load(__IMG__.roll), ok = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;

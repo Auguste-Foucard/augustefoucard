@@ -359,3 +359,7 @@ export function thumb(c: Course, w: number): HTMLCanvasElement {
 }
 export { ballOf };
 export { BALL_R, inShape };
+/** Le damier de départ s'éclaire doucement : c'est le moment de choisir sa place. `a` de 0 à 1. */
+export function teeGlow(g: CanvasRenderingContext2D, c: Course, a: number) {
+  for (const [x, y, w, h] of teesOf(c)) { const nx = Math.max(2, Math.round(w / 12)), ny = Math.max(2, Math.round(h / 12)), p = w / nx, q = h / ny; g.fillStyle = `rgba(255,255,255,${(0.1 * a).toFixed(3)})`; g.fillRect(x, y, w, h); g.fillStyle = `rgba(255,255,255,${(0.26 * a).toFixed(3)})`; for (let i = 0; i < nx; i++) for (let j = i & 1; j < ny; j += 2) g.fillRect(x + i * p, y + j * q, p, q); }
+}

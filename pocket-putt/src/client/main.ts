@@ -56,7 +56,8 @@ const pct = (w: number, l: number) => (w + l ? Math.round((100 * w) / (w + l)) +
 const dec = (n: number, d = 1) => n.toFixed(d).replace('.', ',');
 const gainsHtml = (g: pr.Gains) => `<div class="gain">${g.ev ? `<span>${art('sapin')}+${g.ev}</span>` : ''}${g.xp ? `<span>${art('spark')}+${g.xp}</span>` : ''}${g.coins ? `<span>${art('coin')}+${fmt(g.coins)}</span>` : ''}${g.gems ? `<span>${art('gem')}+${g.gems}</span>` : ''}${g.chests.map((c) => `<span>${art('chest')}${pr.CHESTS[c].name}</span>`).join('')}</div>${g.levels.length ? `<p class="lvup">Niveau ${g.levels.at(-1)} !</p>` : ''}${[...g.ach.map((a) => 'Réussi : ' + a), ...g.unlocks.map((u) => 'Débloqué : ' + u)].map((x) => `<p class="unl">${esc(x)}</p>`).join('')}`;
 const emb = (rating: number, c = '') => emblem(pr.tierOf(rating), c);
-const logo = () => '<h1 class="logo"><i>Pocket</i><b>Putt League</b></h1>';
+declare const __IMG__: { crest: string };
+const logo = () => `<h1 class="logo"><img src="${__IMG__.crest}" alt="" width="472" height="460"><i>Pocket</i><b>Putt League</b></h1>`;
 const title = (n: string, t: string, right = '') => `<header class="ttl">${art(n)}<h2>${t}</h2>${right}</header>`;
 /** Statuts d'ami : couleur, forme et texte, pour rester lisibles sans distinguer les couleurs. */
 const ST: Any = { free: ['Disponible', 'free'], play: ['En partie', 'play'], room: ['Dans un salon', 'room'], off: ['Hors ligne', 'off'] };
@@ -296,11 +297,10 @@ const sideCard = (l: Any[], score: string | number, line: (x: Any) => string, o:
 const result = (cls: string, head: string, body: string, acts = '') => { over(`<div class="board ${cls}"><div class="veil"><h1${head.length > 16 ? ' class="long"' : ''}>${head}</h1>${body}</div>${acts ? `<div id="acts">${acts}</div>` : ''}</div>`); };
 function board(q: Any) {
   const m = game.m; if (!m) return; const r = q.res, solo = m.mode === 'solo', me = game.me, team = m.slots[me]?.team, won = team === r.win, even = r.win < 0; game.overlay = true;
-  // Un départage donne la manche ; seul le tie-break final donne la rencontre.
-  const round = !r.tie || r.dec, head = solo ? (r.order[0].t !== null ? 'Dans le trou !' : 'Temps écoulé') : even ? (r.tie ? 'Encore égalité !' : 'Égalité !') : m.mode === 'ffa' && round ? 'Manche terminée' : me < 0 ? `${round ? 'Manche' : 'Tie-break'} pour ${esc(sideName(m, r.win))}` : round ? (won ? 'Manche gagnée !' : 'Manche perdue') : won ? 'Tie-break gagné !' : 'Tie-break perdu', next = q.winner < 0 && m.tb && !solo;
+  const round = !r.tie, head = solo ? (r.order[0].t !== null ? 'Dans le trou !' : 'Temps écoulé') : even ? (r.tie ? 'Encore égalité !' : 'Manche nulle') : m.mode === 'ffa' && round ? 'Manche terminée' : me < 0 ? `${round ? 'Manche' : 'Tie-break'} pour ${esc(sideName(m, r.win))}` : round ? (won ? 'Manche gagnée !' : 'Manche perdue') : won ? 'Tie-break gagné !' : 'Tie-break perdu', next = q.winner < 0 && m.tb && !solo;
   const at = (x: Any) => r.order.find((o: Any) => m.slots[o.s] === x), line = (x: Any) => { const o = at(x); return !o ? '' : r.tie ? cm(o.d) : solo && o.t !== null ? sec(o.t) : pl(o.shots, 'tir') + (o.t === null ? ', pas rentrée' : ''); };
   const teams = [...new Set<number>(m.slots.map((x: Any) => x.team))].sort((a, b) => a - b);
-  result(`mid ${solo || won || even || me < 0 ? 'win' : 'lose'}`, head, `<div class="cards c${teams.length}">${teams.map((t) => sideCard(m.slots.filter((x: Any) => x.team === t), solo ? '' : m.wins[t], line, { mine: t === team && !solo, hit: t === r.win })).join('')}</div>${next ? `<p class="note">${r.tie && even ? 'On recommence : un tir chacun.' : m.dec ? 'Même nombre de tirs : un tir chacun sur la cible pour gagner la manche.' : `${Math.max(...m.wins)} – ${Math.max(...m.wins)} : le tie-break décide de la rencontre.`}</p>` : ''}`);
+  result(`mid ${solo || won || even || me < 0 ? 'win' : 'lose'}`, head, `<div class="cards c${teams.length}">${teams.map((t) => sideCard(m.slots.filter((x: Any) => x.team === t), solo ? '' : m.wins[t], line, { mine: t === team && !solo, hit: t === r.win })).join('')}</div>${even && !solo && !r.tie ? '<p class="note">Même nombre de tirs : aucun point.</p>' : ''}${next ? `<p class="note">${r.tie && even ? 'On recommence : un tir chacun.' : `${Math.max(...m.wins)} – ${Math.max(...m.wins)} : le tie-break décide de la rencontre.`}</p>` : ''}`);
   if (q.winner < 0) sfx(won ? 'coin' : 'click');
 }
 const sideName = (m: Any, t: number) => m.slots.filter((s: Any) => s.team === t).map((s: Any) => s.name).join(', ').replace(/, ([^,]*)$/, ' et $1');
@@ -360,7 +360,7 @@ net.on = (m: Any) => {
     case 'skip': game.onSkip(m); break; case 'placed': game.onPlaced(m); break;
     case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break;
     case 'aim': game.onBotAim(m); break; case 'live': game.onLive(m); break;
-    case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); game.m.winner = m.winner; game.m.tb = m.tb; game.m.dec = m.dec; setTimeout(() => { if (game.m?.phase === 'between' && (m.winner < 0 || m.res.tie)) board(m); }, m.res.tie ? 1500 : 500); } break;
+    case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); game.m.winner = m.winner; game.m.tb = m.tb; setTimeout(() => { if (game.m?.phase === 'between' && (m.winner < 0 || m.res.tie)) board(m); }, m.res.tie ? 1500 : 500); } break;
     case 'end': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endBoard(m); break;
     case 'prize': S.sheet = { k: 'gains', title: m.place === 1 ? 'Tournoi gagné !' : m.place === 2 ? 'Finaliste' : 'Fin du parcours', g: m.gains }; if (m.place === 1) sfx('level'); render(); break;
     case 'season': toast(`Saison ${m.season} terminée à ${fmt(m.rating)} points (${pr.ladderName(m.ladder)}). Récompenses ajoutées.`); break;

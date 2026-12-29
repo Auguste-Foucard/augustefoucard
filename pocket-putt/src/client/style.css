@@ -130,7 +130,7 @@ input[type=text],input[type=password]{width:100%;border:0;background:#fff;color:
 @media(max-width:480px){.trio .hx{display:none}}
 @media(max-width:350px){#hudtop{column-gap:5px;padding-right:5px}.pw .hex{width:36px}#powers{gap:2px}.sr b{font-size:12px}.sr{gap:4px}.hex{width:19px}.duo .hx,.trio .hx,.ffa .sr b{display:none}.ffa .sr .face{margin-right:auto}.sr strong{width:23px}#band b{font-size:15px}#hurry b{font-size:32px}.atc b{font-size:11.5px}.atc .hex{width:40px}}
 @media(max-height:480px){:root{--hh:78px}#hudtop{grid-template:66px/minmax(0,260px) auto 1fr auto;column-gap:14px}#band{grid-area:1/3;align-self:start;margin:0;height:23px;padding-left:22px;clip-path:polygon(13px 0,100% 0,calc(100% - 13px) 100%,0 100%)}#board{grid-area:1/1}#powers{grid-area:1/2}.tools{grid-area:1/4;flex-direction:row;padding:0}#hurry{height:66px}#hurry svg{width:54px;height:54px}#secs{margin-left:-76px}}
-#hint{position:absolute;left:0;right:0;top:42%;margin:0 auto;width:fit-content;max-width:94vw;background:rgba(10,36,96,.55);border-radius:12px;padding:4px 11px;font-size:12px;text-align:center;pointer-events:none;animation:bye .6s 3s forwards}@keyframes bye{to{opacity:0}}
+@keyframes bye{to{opacity:0}}
 .watch #powers,.watch [data-a=chat]{display:none}
 /* --- présentation des adversaires --- */
 body:has(.intro:not(.bye)) #hud{visibility:hidden}
@@ -316,3 +316,5 @@ body:has(.board) :is(#powers,#hurry){visibility:hidden}
 #acts .sq .i path{stroke:#fff}.hero{transform:translateX(-10px)}
 #board .face{position:relative}#board .vb{width:13px;height:13px;right:-3px;bottom:-2px;box-shadow:0 0 0 1px var(--ink)}#board .vb .i{width:9px;height:9px}:is(.trio,.duo)#board .vb{width:11px;height:11px;right:-1px;bottom:-2px}
 @media(max-height:600px) and (min-height:481px){.chips span{height:24px;padding:0 7px 0 4px}.chips .art{width:18px;height:18px}.chips b{font-size:15px}.hero .em,.hero .emb{width:66px;height:58px}.ct>b{font-size:34px}.hero .bar{height:7px;margin-top:3px}.rc{padding:5px}.rc:is(.n2,.n3) .av{width:34px;height:34px}.rc:is(.n2,.n3) .pp{gap:2px}}
+/* Le blason de l'icône au-dessus du titre : sa hauteur suit la place disponible. */
+.logo img{height:clamp(64px,19vh,170px);width:auto;margin-bottom:-.2em}.brand .logo img{height:clamp(46px,calc((var(--vh,100vh) - 500px)*.38),130px)}.kb .gate .logo img{display:none}@media(max-height:480px){.gate .logo img{display:none}}

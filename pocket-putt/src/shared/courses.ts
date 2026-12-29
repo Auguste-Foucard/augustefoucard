@@ -10,7 +10,7 @@ export const CLASSICS: Course[] = [
     id: 'potager', name: 'Le Potager', theme: 'jardin', diff: 1, limit: 75,
     tip: 'Le pan coupé en haut à gauche renvoie un tir puissant droit vers le trou.',
     outline: [[24, 158], [24, 576], [158, 576], [158, 352], [252, 206], [336, 206], [336, 24], [158, 24]],
-    tee: [38, 452, 108, 110], start: [92, 528], hole: [286, 104],
+    tee: [32, 452, 118, 110], start: [92, 528], hole: [286, 104],
     grounds: [{ s: 'sand', circle: [214, 214, 34] }, { s: 'sand', circle: [48, 250, 30] }],
     bumps: [{ x: 92, y: 372, r: 17 }],
     bars: [{ a: [236, 62], b: [236, 88], r: 5 }],
@@ -51,7 +51,7 @@ export const CLASSICS: Course[] = [
     id: 'col', name: 'Le Col du Vent', theme: 'montagne', diff: 3, limit: 90,
     tip: 'Franchis le col d’un seul tir franc, ou contourne par les vallées. Surveille les rafales à droite.',
     outline: [[92, 22], [268, 22], [338, 96], [338, 506], [268, 578], [92, 578], [22, 506], [22, 96]],
-    tee: [96, 490, 168, 72], start: [180, 530], hole: [180, 84],
+    tee: [92, 484, 176, 82], start: [180, 530], hole: [180, 84],
     solids: [{ p: [[96, 246], [96, 384], [82, 400], [70, 384], [70, 246], [82, 230]], m: 'stone' }, { p: [[264, 246], [264, 384], [278, 400], [290, 384], [290, 246], [278, 230]], m: 'stone' }],
     grounds: [{ s: 'mud', rect: [22, 270, 48, 80] }],
     forces: [
@@ -65,7 +65,7 @@ export const CLASSICS: Course[] = [
     id: 'lac', name: 'La Banquise', theme: 'neige', diff: 3, limit: 90,
     tip: 'Sur la glace, un quart de puissance suffit souvent. Les trous d’eau ne pardonnent pas.',
     outline: [[98, 22], [262, 22], [338, 98], [338, 502], [262, 578], [98, 578], [22, 502], [22, 98]],
-    tee: [96, 504, 168, 58], start: [180, 544], hole: [180, 104],
+    tee: [94, 498, 172, 64], start: [180, 544], hole: [180, 104],
     grounds: [
       { s: 'ice', rect: [22, 22, 316, 470] }, { s: 'grass', circle: [180, 104, 32] },
       { s: 'water', circle: [104, 246, 27] }, { s: 'water', circle: [262, 326, 31] }, { s: 'water', circle: [128, 404, 22] },
@@ -78,7 +78,7 @@ export const CLASSICS: Course[] = [
     id: 'archipel', name: 'L’Archipel', theme: 'iles', diff: 4, limit: 100,
     tip: 'Le portail est sûr mais long. Les deux pontons sont plus courts, étroits et décalés : mieux vaut s’arrêter sur l’îlot.',
     outline: [[16, 16], [344, 16], [344, 584], [16, 584]],
-    tee: [114, 480, 168, 70], start: [180, 536], hole: [226, 92],
+    tee: [102, 480, 182, 72], start: [180, 536], hole: [226, 92],
     grounds: [
       { s: 'water', rect: [0, 0, 360, 600] },
       { s: 'grass', poly: [[70, 466], [290, 466], [316, 500], [304, 566], [56, 566], [44, 500]] },
@@ -130,7 +130,7 @@ export const CLASSICS: Course[] = [
     id: 'engrenage', name: 'L’Engrenage', theme: 'usine', diff: 5, limit: 110,
     tip: 'La trappe entre les deux couloirs s’ouvre une seconde sur quatre. À toi de saisir ta chance.',
     outline: [[56, 22], [304, 22], [338, 56], [338, 578], [22, 578], [22, 56]],
-    tee: [36, 450, 118, 112], start: [104, 540], hole: [262, 526],
+    tee: [30, 450, 132, 112], start: [104, 540], hole: [262, 526],
     solids: [{ p: [[170, 190], [190, 190], [190, 420], [170, 420]] }, { p: [[170, 484], [190, 484], [190, 578], [170, 578]] }],
     forces: [
       { k: 'belt', rect: [76, 240, 94, 110], dir: [0, 1], f: 70 }, { k: 'boost', rect: [28, 330, 34, 90], dir: [0, -1], f: 1300 },

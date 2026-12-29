@@ -6,7 +6,7 @@ import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
 import { TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
-import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, upright, type Rot, type View } from './render.ts';
+import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect, wake, wakeLen } from './balls.ts';
 import { icon } from './icons.ts';
 import { face as pic } from './photo.ts';
@@ -23,7 +23,9 @@ const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;',
 interface Track { path: number[]; at: number; holed: boolean; water: boolean; hit: boolean; x: number; y: number }
 /** Visée affichée : direction (unitaire) et puissance de 0 à 1. */
 interface Aim { dx: number; dy: number; p: number }
-interface Ghost { tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** traînée propre à la rareté de la balle */ wake: [number, number][]; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+/** Balle côté client : `set` = posée dans la zone de départ mais encore déplaçable. */
+type Ball = Match['balls'][number] & { set?: boolean };
+interface Ghost { /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** traînée propre à la rareté de la balle */ wake: [number, number][]; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
@@ -36,6 +38,7 @@ export class Game {
   bg = $('#bg') as unknown as HTMLCanvasElement; fg = $('#fg') as unknown as HTMLCanvasElement; g = this.fg.getContext('2d')!; hud = $('#hud');
   v: View = { s: 1, ox: 0, oy: 0, w: 1, h: 1 }; dpr = 1; c: Course = course('potager'); scene = new Scene(this.c);
   m: Match | null = null; /** traces laissées sur le sol */ private marks: { x: number; y: number; X: number; Y: number; s: string; t: number }[] = []; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
+  /** doigt qui pose la balle ; lumière du damier, et dernier toucher hors de la zone */ private drop: number | null = null; private lit = 0; private call = -1e9;
   aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number; /** le doigt a déjà quitté cette zone : ce n'est plus une simple pression */ far: boolean } | null = null; armed = new Set<number>(); sent = false;
   /** rectangle du terrain visible sous le tableau de marque, en unités du terrain */ private see = [0, 0, W, H]; private last = 0; private begun = false; private hudKey = ''; fps = 60;
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = ''; private secs = 0;
@@ -45,7 +48,7 @@ export class Game {
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
     const f = this.fg;
-    f.addEventListener('pointerdown', (e) => this.down(e)); f.addEventListener('pointermove', (e) => this.move(e)); f.addEventListener('pointerup', (e) => this.up(e)); f.addEventListener('pointercancel', () => (this.aim = null)); f.addEventListener('contextmenu', (e) => e.preventDefault());
+    f.addEventListener('pointerdown', (e) => this.down(e)); f.addEventListener('pointermove', (e) => this.move(e)); f.addEventListener('pointerup', (e) => this.up(e)); f.addEventListener('pointercancel', () => { this.aim = this.drop = null; }); f.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const t of ['touchstart', 'touchmove']) f.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.aim = null; });
     this.fit(); requestAnimationFrame((t) => this.frame(t));
@@ -74,7 +77,7 @@ export class Game {
   setMatch(m: Match, uid: string) {
     const same = this.m && this.m.id === m.id && this.m.round === m.round && this.m.t0 === m.t0, old = this.m, mine = m.slots.findIndex((s) => s.uid === uid);
     // Simple remise à jour pendant mon tour : ma visée et la place choisie restent en l'état.
-    const keep = !!same && !!old && old.turn?.i === m.turn?.i && old.turn?.at === m.turn?.at && old.balls[mine]?.shots === m.balls[mine]?.shots && !old.balls[mine]?.place === !m.balls[mine]?.place; if (keep && m.balls[mine]?.place) { m.balls[mine].x = old!.balls[mine].x; m.balls[mine].y = old!.balls[mine].y; }
+    const keep = !!same && !!old && old.turn?.i === m.turn?.i && old.turn?.at === m.turn?.at && old.balls[mine]?.shots === m.balls[mine]?.shots && !old.balls[mine]?.place === !m.balls[mine]?.place; if (keep && m.balls[mine]?.place) { const o = old!.balls[mine] as Ball, b = m.balls[mine] as Ball; b.x = o.x; b.y = o.y; b.set = o.set; }
     this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
     if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
@@ -111,13 +114,13 @@ export class Game {
   }
   onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.trail = []; if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
   /** Une balle vient d'être posée dans la zone de départ. */
-  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
+  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (g.seen && Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
   onSkip(q: any) { const m = this.m; if (!m) return; m.balls = q.balls; m.turn = q.turn; if (q.s === this.me) { this.aim = null; this.sent = false; this.flash('Temps écoulé'); sfx('error'); } this.drawHud(); }
   onSlot(q: any) { const s = this.m?.slots[q.s]; if (!s) return; s.away = q.away ?? undefined; s.relay = q.relay; s.left = q.left; this.drawHud(); }
   onSay(q: any) { const m = this.m; if (!m) return; const i = q.s ?? m.slots.findIndex((s) => s.uid === q.uid); if (i >= 0) setTimeout(() => { if (this.m === m) { this.gh[i].say = { text: QUICK[q.i], t: performance.now() }; sfx('say'); } }, q.at ? Math.max(0, ((q.at - this.tick()) * 1000) / HZ) + 500 : 0); }
   onLive(q: any) {
     const m = this.m, d = q.d; if (!m?.turn || q.s === this.me || q.s !== m.turn.i || !m.slots[q.s]?.uid) return; if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite)) { this.far = null; return; }
-    if (d[2] === -1) { const b = m.balls[q.s]; if (b.place) [b.x, b.y] = teeClamp(this.c, d[0], d[1], this.taken(q.s)); return; } // il place sa balle
+    if (d[2] === -1) { const b = m.balls[q.s]; if (b.place) this.put(q.s, d[0], d[1]); return; } // il place sa balle
     let [x, y] = d; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const f = this.far; this.far = f && f.s === q.s ? { ...f, tx: x, ty: y, mods: d[2] & 63, t: performance.now() } : { s: q.s, x, y, tx: x, ty: y, mods: d[2] & 63, t: performance.now() };
   }
   /** Le canal des visées en direct ne sert que si quelqu'un d'autre regarde : un autre joueur ou un spectateur. */
@@ -134,7 +137,7 @@ export class Game {
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
   private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || !this.crowd()) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
-  close() { net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; $('#hint').hidden = true; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
+  close() { net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
 
   // ------------------------------------------------------------ visée
   private mine() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me], t = this.tick(); return b.fin === null && !this.sent && this.still && (m.turn ? m.turn.i === this.me && t >= m.turn.at - 1 : t >= b.rest - 1); }
@@ -148,23 +151,37 @@ export class Game {
   span(y: number) { const h = this.v.h; return Math.max(96, Math.min(215, this.v.w * 0.52, h * 0.34, h - y - 14)); }
   /** Refus visible : la ligne du joueur en cours secoue la tête. */
   private nope() { const e = document.querySelector<HTMLElement>('#turn'); e?.classList.remove('no'); void e?.offsetWidth; e?.classList.add('no'); }
+  /** Ma balle attend-elle encore d'être posée ? Elle n'apparaît qu'au toucher ; elle reste ensuite déplaçable jusqu'au tir. */
+  get waiting() { return this.canPlace() && !(this.m!.balls[this.me] as Ball).set; }
+  /** Amène une balle à cet endroit de la zone de départ, ou au plus près. Elle glisse si elle y était déjà, sinon elle apparaît. */
+  private put(i: number, x: number, y: number): boolean {
+    const b = this.m!.balls[i] as Ball, q = teeClamp(this.c, x, y, this.taken(i)), g = this.gh[i]; if (b.set && q[0] === b.x && q[1] === b.y) return false;
+    if (b.set) { g.ox += b.x - q[0]; g.oy += b.y - q[1]; } else { g.ox = g.oy = 0; g.x = q[0]; g.y = q[1]; g.tr = null; g.trail = []; g.wake = []; this.scene.burst(q[0], q[1], 6, '#ffffff', 50, 1.8, 0.3); }
+    [b.x, b.y] = q; b.set = true; return true;
+  }
   /**
-   * Un seul geste, commencé n'importe où sur le terrain : glisser vise et règle la force, relâcher tire. Avant le premier tir, une simple pression
-   * dans la zone de départ y amène la balle. Un deuxième doigt annule.
+   * Avant tout, le premier toucher dans la zone de départ y pose la balle, qui suit le doigt jusqu'à ce qu'il se lève. Ensuite, un seul geste commencé
+   * n'importe où sur le terrain : glisser vise et règle la force, relâcher tire. Une simple pression dans la zone déplace encore la balle, jusqu'au
+   * premier tir. Un deuxième doigt annule.
    */
   private down(e: PointerEvent) {
     e.preventDefault(); if (this.aim) { this.aim = null; return; } const m = this.m; if (!m) return;
     if (!this.canShoot()) { if (m.phase === 'play' && m.turn && m.turn.i >= 0 && m.turn.i !== this.me && this.me >= 0) this.nope(); return; }
     $('#flash').classList.remove('on'); try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ }
-    $('#hint').hidden = true; this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, p: 0, ok: false, max: this.span(e.clientY), dead: this.canPlace() ? 18 : 12, far: false };
+    if (this.waiting) {
+      const [x, y] = this.at(e.clientX, e.clientY); if (!inTee(this.c, x, y, 16 / this.v.s)) { this.call = performance.now(); return; } // ailleurs : le damier insiste un peu
+      this.drop = e.pointerId; this.put(this.me, x, y); sfx('click'); buzz(6); this.sharePlace(true); return;
+    }
+    this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, p: 0, ok: false, max: this.span(e.clientY), dead: this.canPlace() ? 18 : 12, far: false };
   }
   /** Pression simple : la balle vient sous le doigt si c'est dans la zone de départ (ou juste au bord). */
   private tap(px: number, py: number) {
-    const x = (px - this.v.ox) / this.v.s, y = (py - this.v.oy) / this.v.s; if (!this.canPlace() || !inTee(this.c, x, y, 16 / this.v.s)) return;
-    const b = this.m!.balls[this.me], q = teeClamp(this.c, x, y, this.taken()); if (q[0] === b.x && q[1] === b.y) return;
-    const g = this.gh[this.me]; g.ox += b.x - q[0]; g.oy += b.y - q[1]; [b.x, b.y] = q; sfx('click'); buzz(6); this.sharePlace(true);
+    const [x, y] = this.at(px, py); if (!this.canPlace() || !inTee(this.c, x, y, 16 / this.v.s) || !this.put(this.me, x, y)) return; sfx('click'); buzz(6); this.sharePlace(true);
   }
+  /** Point du terrain sous le doigt. */
+  private at(px: number, py: number): [number, number] { return [(px - this.v.ox) / this.v.s, (py - this.v.oy) / this.v.s]; }
   private move(e: PointerEvent) {
+    if (this.drop === e.pointerId) { if (this.canPlace() && this.put(this.me, ...this.at(e.clientX, e.clientY))) this.sharePlace(); return; }
     const a = this.aim; if (!a || a.id !== e.pointerId) return;
     // La visée est exactement sous le doigt : aucun lissage, aucun retard.
     const x = a.x - e.clientX, y = a.y - e.clientY, l = Math.hypot(x, y), was = Math.round(a.p * 10);
@@ -174,6 +191,7 @@ export class Game {
   }
   private shotFor(): Shot { const a = this.aim!; let dx = Math.trunc(a.dx * a.p * 1000), dy = Math.trunc(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= POWERS[this.m!.slots[this.me].powers[k]].mod; return { tick: Math.floor(this.tick()), dx, dy, mods }; }
   private up(e: PointerEvent) {
+    if (this.drop === e.pointerId) { this.drop = null; if (this.canPlace()) this.sharePlace(true); return; }
     const a = this.aim; if (!a || a.id !== e.pointerId) return; this.move(e); if (!a.ok || !this.canShoot()) { this.aim = null; if (!a.far) this.tap(a.x, a.y); return; }
     if (this.tick() < 0) { this.aim = null; this.flash('Attends le départ !'); return; }
     const m = this.m!, b = m.balls[this.me], shot = this.shotFor(); shot.tick = Math.max(shot.tick, m.turn ? m.turn.at : b.rest); this.aim = null; const at = b.place ? teeClamp(this.c, b.x, b.y, this.taken()) : null;
@@ -206,7 +224,7 @@ export class Game {
       // Pendant le tir d'un autre, les obstacles sont montrés à l'instant du tir : ce que la balle touche est bien là où on le voit.
       if (p.view < p.r.end) tick = p.view;
     }
-    this.scene.under(g, tick, time); this.ground(g);
+    this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g);
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), near = compile(this.c).holes.some(([x, y]) => items.some((o) => o.vis && Math.hypot(o.x - x, o.y - y) < 46));
     if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; } this.aims(g, time, dt);
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
@@ -219,7 +237,7 @@ export class Game {
     this.clock(now);
   }
   private advance(q: Ghost, i: number, dt: number) {
-    const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y, vis = b.fin === null && (!b.out || mine);
+    const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y, there = b.place ? !!(b as Ball).set : true; let vis = b.fin === null && there && (!b.out || mine);
     if (t && p) {
       const n = t.path.length / 2 - 1, f = Math.max(0, p.view - p.seg.shot.tick), k = Math.min(n, Math.floor(f)), k2 = Math.min(n, k + 1), u = f - Math.floor(f), ax = t.path[k * 2], ay = t.path[k * 2 + 1], bx = t.path[k2 * 2], by = t.path[k2 * 2 + 1], jump = Math.hypot(bx - ax, by - ay) > 26, end = p.view >= p.r.end;
       x = jump ? bx : ax + (bx - ax) * u; y = jump ? by : ay + (by - ay) * u; vis = true;
@@ -228,13 +246,13 @@ export class Game {
           // Poussée dans l'eau ou dans le vide : éliminée, elle repartira de sa zone de départ.
           vis = false; if (!q.puff) { q.puff = true; this.elim = { x, y, t: performance.now(), c: TEAM[m.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); }
         } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
-      if (end && t.water) { x = b.x; y = b.y; if (b.out) vis = mine; }
+      if (end && t.water) { x = b.x; y = b.y; if (b.out || !there) vis = mine && there; }
     }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
     const tr = TRAILS[m.slots[i].trail], step = Math.hypot(x - q.x, y - q.y); if (step > 60) q.trail = []; else if (tr?.colors.length && vis && step > 0.5) q.trail.push([x, y]); if (q.trail.length > 22 || (q.trail.length && step < 0.2)) q.trail.shift();
     const wl = wakeLen(ballOf(m.slots[i].ball)), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null, len = Math.max(wl, zone ? 14 : 0); if (step > 60) q.wake = []; else if (len && vis && step > 0.5) q.wake.push([x, y]); if (q.wake.length > len || (q.wake.length && step < 0.2)) q.wake.shift();
     q.flow += ((zone ? 1 : 0) - q.flow) * Math.min(1, dt * 9); if (zone) { q.dir = zone.dir; if (Math.random() < dt * 26) { const [dx, dy] = zone.dir, k = (Math.random() - 0.5) * 16; this.scene.parts.push({ x: x - dy * k - dx * 6, y: y + dx * k - dy * 6, vx: dx * (70 + Math.random() * 70), vy: dy * (70 + Math.random() * 70), life: 0.42, max: 0.42, r: 1.3 + Math.random(), c: Math.random() < 0.5 ? '#ffffff' : '#fff3b0', g: 0 }); } }
-    const sp = step > 60 || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; return { x, y, vis };
+    const sp = step > 60 || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; q.seen = vis; return { x, y, vis };
   }
   /**
    * Roulement. La surface de la balle rejoint la vitesse de déplacement : tout de suite sur la pelouse et dans le sable, lentement sur la glace,
@@ -251,6 +269,11 @@ export class Game {
     if (v < 12 || this.still) { q.mark = null; return; } const x = q.x + dx, y = q.y + dy;
     if (!q.mark) q.mark = [x, y]; else if (Math.hypot(x - q.mark[0], y - q.mark[1]) > 4) { if (s !== 'water') this.marks.push({ x: q.mark[0], y: q.mark[1], X: x, Y: y, s, t: performance.now() }); q.mark = [x, y]; if (this.marks.length > 500) this.marks.splice(0, 100); }
     if (v > 70 && Math.random() < dt * Math.min(60, v / 8)) { if (s === 'sand' || s === 'snow' || s === 'mud') this.scene.burst(x - (dx / l) * 5, y - (dy / l) * 5, 2, s === 'sand' ? ['#f3dd98', '#d9b96a'] : s === 'snow' ? '#fff' : '#7b5b39', 45, 1.7, 0.4); else if (s === 'ice' && Math.random() < 0.4) this.scene.burst(x, y, 1, '#fff', 40, 1.2, 0.35); }
+  }
+  /** Le damier respire doucement tant que ma balle n'est pas posée, puis l'effet s'efface. */
+  private glow(g: CanvasRenderingContext2D, time: number, dt: number) {
+    const on = this.waiting, more = Math.max(0, 1 - (performance.now() - this.call) / 500); this.lit += ((on ? 1 : 0) - this.lit) * Math.min(1, dt * (on ? 6 : 14));
+    if (this.lit > 0.02) teeGlow(g, this.c, this.lit * Math.min(1.7, 0.55 - 0.45 * Math.cos(time * 4.4) + more));
   }
   /** Traces au sol : l'herbe se relève vite, la glace garde une rayure, le sable un vrai sillon. */
   private ground(g: CanvasRenderingContext2D) {
@@ -342,7 +365,7 @@ export class Game {
   private clock(tick: number) {
     const m = this.m!, el = $('#clock') as HTMLElement | null; if (m.phase === 'between' || m.phase === 'done') return;
     if (tick < -40) { if (!m.turn && el) el.textContent = '0:00'; return; }
-    if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash(m.dec ? 'Départage !' : 'Tie-break !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
+    if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash('Tie-break !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
     if (!m.turn && el) {
       if (m.balls[Math.max(0, this.me)].place) el.textContent = '0:00'; else { tick -= m.s0 ?? 0; const end = this.c.limit * HZ, left = (end - tick) / HZ, s = left < 15 ? Math.max(0, left) : tick / HZ, txt = left < 15 ? Math.ceil(s) + ' s' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('hot', left < 15); } }
     } else if (m.turn) {
@@ -362,13 +385,13 @@ export class Game {
     const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, m.balls[i].uses[k] > 0 ? '' : 'off')).join('')}</span>`);
     const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong></div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
-    const n = Math.min(m.results.filter((r) => !r.tie).length + 1, m.bo), last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? (m.dec ? 'Manche à égalité' : 'Tie-break') : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
-    // Un point par manche, allumé dès qu'elle commence, puis un dernier pour le tie-break.
-    const dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb && !m.dec ? 'Tie-break' : `Manche ${n} sur ${m.bo}`}">${Array.from({ length: m.bo + 1 }, (_, k) => `<i class="${k < n || (m.tb && !m.dec) ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    const n = Math.max(1, m.results.filter((r) => !r.tie).length + (m.phase === 'between' || m.phase === 'done' || m.tb ? 0 : 1)), all = Math.max(n, m.bo), last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
+    // Un point par manche classique, allumé dès qu'elle commence (une manche nulle en ajoute un), puis un dernier pour le tie-break.
+    const dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb ? 'Tie-break' : `Manche ${n} sur ${all}`}">${Array.from({ length: Math.min(6, all) + 1 }, (_, k) => `<i class="${k < Math.min(6, n) || m.tb ? 'on' : ''}"></i>`).join('')}</span>` : '';
     $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
     $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
     $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
-    $('#hint').hidden = !(prefs.shots < 3 && this.canPlace() && !this.aim); if (!t) this.clockNow();
+    if (!t) this.clockNow();
   }
   /** « Joue vite ! » : les cinq dernières secondes de mon tour, tant que je ne suis pas en train de viser. */
   private hurry(left: number) {

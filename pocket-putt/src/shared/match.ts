@@ -3,9 +3,10 @@
  *  - « solo » (entraînement seul, défi du jour) : contre la montre.
  *  - tous les autres modes : tour par tour, à nombre de tirs égal. Dès qu'une balle est rentrée à son n-ième tir, ceux qui n'ont pas encore
  *    joué leur n-ième tir le jouent, puis la manche est jugée : commencer ne donne donc aucun avantage. En équipe, tous les coéquipiers comptent.
- *    Manche à égalité : un tir chacun sur la cible la départage. Une manche partout : départage final, sur la cible aussi.
+ *    Même nombre de tirs : manche nulle, aucun point. Le tie-break, un tir chacun sur la cible, ne se joue qu'à une manche partout.
  */
 import { baseId, course, COURSES, TARGETS } from './courses.ts';
+import { ownerOf } from './events.ts';
 import { BALL_R, compile, HZ, simulate, spread, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk } from './tee.ts';
 import { CLOSE, distAt, nav, think, type BotCfg, type Rng } from './ai.ts';
@@ -39,14 +40,17 @@ export interface Match {
   id: string; room: string; mode: Mode; kind: 'friendly' | 'ranked' | 'training' | 'daily' | 'tour'; std: boolean; /** nombre de manches normales avant le départage */ bo: number;
   slots: Slot[]; courses: string[]; round: number; phase: 'count' | 'play' | 'between' | 'done'; t0: number; until: number;
   balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide le renvoie au départ */ mort?: boolean;
-  /** entraînement et défi : tick du premier tir, d'où part le chrono */ s0?: number; /** 4 = même nombre de tirs pour tous ; avant = partie commencée avec d'anciennes règles */ v?: number; turn?: Turn; first?: number; /** équipes au départage */ tb?: number[]; /** ce départage désigne le vainqueur d'une manche à égalité */ dec?: boolean; tie?: RoundRes; /** rang final de chaque équipe, 0 = première */ place?: number[]; /** joueurs prêts avant la fin de la présentation */ go?: string[];
+  /** entraînement et défi : tick du premier tir, d'où part le chrono */ s0?: number; /** 4 = même nombre de tirs pour tous ; avant = partie commencée avec d'anciennes règles */ v?: number; turn?: Turn; first?: number; /** équipes au tie-break */ tb?: number[]; /** manches de suite où personne n'a joué */ idle?: number; tie?: RoundRes; /** rang final de chaque équipe, 0 = première */ place?: number[]; /** joueurs prêts avant la fin de la présentation */ go?: string[];
 }
 export const COUNTDOWN = 600, BETWEEN = 4200, EARLY = 8, RELAY_AFTER = 15000;
 /** Présentation des adversaires, puis départ dès que tout le monde est prêt, sans décompte (ms). */
 export const INTRO = 8000, READY = 500;
 /** Tour par tour : durée d'un tour, tour d'un joueur inactif, pause entre deux tours (ticks), tirs au maximum par parcours, temps garanti pour viser après avoir posé sa balle. */
 export const TURN = 20 * HZ, TURN_IDLE = 8 * HZ, PAUSE = 54, MAX_SHOTS = 10, AFTER_PLACE = 15 * HZ, PLACING = 10 * HZ;
-/** Une rencontre : deux manches sur deux parcours différents, puis un départage à une manche partout. */
+/**
+ * Une rencontre : deux manches classiques sur deux parcours différents. Même nombre de tirs : manche nulle, aucun point.
+ * Après ces deux manches : 2-0 ou 1-0, c'est gagné ; 1-1, tie-break ; 0-0, un nouveau parcours classique jusqu'à ce qu'une manche soit gagnée.
+ */
 export const ROUNDS = 2;
 
 /** Tirage pendant un événement : `mix` = [part des classiques décorés, part des parcours exclusifs], le reste est inchangé. */
@@ -100,7 +104,7 @@ export class Runner {
     const t = by.filter((l) => l), out: number[] = []; for (let k = 0; t.some((l) => l[k] !== undefined); k++) for (const l of t) if (l[k] !== undefined) out.push(l[k]);
     const f = ((m.first ?? 0) + this.played) % out.length; return [...out.slice(f), ...out.slice(0, f)];
   }
-  /** Manches normales terminées, départages exclus. */
+  /** Manches classiques terminées, tie-break exclu. */
   get played() { return this.m.results.filter((r) => !r.tie).length; }
   /** Tirs permis : autant que la première balle rentrée, pour que chacun ait eu le même nombre d'essais. */
   cap(): number { return this.m.tb ? 1 : Math.min(MAX_SHOTS, ...this.m.balls.filter((b) => b.fin !== null).map((b) => Math.max(1, b.shots))); }
@@ -294,28 +298,35 @@ export class Runner {
     // Le jugement est collectif : balles rentrées, puis tirs utilisés, puis total des distances restantes. Seul, c'est « rentrée ou non, puis la plus proche ».
     const sc = m.wins.map((_, k) => { const l = rows.filter((r) => m.slots[r.s].team === k), ok = l.filter((r) => r.t !== null); return [-ok.length, ok.reduce((a, r) => a + r.shots, 0), l.reduce((a, r) => a + Math.max(0, far[r.s]), 0)]; });
     const cmp = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], best = sc.reduce((a, b) => (cmp(b, a) < 0 ? b : a)), top = sc.flatMap((x, k) => (cmp(x, best) === 0 ? [k] : []));
-    if (top.length === 1) { res.win = top[0]; m.wins[top[0]]++; this.next(); } else this.shootout(top, true);
+    m.idle = m.balls.some((b) => b.prev || b.fin !== null) ? 0 : (m.idle ?? 0) + 1;
+    if (top.length === 1) { res.win = top[0]; m.wins[top[0]]++; }
+    if (m.idle > 2) this.over(top[Math.floor(this.rnd() * top.length)]); else this.next(); // plus personne ne joue : la partie abandonnée s'arrête
     this.close(res, now);
   }
-  /** Après une manche jugée : la rencontre est gagnée, continue, ou se joue au départage. */
+  /** Après une manche classique : la rencontre est gagnée, continue, ou se joue au tie-break. Une manche nulle seule n'y mène jamais. */
   private next() {
-    const m = this.m, most = Math.max(...m.wins), first = m.wins.flatMap((w, k) => (w === most ? [k] : [])), left = m.bo - this.played; delete m.tb; delete m.dec;
-    if (first.length === 1 && (left <= 0 || m.wins.every((w, k) => k === first[0] || w + left < most))) this.over(first[0]); else if (left <= 0) this.shootout(first, false);
+    const m = this.m, most = Math.max(...m.wins), first = m.wins.flatMap((w, k) => (w === most ? [k] : [])), left = m.bo - this.played; delete m.tb;
+    if (first.length === 1 && (left <= 0 || m.wins.every((w, k) => k === first[0] || w + left < most))) this.over(first[0]); else if (left <= 0) { if (most > 0) this.shootout(first); else m.courses.splice(m.round + 1, 0, this.another()); }
   }
-  private shootout(teams: number[], dec: boolean) { const m = this.m; m.tb = teams; if (dec) m.dec = true; else delete m.dec; m.courses.splice(m.round + 1, 0, TARGETS[Math.floor(this.rnd() * TARGETS.length)]); }
-  /** Départage : un tir chacun, le plus près du centre l'emporte ; en équipe, c'est la moyenne des coéquipiers. À égalité parfaite, on recommence. */
+  /** Un parcours classique pas encore joué dans cette rencontre, dans le même décor d'événement. */
+  private another(): string {
+    const l = this.m.courses, had = l.map(baseId), all = COURSES.map((c) => c.id), free = all.filter((id) => !had.includes(id)), from = free.length ? free : all.filter((id) => id !== had[this.m.round]), ev = l.map((id) => id.split('~')[1]).find((x) => x && x !== 'm') ?? l.map((id) => ownerOf(id)?.id).find((x) => x);
+    return from[Math.floor(this.rnd() * from.length)] + (ev ? '~' + ev : '');
+  }
+  private shootout(teams: number[]) { const m = this.m; m.tb = teams; m.courses.splice(m.round + 1, 0, TARGETS[Math.floor(this.rnd() * TARGETS.length)]); }
+  /** Tie-break : un tir chacun, le plus près du centre l'emporte ; en équipe, c'est la moyenne des coéquipiers. À égalité parfaite, on recommence. */
   private endTie(now: number) {
     const m = this.m, [cx, cy] = this.course.target!, rows: Rank[] = this.order().map((s) => { const b = m.balls[s]; return { s, t: null, pts: 0, shots: b.shots, pen: 0, d: b.out ? 1e4 : Math.sqrt((b.x - cx) ** 2 + (b.y - cy) ** 2) }; });
     rows.sort((a, b) => a.d! - b.d!); const near = m.tb!.map((k) => { const l = rows.filter((r) => m.slots[r.s].team === k); return l.reduce((a, r) => a + (l.length > 1 ? Math.min(FAR, r.d!) : r.d!), 0) / l.length; }), low = Math.min(...near), first = m.tb!.filter((_, k) => near[k] === low);
-    const res: RoundRes = { course: m.courses[m.round], order: rows, teams: m.wins.map((_, k) => near[m.tb!.indexOf(k)] ?? -1), win: first.length === 1 ? first[0] : -1, tie: true, ...(m.dec ? { dec: true } : {}) }, dec = !!m.dec, tries = m.courses.slice(0, m.round + 1).filter((id) => TARGETS.includes(id)).length; m.tie = res;
+    const res: RoundRes = { course: m.courses[m.round], order: rows, teams: m.wins.map((_, k) => near[m.tb!.indexOf(k)] ?? -1), win: first.length === 1 ? first[0] : -1, tie: true }, tries = m.courses.slice(0, m.round + 1).filter((id) => TARGETS.includes(id)).length; m.tie = res;
     const won = first.length === 1 ? first[0] : tries > 5 ? first[Math.floor(this.rnd() * first.length)] : -1;
-    if (won < 0) this.shootout(first, dec); else { m.wins[won]++; res.win = won; if (dec) { const last = m.results.at(-1)!; last.win = won; last.dec = true; this.next(); } else this.over(won); }
+    if (won < 0) this.shootout(first); else { m.wins[won]++; res.win = won; this.over(won); }
     this.close(res, now);
   }
   private over(w: number) { const m = this.m; m.winner = w; const last = m.results.at(-1)!.order.map((r) => m.slots[r.s].team), rank = [w, ...[...new Set(last)].filter((k) => k !== w).sort((a, b) => m.wins[b] - m.wins[a] || last.indexOf(a) - last.indexOf(b))]; m.place = m.wins.map((_, k) => rank.indexOf(k)); }
   private close(res: RoundRes, now: number) {
     const m = this.m; m.phase = 'between'; m.until = now + (m.winner >= 0 ? (res.tie ? 3200 : 1700) : BETWEEN);
-    this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb, dec: m.dec });
+    this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb });
   }
 }
 export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' | 'bo' | 'slots' | 'courses'> & { tour?: string; comp?: boolean; mort?: boolean }): Match {
