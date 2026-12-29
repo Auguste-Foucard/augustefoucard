@@ -330,11 +330,11 @@ export function rolled(m: Rot, dx: number, dy: number, a: number): Rot {
   for (let k = 0; k < 9; k += 3) { const l = Math.hypot(o[k], o[k + 1], o[k + 2]) || 1; o[k] /= l; o[k + 1] /= l; o[k + 2] /= l; } // aucune dérive, même après des milliers d'images
   return o;
 }
-const TX = 96, skins = new Map<string, Uint8ClampedArray>(), balls = new Map<number, { cv: HTMLCanvasElement; g: Ctx; img: ImageData; p: Float32Array }>();
-function skin(b: Ball): Uint8ClampedArray {
-  let d = skins.get(b.id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; if (texture(g, b, TX)) { d = g.getImageData(0, 0, TX, TX).data; skins.set(b.id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
+const skins = new Map<string, Uint8ClampedArray>(), balls = new Map<number, { cv: HTMLCanvasElement; g: Ctx; img: ImageData; p: Float32Array }>();
+function skin(b: Ball, TX = 96): Uint8ClampedArray {
+  const id = TX === 96 ? b.id : b.id + TX; let d = skins.get(id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; if (texture(g, b, TX)) { d = g.getImageData(0, 0, TX, TX).data; skins.set(id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
   for (let i = 0; i < 38; i++) { const u = Math.sqrt((i + 0.5) / 38) * r * 0.96, a = i * 2.39996; disc(g, Math.cos(a) * u, Math.sin(a) * u, r * 0.06, 'rgba(20,20,60,.16)'); } // alvéoles
-  d = g.getImageData(0, 0, TX, TX).data; if (b.img === undefined) skins.set(b.id, d); else void ready.then(() => skins.delete(b.id)); return d;
+  d = g.getImageData(0, 0, TX, TX).data; if (b.img === undefined) skins.set(id, d); else void ready.then(() => skins.delete(id)); return d;
 }
 /** acos(z) / (sin × π/2) : place un point de la sphère sur la texture, sans déformer le motif près du bord. */
 const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0.99999, i / 256), s = Math.sqrt(1 - z * z); return (Math.acos(z) * 2) / Math.PI / s; });
@@ -342,10 +342,10 @@ const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0
  * Balle en trois dimensions : chaque pixel de la sphère va chercher sa couleur dans le motif, selon l'orientation de la balle.
  * `poses` contient plusieurs orientations quand elle tourne vite : leur moyenne donne un filé, comme sur une vraie balle. `px` : taille d'une unité à l'écran.
  */
-export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses: Rot[], px: number) {
-  const n = Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))); let q = balls.get(n);
+export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses: Rot[], px: number, fine = false) {
+  const TX = fine ? 192 : 96, n = fine ? Math.min(160, Math.ceil(r * 2)) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))); let q = balls.get(n);
   if (!q) { const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!, p = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = ((i + 0.5) * 2) / n - 1, Y = ((j + 0.5) * 2) / n - 1, l = Math.hypot(X, Y), f = l > 0.999 ? 0.999 / l : 1, k = (j * n + i) * 4; p[k] = X * f; p[k + 1] = Y * f; p[k + 2] = Math.sqrt(Math.max(0, 1 - (l * f) ** 2)); p[k + 3] = l > 1.12 ? 0 : 1; } q = { cv, g: c, img: c.createImageData(n, n), p }; balls.set(n, q); }
-  const t = skin(b), o = q.img.data, p = q.p, h = TX / 2 - 0.01, w = 1 / poses.length;
+  const t = skin(b, TX), o = q.img.data, p = q.p, h = TX / 2 - 0.01, w = 1 / poses.length;
   for (let k = 0; k < p.length; k += 4) {
     if (!p[k + 3]) continue; const X = p[k], Y = p[k + 1], Z = p[k + 2]; let R = 0, G = 0, B = 0;
     for (const m of poses) { const z = Math.abs(X * m[6] + Y * m[7] + Z * m[8]), f = LIFT[Math.min(256, (z * 256) | 0)] * h, u = Math.max(0, Math.min(TX - 1, (h + (X * m[0] + Y * m[1] + Z * m[2]) * f) | 0)), v = Math.max(0, Math.min(TX - 1, (h + (X * m[3] + Y * m[4] + Z * m[5]) * f) | 0)), i = (v * TX + u) * 4; R += t[i]; G += t[i + 1]; B += t[i + 2]; }
@@ -358,6 +358,10 @@ export function thumb(c: Course, w: number): HTMLCanvasElement {
   const s = w / 380, v = { s, ox: 10 * s, oy: 10 * s, w, h }, g = cv.getContext('2d')!; paintStatic(g, c, v, k); g.setTransform(s * k, 0, 0, s * k, v.ox * k, v.oy * k); const sc = new Scene(c); sc.under(g, 260, 0); sc.over(g, 260, 0, false); return cv;
 }
 export { ballOf };
+/** Balle équipée du menu : la vraie balle du jeu, qui tourne lentement sur elle-même. Son reflet, lui, reste en place. */
+export function drawSpin(g: Ctx, b: Ball, x: number, y: number, r: number, t: number, aura: boolean) {
+  g.save(); g.translate(x, y); if (aura) effect(g, b, r, t, 1, true); drawRoll(g, b, 0, 0, r, [rolled(upright(), 0.96, 0.28, (t * 6.2832) / 16)], 1, true); if (aura) effect(g, b, r, t, 1, false); g.restore();
+}
 export { BALL_R, inShape };
 /** Le damier de départ s'éclaire doucement : c'est le moment de choisir sa place. `a` de 0 à 1. */
 export function teeGlow(g: CanvasRenderingContext2D, c: Course, a: number) {

@@ -4,7 +4,7 @@ import * as pr from '../shared/progress.ts';
 import { api, net } from './net.ts';
 import { cm, Game, hex, TEAM } from './game.ts';
 import { avatar, icon } from './icons.ts';
-import { drawBall, thumb } from './render.ts';
+import { drawBall, drawSpin, thumb } from './render.ts';
 import { art, DEFS, world } from './art.ts';
 import { emblem } from './emblem.ts';
 import { closeChest, flipCard, openChest } from './chest.ts';
@@ -85,10 +85,10 @@ function play(): string {
   const card = (a: string, i: string, t: string, x = '') => `<button class="poster" data-a="${a}">${art(i)}<b>${t}</b>${x}</button>`;
   return `<div class="home"><div class="dash">
     <div class="pan me"><button data-a="tab:profile" aria-label="Profil"><b>${esc(S.me.name)}</b><span class="own" data-a="photo" role="button" aria-label="Changer ta photo">${face(self())}<u>${icon('plus', 's')}</u></span><em class="num">${emb(rating)}${elo(rating)}</em></button><button class="ft" data-a="${f ? 'friend:' + f.uid : 'tab:friends'}">${f ? `${face(f)}<span>${esc(f.name)}</span><i class="st ${f.st}"></i>` : `<span>${S.fr.list.length ? 'Amis hors ligne' : 'Ajouter un ami'}</span>`}</button></div>
-    <div class="pan ball"><button data-a="ball:${shown}" aria-label="Ta balle : ${BALL.get(shown)!.name}"><small>${BALL.get(shown)!.name}</small>${ballCv(shown, 160)}</button><button class="ft up" data-a="tab:coll"><span>Changer</span></button></div>
+    <div class="pan ball"><button data-a="ball:${shown}" aria-label="Ta balle : ${BALL.get(shown)!.name}"><small>${BALL.get(shown)!.name}</small>${ballCv(shown, 160).replace('<canvas', '<canvas data-spin')}</button><button class="ft up" data-a="tab:coll"><span>Changer</span></button></div>
     <div class="pan force"><button data-a="goto:stats" aria-label="Force et Précision">${gaugeOf('pow', v.pow)}${gaugeOf('pre', v.pre)}</button><button class="ft ${poor ? '' : 'go'}" data-a="goto:stats"><span>Améliorer</span></button></div></div>
   <div class="brand">${logo()}${S.me.loginReady ? `<button class="stk gl" data-a="login">${art('gift')}<b>Cadeau</b></button>` : ''}${e ? `<button class="stk ge" data-a="event">${art('sapin')}<b>Noël</b><small>${cdown(e.end, true)}</small></button>` : ''}</div>
-  <div class="modes">${mode('team', 'wduo', '2v2')}${mode('team:trio', 'wtrio', '3v3')}${mode('sheet:tour', 'wcup', 'Tournoi')}${mode('amis', 'wfriends', 'Entre amis')}</div>
+  <div class="modes">${mode('team', 'wduo', '2v2')}${mode('team:trio', 'wtrio', '3v3')}${mode('sheet:tour', 'cup', 'Tournoi')}${mode('amis', 'wfriends', 'Entre amis')}</div>
   <button class="gobtn" data-a="jouer"><i>${emb(rating)}<b class="num">${fmt(rating)}</b></i><span>Jouer</span></button>
   <div class="low">${card('daily', 'day', 'Défi du jour')}${card('sheet:train', 'target', 'Entraînement')}${card('missions', 'task', 'Missions', claim ? `<span class="dot">${claim}</span>` : '')}</div></div>`;
 }
@@ -244,7 +244,10 @@ function render(force = false) {
   const fx = fest(); document.body.classList.toggle('festive', fx); document.body.classList.toggle('deep', !!S.me && S.tab !== 'play' && !lobby()); music();
   const ui = $('#ui'), act = document.activeElement as HTMLInputElement | null; if (!force && act && act.tagName === 'INPUT' && ui.contains(act) && act.type !== 'range' && S.me && !S.dirtyTab) { S.pending = true; return; } S.pending = false; S.dirtyTab = false;
   const top = $('#sc')?.scrollTop ?? 0, shTop = ($('.sheet>div') as HTMLElement | null)?.scrollTop ?? 0, key = S.me ? (S.room ? 'room' : S.tab) + (S.sheet?.k ?? '') : S.authStep, keep = new Map([...document.querySelectorAll<HTMLElement>('[data-keep]')].map((e) => [e.dataset.keep, e.scrollLeft])), vals = new Map([...ui.querySelectorAll<HTMLInputElement>('input')].map((e) => [e.id, e.value]));
-  const hadSheet = !!$('.sheet');
+  const hadSheet = !!$('.sheet'), page = S.me ? (S.room ? 'room' : S.tab) : 'auth' + S.authStep, now = performance.now();
+  // L'écran est reconstruit à chaque nouvelle : les animations reprennent là où elles en étaient, grâce à un départ dans le passé.
+  if (S.page !== page) { S.page = page; S.pageAt = S.page0 ? now : -1e9; S.page0 = true; setTimeout(() => ui.classList.remove('enter'), 320); }
+  ui.style.setProperty('--now', `${(-now / 1000).toFixed(2)}s`); ui.style.setProperty('--in', `${Math.round(S.pageAt - now)}ms`); ui.classList.toggle('enter', now - S.pageAt < 300);
   ui.innerHTML = !S.me ? auth() : (lobby() ? roomHtml() : shell(S.tab === 'play' ? play() : S.tab === 'comp' ? comp() : S.tab === 'coll' ? coll() : S.tab === 'friends' ? friendsHtml() : profileHtml(S.prof, true))) + (document.body.classList.contains('playing') ? '' : sheetHtml()) + (S.queue && S.queue.mode !== 'trio' ? `<div style="position:absolute;left:12px;right:12px;bottom:calc(var(--sb) + 84px);pointer-events:auto;max-width:496px;margin:auto" class="seek row"><div class="roll"><i></i></div><div class="grow"><b>${MODE[S.queue.mode]}, vrais joueurs</b><small>Recherche en cours…</small></div>${btn('unqueue', 'Annuler', 'red sm')}</div>` : '');
   const same = S.key === key; S.key = key; if (same) { if ($('#sc')) $('#sc').scrollTop = top; for (const e of ui.querySelectorAll<HTMLElement>('[data-keep]')) e.scrollLeft = keep.get(e.dataset.keep) ?? 0; for (const e of ui.querySelectorAll<HTMLInputElement>('input:not([type=range])')) if (vals.get(e.id)) e.value = vals.get(e.id)!; const sh = $('.sheet>div'); if (sh && hadSheet) { sh.scrollTop = shTop; sh.style.animation = 'none'; $('.sheet').style.animation = 'none'; } }
   if (document.body.classList.contains('playing') && ['quit', 'card', 'menu'].includes(S.sheet?.k)) {
@@ -259,9 +262,9 @@ function paint(root: ParentNode) {
 }
 const TILT = ['deer', 'santa', 'ginger', 'gift', 'gold', 'img'];
 /** Les balles rares gardent une marge autour d'elles pour leur aura ; la feuille de style compense en agrandissant leur dessin. */
-function paintBall(c: HTMLCanvasElement, t = performance.now() / 1000) { const g = c.getContext('2d')!, r = c.width / 2, b = BALL.get(c.dataset.ball!)!, fx = c.classList.contains('fx'); g.clearRect(0, 0, c.width, c.height); drawBall(g, b, r, r, fx ? (r * 0.94) / 1.5 : r * 0.94, TILT.includes(b.pat) ? 0 : 0.5, fx ? t : -1); }
+function paintBall(c: HTMLCanvasElement, t = performance.now() / 1000) { const g = c.getContext('2d')!, r = c.width / 2, b = BALL.get(c.dataset.ball!)!, fx = c.classList.contains('fx'); g.clearRect(0, 0, c.width, c.height); if ('spin' in c.dataset && !calm.matches) { drawSpin(g, b, r, r, fx ? (r * 0.94) / 1.5 : r * 0.94, t, fx); return; } drawBall(g, b, r, r, fx ? (r * 0.94) / 1.5 : r * 0.94, TILT.includes(b.pat) ? 0 : 0.5, fx ? t : -1); }
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
-setInterval(() => { if (document.hidden || calm.matches || (document.body.classList.contains('playing') && !$('.intro'))) return; const cover = $('.sheet>div') as HTMLElement | null; for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas.fx')) { if (cover && !cover.contains(c)) continue; const q = c.getBoundingClientRect(); if (q.bottom > 0 && q.top < innerHeight && q.width) paintBall(c); } }, 40);
+setInterval(() => { if (document.hidden || calm.matches || (document.body.classList.contains('playing') && !$('.intro'))) return; const cover = $('.sheet>div') as HTMLElement | null; for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas.fx,canvas[data-spin]')) { if (cover && !cover.contains(c)) continue; const q = c.getBoundingClientRect(); if (q.bottom > 0 && q.top < innerHeight && q.width) paintBall(c); } }, 40);
 void ready.then(() => { paint(document.body); });
 
 // ================================================================ fins de manche et de match
@@ -300,9 +303,10 @@ const result = (cls: string, head: string, body: string, acts = '') => { over(`<
 function board(q: Any) {
   const m = game.m; if (!m) return; const r = q.res, solo = m.mode === 'solo', me = game.me, team = m.slots[me]?.team, won = team === r.win, even = r.win < 0; game.overlay = true;
   const round = !r.tie, head = solo ? (r.order[0].t !== null ? 'Dans le trou !' : 'Temps écoulé') : even ? (r.tie ? 'Encore égalité !' : 'Manche nulle') : m.mode === 'ffa' && round ? 'Manche terminée' : me < 0 ? `${round ? 'Manche' : 'Tie-break'} pour ${esc(sideName(m, r.win))}` : round ? (won ? 'Manche gagnée !' : 'Manche perdue') : won ? 'Tie-break gagné !' : 'Tie-break perdu', next = q.winner < 0 && m.tb && !solo;
-  const at = (x: Any) => r.order.find((o: Any) => m.slots[o.s] === x), line = (x: Any) => { const o = at(x); return !o ? '' : r.tie ? cm(o.d) : solo && o.t !== null ? sec(o.t) : pl(o.shots, 'tir') + (o.t === null ? ', pas rentrée' : ''); };
-  const teams = [...new Set<number>(m.slots.map((x: Any) => x.team))].sort((a, b) => a - b);
-  result(`mid ${solo || won || even || me < 0 ? 'win' : 'lose'}`, head, `<div class="cards c${teams.length}">${teams.map((t) => sideCard(m.slots.filter((x: Any) => x.team === t), solo ? '' : m.wins[t], line, { mine: t === team && !solo, hit: t === r.win })).join('')}</div>${even && !solo && !r.tie ? '<p class="note">Même nombre de tirs : aucun point.</p>' : ''}${next ? `<p class="note">${r.tie && even ? 'On recommence : un tir chacun.' : `${Math.max(...m.wins)} – ${Math.max(...m.wins)} : le tie-break décide de la rencontre.`}</p>` : ''}`);
+  const at = (x: Any) => r.order.find((o: Any) => m.slots[o.s] === x), line = (x: Any) => { const o = at(x); return !o ? '' : r.tie ? (m.slots.filter((s: Any) => s.team === x.team).length > 1 ? cm(o.d) : '') : solo && o.t !== null ? sec(o.t) : pl(o.shots, 'tir') + (o.t === null ? ', pas rentrée' : ''); };
+  // Au tie-break, la distance retenue par le serveur remplace le score : la plus proche du centre en premier.
+  const teams = [...new Set<number>(m.slots.map((x: Any) => x.team))].filter((t) => !r.tie || r.teams[t] >= 0).sort((a, b) => (r.tie ? r.teams[a] - r.teams[b] : a - b));
+  result(`${r.tie ? 'tb ' : ''}mid ${solo || won || even || me < 0 ? 'win' : 'lose'}`, head, `<div class="cards c${teams.length}">${teams.map((t) => sideCard(m.slots.filter((x: Any) => x.team === t), solo ? '' : r.tie ? cm(r.teams[t]) : m.wins[t], line, { mine: t === team && !solo, hit: t === r.win })).join('')}</div>${even && !solo && !r.tie ? '<p class="note">Même nombre de tirs : aucun point.</p>' : ''}${next ? `<p class="note">${r.tie && even ? 'On recommence : un tir chacun.' : `${Math.max(...m.wins)} – ${Math.max(...m.wins)} : le tie-break décide de la rencontre.`}</p>` : ''}`);
   if (q.winner < 0) sfx(won ? 'coin' : 'click');
 }
 const sideName = (m: Any, t: number) => m.slots.filter((s: Any) => s.team === t).map((s: Any) => s.name).join(', ').replace(/, ([^,]*)$/, ' et $1');
@@ -362,7 +366,7 @@ net.on = (m: Any) => {
     case 'skip': game.onSkip(m); break; case 'placed': game.onPlaced(m); break;
     case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break;
     case 'aim': game.onBotAim(m); break; case 'live': game.onLive(m); break;
-    case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); game.m.winner = m.winner; game.m.tb = m.tb; setTimeout(() => { if (game.m?.phase === 'between' && (m.winner < 0 || m.res.tie)) board(m); }, m.res.tie ? 1500 : 500); } break;
+    case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); game.m.winner = m.winner; game.m.tb = m.tb; { const id = game.m.id, show = () => { if (game.m?.id !== id || game.m.phase !== 'between' || !(m.winner < 0 || m.res.tie)) return; if (game.still) board(m); else setTimeout(show, 100); }; setTimeout(show, m.res.tie ? 1600 : 500); } } break;
     case 'end': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endBoard(m); break;
     case 'prize': S.sheet = { k: 'gains', title: m.place === 1 ? 'Tournoi gagné !' : m.place === 2 ? 'Finaliste' : 'Fin du parcours', g: m.gains }; if (m.place === 1) sfx('level'); render(); break;
     case 'season': toast(`Saison ${m.season} terminée à ${fmt(m.rating)} points (${pr.ladderName(m.ladder)}). Récompenses ajoutées.`); break;

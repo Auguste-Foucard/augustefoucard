@@ -33,6 +33,8 @@ export interface Slot {
 export interface Seg { x: number; y: number; shot: Shot; o?: [number, number, number][] }
 export interface BallState { x: number; y: number; rest: number; shots: number; pen: number; fin: number | null; uses: number[]; prev: [number, number] | null; seg: Seg | null; bounces: number; used: number; /** à poser dans la zone de départ avant de tirer */ place?: boolean; /** pas sur le terrain : au départ, ou après une élimination */ out?: boolean; /** tours passés sans jouer */ idle?: number }
 export interface Rank { s: number; t: number | null; pts: number; shots: number; pen: number; /** départage : distance au centre */ d?: number }
+/** Distances de tie-break sans mesure possible. */ export const NOT_PLAYED = 1e4, IN_WATER = 9e3;
+/** Temps laissé pour lire les distances d'un tie-break, avant l'Elo, les récompenses et l'écran de fin. */ export const VERDICT = 4600;
 export interface RoundRes { course: string; order: Rank[]; teams: number[]; /** équipe gagnante, -1 si égalité */ win: number; tie?: boolean; /** départage de cette manche, et non de la rencontre */ dec?: boolean }
 /** À qui de jouer : `i` = numéro du joueur (-1 = manche finie), à partir du tick `at`, au plus tard au tick `end`. */
 export interface Turn { i: number; at: number; end: number }
@@ -315,17 +317,21 @@ export class Runner {
   }
   private shootout(teams: number[]) { const m = this.m; m.tb = teams; m.courses.splice(m.round + 1, 0, TARGETS[Math.floor(this.rnd() * TARGETS.length)]); }
   /** Tie-break : un tir chacun, le plus près du centre l'emporte ; en équipe, c'est la moyenne des coéquipiers. À égalité parfaite, on recommence. */
+  /**
+   * Verdict du tie-break, calculé ici (donc côté serveur) sur les positions finales du moteur, une fois tous les tirs joués et toutes les balles arrêtées.
+   * Distance exacte du centre de la balle au centre de la cible. Tir non joué : NOT_PLAYED, balle à l'eau : IN_WATER, derrière toute balle restée sur le terrain.
+   */
   private endTie(now: number) {
-    const m = this.m, [cx, cy] = this.course.target!, rows: Rank[] = this.order().map((s) => { const b = m.balls[s]; return { s, t: null, pts: 0, shots: b.shots, pen: 0, d: b.out ? 1e4 : Math.sqrt((b.x - cx) ** 2 + (b.y - cy) ** 2) }; });
+    const m = this.m, [cx, cy] = this.course.target!, rows: Rank[] = this.order().map((s) => { const b = m.balls[s]; return { s, t: null, pts: 0, shots: b.shots, pen: b.pen, d: b.out || b.place || !b.prev ? NOT_PLAYED : b.pen ? IN_WATER : Math.sqrt((b.x - cx) ** 2 + (b.y - cy) ** 2) }; });
     rows.sort((a, b) => a.d! - b.d!); const near = m.tb!.map((k) => { const l = rows.filter((r) => m.slots[r.s].team === k); return l.reduce((a, r) => a + (l.length > 1 ? Math.min(FAR, r.d!) : r.d!), 0) / l.length; }), low = Math.min(...near), first = m.tb!.filter((_, k) => near[k] === low);
     const res: RoundRes = { course: m.courses[m.round], order: rows, teams: m.wins.map((_, k) => near[m.tb!.indexOf(k)] ?? -1), win: first.length === 1 ? first[0] : -1, tie: true }, tries = m.courses.slice(0, m.round + 1).filter((id) => TARGETS.includes(id)).length; m.tie = res;
-    const won = first.length === 1 ? first[0] : tries > 5 ? first[Math.floor(this.rnd() * first.length)] : -1;
+    const won = first.length === 1 ? first[0] : tries > 5 && rows.every((r) => r.d === NOT_PLAYED) ? first[Math.floor(this.rnd() * first.length)] : -1;
     if (won < 0) this.shootout(first); else { m.wins[won]++; res.win = won; this.over(won); }
     this.close(res, now);
   }
   private over(w: number) { const m = this.m; m.winner = w; const last = m.results.at(-1)!.order.map((r) => m.slots[r.s].team), rank = [w, ...[...new Set(last)].filter((k) => k !== w).sort((a, b) => m.wins[b] - m.wins[a] || last.indexOf(a) - last.indexOf(b))]; m.place = m.wins.map((_, k) => rank.indexOf(k)); }
   private close(res: RoundRes, now: number) {
-    const m = this.m; m.phase = 'between'; m.until = now + (m.winner >= 0 ? (res.tie ? 3200 : 1700) : BETWEEN);
+    const m = this.m; m.phase = 'between'; m.until = now + (m.winner >= 0 ? (res.tie ? VERDICT : 1700) : BETWEEN);
     this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb });
   }
 }

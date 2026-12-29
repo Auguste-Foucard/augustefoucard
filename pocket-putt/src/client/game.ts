@@ -5,7 +5,7 @@ import { BALL_R, compile, flowAt, HZ, simulate, spread, surfaceAt, type Shot, ty
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
-import { TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
+import { IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect, wake, wakeLen } from './balls.ts';
 import { icon } from './icons.ts';
@@ -29,7 +29,7 @@ interface Ghost { /** visible à l'image précédente */ seen?: boolean; tr: Tra
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
-export const cm = (d: number) => (d >= 9e3 ? 'pas joué' : (d * 0.3).toFixed(1).replace('.', ',') + ' cm');
+export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER ? 'à l’eau' : (d * 0.3).toFixed(2).replace('.', ',') + ' cm');
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
 const STOPS = ['wall', 'stone', 'rubber', 'candy', 'mover', 'hit', 'portal', 'lip'];
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
@@ -44,27 +44,29 @@ export class Game {
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = ''; private secs = 0;
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
-  private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private rings: { x: number; y: number; t: number; p: number }[] = [];
+  private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private tags: { x: number; y: number; w: number }[] = []; private rings: { x: number; y: number; t: number; p: number }[] = [];
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
     const f = this.fg;
     f.addEventListener('pointerdown', (e) => this.down(e)); f.addEventListener('pointermove', (e) => this.move(e)); f.addEventListener('pointerup', (e) => this.up(e)); f.addEventListener('pointercancel', () => { this.aim = this.drop = null; }); f.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const t of ['touchstart', 'touchmove']) f.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.aim = null; });
-    this.fit(); requestAnimationFrame((t) => this.frame(t));
+    this.fit(); for (const t of [200, 500, 900, 1500, 3000]) setTimeout(() => { if (innerHeight !== this.seen) { this.seen = innerHeight; this.layout(); } }, t); requestAnimationFrame((t) => this.frame(t));
   }
+  /** dernière hauteur mesurée au lancement */ private seen = innerHeight;
   tick() { return this.m ? ((net.now() - this.m.t0) * HZ) / 1000 : (performance.now() * HZ) / 1000; }
   show(id: string) { this.c = course(id); this.scene = new Scene(this.c); this.layout(); }
   /**
-   * Hauteur visible. Sur iPhone, l'appli installée a parfois une page plus courte que l'écran : tout ce qui dépasse est coupé.
-   * L'interface tient donc dans la page, et le fond se fond avec le bas de l'écran (voir --under dans style.css).
+   * Hauteur de l'écran. Au lancement de l'appli installée, l'iPhone annonce une page trop courte (il lui manque la barre d'état), puis l'agrandit
+   * si la racine demande tout l'écran : c'est le rôle de 100vh dans style.css. Il ne faut donc jamais figer la racine à la hauteur mesurée ici.
+   * --vh : partie sûre, où tient l'interface. --full : tout l'écran, où vont les fonds, le terrain et les fenêtres. Leur écart entre dans --sb.
    */
   fit() {
-    const h = innerHeight, r = document.documentElement, gap = (navigator as any).standalone === true && h > innerWidth && screen.height - h > 8; r.style.setProperty('--vh', h + 'px'); r.classList.toggle('short', gap); return h;
+    const h = innerHeight, r = document.documentElement, app = (navigator as any).standalone === true, gap = app && h > innerWidth && screen.height - h > 8, full = gap ? screen.height : h; r.classList.toggle('app', app); r.style.setProperty('--vh', h + 'px'); r.style.setProperty('--full', full + 'px'); r.style.setProperty('--gap', full - h + 'px'); r.classList.toggle('short', gap); return full;
   }
   layout() {
     const h = this.fit(); if (!this.m) return;
-    const w = innerWidth, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
+    const w = innerWidth, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(getComputedStyle(this.fg).scrollMarginBottom) || 0;
     // Le terrain occupe tout l'écran sous le tableau de marque ; les petits parcours sont agrandis, sans excès.
     const top = st + (parseFloat(cs.getPropertyValue('--hh')) || 104), bot = sb + 6, X = this.c.outline.map((p) => p[0]), Y = this.c.outline.map((p) => p[1]), x0 = Math.min(...X) - 13, x1 = Math.max(...X) + 13, y0 = Math.min(...Y) - 13, y1 = Math.max(...Y) + 15, fw = w - 4, fh = h - top - bot, s = Math.min(fw / (x1 - x0), fh / (y1 - y0), 1.35 * Math.min(fw / (W - 16), fh / (H - 14)));
     this.v = { s, ox: w / 2 - (s * (x0 + x1)) / 2, oy: top + fh / 2 - (s * (y0 + y1)) / 2, w, h }; this.see = [-this.v.ox / s, (top - this.v.oy) / s, (w - this.v.ox) / s, (h - sb - this.v.oy) / s];
@@ -213,7 +215,7 @@ export class Game {
   // ------------------------------------------------------------ boucle d'affichage
   private frame(t: number) {
     requestAnimationFrame((n) => this.frame(n)); const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); this.last = t; if (document.hidden) return; this.fps += (1 / dt - this.fps) * 0.05;
-    const g = this.g, v = this.v, time = t / 1000, k = this.dpr; let tick = this.tick(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
+    const g = this.g, v = this.v, time = t / 1000, k = this.dpr; this.tags.length = 0; let tick = this.tick(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
     const m = this.m; if (!m) return; const p = this.play, now = tick;
     if (p) {
       if (p.pend) {
@@ -309,7 +311,12 @@ export class Game {
     if (!mine) g.globalAlpha = 0.86; g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
     const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } drawRoll(g, B, 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1; if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, false); g.restore(); }
     if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !m.balls[o.i].place && !this.aim && !this.sent : mine && !m.balls[o.i].place && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
-    if (this.c.target && m.balls[o.i].shots && this.still) { const [tx, ty] = this.c.target, t = cm(Math.hypot(o.x - tx, o.y - ty)); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); g.font = 'italic 900 15px Kanit, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = '#0b2a63'; g.strokeText(t, o.x, o.y + 25); g.fillStyle = '#ffe27a'; g.fillText(t, o.x, o.y + 25); }
+    // Tie-break : chaque balle porte le nom de son joueur et sa distance, du côté opposé à la cible pour ne pas passer pour la balle du centre.
+    const b = m.balls[o.i]; if (this.c.target && b.prev && !b.out && this.still) {
+      const [tx, ty] = this.c.target, d = Math.hypot(o.x - tx, o.y - ty), wet = b.pen > 0, t = `${mine ? 'Toi' : s.name} : ${cm(wet ? IN_WATER : d)}`; if (!wet) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); }
+      g.font = 'italic 900 14px Kanit, sans-serif'; const w = g.measureText(t).width / 2 + 6, x = Math.max(28 + w, Math.min(332 - w, o.x)), dir = o.y < ty ? -1 : 1; let y = o.y + dir * 22; while (this.tags.some((q) => Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < 21)) y += dir * 21; this.tags.push({ x, y, w });
+      g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - w - 1.5, y - 11.5, w * 2 + 3, 23, 9); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(x - w, y - 10, w * 2, 20, 7.5); g.fill(); g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(t, x, y + 5);
+    } else
     if (!mine && !aiming && !this.aim) { g.font = '700 9.500px Nunito Variable, sans-serif'; g.textAlign = 'center'; const t = s.name; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round'; g.strokeText(t, o.x, o.y - 13); g.fillStyle = c; g.fillText(t, o.x, o.y - 13); }
   }
   /** Trait de visée d'un joueur : trajet exact jusqu'au premier rebond ou jusqu'à l'arrêt, puis un aperçu plus court après le rebond. */
