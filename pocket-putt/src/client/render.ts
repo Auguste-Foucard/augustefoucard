@@ -219,7 +219,7 @@ function planks(g: Ctx, s: Shape) {
 
 // ---------------------------------------------------------------- calque vivant
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; c: string; g?: number }
-export interface DrawBall { x: number; y: number; ball: Ball; lvl?: number; team: string; label?: string; me?: boolean; idle?: boolean; roll: number; sink?: number; trail?: string }
+export interface DrawBall { x: number; y: number; ball: Ball; lvl?: number; team: string; label?: string; me?: boolean; idle?: boolean; roll: number; sink?: number }
 export class Scene {
   ripples: { x: number; y: number; o: number }[] = [];
   parts: Particle[] = [];

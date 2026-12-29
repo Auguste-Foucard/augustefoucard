@@ -36,8 +36,8 @@ test('les bots finissent les huit parcours et le niveau compte', () => {
 });
 test('récompenses : données une seule fois, complètes, conservées', () => {
   const p = pr.freshProfile(), g = pr.noGains(); advance(E, p, g, 1000, { evwin: 9, duowin: 9, hio: 1, evtour: 1 }); assert.equal(E.balls.filter((b) => p.balls[b.id]).length, 7); assert.equal(evState(p, E.id).got.length, E.track.length + E.missions.length);
-  for (const k of Object.keys(E.avatars)) assert.ok(p.avatars.includes(k)); for (const k of Object.keys(E.trails)) assert.ok(p.trails.includes(k)); for (const k of Object.keys(E.victories)) assert.ok(p.victories.includes(k));
-  const c = p.coins, t = p.titles.length; advance(E, p, pr.noGains(), 50, { evwin: 9 }); assert.equal(p.coins, c); assert.equal(p.titles.length, t); assert.equal(BALLS.length, 27); assert.ok(pr.upgradeBall(p, 'xneige')); assert.equal(pr.ownedBalls(p), 1); assert.ok(E.balls.every((b) => Object.keys(BALL.get(b.id)!.st).length === 0), 'cosmétiques sans bonus');
+  for (const k of Object.keys(E.avatars)) assert.ok(p.avatars.includes(k)); for (const k of Object.keys(E.victories)) assert.ok(p.victories.includes(k));
+  const c = p.coins, t = p.titles.length; advance(E, p, pr.noGains(), 50, { evwin: 9 }); assert.equal(p.coins, c); assert.equal(p.titles.length, t); assert.equal(BALLS.length, 47); assert.ok(pr.upgradeBall(p, 'xneige')); assert.equal(pr.ownedBalls(p), 1); assert.ok(E.balls.every((b) => Object.keys(BALL.get(b.id)!.st).length === 0), 'cosmétiques sans bonus');
   assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).ev, p.ev);
 });
 test('un futur événement s’ajoute par simples données ; les erreurs sont refusées', () => {

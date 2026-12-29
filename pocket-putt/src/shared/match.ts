@@ -20,7 +20,7 @@ export const NET = { grace: 48, late: 42 };
 /** Un résultat récent, vu du joueur : 1 gagné, 0 perdu ; score pour, score contre. */
 export type Recent = [number, number, number];
 export interface Slot {
-  uid: string | null; name: string; avatar: string; /** version de sa photo de profil */ ph?: number; ball: string; lvl: number; trail: string; victory?: string; team: number;
+  uid: string | null; name: string; avatar: string; /** version de sa photo de profil */ ph?: number; ball: string; lvl: number; victory?: string; team: number;
   bot?: BotCfg; P: Params; /** Force et Précision, balle comprise */ st?: StatLevels; powers: PowerId[];
   /** classement contre les bots, pour qu'un bot relais joue au niveau du joueur */ rk?: number;
   /** présentation avant le match : niveau, titre, classement affiché, cinq derniers résultats (le plus récent d'abord) */ pl?: number; title?: string; gr?: number; rec?: Recent[];

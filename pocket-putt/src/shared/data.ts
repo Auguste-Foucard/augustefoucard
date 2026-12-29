@@ -41,11 +41,14 @@ export const RARITIES = [
   { name: 'Épique', color: '#b04be0', up: [0, 20, 45, 90, 180], coins: [0, 320, 800, 1700, 3600], dup: 35, gems: 80 },
   { name: 'Légendaire', color: '#f2a516', up: [0, 35, 80, 160, 300], coins: [0, 600, 1500, 3000, 6000], dup: 90, gems: 200 },
   { name: 'Mythique', color: '#8a2bff', up: [0, 60, 140, 280, 500], coins: [0, 1000, 2500, 5000, 9000], dup: 220, gems: 450 },
+  { name: 'Ancestrale', color: '#e8472a', up: [0, 100, 220, 420, 750], coins: [0, 1800, 4500, 9000, 16000], dup: 500, gems: 1200 },
 ];
-export const EPIC = 2, LEGEND = 3, MYTHIC = 4;
+export const EPIC = 2, LEGEND = 3, MYTHIC = 4, ANCIENT = 5;
+/** Élément d'une balle ancestrale : il décide de son aura et de son apparition. */
+export const ELEMENT: Record<string, 'nuit' | 'glace' | 'feu'> = { neant: 'nuit', funeste: 'nuit', glacier: 'glace', blizzard: 'glace', lave: 'feu', phenix: 'feu' };
 export const BALL_MAX = 5;
 export type Pattern = 'bauble' | 'snow' | 'ginger' | 'deer' | 'santa' | 'gold' | 'gift' | 'plain' | 'img';
-/** `img` : case de l'illustration (0 à 19 : balles.webp, 20 à 25 : mythiques.webp). */
+/** `img` : case de l'illustration dans les planches. */
 export interface Ball { id: string; name: string; rar: number; c1: string; c2: string; pat: Pattern; st: Partial<StatLevels>; special?: Trait; desc: string; img?: number; /** apparence d'événement, sans aucun bonus */ skin?: boolean }
 const b = (id: string, name: string, rar: number, img: number, c1: string, c2: string, st: Partial<StatLevels>, desc: string, special?: Trait): Ball => ({ id, name, rar, pat: img < 0 ? 'plain' : 'img', img: img < 0 ? undefined : img, c1, c2, st, desc, special });
 /** Bonus au niveau 1 de la balle ; chaque niveau suivant ajoute 25 %. Chaque balle a son rôle : c1 est sa couleur dominante, c2 celle de ses effets. */
@@ -62,21 +65,42 @@ export const BALLS: Ball[] = [
   b('quartz', 'Saphir', 1, 6, '#0a52d6', '#4fd2ff', { pow: 11, pre: 4 }, 'Taillée pour jouer les bandes.', 'bande'),
   b('comete', 'Tigre', 1, 9, '#f57a10', '#1d1712', { pow: 16 }, 'Puissance pure.'),
   b('flocon', 'Flocon', 1, 12, '#cfe6fb', '#1c6ee0', { pre: 9, pow: 5 }, 'Imperturbable sur la glace.', 'ice'),
+  b('vinyle', 'Vinyle', 1, 34, '#15151a', '#ff4a4a', { pow: 12, pre: 3 }, 'Elle garde le tempo, de bande en bande.', 'bande'),
+  b('origami', 'Origami', 1, 33, '#efe5d2', '#234fa8', { pre: 13, pow: 3 }, 'Pliée au millimètre.'),
+  b('fougere', 'Ambre', 1, 31, '#d98409', '#ffd257', { pow: 8, pre: 8 }, 'Des millions d’années dans le sable.', 'sable'),
+  b('pixel', 'Pixel', 1, 39, '#c21fa0', '#22e6ff', { pow: 14, pre: 2 }, 'Sortie tout droit d’une borne d’arcade.'),
   b('lagon', 'Cobra', 2, 10, '#0b5a33', '#f0c95a', { pre: 16, pow: 5 }, 'Elle se glisse dans le trou.', 'trou'),
   b('braise', 'Magma', 2, 15, '#2a1a1c', '#ff5a1f', { pow: 18, pre: 5 }, 'Forgée dans le cratère.'),
   b('givre', 'Aile de cristal', 2, 18, '#4a6fe6', '#7ff0ff', { pre: 13, pow: 8 }, 'Elle vole sur la glace.', 'ice'),
   b('orage', 'Orbite', 2, 14, '#3a1277', '#c89bff', { pow: 19, pre: 3 }, 'De bande en bande, sans perdre son élan.', 'bande'),
   b('rouage', 'Pirate', 2, 8, '#131217', '#f4efe6', { pow: 11, pre: 12 }, 'Aucun point faible.'),
+  b('kintsugi', 'Kintsugi', 2, 26, '#d9dae2', '#ffd257', { pre: 14, pow: 9 }, 'Réparée à l’or, plus belle qu’avant.'),
+  b('circuit', 'Circuit', 2, 29, '#0a0f12', '#22f0e0', { pow: 15, pre: 8 }, 'Le courant passe à chaque rebond.', 'bande'),
+  b('meduse', 'Méduse', 2, 30, '#0b4f86', '#ff8df0', { pre: 15, pow: 7 }, 'Elle dérive sur la glace comme dans l’eau.', 'ice'),
+  b('lotus', 'Lotus', 2, 32, '#0f4a34', '#ff9cc7', { pre: 19, pow: 3 }, 'Le calme avant le trou.', 'trou'),
+  b('illusion', 'Illusion', 2, 36, '#f4f4f4', '#17171c', { pow: 13, pre: 10 }, 'Où va-t-elle ? Trop tard.'),
+  b('encre', 'Encre', 2, 38, '#101014', '#f4f2ec', { pow: 16, pre: 6 }, 'Un coup de pinceau sur tous les terrains.', 'sable'),
   b('couronne', 'Couronne', 3, 11, '#a3101f', '#ffd257', { pow: 15, pre: 15 }, 'Pour celles et ceux qui règnent.'),
   b('aurore', 'Œil du destin', 3, 16, '#3c0f80', '#ffc83a', { pre: 21, pow: 8 }, 'Il voit déjà le trou.', 'trou'),
   b('titan', 'Titan', 3, 17, '#15130f', '#f2b632', { pow: 25, pre: 5 }, 'Un colosse d’or et d’ébène.', 'bande'),
   b('eclipse', 'Constellation', 3, 19, '#0d0b14', '#b26bff', { pow: 17, pre: 13 }, 'Les étoiles tracent sa route.', 'sable'),
+  b('horloge', 'Horlogère', 3, 27, '#0f4a48', '#ffd257', { pre: 23, pow: 7 }, 'Toujours à l’heure, toujours au centre.'),
+  b('vitrail', 'Vitrail', 3, 28, '#2a6fe0', '#ffe14a', { pow: 20, pre: 10 }, 'Chaque bande allume une couleur.', 'bande'),
+  b('opale', 'Opale', 3, 35, '#c9c2ff', '#9ff0ff', { pre: 17, pow: 14 }, 'La glace lui va comme un miroir.', 'ice'),
+  b('boreale', 'Aurore boréale', 3, 37, '#12206e', '#2affa0', { pow: 14, pre: 17 }, 'Le ciel du nord la guide jusqu’au trou.', 'trou'),
   b('trounoir', 'Trou noir', 4, 20, '#12081f', '#a63dff', { pre: 19, pow: 17 }, 'Tout finit par y tomber.', 'trou'),
   b('foudre', 'Couronne de foudre', 4, 21, '#3a0d78', '#c777ff', { pow: 21, pre: 16 }, 'Le tonnerre lui obéit.', 'bande'),
   b('totale', 'Éclipse totale', 4, 22, '#0d0816', '#b04bff', { pre: 20, pow: 16 }, 'Le froid de l’espace ne lui fait rien.', 'ice'),
   b('dragon', 'Dragon astral', 4, 23, '#1a0b33', '#b99bff', { pow: 27, pre: 10 }, 'Un souffle, et la bande tremble.', 'bande'),
   b('polaire', 'Étoile polaire', 4, 24, '#2c0b63', '#ffc83a', { pre: 27, pow: 10 }, 'Impossible de se perdre.', 'trou'),
   b('infini', 'Infini', 4, 25, '#160a26', '#ffbf3a', { pow: 18, pre: 18 }, 'Aucun terrain, aucune limite.', 'sable'),
+  // Ancestrales : trois collections, ténèbres, glace et feu.
+  b('neant', 'Obsidienne', 5, 40, '#0b0813', '#a24dff', { pow: 22, pre: 22 }, 'Taillée dans la nuit. Le trou l’appelle.', 'trou'),
+  b('funeste', 'Fumée noire', 5, 41, '#140a20', '#8a2bff', { pow: 30, pre: 14 }, 'On la voit passer. On ne la voit pas arriver.', 'bande'),
+  b('glacier', 'Cœur de glacier', 5, 42, '#2f86e0', '#a7e8ff', { pre: 28, pow: 16 }, 'Un cristal plus vieux que la mer.', 'ice'),
+  b('blizzard', 'Blizzard', 5, 43, '#bfe6ff', '#7fe0ff', { pre: 26, pow: 18 }, 'La tempête tient dans une main.', 'ice'),
+  b('lave', 'Cœur de lave', 5, 44, '#2c1815', '#ff5a14', { pow: 32, pre: 12 }, 'Elle bat encore.', 'bande'),
+  b('phenix', 'Phénix', 5, 45, '#e8330a', '#ffc23a', { pow: 26, pre: 18 }, 'Elle renaît de chaque bunker.', 'sable'),
 ];
 export const BALL = new Map(BALLS.map((x) => [x.id, x]));
 /** Anciennes balles remplacées par une balle de la nouvelle collection, toujours de valeur égale ou supérieure. */

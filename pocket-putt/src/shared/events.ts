@@ -9,15 +9,15 @@ import { surfaceAt } from './physics.ts';
 import { distAt, nav } from './ai.ts';
 import { BALL, type Ball } from './data.ts';
 import type { EventPool, Match } from './match.ts';
-import { AVATARS, grant, TRAILS, VICTORIES, type Gains, type Profile } from './progress.ts';
+import { AVATARS, grant, VICTORIES, type Gains, type Profile } from './progress.ts';
 import { NOEL } from './events/noel2026.ts';
 
-export interface Reward { ball?: string; avatar?: string; title?: string; trail?: string; victory?: string; coins?: number; gems?: number }
+export interface Reward { ball?: string; avatar?: string; title?: string; victory?: string; coins?: number; gems?: number }
 export type EvKey = 'evwin' | 'duowin' | 'hio' | 'evtour' | 'evballs';
 export interface EventDef {
   id: string; name: string; intro: string; start: number; end: number;
   /** Part des classiques décorés, part des parcours exclusifs dans un tirage normal. */ mix: [number, number];
-  courses: Course[]; balls: Ball[]; avatars: Record<string, [string, string]>; trails: Record<string, { name: string; colors: string[] }>;
+  courses: Course[]; balls: Ball[]; avatars: Record<string, [string, string]>;
   victories: typeof VICTORIES; deco: NonNullable<Course['deco']>; music?: 'noel'; flakes?: boolean; tour: string;
   track: { pts: number; r: Reward }[]; missions: { id: string; name: string; key: EvKey; goal: number; r: Reward }[];
 }
@@ -26,7 +26,6 @@ export const EV_AVATARS: Record<string, [string, string]> = {};
 export function register(e: EventDef) {
   EVENTS.set(e.id, e); e.courses.forEach(addCourse); addDecorated(e.id, e.deco);
   for (const b of e.balls) BALL.set(b.id, { ...b, st: {}, skin: true });
-  for (const [k, t] of Object.entries(e.trails)) TRAILS[k] = { ...t, price: 0, cur: 'coins', ev: true };
   Object.assign(VICTORIES, e.victories); Object.assign(EV_AVATARS, e.avatars);
 }
 register(NOEL);
@@ -51,13 +50,13 @@ export function matchPoints(e: EventDef, m: Match, i: number): number {
 }
 export const tourPoints = (place: number, diff: number) => Math.round((place === 1 ? 40 : place === 2 ? 22 : place <= 4 ? 12 : 5) * (0.5 + 0.15 * diff));
 export function rewardLabel(r: Reward): string[] {
-  const o: string[] = []; if (r.ball) o.push('Balle « ' + BALL.get(r.ball)!.name + ' »'); if (r.avatar) o.push('Avatar'); if (r.title) o.push('Titre « ' + r.title + ' »'); if (r.trail) o.push('Traînée « ' + TRAILS[r.trail].name + ' »'); if (r.victory) o.push('Victoire « ' + VICTORIES[r.victory].name + ' »');
+  const o: string[] = []; if (r.ball) o.push('Balle « ' + BALL.get(r.ball)!.name + ' »'); if (r.avatar) o.push('Avatar'); if (r.title) o.push('Titre « ' + r.title + ' »'); if (r.victory) o.push('Victoire « ' + VICTORIES[r.victory].name + ' »');
   if (r.coins) o.push(r.coins + ' pièces'); if (r.gems) o.push(r.gems + ' diamants'); return o;
 }
 function give(p: Profile, g: Gains, r: Reward) {
   const add = (l: string[], v?: string) => { if (v && !l.includes(v)) l.push(v); };
   if (r.ball && !p.balls[r.ball]) p.balls[r.ball] = { lvl: 1 };
-  add(p.avatars, r.avatar); add(p.titles, r.title); add(p.trails, r.trail); add(p.victories, r.victory); grant(p, g, { coins: r.coins, gems: r.gems }); g.unlocks.push(...rewardLabel({ ...r, coins: 0, gems: 0 }));
+  add(p.avatars, r.avatar); add(p.titles, r.title); add(p.victories, r.victory); grant(p, g, { coins: r.coins, gems: r.gems }); g.unlocks.push(...rewardLabel({ ...r, coins: 0, gems: 0 }));
 }
 /** Ajoute des points et de l'avancée. Tout ce qui est gagné est donné aussitôt : rien ne se perd si l'événement se termine. */
 export function advance(e: EventDef, p: Profile, g: Gains, pts: number, k: Partial<Record<EvKey, number>>) {
@@ -83,7 +82,7 @@ export function checkEvent(e: EventDef): string | null {
       if (!(distAt(nav(c), ...c.start) < 3000)) return 'Trou inaccessible : ' + c.id; if (!(c.limit >= 30 && c.limit <= 180)) return 'Temps limite invalide : ' + c.id;
     }
     for (const b of e.balls) if (BALL.has(b.id) && !(EVENTS.get(e.id)?.balls.some((o) => o.id === b.id))) return 'Balle déjà existante : ' + b.id;
-    for (const r of [...e.track.map((t) => t.r), ...e.missions.map((m) => m.r)]) if ((r.ball && !e.balls.some((b) => b.id === r.ball)) || (r.avatar && !e.avatars[r.avatar]) || (r.trail && !e.trails[r.trail]) || (r.victory && !e.victories[r.victory])) return 'Une récompense désigne un objet absent.';
+    for (const r of [...e.track.map((t) => t.r), ...e.missions.map((m) => m.r)]) if ((r.ball && !e.balls.some((b) => b.id === r.ball)) || (r.avatar && !e.avatars[r.avatar]) || (r.victory && !e.victories[r.victory])) return 'Une récompense désigne un objet absent.';
     if (!e.deco?.props?.length || !e.deco.lights?.length) return 'Décor manquant.';
     return null;
   } catch { return 'Format de l’événement invalide.'; }

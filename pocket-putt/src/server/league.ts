@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker.ts';
 import { migrate } from './db.ts';
 import * as auth from './auth.ts';
-import { BALL, ballOf, diffOf, POWERS, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
+import { BALL, ballOf, BALLS, diffOf, POWERS, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
 import { ratingOf } from '../shared/ai.ts';
 import { baseId, CLASSICS, COURSES as ALL } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
@@ -252,7 +252,7 @@ export class League extends DurableObject<Env> {
     const seats = r.seats, n = r.mode === 'solo' ? 1 : ROUNDS, used = new Set<string>();
     const hum = seats.filter((x) => x).map((x) => x!.uid), lv = this.level(hum, r.opts, r.mode), off = [pr.spreadElo(Math.random), pr.spreadElo(Math.random)], mix = (i: number) => { const k = seats.flatMap((_, q) => (teamOf(r.mode, q) === side(i) ? [q] : [])).indexOf(i), n = TEAM[r.mode] ?? 1; return n > 1 ? wide[side(i)] * (k - (n - 1) / 2) : 0; }, wide = [0, 0].map(() => Math.round((Math.random() * 2 - 1) * 130)), fixed = (r.opts.lvl ?? -1) >= 0, side = (i: number) => teamOf(r.mode, i), team = !!TEAM[r.mode], mates = new Set(team ? seats.flatMap((x, i) => (x ? [side(i)] : [])) : []);
     // Un coéquipier virtuel a le niveau de l'équipe ; l'équipe adverse, elle, tombe un peu au-dessus ou un peu en dessous.
-    const slots = seats.map((s, i) => this.slot(s ? s.uid : null, side(i), r.opts, s ? null : this.rival(lv + (fixed || (team && mates.has(side(i))) ? 0 : team ? off[side(i)] + mix(i) : pr.spreadElo(Math.random)), used, hum), this.ladderFor(r.kind, r.mode)));
+    const slots = this.varied(seats.map((s, i) => this.slot(s ? s.uid : null, side(i), r.opts, s ? null : this.rival(lv + (fixed || (team && mates.has(side(i))) ? 0 : team ? off[side(i)] + mix(i) : pr.spreadElo(Math.random)), used, hum), this.ladderFor(r.kind, r.mode))), r.opts.std);
     const m = newMatch({ id: auth.token().slice(0, 12), room: r.code, mode: r.mode as Mode, kind: r.kind, ...(r.opts.comp ? { comp: true } : {}), mort: r.opts.mort !== false, std: r.opts.std, bo: n, slots, courses: r.kind === 'daily' ? [this.dailyCourse(now)] : pickCourses(n, r.opts.course, Math.random, poolAt(now, r.opts.pool === 'event')) });
     r.match = m.id; r.ready = []; const run = this.runner(m); this.runs.set(m.id, run); this.pushRoom(r); m.first = this.opener(m); run.startRound(now, 0); return null;
   }
@@ -287,11 +287,16 @@ export class League extends DurableObject<Env> {
   logBots(m: Match, now: number) { for (const s of m.slots) if (s.bot?.id) { this.sql.exec('INSERT INTO bm VALUES(?,?,?)', s.bot.id, now, JSON.stringify(this.score(m, s.team))); this.sql.exec('DELETE FROM bm WHERE bot=? AND ts<(SELECT MIN(ts) FROM (SELECT ts FROM bm WHERE bot=? ORDER BY ts DESC LIMIT 6))', s.bot.id, s.bot.id); } }
   /** Force et Précision affichées, et leur traduction physique : le même calcul pour un joueur et pour un adversaire virtuel. */
   force(st: StatLevels, ball?: string): Pick<Slot, 'st' | 'P'> { return { st, P: ball ? params(st, ballOf(ball).special) : STANDARD }; }
+  /** Jamais deux fois la même balle dans une partie : un adversaire virtuel en sort alors une autre de sa collection. */
+  varied(slots: Slot[], std: boolean): Slot[] {
+    const used = new Set(slots.filter((s) => s.uid).map((s) => s.ball));
+    return slots.map((s) => { if (s.uid) return s; const q = RIVAL.get(s.bot?.id ?? ''), own = [s.ball, ...(q?.balls ?? [])], rar = ballOf(s.ball).rar, id = own.find((b) => !used.has(b)) ?? BALLS.find((b) => b.rar === rar && !used.has(b.id))?.id ?? s.ball; used.add(id); return id === s.ball || !q ? s : { ...s, ball: id, ...this.force(std ? STD : statsOf(q.up, id, q.blvl), std ? undefined : id) }; });
+  }
   slot(uid: string | null, team: number, o: Opts, bot: Bot | null, l: pr.Ladder = 'bots'): Slot {
-    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, ...(p.photo ? { ph: p.photo } : {}), victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, trail: p.trail, team, rk: this.row(uid, 'bots').rating, gr: this.row(uid, l).rating, pl: pr.levelOf(p.xp).lvl, title: p.title, rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
+    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, ...(p.photo ? { ph: p.photo } : {}), victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, team, rk: this.row(uid, 'bots').rating, gr: this.row(uid, l).rating, pl: pr.levelOf(p.xp).lvl, title: p.title, rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
     // Un adversaire virtuel n'a que les cartes d'un joueur de son niveau.
     const b = bot!, q = RIVAL.get(b.id ?? '') ?? RIVALS.reduce((x, y) => (Math.abs(y.r - ratingOf(b)) < Math.abs(x.r - ratingOf(b)) ? y : x)), own = (['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond'] as PowerId[]).filter((id) => POWERS[id].lvl <= q.lvl), pw: PowerId[] = own.length > 1 ? shuffle(own) : [...own, 'ancrage', 'prisme'], titles = Object.entries(pr.TITLES).filter(([k]) => Number(k) <= q.lvl);
-    return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, trail: q.trail, team, gr: ratingOf(b), pl: q.lvl, title: titles.at(-1)?.[1] ?? 'Apprenti', rec: this.recentBot(q.id), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball), powers: o.powers ? pw.slice(0, 2) : [] };
+    return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, team, gr: ratingOf(b), pl: q.lvl, title: titles.at(-1)?.[1] ?? 'Apprenti', rec: this.recentBot(q.id), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball), powers: o.powers ? pw.slice(0, 2) : [] };
   }
 
   // ================================================================ matchs
@@ -457,7 +462,7 @@ export class League extends DurableObject<Env> {
       const es = [t.entries[p.a], t.entries[p.b]], all = es.flatMap((e) => e.uids), here = all.filter((u) => room?.seats.some((s) => s?.uid === u)), hum = here.length ? all : [];
       // Rien ne démarre sans les joueurs : le match attend que chacun de ceux qui sont là l'ait lancé. Déconnectés depuis une minute, ils ne bloquent plus leurs amis.
       if (here.length) { const on = here.filter((u) => this.online(u)), gone = !on.length && here.every((u) => now - (this.offAt.get(u) ?? 0) > 60e3) && !!room?.seats.some((s) => s && this.online(s.uid)); if (!gone && (!on.length || on.some((u) => !t.go?.includes(u)))) return; }
-      const slots = es.flatMap((e, team) => [...e.uids.map((u) => this.slot(u, team, o, null, 'tour')), ...e.bots.map((b) => this.slot(null, team, o, b))]);
+      const slots = this.varied(es.flatMap((e, team) => [...e.uids.map((u) => this.slot(u, team, o, null, 'tour')), ...e.bots.map((b) => this.slot(null, team, o, b))]), o.std);
       const m = newMatch({ id: auth.token().slice(0, 12), room: t.room, mode: t.team === 2 ? 'duo' : 'duel', kind: 'tour', std: o.std, bo: ROUNDS, mort: room?.opts.mort !== false, slots: slots.map((s) => (s.uid && !here.includes(s.uid) ? { ...s, left: true, relay: true } : s)), courses: pickCourses(ROUNDS, null, Math.random, ev ? { id: ev.id, courses: ev.courses.map((c) => c.id), mix: ev.mix, only: true } : poolAt(now, false)), tour: t.id }); p.match = m.id;
       if (hum.length) { const r = this.runner(m); this.runs.set(m.id, r); m.first = this.opener(m); r.startRound(now, 0); } else this.play({ tour: t.id, stage: st, i, m, clock: { now: 0 } });
     });
@@ -570,7 +575,7 @@ export class League extends DurableObject<Env> {
     },
     // --- progression
     equip(uid, m) {
-      const u = this.user(uid), p = u.p, v = String(m.v); if (m.k === 'ball' && p.balls[v] && BALL.get(v)?.skin) p.skin = v; else if (m.k === 'ball' && p.balls[v]) { p.ball = v; p.skin = ''; } else if (m.k === 'victory' && p.victories.includes(v)) p.victory = v; else if (m.k === 'trail' && p.trails.includes(v)) p.trail = v; else if (m.k === 'avatar' && p.avatars.includes(v)) p.avatar = v; else if (m.k === 'title' && p.titles.includes(v)) p.title = v;
+      const u = this.user(uid), p = u.p, v = String(m.v); if (m.k === 'ball' && p.balls[v] && BALL.get(v)?.skin) p.skin = v; else if (m.k === 'ball' && p.balls[v]) { p.ball = v; p.skin = ''; } else if (m.k === 'victory' && p.victories.includes(v)) p.victory = v; else if (m.k === 'avatar' && p.avatars.includes(v)) p.avatar = v; else if (m.k === 'title' && p.titles.includes(v)) p.title = v;
       else if (m.k === 'power') { const i = clampInt(m.i, 0, 1, 0), id = v as PowerId; if (!Object.hasOwn(POWERS, id)) return 'Atout inconnu.'; if (!p.cards.includes(id)) return 'Cette carte se trouve dans les coffres.'; if (p.powers[1 - i] === id) p.powers[1 - i] = p.powers[i]; p.powers[i] = id; } else return 'Indisponible.';
       this.save(u); this.send(uid, this.me(uid)); const r = this.roomOf(uid); if (r) this.pushRoom(r);
     },

@@ -4,10 +4,10 @@ import { H, W, type Course } from '../shared/course.ts';
 import { BALL_R, compile, flowAt, FRICTION, HZ, simulate, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
-import { TRAILS } from '../shared/progress.ts';
 import { IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
-import { effect, wake, wakeLen } from './balls.ts';
+import { effect } from './balls.ts';
+import { drawTrail, feed, newPath, sparks, type Path } from './trails.ts';
 import { icon } from './icons.ts';
 import { face as pic } from './photo.ts';
 import { buzz, prefs, rolling, savePrefs, sfx } from './audio.ts';
@@ -25,7 +25,7 @@ interface Track { path: number[]; at: number; holed: boolean; water: boolean; hi
 interface Aim { dx: number; dy: number; p: number }
 /** Balle côté client : `set` = posée dans la zone de départ mais encore déplaçable. */
 type Ball = Match['balls'][number] & { set?: boolean };
-interface Ghost { /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** traînée propre à la rareté de la balle */ wake: [number, number][]; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+interface Ghost { /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; /** traînée native de sa balle */ path: Path; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
@@ -88,14 +88,14 @@ export class Game {
     this.play = null; this.told = '';
     // L'orientation des balles survit aux manches, aux tours et aux resynchronisations.
     const kept = old && old.id === m.id && this.gh.length === m.balls.length ? this.gh.map((g) => g.rot) : null;
-    this.gh = m.balls.map((b, i) => ({ tr: null, x: b.x, y: b.y, rot: kept?.[i] ?? upright(), poses: [kept?.[i] ?? upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, trail: [], wake: [], flow: 0, dir: [0, 1], ox: 0, oy: 0, v: 0, a: 0 }));
+    this.gh = m.balls.map((b, i) => ({ tr: null, x: b.x, y: b.y, rot: kept?.[i] ?? upright(), poses: [kept?.[i] ?? upright()], sx: 0, sy: 0, hit: null, mark: null, sunk: 0, puff: false, path: newPath(), flow: 0, dir: [0, 1], ox: 0, oy: 0, v: 0, a: 0 }));
     const i = m.balls.findIndex((b) => b.seg); if (i >= 0) { const p = this.start(i, m.balls[i].seg!, this.tick()); p.ev = p.r.events.filter((e) => e.t < p.view).length; m.balls.forEach((b, k) => { if (b.fin !== null && b.fin < p.view) this.gh[k].sunk = 1; if (b.out && p.view > p.r.end) this.gh[k].puff = true; }); }
     this.hudKey = ''; this.drawHud();
   }
   /** Prépare l'affichage d'un tir : même calcul que le serveur, balles percutées comprises. */
   private start(s: number, seg: Seg, view: number): Play {
     const m = this.m!, r = simulate(compile(this.c), seg.x, seg.y, seg.shot, m.slots[s].P, { record: true, others: (seg.o ?? []).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
-    for (const g of this.gh) g.tr = null; const set = (k: number, t: Track) => { const g = this.gh[k]; g.tr = t; g.puff = false; g.sunk = 0; if (t.path) g.trail = g.trail.slice(-4); };
+    for (const g of this.gh) g.tr = null; const set = (k: number, t: Track) => { const g = this.gh[k]; g.tr = t; g.puff = false; g.sunk = 0; };
     set(s, { path: r.path, at: r.at, holed: r.holed, water: r.water, hit: true, x: r.x, y: r.y }); for (const o of r.others) set(o.k, o);
     return (this.play = { s, seg, r, view, ev: 0 });
   }
@@ -119,9 +119,9 @@ export class Game {
     const m = this.m!, bad = [[p.r.x, p.r.y], ...p.r.others.map((o) => [o.x, o.y])].some(([x, y], k) => { const o = p.r.others[k - 1], w = m.balls[o ? o.k : s]; return !o?.water && (x !== w.x || y !== w.y); });
     if (bad) { (window as any).__desync = ((window as any).__desync ?? 0) + 1; console.warn('désynchronisation', q); }
   }
-  onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.trail = []; if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
+  onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.path = newPath(); if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
   /** Une balle vient d'être posée dans la zone de départ. */
-  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (q.sit?.length) { const at = this.tick(), late = Math.max(0, at + 24 - q.sit[0][2]); g.sit = q.sit.map(([x, y, t]: number[]) => [x, y, t + late]); g.tr = null; g.trail = []; g.wake = []; g.seen = false; this.drawHud(); return; } if (g.seen && Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
+  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (q.sit?.length) { const at = this.tick(), late = Math.max(0, at + 24 - q.sit[0][2]); g.sit = q.sit.map(([x, y, t]: number[]) => [x, y, t + late]); g.tr = null; g.path = newPath(); g.seen = false; this.drawHud(); return; } if (g.seen && Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.path = newPath(); this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
   onSkip(q: any) { const m = this.m; if (!m) return; m.balls = q.balls; m.turn = q.turn; if (q.s === this.me) { this.aim = null; this.sent = false; this.flash('Temps écoulé'); sfx('error'); } this.drawHud(); }
   onSlot(q: any) { const s = this.m?.slots[q.s]; if (!s) return; s.away = q.away ?? undefined; s.relay = q.relay; s.left = q.left; this.drawHud(); }
   onSay(q: any) { const m = this.m; if (!m) return; const i = q.s ?? m.slots.findIndex((s) => s.uid === q.uid); if (i >= 0) setTimeout(() => { if (this.m === m) { this.gh[i].say = { text: QUICK[q.i], t: performance.now() }; sfx('say'); } }, q.at ? Math.max(0, ((q.at - this.tick()) * 1000) / HZ) + 500 : 0); }
@@ -163,7 +163,7 @@ export class Game {
   /** Amène une balle à cet endroit de la zone de départ, ou au plus près. Elle glisse si elle y était déjà, sinon elle apparaît. */
   private put(i: number, x: number, y: number): boolean {
     const b = this.m!.balls[i] as Ball, q = teeClamp(this.c, x, y, this.taken(i)), g = this.gh[i]; if (b.set && q[0] === b.x && q[1] === b.y) return false;
-    if (b.set) { g.ox += b.x - q[0]; g.oy += b.y - q[1]; } else { g.ox = g.oy = 0; g.x = q[0]; g.y = q[1]; g.tr = null; g.trail = []; g.wake = []; this.scene.burst(q[0], q[1], 6, '#ffffff', 50, 1.8, 0.3); }
+    if (b.set) { g.ox += b.x - q[0]; g.oy += b.y - q[1]; } else { g.ox = g.oy = 0; g.x = q[0]; g.y = q[1]; g.tr = null; g.path = newPath(); this.scene.burst(q[0], q[1], 6, '#ffffff', 50, 1.8, 0.3); }
     [b.x, b.y] = q; b.set = true; return true;
   }
   /**
@@ -242,6 +242,7 @@ export class Game {
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (performance.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
+    for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, performance.now() / 1000); // sous toutes les balles
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     if (this.elim) this.skull(g);
     this.scene.over(g, tick, time, near || !!this.aim); this.scene.particles(g, dt);
@@ -268,10 +269,10 @@ export class Game {
       if (end && t.water) { x = b.x; y = b.y; if (b.out || !there) vis = mine && there; }
     }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
-    const tr = TRAILS[m.slots[i].trail], step = Math.hypot(x - q.x, y - q.y); if (step > 60) q.trail = []; else if (tr?.colors.length && vis && step > 0.5) q.trail.push([x, y]); if (q.trail.length > 22 || (q.trail.length && step < 0.2)) q.trail.shift();
-    const wl = wakeLen(ballOf(m.slots[i].ball)), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null, len = Math.max(wl, zone ? 14 : 0); if (step > 60) q.wake = []; else if (len && vis && step > 0.5) q.wake.push([x, y]); if (q.wake.length > len || (q.wake.length && step < 0.2)) q.wake.shift();
+    const step = Math.hypot(x - q.x, y - q.y), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null;
     q.flow += ((zone ? 1 : 0) - q.flow) * Math.min(1, dt * 9); if (zone) { q.dir = zone.dir; if (Math.random() < dt * 26) { const [dx, dy] = zone.dir, k = (Math.random() - 0.5) * 16; this.scene.parts.push({ x: x - dy * k - dx * 6, y: y + dx * k - dy * 6, vx: dx * (70 + Math.random() * 70), vy: dy * (70 + Math.random() * 70), life: 0.42, max: 0.42, r: 1.3 + Math.random(), c: Math.random() < 0.5 ? '#ffffff' : '#fff3b0', g: 0 }); } }
-    const sp = step > Math.max(60, dt * 3000) || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; q.seen = vis; return { x, y, vis };
+    const sp = step > Math.max(60, dt * 3000) || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; // la traînée s'éteint en approchant du trou, pour ne jamais le cacher
+    if (vis) feed(q.path, x, y, sp ? q.v : 0, performance.now() / 1000, this.c.target ? 1 : Math.min(1, Math.max(0, Math.min(...compile(this.c).holes.map(([X, Y]) => Math.hypot(x - X, y - Y))) - 14) / 34)); else q.path.on = false; q.seen = vis; return { x, y, vis };
   }
   /**
    * Roulement. La surface de la balle rejoint la vitesse de déplacement : tout de suite sur la pelouse et dans le sable, lentement sur la glace,
@@ -310,7 +311,7 @@ export class Game {
   }
   private event(e: { k: string; t: number; x: number; y: number; v: number; b?: number }, i: number) {
     const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, e.v / 850); if (['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) this.squash(i, e.t, p); const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
-    if (p > 0.12 && ['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); }
+    if (p > 0.12 && ['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); s.burst(e.x, e.y, Math.round(2 + p * 6), sparks(ballOf(this.m!.slots[i].ball)), 70 + 110 * p, 1.9, 0.4); }
     if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'tape') s.burst(e.x, e.y, 9, ['#ffb347', '#fff0c8'], 55, 2, 0.4); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(20); }
     else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') s.burst(e.x, e.y, 12, ['#7a4fd0', '#f09a2c'], 90, 2.4); else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
@@ -319,9 +320,7 @@ export class Game {
   }
   private drawOne(g: CanvasRenderingContext2D, o: { q: Ghost; i: number; x: number; y: number }, time: number) {
     const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], r = BALL_R * (1 - o.q.sunk * 0.6), mine = o.i === this.me, aiming = m.turn?.i === o.i && this.still && (this.far?.s === o.i || this.bot?.s === o.i); // son nom gênerait le pourcentage
-    const tc = TRAILS[s.trail]?.colors ?? []; o.q.trail.forEach(([x, y], k) => { g.globalAlpha = (k / o.q.trail.length) * 0.7; g.fillStyle = tc[k % tc.length]; g.beginPath(); g.arc(x, y, 1.5 + (k / o.q.trail.length) * 4, 0, 7); g.fill(); }); g.globalAlpha = 1;
     const B = ballOf(s.ball), fx = (1 - o.q.sunk) * (this.aim ? 0.55 : 0.85);
-    if (wakeLen(B)) wake(g, B, o.q.wake, r, time); else if (o.q.flow > 0.05 && o.q.wake.length > 2) { g.lineCap = 'round'; g.strokeStyle = '#fff'; o.q.wake.forEach(([x, y], k, l) => { if (!k) return; g.globalAlpha = 0.5 * o.q.flow * (k / l.length); g.lineWidth = r * 1.5 * (k / l.length); g.beginPath(); g.moveTo(l[k - 1][0], l[k - 1][1]); g.lineTo(x, y); g.stroke(); }); g.globalAlpha = 1; }
     // Entraînée par une zone à flèches : trois chevrons filent autour d'elle dans le sens du mouvement.
     if (o.q.flow > 0.05) { const [dx, dy] = o.q.dir; g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.lineCap = g.lineJoin = 'round'; for (let k = 0; k < 3; k++) { const u = (time * 1.9 + k / 3) % 1, d = -13 + u * 30, w = 5.5 + 3 * Math.sin(u * Math.PI); g.globalAlpha = Math.sin(u * Math.PI) * 0.75 * o.q.flow; g.beginPath(); g.moveTo(o.x + dx * (d - 4) - dy * w, o.y + dy * (d - 4) + dx * w); g.lineTo(o.x + dx * d, o.y + dy * d); g.lineTo(o.x + dx * (d - 4) + dy * w, o.y + dy * (d - 4) - dx * w); g.stroke(); } g.globalAlpha = 1; }
     if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, true); g.restore(); }

@@ -6,6 +6,10 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '2.3', date: '2026-12-29', title: 'Des balles qui ont du caractère',
+    feat: [['spark', 'Chaque balle a maintenant son propre effet de déplacement : discret sur un petit coup, intense sur un tir puissant, avec des éclats à chaque rebond.'], ['gem', 'Nouvelle rareté, Ancestrale : trois collections, Ténèbres, Glace et Feu.']],
+    more: [['bag', '20 nouvelles balles, dont 6 ancestrales : Kintsugi, Vitrail, Méduse, Opale, Phénix…']],
+    play: [['target', 'La fiche d’une balle la montre en mouvement.'], ['coin', 'La boutique de traînées disparaît. Tout ce que tu y avais dépensé t’est rendu, en pièces et en diamants.'], ['friends', 'Avatar, titre et animation de victoire se choisissent maintenant dans ton profil.'], ['duel', 'Les joueurs virtuels ont chacun leur collection, plus prestigieuse avec le niveau. Jamais deux balles identiques face à face.']] },
   { v: '2.2', date: '2026-12-29', title: 'Visée nette, parties courtes',
     play: [['target', 'Le trait de visée garde toute sa longueur, même face à un mur ou à un obstacle. Un petit anneau montre le choc prévu.'], ['cup', 'Trois manches au maximum, dans tous les modes. À égalité après deux manches, le tie-break décide.'], ['flag', 'Trois repères en haut de l’écran suivent les manches : la couleur du gagnant, ou gris pour une manche nulle.'], ['target', 'Tie-break : toujours un gagnant. Si toutes les balles tombent à l’eau, celle tombée le plus près du centre l’emporte.']],
     fix: [['check', 'Le trait ne raccourcit plus quand un obstacle est proche de la balle.'], ['check', 'Une suite de manches nulles ne peut plus prolonger une partie.'], ['check', 'Le dessin des obstacles suit maintenant exactement leurs bords réels.']] },

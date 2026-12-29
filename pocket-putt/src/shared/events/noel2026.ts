@@ -124,14 +124,13 @@ export const NOEL: EventDef = {
     xsapin: ['#2d3a66', '<path d="M20 5l7 9h-3l6 8h-4l7 9H7l7-9h-4l6-8h-3z" fill="#3f9d5a"/><rect x="17" y="31" width="6" height="5" fill="#8a5a3b"/><g stroke="none"><circle cx="18" cy="16" r="1.500" fill="#ffd45e"/><circle cx="23" cy="21" r="1.500" fill="#ff6b5e"/><circle cx="15" cy="26" r="1.500" fill="#7cc8ff"/><circle cx="25" cy="28" r="1.500" fill="#ffd45e"/></g><path d="M20 2l1.200 2.500 2.800.3-2 1.900.5 2.700L20 8l-2.500 1.400.5-2.700-2-1.900 2.800-.3z" fill="#ffd45e" stroke-width="1"/>'],
     xrenne: ['#c94a45', '<path d="M12 14C6 12 6 7 7 4M9 10L4 9M28 14c6-2 6-7 5-10M31 10l5-1" stroke-width="2.600"/><path d="M11 17c0-5 4-7 9-7s9 2 9 7c0 8-4 17-9 17s-9-9-9-17z" fill="#b57a48"/><circle cx="16" cy="19" r="1.500" fill="#2b2a33"/><circle cx="24" cy="19" r="1.500" fill="#2b2a33"/><circle cx="20" cy="28" r="3.800" fill="#ff4a45"/>'],
   },
-  trails: { xflocons: { name: 'Flocons', colors: ['#ffffff', '#bfe4f7'] }, xsucre: { name: 'Sucre d’orge', colors: ['#e6464c', '#ffffff'] }, xguirlande: { name: 'Guirlande', colors: ['#ffd45e', '#ff6b5e', '#7fe08a', '#7cc8ff'] } },
   victories: { xneige: { name: 'Bourrasque', kind: 'snow', colors: ['#ffffff', '#cfeaf8'] }, xlumieres: { name: 'Illuminations', kind: 'lights', colors: ['#ffd45e', '#ff6b5e', '#7fe08a', '#7cc8ff'] }, xcadeaux: { name: 'Pluie de cadeaux', kind: 'gifts', colors: ['#d8343c', '#3f9d5a', '#7a3fb5', '#2f86d6'] } },
   track: [
-    { pts: 5, r: { ball: 'xneige' } }, { pts: 15, r: { avatar: 'xbonhomme' } }, { pts: 30, r: { ball: 'xnoel' } }, { pts: 45, r: { trail: 'xflocons' } }, { pts: 65, r: { ball: 'xepices' } }, { pts: 85, r: { title: 'Lutin du green' } }, { pts: 105, r: { ball: 'xrenne' } },
-    { pts: 130, r: { victory: 'xneige' } }, { pts: 155, r: { ball: 'xpere' } }, { pts: 185, r: { trail: 'xguirlande' } }, { pts: 215, r: { ball: 'xetoile' } }, { pts: 255, r: { victory: 'xlumieres' } }, { pts: 300, r: { ball: 'xcadeau' } },
+    { pts: 5, r: { ball: 'xneige' } }, { pts: 15, r: { avatar: 'xbonhomme' } }, { pts: 30, r: { ball: 'xnoel' } }, { pts: 45, r: { gems: 10 } }, { pts: 65, r: { ball: 'xepices' } }, { pts: 85, r: { title: 'Lutin du green' } }, { pts: 105, r: { ball: 'xrenne' } },
+    { pts: 130, r: { victory: 'xneige' } }, { pts: 155, r: { ball: 'xpere' } }, { pts: 185, r: { gems: 10 } }, { pts: 215, r: { ball: 'xetoile' } }, { pts: 255, r: { victory: 'xlumieres' } }, { pts: 300, r: { ball: 'xcadeau' } },
   ],
   missions: [
-    { id: 'win5', name: 'Gagne 5 parties sur des terrains enneigés', key: 'evwin', goal: 5, r: { trail: 'xsucre', coins: 200 } }, { id: 'duo3', name: 'Remporte 3 parties en 2v2', key: 'duowin', goal: 3, r: { avatar: 'xsapin', coins: 200 } },
+    { id: 'win5', name: 'Gagne 5 parties sur des terrains enneigés', key: 'evwin', goal: 5, r: { gems: 10, coins: 200 } }, { id: 'duo3', name: 'Remporte 3 parties en 2v2', key: 'duowin', goal: 3, r: { avatar: 'xsapin', coins: 200 } },
     { id: 'hio1', name: 'Réussis un trou en un coup', key: 'hio', goal: 1, r: { avatar: 'xrenne', coins: 150 } }, { id: 'tour1', name: 'Remporte le tournoi de Noël', key: 'evtour', goal: 1, r: { title: 'Champion du réveillon', gems: 15 } },
     { id: 'balls7', name: 'Débloque les 7 balles de l’événement', key: 'evballs', goal: 7, r: { victory: 'xcadeaux', title: 'Légende de Noël', gems: 30 } },
   ],

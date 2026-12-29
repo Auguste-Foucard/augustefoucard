@@ -7,7 +7,7 @@ export interface SeasonRow { season: number; ladder: string; rating: number; pea
 export interface Profile { /** dernière note de mise à jour lue */ news?: string;
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
-  ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
+  ball: string; avatar: string; avatars: string[]; title: string; titles: string[];
   /** les deux atouts équipés */ powers: PowerId[]; /** cartes d'atout possédées */ cards: PowerId[]; /** coffres ouverts depuis la dernière carte d'atout */ dry: number; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
   ach: Record<string, number>;
@@ -22,19 +22,24 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
 /** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
 export const CARD_MAX = 3;
 export const freshProfile = (): Profile => ({
-  v: 2, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
-  balls: { atlas: { lvl: 1 } }, ball: 'atlas', trail: 'aucune', trails: ['aucune'], avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
+  v: 3, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
+  balls: { atlas: { lvl: 1 } }, ball: 'atlas', avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
   powers: ['ancrage', 'prisme'], cards: ['ancrage', 'prisme'], dry: CARD_MAX - 1, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], ev: {},
 });
 /** Une mise à jour du jeu ajoute des champs mais ne retire jamais rien : les valeurs enregistrées priment toujours. */
-export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number> }): Profile {
+export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>; trail?: string; trails?: string[] }): Profile {
   const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
   const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
   // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
   if (!raw.cards) p.cards = POWER_IDS.filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
-  return (raw.v ?? 1) < 2 ? recast(p) : p;
+  const q = (raw.v ?? 1) < 2 ? recast(p) : p; return (raw.v ?? 1) < 3 ? refund(q, raw.trails) : q;
+}
+/** Prix d'achat des anciennes traînées. Chaque balle a maintenant la sienne : tout ce qui a été dépensé est rendu, et une traînée gagnée pendant un événement vaut 10 diamants. */
+const OLD_TRAILS: Record<string, [coins: number, gems: number]> = { craie: [300, 0], herbe: [500, 0], ecume: [800, 0], bonbon: [1500, 0], etincelle: [0, 25], confettis: [0, 40], aurore: [0, 70], xflocons: [0, 10], xsucre: [0, 10], xguirlande: [0, 10] };
+function refund(p: Profile, trails: string[] = []): Profile {
+  const q = { ...p, v: 3 } as Profile & { trail?: string; trails?: string[] }; for (const id of new Set(trails)) { const [c, g] = OLD_TRAILS[id] ?? [0, 0]; q.coins += c; q.gems += g; } delete q.trail; delete q.trails; return q;
 }
 /** Avant la collection à cinq raretés : rang des 30 anciennes balles, cartes et pièces dépensées par niveau, valeur d'une carte en éclats. */
 const OLD_RAR: Record<string, number> = Object.fromEntries(['atlas galet noisette cerise citron menthe sabot marine', 'sillage coquille trefle brique pollen brume reglisse', 'comete quartz flocon ambre mousse boussole', 'orage lagon braise givre rouage', 'eclipse aurore couronne titan'].flatMap((l, r) => l.split(' ').map((id) => [id, r])));
@@ -87,11 +92,11 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
 }
 
 // ------------------------------------------------------------ coffres, améliorations, boutique
-/** Chaque coffre contient une vraie balle. `w` : chances (%) par rareté, de Commune à Mythique. `card` : chance d'y trouver aussi une carte d'atout. */
+/** Chaque coffre contient une vraie balle. `w` : chances (%) par rareté, de Commune à Ancestrale. `card` : chance d'y trouver aussi une carte d'atout. */
 export const CHESTS = [
-  { name: 'Coffre en bois', coins: [40, 90], w: [48, 36, 12.5, 3, 0.5], gems: [0.35, 1, 2], card: 0.4 },
-  { name: 'Coffre de cuivre', coins: [120, 220], w: [18, 47, 26, 7.5, 1.5], gems: [0.7, 2, 4], card: 0.65 },
-  { name: 'Coffre royal', coins: [300, 500], w: [0, 40, 39, 16, 5], gems: [1, 4, 8], card: 1 },
+  { name: 'Coffre en bois', coins: [40, 90], w: [48, 36, 12.45, 3, 0.5, 0.05], gems: [0.35, 1, 2], card: 0.4 },
+  { name: 'Coffre de cuivre', coins: [120, 220], w: [18, 47, 25.8, 7.5, 1.5, 0.2], gems: [0.7, 2, 4], card: 0.65 },
+  { name: 'Coffre royal', coins: [300, 500], w: [0, 40, 38.2, 16, 5, 0.8], gems: [1, 4, 8], card: 1 },
 ];
 /** 3v3 classé : nombre de victoires pour un butin d'équipe (un coffre de cuivre). */
 export const CREW = 3;
@@ -130,17 +135,8 @@ export function upgradeBall(p: Profile, id: string): string | null {
   p.shards -= n; p.coins -= coins; o.lvl++; return null;
 }
 export const VICTORIES: Record<string, { name: string; kind: 'confetti' | 'snow' | 'lights' | 'gifts'; colors: string[] }> = { confettis: { name: 'Confettis', kind: 'confetti', colors: ['#e8473a', '#f6d23b', '#3fa9dc', '#5cb257', '#ffffff'] } };
-export const TRAILS: Record<string, { name: string; colors: string[]; price: number; cur: 'coins' | 'gems'; ev?: boolean }> = {
-  aucune: { name: 'Aucune', colors: [], price: 0, cur: 'coins' }, craie: { name: 'Craie', colors: ['#ffffff'], price: 300, cur: 'coins' }, herbe: { name: 'Brins d’herbe', colors: ['#d8f58a', '#7ec44c'], price: 500, cur: 'coins' },
-  ecume: { name: 'Écume', colors: ['#dff6ff', '#7cc8ec'], price: 800, cur: 'coins' }, bonbon: { name: 'Bonbon', colors: ['#ff9ec4', '#fff', '#8fe0d0'], price: 1500, cur: 'coins' },
-  etincelle: { name: 'Étincelles', colors: ['#ffe27a', '#ff9d3c', '#e8473a'], price: 25, cur: 'gems' }, confettis: { name: 'Confettis', colors: ['#e8473a', '#f6d23b', '#3fa9dc', '#5cb257'], price: 40, cur: 'gems' }, aurore: { name: 'Aurore', colors: ['#7ff0c0', '#8fb5ff', '#d59bff'], price: 70, cur: 'gems' },
-};
 export const AVATAR_PRICE: Record<string, number> = { etoile: 30, couronne: 80 };
 export function buy(p: Profile, kind: string, id: string): string | null {
-  if (kind === 'trail') {
-    const t = TRAILS[id]; if (!t || t.ev) return 'Article inconnu.'; if (p.trails.includes(id)) return 'Déjà possédé.';
-    if (p[t.cur] < t.price) return t.cur === 'gems' ? 'Pas assez de diamants.' : 'Pas assez de pièces.'; p[t.cur] -= t.price; p.trails.push(id); p.trail = id; return null;
-  }
   if (kind === 'ball') { const b = BALLS.find((x) => x.id === id), c = b && RARITIES[b.rar].gems; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
   const c = AVATAR_PRICE[id]; if (kind !== 'avatar' || !c) return 'Article inconnu.'; if (p.avatars.includes(id)) return 'Déjà possédé.';
   if (p.gems < c) return 'Pas assez de diamants.'; p.gems -= c; p.avatars.push(id); p.avatar = id; return null;

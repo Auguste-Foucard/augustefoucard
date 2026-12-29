@@ -1,5 +1,5 @@
 /** Illustrations des balles et effets par rareté : lueur, éclats, aura et éclairs. Aucun flou calculé en direct : tout reste fluide sur téléphone. */
-import { LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
+import { ANCIENT, ELEMENT, LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
 /** Adresses des trois planches, remplacées par la fabrication (scripts/build.mjs). */
 declare const __IMG__: { balls: string; aura: string; roll: string; crest: string };
 type Ctx = CanvasRenderingContext2D;
@@ -30,7 +30,8 @@ export function bolt(g: Ctx, r: number, a0: number, len: number, seed: number, w
  */
 export function effect(g: Ctx, b: Ball, r: number, t: number, k: number, back: boolean) {
   if (b.skin || b.rar < 2) return; const o = g.globalCompositeOperation, al = g.globalAlpha; g.lineCap = 'round'; g.lineJoin = 'round';
-  if (b.rar === MYTHIC) {
+  if (b.rar === ANCIENT) ancient(g, b, r, t, k * al, back);
+  else if (b.rar === MYTHIC) {
     if (back) {
       const p = 0.5 + 0.5 * Math.sin(t * 2.6); spot(g, '#8a2bff', 0, 0, r * (1.75 + 0.12 * p), (0.5 + 0.25 * p) * k * al);
       if (ok(aura)) { const i = b.img! - 20, sx = (i % 3) * M, sy = Math.floor(i / 3) * M, R = r * S; for (const [w, z, a] of [[t * 0.35, 1, 1], [-t * 0.55 + 2, 1.05 + 0.03 * p, 0.55]]) { g.save(); g.rotate(w); g.globalAlpha = a * Math.min(1, k + 0.15) * al; g.drawImage(aura, sx, sy, M, M, -R * z, -R * z, R * z * 2, R * z * 2); g.restore(); } }
@@ -47,12 +48,17 @@ export function effect(g: Ctx, b: Ball, r: number, t: number, k: number, back: b
   else for (let i = 0; i < 3; i++) { const a = t * 1.5 + i * 2.094; spot(g, b.c2, Math.cos(a) * r * 1.14, Math.sin(a) * r * 1.14, r * 0.13, 0.9 * k * al); }
   g.globalCompositeOperation = o; g.globalAlpha = al;
 }
-/** Traînée lumineuse d'une balle rare en mouvement, du plus ancien point au plus récent. */
-export function wake(g: Ctx, b: Ball, l: [number, number][], r: number, t: number) {
-  const n = l.length; if (n < 3 || b.skin || b.rar < 2) return; const o = g.globalCompositeOperation; g.lineCap = 'round';
-  const line = (c: string, w: number, a: number, off = 0) => { g.strokeStyle = c; for (let k = 1; k < n; k++) { const u = k / n, dx = l[k][0] - l[k - 1][0], dy = l[k][1] - l[k - 1][1], q = Math.hypot(dx, dy) || 1, s = off * Math.sin(k * 0.9 + t * 14) * u; g.globalAlpha = a * u * u; g.lineWidth = w * (0.25 + 0.75 * u); g.beginPath(); g.moveTo(l[k - 1][0] - (dy / q) * s, l[k - 1][1] + (dx / q) * s); g.lineTo(l[k][0] - (dy / q) * s, l[k][1] + (dx / q) * s); g.stroke(); } };
-  if (b.rar === MYTHIC) { line('#7a1fff', r * 1.9, 0.34); line('#c77bff', r * 0.95, 0.6); line('#ffd76a', r * 0.2, 0.9, r * 0.6); line('#ffffff', r * 0.24, 0.85); } else if (b.rar === LEGEND) { line('#ffb52e', r * 1.4, 0.34); line('#fff1b8', r * 0.4, 0.8); } else line(b.c2, r, 0.42);
-  g.globalAlpha = 1; g.globalCompositeOperation = o;
+/** Aura des ancestrales. Ténèbres : fumée noire et éclairs violets. Glace : brume, cristaux et flocons en orbite. Feu : flammes et braises qui montent. */
+function ancient(g: Ctx, b: Ball, r: number, t: number, k: number, back: boolean) {
+  const e = ELEMENT[b.id] ?? 'nuit', p = 0.5 + 0.5 * Math.sin(t * 2.4), add = () => { g.globalCompositeOperation = 'lighter'; };
+  if (e === 'nuit') {
+    if (back) { for (let i = 0; i < 7; i++) { const a = i * 0.898 + t * 0.5, q = r * (0.62 + 0.14 * Math.sin(t * 1.7 + i * 2)); spot(g, '#0a0313', Math.cos(a) * q, Math.sin(a) * q, r * 0.95, 0.6 * k); } spot(g, '#8a2bff', 0, 0, r * (1.62 + 0.12 * p), (0.42 + 0.25 * p) * k); }
+    else { add(); const f = Math.floor(t * 9); g.globalAlpha = k; for (let i = 0; i < 3; i++) if (hash(f + i * 13) > 0.35) bolt(g, r, hash(f + 9 + i * 5) * 6.283, 0.8 + hash(f + 4 + i), f + i * 40, Math.max(0.35, r * 0.032)); for (let i = 0; i < 6; i++) { const u = (t * 0.6 + i / 6) % 1, a = i * 1.047 - t * 0.7; spot(g, '#c77bff', Math.cos(a) * r * (1.5 - 0.5 * u), Math.sin(a) * r * (1.5 - 0.5 * u), r * 0.12, Math.sin(u * Math.PI) * k); } }
+  } else if (e === 'glace') {
+    if (back) { spot(g, '#8fe6ff', 0, 0, r * (1.72 + 0.1 * p), (0.55 + 0.2 * p) * k); g.globalAlpha = 0.85 * k; for (let i = 0; i < 9; i++) { const a = i * 0.698 + t * 0.18, z = r * (0.24 + 0.1 * hash(i)), q = r * 1.06, x = Math.cos(a), y = Math.sin(a); g.fillStyle = i % 2 ? '#d9f7ff' : '#6fc4f7'; g.beginPath(); g.moveTo(x * (q + z), y * (q + z)); g.lineTo(x * q - y * z * 0.42, y * q + x * z * 0.42); g.lineTo(x * (q - z * 0.7), y * (q - z * 0.7)); g.lineTo(x * q + y * z * 0.42, y * q - x * z * 0.42); g.fill(); } }
+    else for (let i = 0; i < 6; i++) { const u = (t * 0.4 + i / 6) % 1, a = i * 2.1 + t * 0.9, x = Math.cos(a) * r * (0.95 + 0.4 * u), y = Math.sin(a) * r * (0.95 + 0.4 * u), z = r * 0.13 * Math.sin(u * Math.PI); if (i % 2) glint(g, x, y, z * 1.7, '#ffffff', k * Math.sin(u * Math.PI)); else { g.globalAlpha = k * Math.sin(u * Math.PI); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(0.35, z * 0.24); g.beginPath(); for (let j = 0; j < 3; j++) { const c = Math.cos(j * 1.047 + t) * z, s = Math.sin(j * 1.047 + t) * z; g.moveTo(x - c, y - s); g.lineTo(x + c, y + s); } g.stroke(); } }
+  } else if (back) {
+    spot(g, '#ff5a0a', 0, 0, r * (1.72 + 0.14 * Math.sin(t * 9) * Math.sin(t * 5.3)), 0.75 * k); g.globalAlpha = 0.9 * k;
+    for (const [c, h, w] of [['#e8330a', 0.5, 0.2], ['#ff8a1c', 0.36, 0.16], ['#ffe27a', 0.2, 0.1]] as const) { g.fillStyle = c; for (let i = 0; i < 11; i++) { const a = i * 0.571, l = r * (1 + h * (0.55 + 0.45 * Math.sin(t * 8 + i * 2.3)) * (0.75 - 0.35 * Math.sin(a))), s = 0.12 * Math.sin(t * 6 + i); g.beginPath(); g.moveTo(Math.cos(a - w) * r * 0.94, Math.sin(a - w) * r * 0.94); g.quadraticCurveTo(Math.cos(a - w * 0.5) * l * 0.92, Math.sin(a - w * 0.5) * l * 0.92, Math.cos(a + s) * l, Math.sin(a + s) * l); g.quadraticCurveTo(Math.cos(a + w * 0.7) * l * 0.92, Math.sin(a + w * 0.7) * l * 0.92, Math.cos(a + w) * r * 0.94, Math.sin(a + w) * r * 0.94); g.fill(); } }
+  } else { add(); for (let i = 0; i < 8; i++) { const u = (t * 0.7 + hash(i)) % 1, x = (hash(i + 20) - 0.5) * 2.2 * r + Math.sin(t * 3 + i) * r * 0.1, y = r * (0.7 - 2.1 * u); spot(g, i % 3 ? '#ff9d1c' : '#ffe27a', x, y, r * 0.1 * (1.3 - u), Math.sin(u * Math.PI) * k); } }
 }
-/** Plus la balle est rare, plus sa traînée est longue ; les plus simples n'en ont pas. */
-export const wakeLen = (b: Ball) => (b.skin ? 0 : [0, 0, 12, 18, 26][b.rar] ?? 0);
