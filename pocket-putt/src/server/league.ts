@@ -80,7 +80,7 @@ export class League extends DurableObject<Env> {
     if (req.method !== 'POST') return this.json({ error: 'Introuvable.' }, 404);
     let b: Record<string, unknown>; try { b = await req.json(); } catch { return this.json({ error: 'Requête invalide.' }, 400); }
     const str = (k: string, n: number) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, n) : ''), ip = req.headers.get('CF-Connecting-IP') ?? 'local', now = Date.now();
-    const blocked = (k: string) => { const f = this.fails.get(k); return !!f && f.n >= 8 && f.until > now; };
+    const blocked = (k: string, max = 8) => { const f = this.fails.get(k); return !!f && f.n >= max && f.until > now; };
     const fail = (k: string) => { const f = this.fails.get(k); this.fails.set(k, { n: f && f.until > now ? f.n + 1 : 1, until: now + 10 * 60e3 }); if (this.fails.size > 5000) this.fails.clear(); };
     if (path === 'admin/event') { // Réservé à l'administration : dates d'un événement, ou événement complet.
       const key = req.headers.get('X-Admin-Key') ?? ''; if (!this.env.ADMIN_KEY || blocked('a' + ip) || !(await auth.same(key, this.env.ADMIN_KEY))) { fail('a' + ip); return this.json({ error: 'Introuvable.' }, 404); }
@@ -90,16 +90,15 @@ export class League extends DurableObject<Env> {
       return this.json({ ok: true, id: e.id, start: e.start, end: e.end });
     }
     const slow = () => this.json({ error: 'Trop d’essais. Réessaie dans dix minutes.' }, 429);
-    if (path === 'signup' || path === 'code') {
-      if (blocked('c' + ip)) return slow();
-      if (!(await auth.same(str('access', 60).toUpperCase(), this.env.ACCESS_CODE.trim().toUpperCase()))) { fail('c' + ip); return this.json({ error: 'Ce code d’accès n’est pas le bon.' }, 403); }
-      if (path === 'code') return this.json({ ok: true });
+    if (path === 'code') return this.json({ ok: true }); // anciennes pages encore ouvertes, qui demandaient un code d'accès
+    if (path === 'signup') { // inscription ouverte à tous : seul le nombre de comptes créés depuis une même connexion est limité
+      if (blocked('c' + ip, 20)) return slow();
       const name = str('name', 40).replace(/\s+/g, ' '), pw = typeof b.pw === 'string' ? b.pw : '';
       if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,12}[\p{L}\p{N}]$/u.test(name)) return this.json({ error: 'Pseudo : 3 à 14 lettres ou chiffres.' }, 400);
       if (pw.length < 6 || pw.length > 200) return this.json({ error: 'Mot de passe : 6 caractères minimum.' }, 400);
       const salt = auth.token(), rec = auth.code(12), hash = await auth.hashPw(pw, salt), rh = await auth.hashPw(rec, salt), id = auth.token().slice(0, 16);
       if (this.sql.exec('SELECT 1 FROM users WHERE lname=?', name.toLowerCase()).toArray().length) return this.json({ error: 'Ce pseudo est déjà pris.' }, 409);
-      this.sql.exec('INSERT INTO users VALUES(?,?,?,?,?,?,?,?,?,?)', id, auth.code(6), name, name.toLowerCase(), hash, salt, rh, now, now, JSON.stringify(pr.freshProfile()));
+      this.sql.exec('INSERT INTO users VALUES(?,?,?,?,?,?,?,?,?,?)', id, auth.code(6), name, name.toLowerCase(), hash, salt, rh, now, now, JSON.stringify(pr.freshProfile())); fail('c' + ip);
       return this.login(id, { recovery: rec });
     }
     if (path === 'login' || path === 'recover') {

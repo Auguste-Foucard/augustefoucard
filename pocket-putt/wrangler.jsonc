@@ -1,5 +1,5 @@
 {
-  // Worker autonome : il ne touche à aucune page du site. L'URL secrète (GAME_PATH) et le code d'accès (ACCESS_CODE)
+  // Worker autonome : il ne touche à aucune page du site. L'URL secrète (GAME_PATH) et la clé d'administration (ADMIN_KEY)
   // sont des secrets Cloudflare : ne JAMAIS les écrire ici, le dépôt est public.
   "name": "pocket-putt",
   "main": "src/server/worker.ts",

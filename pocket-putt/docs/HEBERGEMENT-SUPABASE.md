@@ -26,7 +26,7 @@ Les clients (`src/client/net-edge.ts`) réveillent le serveur au moment où un b
 Les données ne sont jamais touchées : les migrations de `db.ts` ne font qu'ajouter.
 
 ## Secrets
-`ppl.conf` contient `ACCESS_CODE` et `ADMIN_KEY`. Changer le code : `update ppl.conf set v='…' where k='ACCESS_CODE';` puis redéployer la fonction (elle le garde en mémoire).
+`ppl.conf` contient `ADMIN_KEY`. L'inscription est ouverte à quiconque a le lien (vingt comptes au plus par connexion toutes les dix minutes) ; l'ancienne ligne `ACCESS_CODE` n'est plus lue.
 
 ## Revenir à une sauvegarde
 Supprimer les lignes de `ppl.log` et `ppl.snaps` plus récentes que l'instantané voulu, puis **toujours** `update ppl.state set seq = seq + 1000, mem = null, wake = null;` : les processus encore en mémoire se rechargent alors depuis la base.

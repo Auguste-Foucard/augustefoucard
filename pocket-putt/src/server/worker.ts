@@ -1,6 +1,6 @@
 import { League } from './league.ts';
 export { League };
-export interface Env { LEAGUE: DurableObjectNamespace<League>; ASSETS: Fetcher; GAME_PATH: string; ACCESS_CODE: string; ADMIN_KEY?: string }
+export interface Env { LEAGUE: DurableObjectNamespace<League>; ASSETS: Fetcher; GAME_PATH: string; ADMIN_KEY?: string }
 
 const HEADERS: Record<string, string> = {
   'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet, noimageindex', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
@@ -9,7 +9,7 @@ const HEADERS: Record<string, string> = {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url), base = env.GAME_PATH;
-    if (!base || base.length < 12 || !env.ACCESS_CODE) return new Response('Configuration incomplète', { status: 503 });
+    if (!base || base.length < 12) return new Response('Configuration incomplète', { status: 503 });
     if (url.pathname === base) return Response.redirect(url.origin + base + '/', 302);
     if (!url.pathname.startsWith(base + '/')) return new Response('Not found', { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
     const path = url.pathname.slice(base.length);

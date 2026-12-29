@@ -2,16 +2,16 @@
 
 > **En service actuellement :** version Supabase, voir [docs/HEBERGEMENT-SUPABASE.md](docs/HEBERGEMENT-SUPABASE.md). La version Cloudflare décrite ci-dessous reste prête pour le jour où l'accès sera rétabli.
 
-Mini-golf multijoueur au tour par tour, en direct, dans le navigateur. TypeScript, Canvas 2D, WebSockets, un seul Worker Cloudflare et un objet durable SQLite. Le jeu est indépendant du site : aucun fichier du portfolio n'est modifié, aucun lien ne mène à lui, et il demande un code d'accès.
+Mini-golf multijoueur au tour par tour, en direct, dans le navigateur. TypeScript, Canvas 2D, WebSockets, un seul Worker Cloudflare et un objet durable SQLite. Le jeu est indépendant du site : aucun fichier du portfolio n'est modifié, aucun lien ne mène à lui. L'inscription est ouverte : quiconque a le lien peut créer un compte.
 
-**Ne jamais écrire dans ce dépôt public : l'adresse secrète, le code d'accès, la clé d'administration.** Ils vivent dans `.deploy.json` (ignoré par git) et dans les secrets Cloudflare.
+**Ne jamais écrire dans ce dépôt public : l'adresse secrète, la clé d'administration.** Ils vivent dans `.deploy.json` (ignoré par git) et dans les secrets Cloudflare.
 
 ## Lancer en local
 
 ```bash
 cd pocket-putt && npm install
-printf 'GAME_PATH=/essai-local-0000\nACCESS_CODE=TESTCLUB\nADMIN_KEY=essai-admin\n' > .dev.vars
-npm run dev      # http://localhost:8787/essai-local-0000/   code : TESTCLUB
+printf 'GAME_PATH=/essai-local-0000\nADMIN_KEY=essai-admin\n' > .dev.vars
+npm run dev      # http://localhost:8787/essai-local-0000/
 ```
 
 Après un `npm run build`, relance `npm run dev` : le serveur local garde sinon les anciens fichiers.
@@ -25,9 +25,8 @@ node scripts/deploy.mjs --init --route=augustefoucard.fr   # première fois seul
 npm run deploy                                              # ensuite
 ```
 
-Une mise à jour garde l'adresse, le code et toute la progression. La base n'évolue que par migrations ajoutées à la fin de la liste de `src/server/db.ts` : ne jamais modifier ni retirer une migration existante, ni changer le nom `League`, ni la classe dans `wrangler.jsonc`.
+Une mise à jour garde l'adresse et toute la progression. La base n'évolue que par migrations ajoutées à la fin de la liste de `src/server/db.ts` : ne jamais modifier ni retirer une migration existante, ni changer le nom `League`, ni la classe dans `wrangler.jsonc`.
 
-Changer le code d'accès : `npx wrangler secret put ACCESS_CODE`. Les joueurs déjà inscrits ne sont pas déconnectés.
 Retirer le jeu du site : supprimer la route `augustefoucard.fr/<adresse>*` dans Cloudflare. Les données restent.
 
 ## Coûts et limites

@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   const t0 = Date.now(); if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors }); if (req.method !== 'POST') return new Response('Not found', { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
   try {
     const raw = await req.text(); if (raw.length > 60_000) return reply({ error: 'Requête trop longue.' }, t0, 413); let b; try { b = JSON.parse(raw || '{}'); } catch { return reply({ error: 'Requête invalide.' }, t0, 400); }
-    if (!conf) { const c = Object.fromEntries((await pg`select k, v from ppl.conf`).map((r) => [r.k, r.v])); if (!c.ACCESS_CODE) return reply({ error: 'Configuration incomplète.' }, t0, 503); conf = { ...c, GAME_PATH: BASE }; }
+    if (!conf) { const c = Object.fromEntries((await pg`select k, v from ppl.conf`).map((r) => [r.k, r.v])); if (!Object.keys(c).length) return reply({ error: 'Configuration incomplète.' }, t0, 503); conf = { ...c, GAME_PATH: BASE }; }
     const op = String(b.op ?? ''), ip = (req.headers.get('x-forwarded-for') ?? 'local').split(',')[0].trim(), tk = typeof b.tk === 'string' && /^[0-9a-f]{64}$/.test(b.tk) ? b.tk : '';
     const inner = (path, body) => new Request('https://jeu' + BASE + '/api/' + path, { method: body ? 'POST' : 'GET', headers: { Cookie: 'pp=' + tk, 'CF-Connecting-IP': ip, 'X-Admin-Key': req.headers.get('x-admin-key') ?? '' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     if (op === 'api') {

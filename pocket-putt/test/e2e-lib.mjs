@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { think } from '../src/shared/ai.ts'; import { course } from '../src/shared/courses.ts';
 export const { chromium, webkit, devices } = createRequire('/')('playwright');
-export const URL0 = process.env.URL ?? 'http://localhost:8787/essai-local-0000/', CODE = process.env.CODE ?? 'TESTCLUB';
+export const URL0 = process.env.URL ?? 'http://localhost:8787/essai-local-0000/';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const log = (...a) => console.log(new Date().toISOString().slice(14, 19), ...a);
 export const uniq = (p) => p + Math.random().toString(36).slice(2, 7);
@@ -12,7 +12,7 @@ export async function player(browser, name, o = {}) {
   p.tap = async (sel, t = 8000) => { const l = page.locator(sel).first(); await l.waitFor({ state: 'visible', timeout: t }); if (o.desktop) await l.click(); else await l.tap(); };
   p.a = (a, t) => p.tap(`[data-a="${a}"]`, t); p.state = (f, arg) => page.evaluate(f, arg); p.shot = (n) => page.screenshot({ path: `${process.env.SHOTS ?? '.'}/${n}.png` });
   p.wait = (f, arg, t = 20000) => page.waitForFunction(f, arg, { timeout: t });
-  p.signup = async (hash = '') => { await page.goto(URL0 + hash); await page.fill('#access', CODE); await page.click('.btn.big'); await page.fill('#name', name); await page.fill('#pw', 'motdepasse'); await page.click('.btn.big'); await page.waitForSelector('.bigcode'); p.key = (await page.textContent('.bigcode')).replace(/-/g, ''); await page.click('.btn.big'); await p.wait(() => !!__ppl.S.me); };
+  p.signup = async (hash = '') => { await page.goto(URL0 + hash); await page.fill('#name', name); await page.fill('#pw', 'motdepasse'); await page.click('.btn.big'); await page.waitForSelector('.bigcode'); p.key = (await page.textContent('.bigcode')).replace(/-/g, ''); await page.click('.btn.big'); await p.wait(() => !!__ppl.S.me); };
   /** Vise vraiment avec le doigt (événements tactiles/pointeur sur le canvas). */
   p.drag = async (dx, dy, hold) => {
     await p.seat();

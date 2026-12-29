@@ -19,7 +19,7 @@ type Any = Record<string, any>;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const game = new Game();
-const S: Any = { auth: null, authStep: 'code', tab: 'play', me: null, fr: { list: [], asks: [], sent: [] }, room: null, queue: null, sheet: null, ladder: 'bots', coll: 'balls', seek: null, access: '', join: /salon=([A-Z0-9]{4})/i.exec(location.hash)?.[1]?.toUpperCase() ?? '' };
+const S: Any = { auth: null, authStep: 'signup', tab: 'play', me: null, fr: { list: [], asks: [], sent: [] }, room: null, queue: null, sheet: null, ladder: 'bots', coll: 'balls', seek: null, join: /salon=([A-Z0-9]{4})/i.exec(location.hash)?.[1]?.toUpperCase() ?? '' };
 const MODE: Any = { duel: 'Duel 1v1', duo: 'Duo 2v2', trio: 'Trio 3v3', ffa: 'Chacun pour soi', tour: 'Tournoi', solo: 'Entraînement libre' };
 /** Classement Elo : le nombre seul, toujours à côté de l'emblème. */
 const elo = (n: number) => `<span class="cr num">${fmt(n)}</span>`;
@@ -67,10 +67,9 @@ function auth(): string {
   const st = S.authStep, box = (h: string) => `<div class="shell"><div class="scroll gate">${logo()}<form class="pane" data-f="${st}">${h}</form></div></div>`;
   if (S.auth === null) return `<div class="shell load">${logo()}<div class="roll"><i></i></div></div>`;
   if (st === 'key') return box(`<h2>Garde cette clé</h2><p>Elle te redonne accès à ton compte si tu oublies ton mot de passe. Fais une capture d’écran.</p><div class="bigcode sel" style="font-size:25px">${((S.rec ?? "").match(/.{4}/g) ?? []).join('-')}</div><button class="btn big sun"><span>C’est noté</span></button>`);
-  if (st === 'signup') return box(`<h2>Crée ton joueur</h2>${field('name', 'Pseudo', 'text', 'maxlength="14" autocomplete="username"')}${field('pw', 'Mot de passe (6 caractères ou plus)', 'password', 'autocomplete="new-password"')}<button class="btn big sun"><span>Commencer</span></button><p class="c"><button type="button" class="lnk" data-a="step:login">J’ai déjà un compte</button></p>`);
-  if (st === 'login') return box(`<h2>Te revoilà !</h2>${field('name', 'Pseudo', 'text', 'autocomplete="username"')}${field('pw', 'Mot de passe', 'password', 'autocomplete="current-password"')}<button class="btn big sun"><span>Se connecter</span></button><p class="row" style="justify-content:space-between"><button type="button" class="lnk" data-a="step:recover">Mot de passe oublié</button><button type="button" class="lnk" data-a="step:code">Créer un compte</button></p>`);
+  if (st === 'login') return box(`<h2>Te revoilà !</h2>${field('name', 'Pseudo', 'text', 'autocomplete="username"')}${field('pw', 'Mot de passe', 'password', 'autocomplete="current-password"')}<button class="btn big sun"><span>Se connecter</span></button><p class="row" style="justify-content:space-between"><button type="button" class="lnk" data-a="step:recover">Mot de passe oublié</button><button type="button" class="lnk" data-a="step:signup">Créer un compte</button></p>`);
   if (st === 'recover') return box(`<h2>Nouveau mot de passe</h2>${field('name', 'Pseudo')}${field('rec', 'Clé de secours')}${field('pw', 'Nouveau mot de passe', 'password', 'autocomplete="new-password"')}<button class="btn big sun"><span>Changer</span></button><p class="c"><button type="button" class="lnk" data-a="step:login">Retour</button></p>`);
-  return box(`<h2>Club privé</h2><p>${S.join ? `On t’attend dans le salon ${esc(S.join)}. ` : ''}Entre le code d’accès qu’on t’a donné.</p>${field('access', 'Code d’accès', 'text', 'class="code" autocomplete="off"')}<button class="btn big sun"><span>Entrer</span></button><p class="c"><button type="button" class="lnk" data-a="step:login">J’ai déjà un compte</button></p>`);
+  return box(`<h2>Crée ton joueur</h2>${S.join ? `<p>On t’attend dans le salon ${esc(S.join)}.</p>` : ''}${field('name', 'Pseudo', 'text', 'maxlength="14" autocomplete="username"')}${field('pw', 'Mot de passe (6 caractères ou plus)', 'password', 'autocomplete="new-password"')}<button class="btn big sun"><span>Commencer</span></button><p class="c"><button type="button" class="lnk" data-a="step:login">J’ai déjà un compte</button></p>`);
 }
 function shell(body: string): string {
   const me = S.me, p: pr.Profile = me.p, l = pr.levelOf(p.xp), on = online().length, home = S.tab === 'play';
@@ -432,8 +431,8 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault(); unlock(); const f = (e.target as HTMLElement).dataset.f!, v = (id: string) => ($('#' + id) as HTMLInputElement | null)?.value ?? ''; if (S.busy) return; S.busy = true;
   try {
     if (f === 'join') { if (await ask('join', { code: v('jc') })) { S.sheet = null; render(true); } return; } if (f === 'addFriend') { const r = await ask('addFriend', { code: v('fc') }); if (r) { ($('#fc') as HTMLInputElement).value = ''; toast(r.done ? `${r.name} est maintenant ton ami.` : `Demande envoyée à ${r.name}.`); (document.activeElement as HTMLElement)?.blur(); render(true); } return; }
-    if (f === 'key') { void enter(); return; } if (f === 'code') { const r = await api('code', { access: v('access') }); if (r.error) toast(r.error, true); else { S.access = v('access'); S.authStep = 'signup'; render(true); } return; }
-    const r = await api(f, { access: S.access, name: v('name'), pw: v('pw'), rec: v('rec') }); if (r.error) { toast(r.error, true); return; } if (r.recovery) { S.rec = r.recovery; S.authStep = 'key'; render(true); } else void enter();
+    if (f === 'key') { void enter(); return; }
+    const r = await api(f, { name: v('name'), pw: v('pw'), rec: v('rec') }); if (r.error) { toast(r.error, true); return; } if (r.recovery) { S.rec = r.recovery; S.authStep = 'key'; render(true); } else void enter();
   } finally { S.busy = false; }
 });
 async function enter() { net.start(); }
@@ -451,5 +450,5 @@ $('#fg').addEventListener('pointerdown', () => { if ($('#qs .mini')) { S.sheet =
 (window as Any).__ppl = { game, net, S, api };
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});
 document.body.insertAdjacentHTML('afterbegin', DEFS); $('#world').innerHTML = world(); snowfall(() => !game.m && fest());
-render(true); void document.fonts.ready.then(() => render()); void api('session').then((r) => { S.auth = !!r.ok; applyEvents(r.events); if (r.now) net.skew(r.now); if (r.ok) net.start(); else { S.authStep = localStorage.getItem('ppl.known') ? 'login' : 'code'; render(true); if (r.error) { toast(r.error, true); setTimeout(() => location.reload(), 6000); } } });
+render(true); void document.fonts.ready.then(() => render()); void api('session').then((r) => { S.auth = !!r.ok; applyEvents(r.events); if (r.now) net.skew(r.now); if (r.ok) net.start(); else { S.authStep = localStorage.getItem('ppl.known') ? 'login' : 'signup'; render(true); if (r.error) { toast(r.error, true); setTimeout(() => location.reload(), 6000); } } });
 export {};
