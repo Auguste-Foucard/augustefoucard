@@ -1,5 +1,5 @@
 /** Tout le son est synthétisé : aucun fichier, aucune licence. */
-export const prefs = Object.assign({ music: 0.35, ball: 0.9, field: 0.8, ui: 0.7, haptic: true, anywhere: true, fest: true }, JSON.parse(localStorage.getItem('ppl.prefs') ?? '{}') as object);
+export const prefs = Object.assign({ music: 0.35, ball: 0.9, field: 0.8, ui: 0.7, haptic: true, fest: true, /** premiers tirs joués : l'aide disparaît après trois */ shots: 0 }, JSON.parse(localStorage.getItem('ppl.prefs') ?? '{}') as object);
 export const savePrefs = () => { localStorage.setItem('ppl.prefs', JSON.stringify(prefs)); if (ctx) for (const b of ['music', 'ball', 'field', 'ui'] as const) bus[b].gain.setTargetAtTime(prefs[b] * (b === 'music' ? 0.5 : 1), ctx.currentTime, 0.05); };
 type Bus = 'music' | 'ball' | 'field' | 'ui';
 let ctx: AudioContext | null = null, noiseBuf: AudioBuffer; const bus = {} as Record<Bus, GainNode>;

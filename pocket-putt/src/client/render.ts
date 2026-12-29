@@ -1,6 +1,7 @@
 /** Rendu Canvas 2D. Le décor fixe est peint une seule fois sur un calque ; seul le vivant est redessiné à chaque image. */
 import { H, inPoly, inShape, W, type Course, type Shape, type Theme, type V } from '../shared/course.ts';
 import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BALL_R } from '../shared/physics.ts';
+import { teesOf } from '../shared/tee.ts';
 import { BALL, type Ball } from '../shared/data.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -103,6 +104,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
     poly(g, c.outline); g.strokeStyle = p.edgeTop; g.lineWidth = 19; g.stroke();
     if (c.edge === 'stone' || c.theme === 'montagne') { g.setLineDash([20, 3]); g.strokeStyle = p.edge; g.lineWidth = 17; poly(g, c.outline); g.stroke(); g.setLineDash([]); }
     if (p.edge === '#e6464c') { g.setLineDash([15, 15]); g.lineCap = 'butt'; g.strokeStyle = p.edge; g.lineWidth = 19; poly(g, c.outline); g.stroke(); g.setLineDash([]); g.lineCap = 'round'; }
+    if (c.edge === 'rubber') { for (const [w, col, dy] of [[19, '#8c1f2b', 2], [16, '#e23f45', 0], [6, '#ff9a90', -1]] as const) { poly(g, c.outline, dy); g.strokeStyle = col; g.lineWidth = w; g.stroke(); } }
     poly(g, c.outline); g.strokeStyle = p.edgeDark; g.lineWidth = 4; g.stroke();
   }
   g.save(); poly(g, c.outline); g.clip();
@@ -120,7 +122,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
       continue;
     }
     const col = s.s === 'sand' ? [p.sand, p.sand2] : s.s === 'ice' ? ['#cdeefb', '#a9dcf1'] : s.s === 'snow' ? ['#ffffff', '#a9c4d8'] : s.s === 'mud' ? ['#94714a', '#7b5b39'] : [p.liquid, p.liquid2];
-    if (c.theme === 'iles' && s.s === 'water') { g.fillStyle = p.bg; g.fillRect(-9, -9, W + 18, H + 18); for (let i = 0; i < 13; i++) { g.save(); g.translate(r() * W, r() * H); g.scale(1.3, 1.1); PROPS.cloud(g, r); g.restore(); } continue; }
+    if (c.theme === 'iles' && s.s === 'water') { g.fillStyle = p.bg; g.fillRect(-9, -9, W + 18, H + 18); for (let i = 0; i < 13; i++) { g.save(); g.translate(62 + r() * (W - 124), 56 + r() * (H - 112)); g.scale(1.3, 1.1); PROPS.cloud(g, r); g.restore(); } continue; }
     shape(g, s); g.fillStyle = col[1]; g.fill(); g.save(); g.clip();
     shape(g, s, s.s === 'water' ? 5 : 3); g.fillStyle = col[0]; g.fill();
     const [bx, by, bw, bh] = bbox(s), n = Math.min(90, (bw * bh) / 90);
@@ -136,18 +138,19 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
     const [bx, by, bw, bh] = bbox(f), k = Math.min(1, f.f / 420);
     g.save(); shape(g, f); g.clip();
     const cx = bx + bw / 2, cy = by + bh / 2, hx = (f.dir[0] * bw) / 2, hy = (f.dir[1] * bh) / 2, q = g.createLinearGradient(cx - hx, cy - hy, cx + hx, cy + hy);
-    q.addColorStop(0, `rgba(255,255,220,${0.22 + 0.25 * k})`); q.addColorStop(1, `rgba(20,60,30,${0.15 + 0.22 * k})`); g.fillStyle = q; g.fillRect(bx, by, bw, bh);
-    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2.6;
-    for (let y = by + 17; y < by + bh - 6; y += 30) for (let x = bx + 17; x < bx + bw - 6; x += 32) chevron(g, x, y, f.dir, 5);
+    q.addColorStop(0, `rgba(255,255,220,${0.08 + 0.16 * k})`); q.addColorStop(1, `rgba(20,60,30,${0.1 + 0.16 * k})`); g.fillStyle = q; g.fillRect(bx, by, bw, bh);
+    g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 2; const nx = Math.max(1, Math.round(bw / 19)), ny = Math.max(1, Math.round(bh / 19));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) chevron(g, bx + ((i + 0.5) * bw) / nx, by + ((j + 0.5) * bh) / ny, f.dir, 4);
     g.restore();
   }
   // Ombre portée de la bordure vers l'intérieur : donne le léger relief.
   if (c.theme !== 'iles') { g.save(); g.shadowColor = 'rgba(25,30,40,.55)'; g.shadowBlur = 7 * v.s * dpr; g.shadowOffsetY = 6 * v.s * dpr; poly(g, c.outline); g.strokeStyle = p.edgeDark; g.lineWidth = 3; g.stroke(); g.restore(); }
-  // Départ, trou
-  g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 2.5; g.setLineDash([6, 5]); g.beginPath(); g.arc(c.start[0], c.start[1], 17, 0, 7); g.stroke(); g.setLineDash([]);
+  // Zone de départ : l'herbe tondue en damier, un ton plus sombre. Ni contour ni repère.
+  for (const [x, y, w, h] of teesOf(c)) { const nx = Math.max(2, Math.round(w / 12)), ny = Math.max(2, Math.round(h / 12)), a = w / nx, b = h / ny; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = 'rgba(12,62,30,.07)'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(12,62,30,.12)'; for (let i = 0; i < nx; i++) for (let j = i & 1; j < ny; j += 2) g.fillRect(x + i * a, y + j * b, a, b); g.restore(); }
+  // Trou
   if (c.target) { const [tx, ty] = c.target; disc(g, tx, ty + 3, 104, 'rgba(20,40,20,.22)'); [[102, '#ffffff'], [96, '#2f86d6'], [74, '#ffffff'], [68, '#e23f45'], [46, '#ffffff'], [40, '#f7c948'], [17, '#ffffff'], [11, '#e23f45'], [3, '#ffffff']].forEach(([r, col]) => disc(g, tx, ty, r as number, col as string)); }
   else {
-  disc(g, c.hole[0], c.hole[1], HOLE_R + 5, 'rgba(255,255,255,.35)'); disc(g, c.hole[0], c.hole[1], HOLE_R + 1.5, '#fff'); disc(g, c.hole[0], c.hole[1], HOLE_R, '#20242c'); g.save(); g.beginPath(); g.arc(c.hole[0], c.hole[1], HOLE_R, 0, 7); g.clip(); disc(g, c.hole[0], c.hole[1] + 5, HOLE_R, '#3a4150'); g.restore();
+  for (const [x, y] of cc.holes) { disc(g, x, y, HOLE_R + 5, 'rgba(255,255,255,.35)'); disc(g, x, y, HOLE_R + 1.5, '#fff'); disc(g, x, y, HOLE_R, '#20242c'); g.save(); g.beginPath(); g.arc(x, y, HOLE_R, 0, 7); g.clip(); disc(g, x, y + 5, HOLE_R, '#3a4150'); g.restore(); }
   }
   // Obstacles fixes, avec épaisseur
   for (const s of c.solids ?? []) {
@@ -158,7 +161,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   for (const b of c.bars ?? []) {
     const R = b.r ?? 5, line = (dy: number, w: number, col: string) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(b.a[0], b.a[1] + dy); g.lineTo(b.b[0], b.b[1] + dy); g.stroke(); };
     if (b.m === 'candy') { line(7, R * 2, 'rgba(30,25,45,.22)'); candy(g, b.a, b.b, R); continue; }
-    const [d, m, t] = b.m === 'stone' ? ['#5a5550', '#8f8981', '#bdb7ac'] : c.theme === 'iles' ? ['#7a4a25', '#c58a4c', '#eebd7c'] : [p.edgeDark, p.edge, p.edgeTop];
+    const [d, m, t] = b.m === 'rubber' ? ['#8c1f2b', '#e23f45', '#ff9a90'] : b.m === 'stone' ? ['#5a5550', '#8f8981', '#bdb7ac'] : c.theme === 'iles' ? ['#7a4a25', '#c58a4c', '#eebd7c'] : [p.edgeDark, p.edge, p.edgeTop];
     line(7, R * 2, 'rgba(30,25,45,.22)'); line(3.5, R * 2, d); line(0, R * 2, m); line(-1, R * 1.1, t);
   }
   for (const b of c.bumps ?? []) {
@@ -274,9 +277,9 @@ export class Scene {
       if (m.k === 'spin') { const u = (tick / 120 / m.period) * 6.283; if (c.theme === 'usine') gear(g, m.c[0], m.c[1], 17, '#6b6259', '#c9bda9', u); else { disc(g, m.c[0], m.c[1], m.r + 3, '#7d2a22'); disc(g, m.c[0], m.c[1], m.r + 1, '#ffd28a'); } }
     }
     // Drapeau : s'efface quand une balle approche pour ne jamais gêner la visée.
-    if (c.target) return; const [hx, hy] = c.hole; g.globalAlpha = near ? 0.3 : 1; g.strokeStyle = 'rgba(30,25,45,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 20, hy + 10); g.stroke();
+    if (c.target) return; for (const [hx, hy] of c.hole2 ? [c.hole, c.hole2] : [c.hole]) { g.globalAlpha = near ? 0.3 : 1; g.strokeStyle = 'rgba(30,25,45,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 20, hy + 10); g.stroke();
     g.strokeStyle = '#fffdf5'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy + 1); g.lineTo(hx, hy - 38); g.stroke();
-    const w1 = Math.sin(time * 4) * 2, w2 = Math.sin(time * 4 + 1.4) * 2.5; g.fillStyle = '#e23f45'; g.beginPath(); g.moveTo(hx + 1, hy - 39); g.quadraticCurveTo(hx + 12, hy - 40 + w1, hx + 25, hy - 31 + w2); g.quadraticCurveTo(hx + 12, hy - 26 + w1, hx + 1, hy - 22); g.fill(); g.globalAlpha = 1;
+    const w1 = Math.sin(time * 4) * 2, w2 = Math.sin(time * 4 + 1.4) * 2.5; g.fillStyle = '#e23f45'; g.beginPath(); g.moveTo(hx + 1, hy - 39); g.quadraticCurveTo(hx + 12, hy - 40 + w1, hx + 25, hy - 31 + w2); g.quadraticCurveTo(hx + 12, hy - 26 + w1, hx + 1, hy - 22); g.fill(); g.globalAlpha = 1; }
   }
   particles(g: Ctx, dt: number) {
     this.parts = this.parts.filter((q) => (q.life -= dt) > 0);

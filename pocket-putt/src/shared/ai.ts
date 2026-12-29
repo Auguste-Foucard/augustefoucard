@@ -40,7 +40,7 @@ export function nav(c: Course): Nav {
     return best;
   };
   const links = [...(c.portals ?? []).flatMap((p) => [[near(p.a), near(p.b), 30], ...(p.twoWay ? [[near(p.b), near(p.a), 30]] : [])])];
-  d[near(c.hole)] = 0;
+  d[near(c.hole)] = 0; if (c.hole2) d[near(c.hole2)] = 0;
   for (;;) {
     let u = -1, m = INF;
     for (let i = 0; i < d.length; i++) if (!done[i] && d[i] < m) { m = d[i]; u = i; }
@@ -94,8 +94,8 @@ const AT /*     */ = [800, 1100, 1220, 1350, 1500, 1680, 1880, 2150];
 const CURVES = {
   /** tirs simulés avant de choisir */ sims: [20, 60, 120, 210, 340, 520, 760, 1000],
   /** rebonds suivis de tête */ bounces: [0, 2, 3, 6, 9, 12, 16, 20],
-  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.034, 0.02, 0.014, 0.0095, 0.006, 0.0042, 0.002, 0.001],
-  /** erreur de dosage (part) */ pow: [0.17, 0.1, 0.062, 0.04, 0.024, 0.0155, 0.0068, 0.0035],
+  /** erreur de visée (rad), en plus de la dispersion */ ang: [0.044, 0.038, 0.032, 0.0255, 0.0195, 0.0145, 0.0105, 0.007],
+  /** erreur de dosage (part) */ pow: [0.21, 0.16, 0.13, 0.102, 0.08, 0.062, 0.047, 0.033],
   /** grosses fautes */ blunder: [0.24, 0.12, 0.065, 0.035, 0.018, 0.008, 0.002, 0],
   /** essais de chaque idée avec sa propre dispersion */ robust: [0, 0, 2, 4, 6, 9, 16, 24],
   /** positions d'arrivée dont il étudie le tir suivant */ look: [0, 0, 0, 0, 3, 5, 7, 9],
@@ -128,7 +128,7 @@ export interface BotView {
   /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean })[];
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
   /** sa balle est à poser : zone de départ, et balles déjà présentes */ place?: { taken: [number, number][] };
-  /** mode Mort : une balle adverse chassée repart de la zone de départ */ mort?: boolean;
+  /** mode Mort : une balle adverse poussée dans l'eau repart de la zone de départ */ mort?: boolean;
   /** simple comparaison de positions : réflexion abrégée */ brief?: boolean;
 }
 export type Rng = () => number;
@@ -141,7 +141,7 @@ function value(n: Nav, cc: Compiled, r: SimResult, from: number, risk: number, s
   let v = t + (r.water ? 1.2 * risk : 0);
   const d = distAt(n, r.x, r.y);
   v += 1.7 + d / 170;
-  if (!r.water && sees && d < 260 && !clear(cc, r.x, r.y, cc.holeX, cc.holeY)) v += 0.55;
+  if (!r.water && sees && d < 260 && !cc.holes.some((q) => clear(cc, r.x, r.y, q[0], q[1]))) v += 0.55;
   if (sees) { const s = surfaceAt(cc.c, r.x, r.y); if (s === 'sand' || s === 'mud' || s === 'snow') v += 0.5; }
   if (!r.stopped) v += 2;
   return v;
@@ -176,7 +176,8 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
   yield;
   const delay = Math.round(Math.max(0.8, (REACT[0] + rnd() * (REACT[1] - REACT[0])) * st.think) * HZ), t0 = v.from + delay;
   const risk = st.risk * (v.behind ? 0.5 : 1), sees = lv >= 1220, sims = Math.round(v.brief ? Math.max(24, sk.sims * 0.22) : sk.sims), maxB = Math.max(0, Math.round(sk.bounces) + (sk.bounces >= 2 ? st.bounce : 0));
-  const tx = goal ? goal[0] : cc.holeX, ty = goal ? goal[1] : cc.holeY, hx = tx - v.x, hy = ty - v.y, hd = Math.sqrt(hx * hx + hy * hy), ha = Math.atan2(hy, hx);
+  // Deux trous : il vise celui qu'il voit, sinon le plus proche.
+  const far = (q: readonly number[]) => Math.hypot(q[0] - v.x, q[1] - v.y) + (clear(cc, v.x, v.y, q[0], q[1]) ? 0 : 400), [tx, ty] = goal ?? (cc.holes.length > 1 && far(cc.holes[1]) < far(cc.holes[0]) ? cc.holes[1] : cc.holes[0]), hx = tx - v.x, hy = ty - v.y, hd = Math.sqrt(hx * hx + hy * hy), ha = Math.atan2(hy, hx);
   const cur = goal ? hd : distAt(n, v.x, v.y), cands: Cand[] = [];
   const aim = (a: number, p: number, tick: number, mods: number): Shot => {
     p = Math.max(0.04, Math.min(1, p));
@@ -189,7 +190,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
   /** Effet du tir sur les autres balles : écarter un adversaire du trou est utile, l'y pousser ne l'est pas. Un partenaire, c'est l'inverse. */
   const atk = sees ? 0.2 + 0.5 * Math.min(1, (lv - 1220) / 500) : 0;
   const dStart = v.mort ? distAt(n, v.c.start[0], v.c.start[1]) : 0;
-  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.gone ? (v.mort && o.foe ? -Math.max(0.6, (dStart - d0) / 170 + 1) : -1.2) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
+  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.water ? (v.mort && o.foe ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
   /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
   const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) / 20;
   const score = (r: SimResult, w: number) => (goal ? near(r) : TIME * w + value(n, cc, r, t0 + w * HZ, risk, sees) + table(r));

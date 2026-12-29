@@ -44,7 +44,7 @@ export interface SimResult {
 }
 
 interface Cap { ax: number; ay: number; bx: number; by: number; r: number; e: number; k: EvKind }
-export interface Compiled { c: Course; caps: Cap[]; grid: Int16Array[]; holeX: number; holeY: number }
+export interface Compiled { c: Course; caps: Cap[]; grid: Int16Array[]; /** un trou, parfois deux */ holes: [number, number][] }
 
 const cache = new WeakMap<Course, Compiled>();
 export function compile(c: Course): Compiled {
@@ -63,7 +63,7 @@ export function compile(c: Course): Compiled {
     caps.forEach((k, i) => { if (Math.sqrt(segDist2(cx, cy, k)) < k.r + BALL_R + CELL * 0.71 + 5) l.push(i); });
     grid.push(Int16Array.from(l));
   }
-  const out = { c, caps, grid, holeX: c.hole[0], holeY: c.hole[1] };
+  const out = { c, caps, grid, holes: c.hole2 ? [c.hole, c.hole2] : [c.hole] };
   cache.set(c, out);
   return out;
 }
@@ -121,11 +121,9 @@ export function surfaceAt(c: Course, x: number, y: number): Surface {
 export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[] }
 /** Une autre balle immobile. `k` l'identifie (numéro du joueur), `P` sont les caractéristiques de son propriétaire. */
 export interface Other { k: number; x: number; y: number; P: Params }
-export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; water: boolean; /** sa place est prise : elle quitte le terrain */ gone: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
+export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; /** poussée dans l'eau ou dans le vide ; x et y sont alors l'endroit qu'elle occupait */ water: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
 /** Choc entre deux balles de même masse. */
 export const HIT_E = 0.92;
-/** Une balle percutée disparaît si celle du tireur s'arrête à moins de cette distance de l'endroit qu'elle occupait. */
-export const PLACE = BALL_R * 3;
 
 interface Body {
   k: number; P: Params; x: number; y: number; vx: number; vy: number; px: number; py: number; ox: number; oy: number;
@@ -166,9 +164,7 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
   const mine = me.water ? { x: sx, y: sy } : me; if (bodies.some((b) => b.water)) end = Math.max(end, ...bodies.filter((b) => b.water).map((b) => b.at + WATER_TICKS));
   const others: OtherRes[] = [];
   for (let i = 1; i < bodies.length; i++) {
-    const b = bodies[i], x = b.water ? b.ox : b.x, y = b.water ? b.oy : b.y, ax = mine.x - b.ox, ay = mine.y - b.oy, mx = x - b.ox, my = y - b.oy;
-    const gone = b.hit && stopped && !b.holed && !me.holed && !me.water && ax * ax + ay * ay < PLACE * PLACE && (b.water || mx * mx + my * my > 4 * BALL_R * BALL_R);
-    others.push({ k: b.k, x, y, hit: b.hit, holed: b.holed, water: b.water, gone, at: b.at, path: b.path });
+    const b = bodies[i]; others.push({ k: b.k, x: b.water ? b.ox : b.x, y: b.water ? b.oy : b.y, hit: b.hit, holed: b.holed, water: b.water, at: b.at, path: b.path });
   }
   return { x: mine.x, y: mine.y, end, at: me.at, holed: me.holed, water: me.water, bounces: me.bounces, stopped, miss: Math.sqrt(me.miss2), path: me.path, events, others };
 }
@@ -278,11 +274,12 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       }
       if (!touch) b.ghost &= ~(1 << j);
     }
-    const dx = x - cc.holeX, dy = y - cc.holeY, d2 = dx * dx + dy * dy;
+    let [hx, hy] = cc.holes[0], dx = x - hx, dy = y - hy, d2 = dx * dx + dy * dy;
+    if (cc.holes.length > 1) { const [X, Y] = cc.holes[1], e = x - X, f = y - Y, q = e * e + f * f; if (q < d2) { hx = X; hy = Y; dx = e; dy = f; d2 = q; } }
     if (d2 < b.miss2) b.miss2 = d2;
     if (d2 < HOLE_R * HOLE_R) {
       const d = Math.sqrt(d2), v = Math.sqrt(vx * vx + vy * vy);
-      if (v < b.cap * (1.15 - (0.55 * d) / HOLE_R)) { x = cc.holeX; y = cc.holeY; ev?.(b, 'hole', tick, x, y, v); b.holed = true; halt(b, x, y, tick, true); return; }
+      if (v < b.cap * (1.15 - (0.55 * d) / HOLE_R)) { x = hx; y = hy; ev?.(b, 'hole', tick, x, y, v); b.holed = true; halt(b, x, y, tick, true); return; }
       // Trop rapide : le bord du trou dévie la balle.
       if (d > 0) { vx -= (dx / d) * 3600 * h; vy -= (dy / d) * 3600 * h; }
       if (!b.lip) { b.lip = true; ev?.(b, 'lip', tick, x, y, v); }

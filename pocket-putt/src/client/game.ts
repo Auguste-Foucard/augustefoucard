@@ -2,21 +2,19 @@
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
 import { BALL_R, compile, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
-import { teeClamp, teeEdge } from '../shared/tee.ts';
+import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
 import type { Match, Seg } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, upright, type Rot, type View } from './render.ts';
 import { avatar, icon } from './icons.ts';
-import { buzz, prefs, rolling, sfx } from './audio.ts';
+import { buzz, prefs, rolling, savePrefs, sfx } from './audio.ts';
 import { net } from './net.ts';
 
-/** Autour de sa balle, en pixels : partir d'ici prépare un tir, partir de plus loin dans la zone de départ déplace la balle. */
-const GRAB = 30;
 export const TEAM = ['#2f86d6', '#e23f45', '#f0a21f', '#3f9d5a'];
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Trajet d'une balle pendant le tir en cours. */
-interface Track { path: number[]; at: number; holed: boolean; water: boolean; gone: boolean; hit: boolean; x: number; y: number }
+interface Track { path: number[]; at: number; holed: boolean; water: boolean; hit: boolean; x: number; y: number }
 /** Visée affichée : direction (unitaire) et puissance de 0 à 1. */
 interface Aim { dx: number; dy: number; p: number }
 interface Ghost { tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; trail: [number, number][]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
@@ -31,9 +29,9 @@ const $ = (s: string) => document.querySelector(s) as HTMLElement;
 export class Game {
   bg = $('#bg') as unknown as HTMLCanvasElement; fg = $('#fg') as unknown as HTMLCanvasElement; g = this.fg.getContext('2d')!; hud = $('#hud');
   v: View = { s: 1, ox: 0, oy: 0, w: 1, h: 1 }; dpr = 1; c: Course = course('potager'); scene = new Scene(this.c);
-  m: Match | null = null; /** doigt qui déplace la balle dans la zone de départ */ put: { id: number } | null = null; /** traces laissées sur le sol */ private marks: { x: number; y: number; X: number; Y: number; s: string; t: number }[] = []; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
-  aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number } | null = null; armed = new Set<number>(); sent = false;
-  private last = 0; private begun = false; private hudKey = ''; fps = 60;
+  m: Match | null = null; /** traces laissées sur le sol */ private marks: { x: number; y: number; X: number; Y: number; s: string; t: number }[] = []; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
+  aim: { id: number; x: number; y: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number; /** le doigt a déjà quitté cette zone : ce n'est plus une simple pression */ far: boolean } | null = null; armed = new Set<number>(); sent = false;
+  /** rectangle du terrain visible sous le tableau de marque, en unités du terrain */ private see = [0, 0, W, H]; private last = 0; private begun = false; private hudKey = ''; fps = 60;
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = '';
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
@@ -58,8 +56,9 @@ export class Game {
   layout() {
     const h = this.fit(); if (!this.m) return;
     const w = innerWidth, cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
-    const top = this.m ? st + (this.m.turn ? 88 : 62) : 0, bot = this.m ? sb + 62 : 0, s = this.m ? Math.min((w - 4) / (W - 14), (h - top - bot) / (H - 10)) : Math.max(w / W, h / H) * 1.02;
-    this.v = { s, ox: (w - W * s) / 2, oy: top + (h - top - bot - H * s) / 2, w, h };
+    // Le terrain occupe tout l'écran sous le tableau de marque ; les petits parcours sont agrandis, sans excès.
+    const top = st + 74, bot = sb + 6, X = this.c.outline.map((p) => p[0]), Y = this.c.outline.map((p) => p[1]), x0 = Math.min(...X) - 13, x1 = Math.max(...X) + 13, y0 = Math.min(...Y) - 13, y1 = Math.max(...Y) + 15, fw = w - 4, fh = h - top - bot, s = Math.min(fw / (x1 - x0), fh / (y1 - y0), 1.35 * Math.min(fw / (W - 16), fh / (H - 14)));
+    this.v = { s, ox: w / 2 - (s * (x0 + x1)) / 2, oy: top + fh / 2 - (s * (y0 + y1)) / 2, w, h }; this.see = [-this.v.ox / s, (top - this.v.oy) / s, (w - this.v.ox) / s, (h - sb - this.v.oy) / s];
     const d = devicePixelRatio || 1, k = Math.min(d, 2.5); this.dpr = Math.min(d, 2);
     this.bg.width = w * k; this.bg.height = h * k; this.fg.width = w * this.dpr; this.fg.height = h * this.dpr;
     paintStatic(this.bg.getContext('2d')!, this.c, this.v, k); document.documentElement.style.setProperty('--edge', palOf(this.c).bg); document.documentElement.classList.add('course');
@@ -70,7 +69,7 @@ export class Game {
     const same = this.m && this.m.id === m.id && this.m.round === m.round && this.m.t0 === m.t0, old = this.m, mine = m.slots.findIndex((s) => s.uid === uid);
     // Simple remise à jour pendant mon tour : ma visée et la place choisie restent en l'état.
     const keep = !!same && !!old && old.turn?.i === m.turn?.i && old.turn?.at === m.turn?.at && old.balls[mine]?.shots === m.balls[mine]?.shots && !old.balls[mine]?.place === !m.balls[mine]?.place; if (keep && m.balls[mine]?.place) { m.balls[mine].x = old!.balls[mine].x; m.balls[mine].y = old!.balls[mine].y; }
-    this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = this.put = null; this.far = this.bot = null; net.live(m.turn && m.phase !== 'done' && m.slots.filter((s) => s.uid && !s.left).length > 1 ? m.id : null);
+    this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
     if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     this.play = null; this.told = '';
@@ -82,7 +81,7 @@ export class Game {
   private start(s: number, seg: Seg, view: number): Play {
     const m = this.m!, r = simulate(compile(this.c), seg.x, seg.y, seg.shot, m.slots[s].P, { record: true, others: (seg.o ?? []).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
     for (const g of this.gh) g.tr = null; const set = (k: number, t: Track) => { const g = this.gh[k]; g.tr = t; g.puff = false; g.sunk = 0; if (t.path) g.trail = g.trail.slice(-4); };
-    set(s, { path: r.path, at: r.at, holed: r.holed, water: r.water, gone: false, hit: true, x: r.x, y: r.y }); for (const o of r.others) set(o.k, o);
+    set(s, { path: r.path, at: r.at, holed: r.holed, water: r.water, hit: true, x: r.x, y: r.y }); for (const o of r.others) set(o.k, o);
     return (this.play = { s, seg, r, view, ev: 0 });
   }
   /** Le tir affiché est-il fini, balles immobiles ? */
@@ -101,12 +100,12 @@ export class Game {
     this.verify(p, old.s, seg); this.drawHud();
   }
   private verify(p: Play, s: number, q: unknown) {
-    const m = this.m!, bad = [[p.r.x, p.r.y], ...p.r.others.map((o) => [o.x, o.y])].some(([x, y], k) => { const o = p.r.others[k - 1], w = m.balls[o ? o.k : s]; return !o?.gone && (x !== w.x || y !== w.y); });
+    const m = this.m!, bad = [[p.r.x, p.r.y], ...p.r.others.map((o) => [o.x, o.y])].some(([x, y], k) => { const o = p.r.others[k - 1], w = m.balls[o ? o.k : s]; return !o?.water && (x !== w.x || y !== w.y); });
     if (bad) { (window as any).__desync = ((window as any).__desync ?? 0) + 1; console.warn('désynchronisation', q); }
   }
   onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.trail = []; if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
   /** Une balle vient d'être posée dans la zone de départ. */
-  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); if (q.s === this.me) this.put = null; this.drawHud(); }
+  onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.trail = []; this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
   onSkip(q: any) { const m = this.m; if (!m) return; m.balls = q.balls; m.turn = q.turn; if (q.s === this.me) { this.aim = null; this.sent = false; this.flash('Temps écoulé'); sfx('error'); } this.drawHud(); }
   onSlot(q: any) { const s = this.m?.slots[q.s]; if (!s) return; s.away = q.away ?? undefined; s.relay = q.relay; s.left = q.left; this.drawHud(); }
   onSay(q: any) { const m = this.m; if (!m) return; const i = q.s ?? m.slots.findIndex((s) => s.uid === q.uid); if (i >= 0) setTimeout(() => { if (this.m === m) { this.gh[i].say = { text: QUICK[q.i], t: performance.now() }; sfx('say'); } }, q.at ? Math.max(0, ((q.at - this.tick()) * 1000) / HZ) + 500 : 0); }
@@ -115,17 +114,21 @@ export class Game {
     if (d[2] === -1) { const b = m.balls[q.s]; if (b.place) [b.x, b.y] = teeClamp(this.c, d[0], d[1], this.taken(q.s)); return; } // il place sa balle
     let [x, y] = d; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const f = this.far; this.far = f && f.s === q.s ? { ...f, tx: x, ty: y, mods: d[2] & 63, t: performance.now() } : { s: q.s, x, y, tx: x, ty: y, mods: d[2] & 63, t: performance.now() };
   }
+  /** Le canal des visées en direct ne sert que si quelqu'un d'autre regarde : un autre joueur ou un spectateur. */
+  private crowd() { const m = this.m!; return this.me < 0 || (m.eyes ?? 0) > 0 || m.slots.filter((s) => s.uid && !s.left && !s.away).length > 1; }
+  private tune() { const m = this.m!; net.live(m.turn && m.phase !== 'done' && (this.crowd() || m.slots.filter((s) => s.uid && !s.left).length > 1) ? m.id : null); }
+  onEyes(q: any) { const m = this.m; if (!m || m.id !== q.mid || m.eyes === q.n) return; m.eyes = q.n; this.tune(); this.drawHud(); }
   onBotAim(q: any) { const m = this.m; if (m?.turn && m.slots[q.s] && q.shot) this.bot = { s: q.s, shot: q.shot, from: Math.max(this.tick(), m.turn.at) + 20, side: q.shot.dx & 1 ? 1 : -1 }; }
   /** Envoie ma visée aux autres, au plus huit fois par seconde et seulement quand elle change. */
   private share() {
-    const m = this.m!, a = this.aim, o = this.sentAim, t = performance.now(); if (!m.turn || m.slots.filter((s) => s.uid && !s.left && !s.away).length < 2) return;
+    const m = this.m!, a = this.aim, o = this.sentAim, t = performance.now(); if (!m.turn || !this.crowd()) return;
     if (!a?.ok) { if (o.on) { o.on = false; net.aim(this.me, null); } return; }
     const x = Math.round(a.dx * a.p * 1000) / 1000, y = Math.round(a.dy * a.p * 1000) / 1000, k = this.shotFor().mods; if (t - o.t < 125 || (o.on && x === o.x && y === o.y && k === o.m && t - o.t < 1500)) return;
     Object.assign(o, { t, x, y, m: k, on: true }); net.aim(this.me, [x, y, k]);
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
-  private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || m.slots.filter((s) => s.uid && !s.left && !s.away).length < 2) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
-  close() { net.live(null); this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
+  private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || !this.crowd()) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
+  close() { net.live(null); this.far = this.bot = null; this.m = null; $('#hint').hidden = true; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
 
   // ------------------------------------------------------------ visée
   private mine() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me], t = this.tick(); return b.fin === null && !this.sent && this.still && (m.turn ? m.turn.i === this.me && t >= m.turn.at - 1 : t >= b.rest - 1); }
@@ -137,48 +140,39 @@ export class Game {
   private field(s = this.me): [number, number, number][] { const m = this.m!; return m.turn && !m.tb ? m.balls.flatMap((b, k): [number, number, number][] => (k !== s && !b.out && b.fin === null ? [[k, b.x, b.y]] : [])) : []; }
   /** Course du doigt pour la pleine puissance, à partir de cette hauteur d'écran : jamais plus que la place disponible. */
   span(y: number) { const h = this.v.h; return Math.max(96, Math.min(215, this.v.w * 0.52, h * 0.34, h - y - 14)); }
-  /** Point du terrain sous le doigt. */
-  private at(e: PointerEvent): [number, number] { return [(e.clientX - this.v.ox) / this.v.s, (e.clientY - this.v.oy) / this.v.s]; }
-  /** Refus visible : le bandeau du haut secoue la tête. */
+  /** Refus visible : la ligne du joueur en cours secoue la tête. */
   private nope() { const e = document.querySelector<HTMLElement>('#turn'); e?.classList.remove('no'); void e?.offsetWidth; e?.classList.add('no'); }
   /**
-   * Un geste ne fait qu'une chose, décidée au premier contact. Balle pas encore jouée : partir de la balle prépare le tir, toucher la zone
-   * déplace la balle, toucher ailleurs ne fait rien. Un deuxième doigt annule.
+   * Un seul geste, commencé n'importe où sur le terrain : glisser vise et règle la force, relâcher tire. Avant le premier tir, une simple pression
+   * dans la zone de départ y amène la balle. Un deuxième doigt annule.
    */
   private down(e: PointerEvent) {
-    e.preventDefault(); if (this.aim || this.put) { this.aim = this.put = null; return; } const m = this.m; if (!m) return;
+    e.preventDefault(); if (this.aim) { this.aim = null; return; } const m = this.m; if (!m) return;
     if (!this.canShoot()) { if (m.phase === 'play' && m.turn && m.turn.i >= 0 && m.turn.i !== this.me && this.me >= 0) this.nope(); return; }
-    const b = m.balls[this.me], d = Math.hypot(e.clientX - b.x * this.v.s - this.v.ox, e.clientY - b.y * this.v.s - this.v.oy);
-    if (this.canPlace() && d > GRAB) {
-      const [x, y] = this.at(e), c = teeClamp(this.c, x, y, this.taken());
-      if (Math.hypot(x - c[0], y - c[1]) * this.v.s < 16) { this.grab(e); this.put = { id: e.pointerId }; this.slide(e); sfx('click'); buzz(6); return; }
-      if (d > 52) return this.nope();
-    } else if (!prefs.anywhere && d > 52) return;
-    $('#flash').classList.remove('on'); this.grab(e); this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, p: 0, ok: false, max: this.span(e.clientY), dead: this.canPlace() ? 18 : 12 };
+    $('#flash').classList.remove('on'); try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ }
+    $('#hint').hidden = true; this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, p: 0, ok: false, max: this.span(e.clientY), dead: this.canPlace() ? 18 : 12, far: false };
   }
-  private grab(e: PointerEvent) { try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ } }
-  /** La balle vient sous le doigt, sans sortir de la zone. */
-  private slide(e: PointerEvent) {
-    const b = this.m!.balls[this.me], [x, y] = teeClamp(this.c, ...this.at(e), this.taken()); if (x === b.x && y === b.y) return;
-    const g = this.gh[this.me]; g.ox += b.x - x; g.oy += b.y - y; b.x = x; b.y = y; this.sharePlace();
+  /** Pression simple : la balle vient sous le doigt si c'est dans la zone de départ (ou juste au bord). */
+  private tap(px: number, py: number) {
+    const x = (px - this.v.ox) / this.v.s, y = (py - this.v.oy) / this.v.s; if (!this.canPlace() || !inTee(this.c, x, y, 16 / this.v.s)) return;
+    const b = this.m!.balls[this.me], q = teeClamp(this.c, x, y, this.taken()); if (q[0] === b.x && q[1] === b.y) return;
+    const g = this.gh[this.me]; g.ox += b.x - q[0]; g.oy += b.y - q[1]; [b.x, b.y] = q; sfx('click'); buzz(6); this.sharePlace(true);
   }
   private move(e: PointerEvent) {
-    if (this.put?.id === e.pointerId) { if (this.canPlace()) this.slide(e); else this.put = null; return; }
     const a = this.aim; if (!a || a.id !== e.pointerId) return;
     // La visée est exactement sous le doigt : aucun lissage, aucun retard.
     const x = a.x - e.clientX, y = a.y - e.clientY, l = Math.hypot(x, y), was = Math.round(a.p * 10);
-    a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), t = u * (0.55 + 0.45 * u); // départ doux pour doser les petits tirs, puis la force monte de plus en plus vite
+    a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), t = u * (0.55 + 0.45 * u); // départ doux pour doser les petits tirs, puis la force monte de plus en plus vite
     a.p = Math.max(0.01, t); a.dx = x / l; a.dy = y / l;
     if (Math.round(a.p * 10) !== was) { sfx('aim', a.p); buzz(a.p === 1 ? 14 : 4); }
   }
   private shotFor(): Shot { const a = this.aim!; let dx = Math.trunc(a.dx * a.p * 1000), dy = Math.trunc(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= POWERS[this.m!.slots[this.me].powers[k]].mod; return { tick: Math.floor(this.tick()), dx, dy, mods }; }
   private up(e: PointerEvent) {
-    if (this.put?.id === e.pointerId) { this.put = null; this.sharePlace(true); return; }
-    const a = this.aim; if (!a || a.id !== e.pointerId) return; this.move(e); if (!a.ok || !this.canShoot()) { this.aim = null; return; }
+    const a = this.aim; if (!a || a.id !== e.pointerId) return; this.move(e); if (!a.ok || !this.canShoot()) { this.aim = null; if (!a.far) this.tap(a.x, a.y); return; }
     if (this.tick() < 0) { this.aim = null; this.flash('Attends le départ !'); return; }
     const m = this.m!, b = m.balls[this.me], shot = this.shotFor(); shot.tick = Math.max(shot.tick, m.turn ? m.turn.at : b.rest); this.aim = null; const at = b.place ? teeClamp(this.c, b.x, b.y, this.taken()) : null;
     if (!net.up) { this.flash('Reconnexion…'); return; }
-    if (at) { [b.x, b.y] = at; delete b.place; delete b.out; } if (!m.turn) m.s0 ??= shot.tick;
+    if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
     this.start(this.me, { x: b.x, y: b.y, shot, o: this.field() }, this.tick()).pend = true; this.sent = true;
     net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); sfx('shot', a.p); buzz(14); this.gh[this.me].hit = { t: performance.now(), a: Math.atan2(shot.dy, shot.dx), p: a.p }; this.scene.burst(b.x, b.y, 7, '#ffffff', 70, 2); this.drawHud();
@@ -207,8 +201,8 @@ export class Game {
       if (p.view < p.r.end) tick = p.view;
     }
     this.scene.under(g, tick, time); this.ground(g);
-    const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), [hx, hy] = this.c.hole, near = items.some((o) => o.vis && Math.hypot(o.x - hx, o.y - hy) < 46);
-    if (this.aim && !this.canShoot()) this.aim = null; this.tee(g, time); this.aims(g, time, dt);
+    const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), near = compile(this.c).holes.some(([x, y]) => items.some((o) => o.vis && Math.hypot(o.x - x, o.y - y) < 46));
+    if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; } this.aims(g, time, dt);
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (performance.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
@@ -218,22 +212,17 @@ export class Game {
     for (const o of items) if (o.q.say && performance.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 24, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);
   }
-  /** Zone de départ : visible tant que le joueur en cours n'a pas tiré. */
-  private tee(g: CanvasRenderingContext2D, time: number) {
-    if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
-    const m = this.m!, t = m.turn, i = t ? t.i : this.me; if (i < 0 || !m.balls[i]?.place || !this.still || m.phase === 'between' || m.phase === 'done') return; const [cx, cy] = this.c.start, e = teeEdge(this.c), mine = i === this.me, col = mine ? '#fff' : TEAM[m.slots[i].team], u = 0.5 + 0.5 * Math.sin(time * 4);
-    g.beginPath(); e.forEach((r, k) => { const a = (k / e.length) * Math.PI * 2, x = cx + Math.cos(a) * (r + BALL_R), y = cy + Math.sin(a) * (r + BALL_R); if (k) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath();
-    g.fillStyle = mine ? `rgba(255,255,255,${0.2 + 0.1 * u})` : 'rgba(255,255,255,.14)'; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(10,60,35,.16)'; for (let x = -8; x < 8; x++) for (let y = -8; y < 8; y++) if ((x + y) & 1) g.fillRect(cx + x * 9, cy + y * 9, 9, 9); g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,42,99,.45)'; g.lineWidth = 4; g.stroke(); g.setLineDash([7, 5]); g.lineDashOffset = -time * 14; g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
-    if (mine && this.canPlace() && !this.aim?.ok) { const b = m.balls[i]; const q = this.gh[i], X = b.x + q.ox, Y = b.y + q.oy, d = 17 + 3 * u; g.fillStyle = '#fff'; g.strokeStyle = '#0b2a63'; g.lineWidth = 1.2; for (let k = 0; k < 4; k++) { g.save(); g.translate(X, Y); g.rotate((k * Math.PI) / 2); g.beginPath(); g.moveTo(d + 6, 0); g.lineTo(d, -4.5); g.lineTo(d, 4.5); g.closePath(); g.fill(); g.stroke(); g.restore(); } }
-  }
   private advance(q: Ghost, i: number, dt: number) {
     const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y, vis = b.fin === null && (!b.out || mine);
     if (t && p) {
       const n = t.path.length / 2 - 1, f = Math.max(0, p.view - p.seg.shot.tick), k = Math.min(n, Math.floor(f)), k2 = Math.min(n, k + 1), u = f - Math.floor(f), ax = t.path[k * 2], ay = t.path[k * 2 + 1], bx = t.path[k2 * 2], by = t.path[k2 * 2 + 1], jump = Math.hypot(bx - ax, by - ay) > 26, end = p.view >= p.r.end;
       x = jump ? bx : ax + (bx - ax) * u; y = jump ? by : ay + (by - ay) * u; vis = true;
-      if (p.view >= t.at) { if (t.holed) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
-      if (t.gone && p.view >= p.r.end - 6) { if (!q.puff) { q.puff = true; this.scene.burst(x, y, 26, ['#ffffff', '#dff1ff', TEAM[m.slots[i].team]], 120, 4, 0.7); sfx('poof'); buzz(18); if (m.mort && m.slots[i].team !== m.slots[p.s].team) { this.elim = { x, y, t: performance.now(), c: TEAM[m.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); } else this.gh[p.s].say = { t: performance.now(), text: 'Place prise !' }; } vis = false; }
-      if (end && (t.gone || t.water)) { x = b.x; y = b.y; if (t.gone) vis = mine; }
+      if (p.view >= t.at) { if (t.holed) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; }
+        else if (t.water && i !== p.s && m.mort && m.slots[i].team !== m.slots[p.s].team) {
+          // Poussée dans l'eau ou dans le vide : éliminée, elle repartira de sa zone de départ.
+          vis = false; if (!q.puff) { q.puff = true; this.elim = { x, y, t: performance.now(), c: TEAM[m.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); }
+        } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
+      if (end && t.water) { x = b.x; y = b.y; if (b.out) vis = mine; }
     }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
     const tr = TRAILS[m.slots[i].trail], step = Math.hypot(x - q.x, y - q.y); if (step > 60) q.trail = []; else if (tr?.colors.length && vis && step > 0.5) q.trail.push([x, y]); if (q.trail.length > 22 || (q.trail.length && step < 0.2)) q.trail.shift();
@@ -283,9 +272,9 @@ export class Game {
     g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, r * 0.95, r * 0.7, 0, 0, 7); g.fill();
     if (!mine) g.globalAlpha = 0.86; g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
     const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } drawRoll(g, ballOf(s.ball), 0, 0, r, o.q.poses, px); g.restore(); g.globalAlpha = 1;
-    if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !this.aim && !this.sent : mine && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
+    if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !m.balls[o.i].place && !this.aim && !this.sent : mine && !m.balls[o.i].place && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     if (this.c.target && m.balls[o.i].shots && this.still) { const [tx, ty] = this.c.target, t = cm(Math.hypot(o.x - tx, o.y - ty)); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); g.font = 'italic 900 15px Kanit, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = '#0b2a63'; g.strokeText(t, o.x, o.y + 25); g.fillStyle = '#ffe27a'; g.fillText(t, o.x, o.y + 25); }
-    if (!mine && !aiming) { g.font = '700 9.500px Nunito Variable, sans-serif'; g.textAlign = 'center'; const t = s.name; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round'; g.strokeText(t, o.x, o.y - 13); g.fillStyle = c; g.fillText(t, o.x, o.y - 13); }
+    if (!mine && !aiming && !this.aim) { g.font = '700 9.500px Nunito Variable, sans-serif'; g.textAlign = 'center'; const t = s.name; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round'; g.strokeText(t, o.x, o.y - 13); g.fillStyle = c; g.fillText(t, o.x, o.y - 13); }
   }
   /** Trait de visée d'un joueur : trajet exact jusqu'au premier rebond ou jusqu'à l'arrêt, puis un aperçu plus court après le rebond. */
   private drawAim(g: CanvasRenderingContext2D, time: number, i: number, a: Aim, s: Shot) {
@@ -309,17 +298,17 @@ export class Game {
     const hit = turn[0]?.k === 'hit' ? turn[0] : null, o = pv.others.find((q) => q.hit); if (hit && o && d >= Math.min(reach - 1, Math.hypot(p[k1 * 2] - b.x, p[k1 * 2 + 1] - b.y) - 2) && d < reach) {
       g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.globalAlpha = 0.9; g.beginPath(); g.arc(p[k1 * 2], p[k1 * 2 + 1], BALL_R, 0, 7); g.stroke(); const q = this.field(i).find(([k]) => k === o.k)!, at = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[at * 2] - q[1], ey = o.path[at * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = Math.max(18, Math.min(52, l * 1.5)); g.strokeStyle = TEAM[m.slots[o.k].team]; g.lineWidth = 2.4; const X = q[1] + (ex / l) * (L + 9), Y = q[2] + (ey / l) * (L + 9); g.beginPath(); g.moveTo(q[1] + (ex / l) * 11, q[2] + (ey / l) * 11); g.lineTo(X, Y); for (const w of [2.5, -2.5]) { const a2 = Math.atan2(ey, ex) + w; g.moveTo(X, Y); g.lineTo(X + Math.cos(a2) * 7, Y + Math.sin(a2) * 7); } g.stroke(); g.globalAlpha = 1;
     }
-    this.percent(g, b.x, b.y, a.dx, a.dy, a.p, hue);
+    if (mine) this.percent(g, b.x, b.y, a.dx, a.dy, a.p, hue); // la force des autres reste leur secret
   }
   /** Pourcentage de la force maximale de la balle, écrit sur le terrain, à côté de la balle et jamais sous la flèche. */
   private percent(g: CanvasRenderingContext2D, bx: number, by: number, dx: number, dy: number, p: number, hue: string) {
-    const side = bx + dy * 38 > W - 30 || (dx * (bx > W / 2 ? 1 : -1) < 0 && bx - dy * 38 > 30 && dy > 0) ? -1 : 1; let x = bx + dy * 38 * side, y = by - dx * 38 * side; x = Math.max(30, Math.min(W - 30, x)); y = Math.max(20, Math.min(H - 14, y));
+    const [x0, y0, X, Y] = this.see, side = bx + dy * 38 > X - 30 || (dx * (bx > W / 2 ? 1 : -1) < 0 && bx - dy * 38 > x0 + 30 && dy > 0) ? -1 : 1; let x = bx + dy * 38 * side, y = by - dx * 38 * side; x = Math.max(x0 + 30, Math.min(X - 30, x)); y = Math.max(y0 + 16, Math.min(Y - 14, y));
     g.font = 'italic 900 22px Kanit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#0b2a63'; const t = Math.round(p * 100) + ' %'; g.strokeText(t, x, y); g.fillStyle = hue; g.fillText(t, x, y); g.textBaseline = 'alphabetic';
   }
   /** Visée à montrer cette image : la mienne, celle d'un autre joueur ou celle d'un adversaire virtuel. */
   private aims(g: CanvasRenderingContext2D, time: number, dt: number) {
     const m = this.m!, tick = this.tick(), t = m.turn; if (this.me >= 0) this.share();
-    if (this.aim?.ok) this.drawAim(g, time, this.me, this.aim, this.shotFor()); else if (this.aim) { const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0, '#5cd06a'); }
+    if (this.aim?.ok) this.drawAim(g, time, this.me, this.aim, this.shotFor()); else if (this.aim) { if (!this.aim.far) return; const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0, '#5cd06a'); }
     else if (this.far && t?.i === this.far.s && this.still && m.phase === 'play' && performance.now() - this.far.t < 4000) {
       const f = this.far, k = Math.min(1, dt * 13); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; const p = Math.hypot(f.x, f.y); if (p > 0.02) { this.drawAim(g, time, f.s, { dx: f.x / p, dy: f.y / p, p: Math.min(1, p) }, { tick: Math.floor(tick), dx: Math.trunc(f.x * 1000), dy: Math.trunc(f.y * 1000), mods: f.mods }); }
     } else if (this.bot && t?.i === this.bot.s && this.still && m.phase === 'play') {
@@ -335,31 +324,33 @@ export class Game {
     g.globalAlpha = Math.min(1, (1 - u) * 2.4); g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = '#fff'; g.strokeStyle = '#1b1c2b'; g.lineWidth = 2.4; g.lineJoin = 'round'; g.beginPath(); g.arc(0, -3, 12, 2.5, 0.64); g.lineTo(7, 12); g.lineTo(-7, 12); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#1b1c2b'; for (const d of [-4.8, 4.8]) { g.beginPath(); g.arc(d, -2, 3.4, 0, 7); g.fill(); } g.beginPath(); g.moveTo(0, 2); g.lineTo(-2, 5.5); g.lineTo(2, 5.5); g.fill(); g.lineWidth = 1.5; g.beginPath(); for (const d of [-3, 0, 3]) { g.moveTo(d, 8.5); g.lineTo(d, 12); } g.stroke(); g.restore(); g.globalAlpha = 1;
   }
-  private bubble(g: CanvasRenderingContext2D, x: number, y: number, t: string, c: string) { g.font = '800 12px Nunito Variable, sans-serif'; const w = g.measureText(t).width + 18; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x)); y = Math.max(24, y); g.fillStyle = 'rgba(30,25,45,.25)'; g.beginPath(); g.roundRect(x - w / 2, y - 16, w, 25, 9); g.fill(); g.fillStyle = '#fffaf0'; g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - w / 2, y - 19, w, 25, 9); g.fill(); g.stroke(); g.fillStyle = '#2b2a33'; g.textAlign = 'center'; g.fillText(t, x, y - 2); }
+  private bubble(g: CanvasRenderingContext2D, x: number, y: number, t: string, c: string) { g.font = '800 12px Nunito Variable, sans-serif'; const w = g.measureText(t).width + 18; x = Math.max(this.see[0] + w / 2 + 6, Math.min(this.see[2] - w / 2 - 6, x)); y = Math.max(this.see[1] + 22, y); g.fillStyle = 'rgba(30,25,45,.25)'; g.beginPath(); g.roundRect(x - w / 2, y - 16, w, 25, 9); g.fill(); g.fillStyle = '#fffaf0'; g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - w / 2, y - 19, w, 25, 9); g.fill(); g.stroke(); g.fillStyle = '#2b2a33'; g.textAlign = 'center'; g.fillText(t, x, y - 2); }
   // ------------------------------------------------------------ tableau de marque
   private clock(tick: number) {
-    const m = this.m!, el = $('#clock'); if (m.phase === 'between' || m.phase === 'done') return;
-    if (tick < -40) { if (!m.turn) el.textContent = '0:00'; return; }
+    const m = this.m!, el = $('#clock') as HTMLElement | null; if (m.phase === 'between' || m.phase === 'done') return;
+    if (tick < -40) { if (!m.turn && el) el.textContent = '0:00'; return; }
     if (!this.begun) { this.begun = true; this.intro(); if (tick < 90 && m.tb) { this.flash('Tie-break !'); sfx('go'); } if (m.phase === 'count') m.phase = 'play'; this.drawHud(); }
-    if (!m.turn) {
+    if (!m.turn && el) {
       if (m.balls[Math.max(0, this.me)].place) el.textContent = '0:00'; else { tick -= m.s0 ?? 0; const end = this.c.limit * HZ, left = (end - tick) / HZ, s = left < 15 ? Math.max(0, left) : tick / HZ, txt = left < 15 ? Math.ceil(s) + ' s' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('hot', left < 15); } }
-    } else {
+    } else if (m.turn) {
       const t = m.turn, on = t.i >= 0 && this.still && tick >= t.at, left = Math.max(0, Math.ceil((t.end - tick) / HZ)), bar = document.querySelector<HTMLElement>('#turn i');
       if (on && this.told !== t.i + ':' + t.at) { this.told = t.i + ':' + t.at; if (t.i === this.me) { if (tick > 90 && !m.balls[this.me].place) this.flash('À toi !'); sfx('turn'); buzz(12); } this.drawHud(); }
-      if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); const e = document.querySelector('#turn em')!; const x = left <= 10 ? String(left) : ''; if (e.textContent !== x) { e.textContent = x; if (x && left <= 5 && t.i === this.me) sfx('count'); } }
+      if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); const e = document.querySelector('#turn em')!, x = left <= 10 ? String(left) : ''; if (e.textContent !== x) { e.textContent = x; if (x && left <= 5 && t.i === this.me) sfx('count'); } }
     }
     const k = m.balls.map((b, i) => (this.holed(i) ? 1 : 0)).join('') + (this.still ? 'r' : 'm') + (this.canPlace() ? 'p' : '') + (m.turn ? 0 : tick >= m.balls[Math.max(0, this.me)].rest); if (k !== this.hudKey) { this.hudKey = k; this.drawHud(); }
   }
   /** La balle est-elle visiblement dans le trou ? On n'annonce rien avant que le joueur l'ait vu. */
   private holed(i: number) { const b = this.m!.balls[i], p = this.play; return b.fin !== null && (!p || !this.gh[i].tr || p.view >= b.fin); }
+  /** Tableau de marque : une ligne par joueur (par équipe en 2v2) avec tirs et manches gagnées. Le chrono du tour est dans la ligne de celui qui joue. */
   drawHud() {
-    const m = this.m; if (!m) return; const t = m.turn, tot = (k: number) => m.wins[k], now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1;
-    const chip = (i: number) => { const s = m.slots[i], b = m.balls[i], fin = this.holed(i), n = b.shots + (b.shots > 1 ? ' tirs' : ' tir'), st = m.tb && !m.tb.includes(s.team) ? '' : n + (s.left ? ', parti' : s.away ? ', hors ligne' : fin ? ', au trou' : ''); return `<div class="chip${i === this.me ? ' mine' : ''}${fin ? ' fin' : ''}${now === i ? ' now' : ''}" style="--c:${TEAM[s.team]}">${avatar(s.avatar, TEAM[s.team])}<div><b>${esc(s.name)}</b><small>${st}</small></div>${m.mode === 'ffa' ? `<i>${tot(s.team)}</i>` : ''}</div>`; };
-    const idx = m.slots.map((_, i) => i), L = m.mode === 'duo' ? idx.filter((i) => m.slots[i].team === 0) : idx.filter((i) => i % 2 === 0), R = idx.filter((i) => !L.includes(i)), who = t && t.i >= 0 && m.phase === 'play' ? m.slots[t.i] : null;
-    const place = m.tb ? 'Tie-break' : m.bo > 1 ? `Manche ${m.round + 1}/${m.bo}` : 'Une manche', mid = !t ? `<div id="clock"></div><small>${esc(this.c.name)}</small>` : m.mode === 'ffa' ? `<small class="one">${esc(place)}</small><div id="clock" hidden></div>` : `<div class="tot"><b style="--c:${TEAM[0]}">${tot(0)}</b><b style="--c:${TEAM[1]}">${tot(1)}</b></div><small>${esc(place)}</small><div id="clock" hidden></div>`;
-    const pill = !t ? (m.balls[this.me]?.place ? '<div id="turn" class="me"><span>Place ta balle, puis tire</span><em></em><i hidden></i></div>' : '') : who && this.still ? `<div id="turn" class="${t!.i === this.me ? 'me' : ''}" style="--c:${TEAM[who.team]}"><span>${t!.i === this.me ? (m.balls[this.me].place ? 'Place ta balle, puis tire' : 'À toi de jouer') : `Au tour de ${esc(who.name)}`}</span><em></em><i></i></div>` : '';
-    $('#hudtop').innerHTML = `<div class="side">${L.map(chip).join('')}</div><div class="mid">${mid}</div><div class="side r">${R.map(chip).join('')}</div>${pill}`;
-    const me = m.slots[this.me], b = m.balls[this.me]; $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${b.uses[k] > 0 && b.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${b.uses[k]}</em><span>${POWERS[p].name.split(' ')[0]}</span></button>`).join('') : ''; if (!t) this.clockNow();
+    const m = this.m; if (!m) return; const t = m.turn, now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1, me = m.slots[this.me], mb = m.balls[this.me];
+    const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${avatar(s.avatar, TEAM[s.team])}</button>`; };
+    const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}">${l.map(face).join('')}<b>${esc(s.name)}</b><em></em><small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong><i></i></div>`; };
+    const idx = m.slots.map((_, i) => i), rows = m.mode === 'duo' ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
+    const cap = this.me < 0 ? 'Tu observes' : m.tb ? 'Tie-break' : m.bo > 1 ? `Manche ${m.round + 1}/${m.bo}` : '';
+    $('#board').className = m.mode; $('#board').innerHTML = t ? `<p>${cap}${eyes}</p>${rows.map(line).join('')}` : `<p>${esc(this.c.name)}${eyes}</p><div class="sr solo"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
+    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${mb.uses[k]}</em></button>`).join('') : '';
+    $('#hint').hidden = !(prefs.shots < 3 && this.canPlace() && !this.aim); if (!t) this.clockNow();
   }
   private clockNow() { const e = $('#clock'); if (!e.textContent) e.textContent = '0:00'; }
 }

@@ -12,7 +12,7 @@ const courses: Course[] = [
   {
     id: 'xvillage', name: 'Le Village Enneigé', theme: 'neige', diff: 2, limit: 90,
     tip: 'La grande boule de neige traverse la rue. Passe juste derrière elle.',
-    outline: oct(20, 20, 340, 580, 34), start: [180, 544], hole: [284, 82],
+    outline: oct(20, 20, 340, 580, 34), tee: [60, 490, 212, 72], start: [180, 544], hole: [284, 82],
     pal: { props: ['snowpine', 'chalet', 'snowman', 'snowpine', 'lamp'] },
     grounds: [{ s: 'snow', poly: [[20, 296], [84, 288], [98, 330], [84, 378], [20, 386]] }, { s: 'snow', circle: [222, 176, 30] }, { s: 'snow', poly: [[340, 446], [292, 456], [284, 500], [340, 520]] }],
     solids: [{ p: box(66, 408, 84, 62), look: 'house' }, { p: box(214, 384, 76, 58), look: 'house' }, { p: box(116, 232, 80, 60), look: 'house' }, { p: box(272, 214, 68, 60), look: 'house' }, { p: box(64, 104, 72, 58), look: 'house' }],
@@ -22,7 +22,7 @@ const courses: Course[] = [
   {
     id: 'xlac', name: 'Le Lac Gelé', theme: 'neige', diff: 3, limit: 95,
     tip: 'Tout glisse, sauf l’îlot de neige au centre. Il peut servir de frein… ou de piège.',
-    outline: oct(20, 20, 340, 580, 84), start: [180, 548], hole: [180, 88],
+    outline: oct(20, 20, 340, 580, 84), tee: [104, 520, 152, 44], start: [180, 548], hole: [180, 88],
     pal: { ...CANDY, props: ['snowpine', 'snowpine', 'lamp', 'snowman'] },
     grounds: [
       { s: 'ice', rect: [20, 64, 320, 446] }, { s: 'grass', circle: [180, 88, 34] }, { s: 'snow', circle: [180, 300, 50] },
@@ -35,7 +35,7 @@ const courses: Course[] = [
   {
     id: 'xatelier', name: 'L’Atelier des Lutins', theme: 'usine', diff: 4, limit: 105,
     tip: 'Deux portes s’ouvrent en cadence : enchaîne-les et tu évites tout le tapis roulant.',
-    outline: oct(20, 20, 340, 580, 18), start: [92, 536], hole: [274, 84],
+    outline: oct(20, 20, 340, 580, 18), tee: [36, 444, 128, 118], start: [92, 536], hole: [274, 84],
     pal: { bg: '#9a5f3c', bg2: '#8c5535', g1: '#7fbf7a', g2: '#74b370', edge: '#c0563c', edgeTop: '#f0b26c', edgeDark: '#6d2e22', props: ['giftpile', 'crate', 'gear', 'giftpile'] },
     solids: [{ p: box(20, 408, 42, 16), look: 'gift' }, { p: box(124, 408, 128, 16), look: 'gift' }, { p: box(108, 214, 130, 16), look: 'gift' }, { p: box(302, 214, 38, 16), look: 'gift' }],
     forces: [{ k: 'belt', rect: [124, 286, 216, 60], dir: [-1, 0], f: 85 }],
@@ -48,7 +48,7 @@ const courses: Course[] = [
   {
     id: 'xforet', name: 'La Forêt Illuminée', theme: 'foret', diff: 3, limit: 95,
     tip: 'Le sentier de glace file entre les sapins. Entre droit, et doucement.',
-    outline: [[60, 20], [300, 20], [340, 60], [340, 540], [300, 580], [60, 580], [20, 540], [20, 60]], start: [180, 548], hole: [84, 78],
+    outline: [[60, 20], [300, 20], [340, 60], [340, 540], [300, 580], [60, 580], [20, 540], [20, 60]], tee: [60, 496, 240, 64], start: [180, 548], hole: [84, 78],
     pal: { ...NIGHT, props: ['pine', 'litpine', 'pine', 'lamp', 'snowpine'] },
     grounds: [
       { s: 'ice', poly: [[232, 404], [268, 388], [192, 174], [156, 190]] },
@@ -60,7 +60,7 @@ const courses: Course[] = [
   {
     id: 'xmarche', name: 'Le Marché de Noël', theme: 'chateau', diff: 4, limit: 105,
     tip: 'Le manège tourne sans fin. Par l’allée de droite, un bon rebond sur le sucre d’orge suffit.',
-    outline: oct(20, 20, 340, 580, 26), start: [70, 540], hole: [298, 72],
+    outline: oct(20, 20, 340, 580, 26), tee: [44, 494, 212, 66], start: [70, 540], hole: [298, 72],
     pal: { ...CANDY, bg: '#a98067', bg2: '#9d755d', g1: '#8bcf57', g2: '#7ec44c', props: ['stall', 'litpine', 'lamp', 'giftpile'] },
     solids: [{ p: box(112, 440, 92, 40), look: 'stall' }, { p: box(20, 344, 76, 40), look: 'stall' }, { p: box(272, 330, 68, 40), look: 'stall' }, { p: box(74, 168, 78, 40), look: 'stall' }, { p: box(210, 108, 64, 34), look: 'stall' }],
     grounds: [{ s: 'snow', circle: [298, 478, 30] }, { s: 'snow', poly: [[20, 220], [62, 226], [66, 276], [20, 292]] }],
@@ -70,7 +70,7 @@ const courses: Course[] = [
   {
     id: 'xmontagne', name: 'La Montagne du Père Noël', theme: 'montagne', diff: 5, limit: 115,
     tip: 'La passerelle du milieu est étroite mais mène droit au trou. Le pont de gauche est plus sûr.',
-    outline: oct(20, 20, 340, 580, 50), start: [180, 546], hole: [180, 84],
+    outline: oct(20, 20, 340, 580, 50), tee: [76, 480, 208, 80], start: [180, 546], hole: [180, 84],
     pal: { bg: '#dce8ee', bg2: '#cbdbe4', edge: '#a8703f', edgeTop: '#e2b072', edgeDark: '#6b4527', liquid: '#2f86b8', liquid2: '#1f6d9c', props: ['snowpine', 'rock', 'snowpine', 'sleigh'] },
     grounds: [
       { s: 'snow', rect: [20, 330, 64, 130] }, { s: 'ice', rect: [288, 300, 52, 190] },
@@ -84,7 +84,7 @@ const courses: Course[] = [
   {
     id: 'xcadeaux', name: 'Le Chemin des Cadeaux', theme: 'jardin', diff: 3, limit: 95,
     tip: 'Trois brèches alignées, un ruban de glace : le trou en un existe vraiment.',
-    outline: [[20, 60], [60, 20], [340, 20], [340, 540], [300, 580], [20, 580]], start: [64, 536], hole: [296, 72],
+    outline: [[20, 60], [60, 20], [340, 20], [340, 540], [300, 580], [20, 580]], tee: [36, 516, 230, 46], start: [64, 536], hole: [296, 72],
     pal: { ...CANDY, props: ['giftpile', 'bush', 'litpine', 'flower', 'giftpile'] },
     grounds: [{ s: 'ice', poly: [[90, 498], [112, 508], [282, 170], [260, 160]] }],
     solids: [
@@ -96,7 +96,7 @@ const courses: Course[] = [
   {
     id: 'xreveillon', name: 'Le Réveillon', theme: 'chateau', diff: 5, limit: 115,
     tip: 'La cheminée dépose la balle tout près du trou. Encore faut-il passer entre les aiguilles de l’horloge.',
-    outline: oct(20, 20, 340, 580, 40), start: [180, 544], hole: [180, 82],
+    outline: oct(20, 20, 340, 580, 40), tee: [86, 488, 190, 72], start: [180, 544], hole: [180, 82],
     pal: { bg: '#6e2f3c', bg2: '#632936', g1: '#6fb06a', g2: '#65a561', edge: '#c08a3a', edgeTop: '#f2cc73', edgeDark: '#70481c', props: ['giftpile', 'litpine', 'candles', 'giftpile'] },
     solids: [{ p: box(90, 424, 58, 18), look: 'gift' }, { p: box(212, 424, 58, 18), look: 'gift' }],
     grounds: [{ s: 'snow', poly: [[340, 424], [298, 432], [288, 486], [340, 512]] }, { s: 'snow', circle: [52, 180, 26] }],

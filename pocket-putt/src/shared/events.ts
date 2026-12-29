@@ -79,7 +79,7 @@ export function checkEvent(e: EventDef): string | null {
     for (const l of [e.courses.map((c) => c.id), e.balls.map((b) => b.id)]) for (const id of l) if (!/^[a-z0-9]{2,24}$/.test(id)) return 'Identifiant invalide : ' + id;
     for (const c of e.courses) {
       if (COURSES.some((o) => o.id === c.id) || (ownerOf(c.id) && ownerOf(c.id)!.id !== e.id)) return 'Parcours déjà existant : ' + c.id;
-      if (!inPoly(c.outline, ...c.start) || !inPoly(c.outline, ...c.hole) || surfaceAt(c, ...c.start) === 'water' || surfaceAt(c, ...c.hole) === 'water') return 'Départ ou trou mal placé : ' + c.id;
+      if (!inPoly(c.outline, ...c.start) || !inPoly(c.outline, ...c.hole) || surfaceAt(c, ...c.start) === 'water' || surfaceAt(c, ...c.hole) === 'water' || (c.hole2 && (!inPoly(c.outline, ...c.hole2) || surfaceAt(c, ...c.hole2) === 'water'))) return 'Départ ou trou mal placé : ' + c.id;
       if (!(distAt(nav(c), ...c.start) < 3000)) return 'Trou inaccessible : ' + c.id; if (!(c.limit >= 30 && c.limit <= 180)) return 'Temps limite invalide : ' + c.id;
     }
     for (const b of e.balls) if (BALL.has(b.id) && !(EVENTS.get(e.id)?.balls.some((o) => o.id === b.id))) return 'Balle déjà existante : ' + b.id;

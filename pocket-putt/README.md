@@ -42,7 +42,8 @@ Offre gratuite de Cloudflare, sans carte bancaire : 100 000 requêtes par jour (
 | `node test/e2e-coop.mjs` | visée d'un ami vue en direct sur l'autre téléphone |
 | `node test/e2e.mjs` | deux téléphones, 2v2 contre bots, 1v1, coupure réseau, amis, persistance |
 | `node test/e2e-aim.mjs` | trait de visée doigt posé 12 s, placement sans validation, roulement, plein écran iPhone |
-| `node test/e2e-mort.mjs` | mode Mort : élimination, nouveau placement, tirs conservés |
+| `node test/e2e-mort.mjs` | mode Mort : balle poussée dans le vide, nouveau placement, tirs conservés |
+| `node test/e2e-watch.mjs` | spectateur, fiche joueur, force privée, clavier ouvert |
 | `node test/e2e-social.mjs` | statuts en direct, invitations, revanche |
 | `node test/e2e-tour.mjs`, `e2e-ranked.mjs`, `e2e-misc.mjs` | tournoi ; classé et abandon ; défi, coffres, tailles d'écran |
 | `node test/e2e-event.mjs` | événement et fin d'événement (à lancer sans les autres : il change les dates) |
@@ -62,4 +63,4 @@ Le serveur fait autorité : le client n'envoie que la direction et la force du t
 
 ## Pas encore fait
 
-Clubs, éditeur de parcours, notifications hors du jeu. 10 parcours classiques et 8 de Noël, loin des 100 imaginés.
+Clubs, éditeur de parcours, notifications hors du jeu. 42 parcours et 8 de Noël, loin des 100 imaginés.

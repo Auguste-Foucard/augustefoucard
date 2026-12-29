@@ -1,15 +1,16 @@
 import { mirror, type Course, type V } from './course.ts';
+import { TERRAINS } from './terrains.ts';
 
 /**
  * Les parcours. Repère : 360 × 600, le départ est en bas.
  * Chaque terrain propose au moins une ligne sûre et une ligne risquée, plus rapide.
  */
-export const COURSES: Course[] = [
+export const CLASSICS: Course[] = [
   {
     id: 'potager', name: 'Le Potager', theme: 'jardin', diff: 1, limit: 75,
     tip: 'Le pan coupé en haut à gauche renvoie un tir puissant droit vers le trou.',
     outline: [[24, 158], [24, 576], [158, 576], [158, 352], [252, 206], [336, 206], [336, 24], [158, 24]],
-    start: [92, 528], hole: [286, 104],
+    tee: [38, 452, 108, 110], start: [92, 528], hole: [286, 104],
     grounds: [{ s: 'sand', circle: [214, 214, 34] }, { s: 'sand', circle: [48, 250, 30] }],
     bumps: [{ x: 92, y: 372, r: 17 }],
     bars: [{ a: [236, 62], b: [236, 88], r: 5 }],
@@ -18,7 +19,7 @@ export const COURSES: Course[] = [
     id: 'maree', name: 'Marée Basse', theme: 'plage', diff: 2, limit: 80,
     tip: 'Place-toi à gauche : le ponton de bois pointe exactement vers le trou.',
     outline: [[66, 22], [294, 22], [338, 66], [338, 534], [294, 578], [66, 578], [22, 534], [22, 66]],
-    start: [206, 530], hole: [264, 82],
+    tee: [60, 486, 240, 66], start: [206, 530], hole: [264, 82],
     grounds: [
       { s: 'sand', rect: [22, 200, 58, 170] },
       { s: 'water', poly: [[104, 176], [250, 160], [282, 230], [288, 330], [262, 412], [160, 432], [92, 408], [78, 300]] },
@@ -31,7 +32,7 @@ export const COURSES: Course[] = [
     id: 'chenes', name: 'Sous les Chênes', theme: 'foret', diff: 2, limit: 80,
     tip: 'Une seule ligne traverse la futaie d’un trait. Le tronc couché se contourne ou se joue en bande.',
     outline: [[60, 20], [300, 20], [340, 60], [340, 580], [20, 580], [20, 60]],
-    start: [180, 540], hole: [180, 72],
+    tee: [40, 494, 280, 66], start: [180, 540], hole: [180, 72],
     grounds: [{ s: 'mud', poly: [[20, 236], [78, 226], [104, 262], [92, 330], [20, 346]] }, { s: 'mud', circle: [286, 420, 36] }],
     bumps: [{ x: 96, y: 440, r: 26 }, { x: 206, y: 418, r: 30 }, { x: 146, y: 306, r: 24 }, { x: 262, y: 300, r: 28 }, { x: 74, y: 178, r: 22 }, { x: 202, y: 196, r: 26 }, { x: 306, y: 186, r: 18 }],
     bars: [{ a: [134, 122], b: [222, 122], r: 9 }],
@@ -40,7 +41,7 @@ export const COURSES: Course[] = [
     id: 'dunes', name: 'Dunes Mouvantes', theme: 'desert', diff: 3, limit: 90,
     tip: 'La pente du milieu tire vers le sable. Joue les bandes pour enchaîner les deux passages.',
     outline: [[22, 60], [22, 576], [338, 576], [338, 24], [58, 24]],
-    start: [84, 526], hole: [292, 92],
+    tee: [36, 440, 120, 122], start: [84, 526], hole: [292, 92],
     grounds: [{ s: 'sand', rect: [22, 262, 62, 134] }, { s: 'sand', poly: [[196, 24], [244, 24], [236, 128], [186, 120]] }],
     forces: [{ k: 'slope', rect: [96, 244, 242, 156], dir: [-1, 0], f: 105 }],
     bars: [{ a: [22, 410], b: [206, 410], r: 7 }, { a: [338, 232], b: [166, 232], r: 7 }],
@@ -50,7 +51,7 @@ export const COURSES: Course[] = [
     id: 'col', name: 'Le Col du Vent', theme: 'montagne', diff: 3, limit: 90,
     tip: 'Franchis le col d’un seul tir franc, ou contourne par les vallées. Surveille les rafales à droite.',
     outline: [[92, 22], [268, 22], [338, 96], [338, 506], [268, 578], [92, 578], [22, 506], [22, 96]],
-    start: [180, 530], hole: [180, 84],
+    tee: [96, 490, 168, 72], start: [180, 530], hole: [180, 84],
     solids: [{ p: [[96, 246], [96, 384], [82, 400], [70, 384], [70, 246], [82, 230]], m: 'stone' }, { p: [[264, 246], [264, 384], [278, 400], [290, 384], [290, 246], [278, 230]], m: 'stone' }],
     grounds: [{ s: 'mud', rect: [22, 270, 48, 80] }],
     forces: [
@@ -64,7 +65,7 @@ export const COURSES: Course[] = [
     id: 'lac', name: 'La Banquise', theme: 'neige', diff: 3, limit: 90,
     tip: 'Sur la glace, un quart de puissance suffit souvent. Les trous d’eau ne pardonnent pas.',
     outline: [[98, 22], [262, 22], [338, 98], [338, 502], [262, 578], [98, 578], [22, 502], [22, 98]],
-    start: [180, 544], hole: [180, 104],
+    tee: [96, 504, 168, 58], start: [180, 544], hole: [180, 104],
     grounds: [
       { s: 'ice', rect: [22, 22, 316, 470] }, { s: 'grass', circle: [180, 104, 32] },
       { s: 'water', circle: [104, 246, 27] }, { s: 'water', circle: [262, 326, 31] }, { s: 'water', circle: [128, 404, 22] },
@@ -77,7 +78,7 @@ export const COURSES: Course[] = [
     id: 'archipel', name: 'L’Archipel', theme: 'iles', diff: 4, limit: 100,
     tip: 'Le portail est sûr mais long. Les deux pontons sont plus courts, étroits et décalés : mieux vaut s’arrêter sur l’îlot.',
     outline: [[16, 16], [344, 16], [344, 584], [16, 584]],
-    start: [180, 536], hole: [226, 92],
+    tee: [114, 480, 168, 70], start: [180, 536], hole: [226, 92],
     grounds: [
       { s: 'water', rect: [0, 0, 360, 600] },
       { s: 'grass', poly: [[70, 466], [290, 466], [316, 500], [304, 566], [56, 566], [44, 500]] },
@@ -99,7 +100,7 @@ export const COURSES: Course[] = [
     id: 'herse', name: 'La Herse', theme: 'chateau', diff: 4, limit: 100, edge: 'stone',
     tip: 'Tire quand la herse se lève. Le chemin de ronde à droite est toujours ouvert.',
     outline: [[22, 24], [338, 24], [338, 576], [22, 576]],
-    start: [120, 530], hole: [96, 84],
+    tee: [40, 484, 280, 76], start: [120, 530], hole: [96, 84],
     solids: [
       { p: [[22, 392], [84, 392], [84, 416], [22, 416]], m: 'stone' }, { p: [[156, 392], [272, 392], [272, 416], [156, 416]], m: 'stone' },
       { p: [[86, 196], [180, 196], [180, 220], [86, 220]], m: 'stone' }, { p: [[250, 196], [338, 196], [338, 220], [250, 220]], m: 'stone' },
@@ -116,7 +117,7 @@ export const COURSES: Course[] = [
     id: 'volcan', name: 'La Bouche du Volcan', theme: 'volcan', diff: 5, limit: 110,
     tip: 'Le trou est au cœur du cratère : par la passerelle nord, ou par celle de l’ouest, gardée par la barre tournante.',
     outline: [[84, 22], [276, 22], [338, 84], [338, 516], [276, 578], [84, 578], [22, 516], [22, 84]],
-    start: [180, 536], hole: [180, 250],
+    tee: [86, 480, 188, 82], start: [180, 536], hole: [180, 250],
     grounds: [
       { s: 'water', circle: [180, 250, 100] }, { s: 'grass', circle: [180, 250, 55] }, { s: 'grass', rect: [161, 140, 38, 66], look: 'planks' }, { s: 'grass', rect: [74, 235, 58, 34], look: 'planks' },
       { s: 'sand', poly: [[84, 22], [130, 22], [22, 130], [22, 84]] }, { s: 'sand', poly: [[276, 22], [230, 22], [338, 130], [338, 84]] },
@@ -129,7 +130,7 @@ export const COURSES: Course[] = [
     id: 'engrenage', name: 'L’Engrenage', theme: 'usine', diff: 5, limit: 110,
     tip: 'La trappe entre les deux couloirs s’ouvre une seconde sur quatre. À toi de saisir ta chance.',
     outline: [[56, 22], [304, 22], [338, 56], [338, 578], [22, 578], [22, 56]],
-    start: [104, 540], hole: [262, 526],
+    tee: [36, 450, 118, 112], start: [104, 540], hole: [262, 526],
     solids: [{ p: [[170, 190], [190, 190], [190, 420], [170, 420]] }, { p: [[170, 484], [190, 484], [190, 578], [170, 578]] }],
     forces: [
       { k: 'belt', rect: [76, 240, 94, 110], dir: [0, 1], f: 70 }, { k: 'boost', rect: [28, 330, 34, 90], dir: [0, -1], f: 1300 },
@@ -145,16 +146,22 @@ export const COURSES: Course[] = [
   },
 ];
 
+/** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts. */
+export const COURSES: Course[] = [...CLASSICS, ...TERRAINS];
 const byId = new Map<string, Course>();
 /** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
 COURSES.forEach(addCourse);
 /** Terrains de départage : pas de trou (rangé hors du terrain), une cible. Ils ne font pas partie des parcours. */
-const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], hole: NOWHERE, target, ...o });
+const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, ...o });
 [cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
   cible('cible2', 'plage', [180, 190], { bumps: [{ x: 90, y: 330, r: 15, m: 'rubber' }, { x: 270, y: 330, r: 15, m: 'rubber' }] }),
-  cible('cible3', 'montagne', [136, 190], { bars: [{ a: [22, 372], b: [150, 372], r: 6 }] })].forEach((c) => byId.set(c.id, c));
-export const TARGETS = ['cible1', 'cible2', 'cible3'];
+  cible('cible3', 'montagne', [136, 190], { bars: [{ a: [22, 372], b: [150, 372], r: 6 }] }),
+  // Terrain nu ; eau juste derrière la cible ; pan incliné qui oblige à une bande.
+  cible('cible4', 'desert', [180, 170], {}),
+  cible('cible5', 'plage', [180, 236], { grounds: [{ s: 'water', rect: [22, 40, 316, 84] }] }),
+  cible('cible6', 'chateau', [214, 200], { edge: 'stone', bars: [{ a: [90, 390], b: [270, 350], r: 6, m: 'stone' }] })].forEach((c) => byId.set(c.id, c));
+export const TARGETS = ['cible1', 'cible2', 'cible3', 'cible4', 'cible5', 'cible6'];
 /** Variante décorée d'un parcours classique : même géométrie, même physique, seul l'habillage change. */
 export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of COURSES) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
 /** Identifiant d'origine, sans variante miroir ni décor. */

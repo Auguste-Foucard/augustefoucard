@@ -1,0 +1,30 @@
+// Spectateur, fiche joueur, pourcentage privé et clavier.
+import assert from 'node:assert/strict'; import { chromium, log, player, sleep, uniq } from './e2e-lib.mjs';
+const b = await chromium.launch(), A = await player(b, uniq('Ada')), B = await player(b, uniq('Bob')), C = await player(b, uniq('Cleo')); await Promise.all([A, B, C].map((p) => p.signup()));
+const id = (p) => p.state(() => __ppl.S.me.id), ia = await id(A), ib = await id(B), amis = async (p, q) => { await p.state((c) => __ppl.net.ask('addFriend', { code: c }), await q.state(() => __ppl.S.me.code)); await q.state((u) => __ppl.net.ask('answer', { uid: u, ok: true }), await id(p)); };
+assert.match(await C.state((u) => __ppl.net.ask('watch', { uid: u }).then((r) => r.error), ia), /amis/, 'réservé aux amis'); await amis(C, A);
+// --- clavier : l'écran visible rétrécit, tout doit tenir dedans
+await C.a('tab:friends'); await C.page.waitForSelector('#fc'); await C.shot('w1-amis'); assert.doesNotMatch(await C.page.textContent('#ui'), /clubs/); await C.tap('#fc');
+await C.state(() => { const v = visualViewport; Object.defineProperty(v, 'height', { configurable: true, get: () => 380 }); Object.defineProperty(v, 'offsetTop', { configurable: true, get: () => 60 }); v.dispatchEvent(new Event('resize')); }); await sleep(150); await C.shot('w2-clavier');
+const k = await C.state(() => { const r = (s) => { const q = document.querySelector(s).getBoundingClientRect(); return [q.top, q.bottom]; }; return { ui: r('#ui'), top: r('.top'), fc: r('#fc'), nav: getComputedStyle(document.querySelector('nav')).display }; }); assert.deepEqual(k.ui.map(Math.round), [60, 440]); assert.ok(k.top[0] >= 60 && k.fc[0] > k.top[1] && k.fc[1] < 440, JSON.stringify(k)); assert.equal(k.nav, 'none');
+await C.state(() => { delete visualViewport.height; delete visualViewport.offsetTop; document.activeElement.blur(); visualViewport.dispatchEvent(new Event('resize')); }); await sleep(200); assert.equal(await C.state(() => document.documentElement.classList.contains('kb')), false); log('clavier ok');
+// --- une partie A contre B, rejointe en cours par C
+await A.state(() => __ppl.net.ask('create', { mode: 'duel', course: 'pre' })); await A.wait(() => !!__ppl.S.room); await B.state((c) => __ppl.net.ask('join', { code: c }), await A.state(() => __ppl.S.room.code)); await B.wait(() => !!__ppl.S.room); await B.state(() => __ppl.net.ask('ready', { on: true })); await sleep(300); await A.state(() => __ppl.net.ask('start')); await Promise.all([A, B].map((p) => p.wait(() => !!__ppl.game.m))); await Promise.all([A.ready(), B.ready()]);
+for (let n = 0; n < 2; n++) { const p = (await A.state(() => __ppl.game.m.turn.i === __ppl.game.me)) ? A : B; await p.myTurn(); await p.drag(20, -60); await p.wait(() => __ppl.game.m.turn.i !== __ppl.game.me); }
+await C.a('watch:' + ia); await C.wait(() => !!__ppl.game.m); assert.equal(await C.state(() => __ppl.game.me), -1); await A.wait(() => __ppl.game.m.eyes === 1); assert.equal(await A.page.locator('.eyes').count(), 1);
+const pos = (p) => p.state(() => __ppl.game.m.balls.map((q) => [q.x, q.y, q.shots])); assert.deepEqual(await pos(C), await pos(A), 'état rejoint en cours'); await sleep(1500);
+// Visée vue en direct par l'adversaire et par le spectateur, sans jamais afficher la force.
+for (const p of [A, B, C]) await p.state(() => { const G = __ppl.game, f = G.percent.bind(G); window.__pc = 0; G.percent = (...a) => { window.__pc++; f(...a); }; });
+const [p, q] = (await A.state(() => __ppl.game.m.turn.i === __ppl.game.me)) ? [A, B] : [B, A]; await p.myTurn();
+await p.drag(60, -300, async () => { await sleep(800); await Promise.all([p.shot('w3-ma-visee'), q.shot('w4-adversaire'), C.shot('w5-spectateur')]); for (const o of [q, C]) assert.ok(await o.state(() => !!__ppl.game.far), 'visée visible'); });
+await sleep(300); assert.ok((await p.state(() => __pc)) > 5); assert.equal(await q.state(() => __pc), 0, 'pas de pourcentage chez l’adversaire'); assert.equal(await C.state(() => __pc), 0, 'ni chez le spectateur'); log('force privée');
+// Aucune action du spectateur ne touche la partie.
+const before = await pos(A); assert.equal(await C.state(() => document.querySelectorAll('.pw').length), 0); for (const [t, m] of [['shoot', { dx: 0, dy: -500, tick: 1e4, pw: [] }], ['place', { x: 180, y: 510 }], ['power', { slot: 0, tick: 1 }], ['go', {}], ['quit', {}]]) await C.state(([t, m]) => { __ppl.net.send(t, m); }, [t, m]); await C.drag(0, -400); await sleep(500); assert.deepEqual(await pos(A), before); assert.equal(await A.state(() => __ppl.game.m.phase), 'play');
+// Fiche joueur en touchant une photo.
+await C.a('card:slot:1'); await C.page.waitForSelector('#qs .tiles'); await C.shot('w6-fiche'); await C.a('befriend:' + (await C.state(() => __ppl.game.m.slots[1].uid))); await C.wait(() => /en attente/.test(document.querySelector('#qs').textContent)); await C.tap('#qs .x');
+// Coupure du spectateur : il retrouve la partie. Puis fin de partie observée.
+await C.state(() => __ppl.net.ws.close()); await C.wait(() => __ppl.net.up === false).catch(() => {}); await C.wait(() => __ppl.net.up && !!__ppl.game.m, null, 15000); await sleep(400); assert.deepEqual(await pos(C), await pos(A));
+await Promise.all([A.playMatch(), B.playMatch()]); await C.wait(() => /Victoire de/.test(document.querySelector('.board')?.textContent ?? '')); await C.shot('w7-fin'); await C.a('unwatch'); await C.wait(() => !__ppl.game.m); log('partie suivie jusqu’au bout');
+// Quitter librement, et ne plus être compté.
+await A.state(() => __ppl.net.ask('leave')); await A.state(() => __ppl.net.ask('quick', { mode: 'duel' })); await A.wait(() => __ppl.game.m?.phase === 'play', null, 30000); await C.state((u) => __ppl.net.ask('watch', { uid: u }), ia); await A.wait(() => __ppl.game.m.eyes === 1); await C.wait(() => !!__ppl.game.m); await C.a('askquit'); await C.wait(() => !__ppl.game.m); await A.wait(() => __ppl.game.m.eyes === 0);
+for (const x of [A, B, C]) { assert.equal(await x.state(() => window.__desync ?? 0), 0); assert.deepEqual(x.errors.filter((e) => !/interrompue/.test(e)), []); } log('spectateur ok'); await b.close();

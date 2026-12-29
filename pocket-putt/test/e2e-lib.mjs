@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { think } from '../src/shared/ai.ts'; import { course } from '../src/shared/courses.ts';
 export const { chromium, webkit, devices } = createRequire('/')('playwright');
@@ -14,13 +15,15 @@ export async function player(browser, name, o = {}) {
   p.signup = async (hash = '') => { await page.goto(URL0 + hash); await page.fill('#access', CODE); await page.click('.btn.big'); await page.fill('#name', name); await page.fill('#pw', 'motdepasse'); await page.click('.btn.big'); await page.waitForSelector('.bigcode'); p.key = (await page.textContent('.bigcode')).replace(/-/g, ''); await page.click('.btn.big'); await p.wait(() => !!__ppl.S.me); };
   /** Vise vraiment avec le doigt (événements tactiles/pointeur sur le canvas). */
   p.drag = async (dx, dy, hold) => {
-    // Premier tir : le geste part de la balle. Ensuite, de n'importe où.
-    const g = await p.state(() => { const G = __ppl.game, b = G.m.balls[G.me], pl = G.canPlace(), x = pl ? b.x * G.v.s + G.v.ox : innerWidth / 2, y = pl ? b.y * G.v.s + G.v.oy : innerHeight / 2; return { x, y, max: G.span(y), dead: pl ? 18 : 12 }; }), { x, y, max, dead } = g, u = (Math.sqrt(0.3025 + (1.8 * Math.hypot(dx, dy)) / 1000) - 0.55) / 0.9, L = dead + u * (max - dead), l = Math.hypot(dx, dy) || 1, ex = x - (dx / l) * L, ey = y - (dy / l) * L;
+    // Le geste part toujours du milieu de l'écran, jamais de la balle.
+    const g = await p.state(() => { const G = __ppl.game, pl = G.canPlace(), x = innerWidth / 2, y = innerHeight / 2; return { x, y, max: G.span(y), dead: pl ? 18 : 12 }; }), { x, y, max, dead } = g, u = (Math.sqrt(0.3025 + (1.8 * Math.hypot(dx, dy)) / 1000) - 0.55) / 0.9, L = dead + u * (max - dead), l = Math.hypot(dx, dy) || 1, ex = x - (dx / l) * L, ey = y - (dy / l) * L;
     if (!p.cdp && !o.desktop) p.cdp = await ctx.newCDPSession(page); const T = async (t, X, Y) => o.desktop ? (t === 'touchStart' ? (await page.mouse.move(X, Y), page.mouse.down()) : t === 'touchEnd' ? page.mouse.up() : page.mouse.move(X, Y)) : p.cdp.send('Input.dispatchTouchEvent', { type: t, touchPoints: t === 'touchEnd' ? [] : [{ x: X, y: Y }] });
     await T('touchStart', x, y); await T('touchMove', (x + ex) / 2, (y + ey) / 2); await T('touchMove', ex, ey); if (hold) await hold(); await T('touchEnd', ex, ey);
   };
   /** Joue une manche jusqu'au trou en réfléchissant comme un bot expert mais en tirant au doigt. */
-  /** Touche la zone de départ à (dx, dy) du point de départ du parcours, puis glisse éventuellement vers (tx, ty). */
+  /** Pression simple à (u, v) dans la zone de départ, de 0 à 1. */
+  p.zone = async (u, v) => { const [x, y] = await p.state(([u, v]) => { const G = __ppl.game, [a, b, w, h] = G.c.tee; return [a + w * u - G.c.start[0], b + h * v - G.c.start[1]]; }, [u, v]); await p.put(x, y); };
+  /** Touche l'écran à (dx, dy) du point de départ du parcours, puis glisse éventuellement vers (tx, ty). */
   p.put = async (dx, dy, tx, ty, hold) => { const q = await p.state(() => { const G = __ppl.game; return { s: G.v.s, x: G.c.start[0] * G.v.s + G.v.ox, y: G.c.start[1] * G.v.s + G.v.oy }; }), at = (a, b) => [{ x: q.x + a * q.s, y: q.y + b * q.s }]; p.cdp ??= await ctx.newCDPSession(page); const T = (type, touchPoints) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints }); await T('touchStart', at(dx, dy)); if (tx !== undefined) for (let k = 1; k <= 6; k++) await T('touchMove', at(dx + ((tx - dx) * k) / 6, dy + ((ty - dy) * k) / 6)); if (hold) await hold(); await T('touchEnd', []); await sleep(60); };
   p.playTurn = async (diff = 3) => {
     const s = await p.state(() => { const G = __ppl.game; if (!G.m || !G.canShoot() || G.tick() < 5) return null; const b = G.m.balls[G.me]; return { c: G.m.courses[G.m.round], x: b.x, y: b.y, t: Math.floor(G.tick()), P: G.m.slots[G.me].P, others: G.field().map(([k, x, y]) => ({ k, x, y, P: G.m.slots[k].P, foe: G.m.slots[k].team !== G.m.slots[G.me].team })) }; }); if (!s) return false;
@@ -35,4 +38,13 @@ export async function player(browser, name, o = {}) {
   p.until = async (...o) => { for (let k = 0; k < 500; k++) { if (await p.state(() => __ppl.game.canShoot() || __ppl.game.canPlace())) return p.myTurn(); for (const q of o) await q.nudge(); await sleep(100); } throw new Error('jamais son tour'); };
   p.playMatch = async (max = 240000) => { const t = Date.now(); let n = 0; while (Date.now() - t < max) { if (await p.state(() => !!document.querySelector('.board h1') && __ppl.game.m?.phase === 'done')) return n; if (await p.playTurn()) n++; await sleep(120); } throw new Error(name + ' : match non terminé'); };
   return p;
+}
+/** À chaque taille d'écran, le terrain tient en entier et aucun élément d'affichage ne le recouvre ni n'en recouvre un autre. */
+export async function tailles(p) {
+  for (const [w, h] of [[320, 568], [375, 548], [390, 664], [430, 932], [844, 390], [820, 1180]]) {
+    await p.page.setViewportSize({ width: w, height: h }); await sleep(150);
+    const o = await p.state(() => { const G = __ppl.game, v = G.v, xs = G.c.outline.map((q) => q[0] * v.s + v.ox), ys = G.c.outline.map((q) => q[1] * v.s + v.oy), f = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }, r = [...document.querySelectorAll('#board, #powers, .tools')].map((e) => e.getBoundingClientRect()).filter((q) => q.width), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      return { fits: f.left >= 0 && f.right <= innerWidth && f.top >= 0 && f.bottom <= innerHeight, over: r.filter((q) => hit(q, f)).length, each: r.some((a, i) => r.some((b, k) => k > i && hit(a, b))), out: r.some((q) => q.left < 0 || q.right > innerWidth + 1), scroll: document.documentElement.scrollWidth > innerWidth }; });
+    assert.deepEqual(o, { fits: true, over: 0, each: false, out: false, scroll: false }, `${w}x${h}`);
+  }
 }

@@ -1,5 +1,5 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
-import { COURSES } from './courses.ts';
+import { CLASSICS, COURSES } from './courses.ts';
 import { BALLS, BALL, BALL_MAX, MAX_STAT, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
@@ -162,7 +162,8 @@ export const ACH: Record<string, { name: string; desc: string; ok: (p: Profile) 
   win50: { name: 'Compétiteur', desc: '50 victoires', ok: (p) => p.tot.wins >= 50, coins: 500 }, win250: { name: 'Machine à gagner', desc: '250 victoires', ok: (p) => p.tot.wins >= 250, coins: 1500 },
   bounce500: { name: 'Billard', desc: '500 rebonds', ok: (p) => p.tot.bounces >= 500, coins: 250 }, water20: { name: 'Pieds mouillés', desc: '20 balles à l’eau', ok: (p) => p.tot.water >= 20, coins: 100 },
   tour1: { name: 'Champion du jour', desc: 'Remporte un tournoi', ok: (p) => p.tot.tourWins >= 1, coins: 400 }, tour10: { name: 'Vitrine pleine', desc: 'Remporte 10 tournois', ok: (p) => p.tot.tourWins >= 10, coins: 1500 },
-  tour_all: { name: 'Grand tour', desc: 'Termine les 10 parcours', ok: (p) => COURSES.every((c) => p.best[c.id]), coins: 400 }, balls10: { name: 'Collectionneur', desc: 'Possède 10 balles', ok: (p) => ownedBalls(p) >= 10, coins: 300 },
+  tour_plus: { name: 'Explorateur', desc: 'Termine 25 parcours différents', ok: (p) => COURSES.filter((c) => p.best[c.id]).length >= 25, coins: 600 },
+  tour_all: { name: 'Grand tour', desc: 'Termine les 10 parcours classiques', ok: (p) => CLASSICS.every((c) => p.best[c.id]), coins: 400 }, balls10: { name: 'Collectionneur', desc: 'Possède 10 balles', ok: (p) => ownedBalls(p) >= 10, coins: 300 },
   balls30: { name: 'Collection complète', desc: 'Possède les 30 balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
 };
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, xp: 25 }); } }
