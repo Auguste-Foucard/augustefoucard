@@ -306,6 +306,8 @@ export class League extends DurableObject<Env> {
   /** Cœur temporel : applique ce qui est échu, fait réfléchir les bots par petites tranches, puis se reprogramme. */
   kick(now: number) {
     let wake = Infinity, busy = false;
+    // D'abord ce qui peut créer des parties : elles doivent être jouées, enregistrées et programmées dans ce même passage.
+    for (const t of this.tours.values()) if (!t.done && t.next && now >= t.next) this.tourStage(t, now); this.matchmake(now);
     for (const [id, r] of [...this.runs]) {
       r.advance(now);
       if (r.m.phase === 'done') { this.runs.delete(id); this.dirty.delete(id); this.drop('match', id); this.finish(r.m, now); continue; }
@@ -315,9 +317,9 @@ export class League extends DurableObject<Env> {
     for (const id of this.dirty) { const r = this.runs.get(id); if (r) this.put('match', id, r.m); } this.dirty.clear();
     const job = this.bg.entries().next().value;
     if (job) { const [id, j] = job; for (let k = 0; k < 10; k++) { const s = j.g.next(); if (s.done) { this.bg.delete(id); this.logBots(s.value, now); this.tourResult(j.tour, j.stage, j.i, s.value, now); break; } } busy = true; }
-    for (const t of this.tours.values()) if (!t.done) { if (t.next && now >= t.next) this.tourStage(t, now); if (t.next) wake = Math.min(wake, t.next); }
+    for (const t of this.tours.values()) if (!t.done && t.next) wake = Math.min(wake, t.next);
     if (now - this.swept > 8000) this.sweep(now); this.presence(); if (this.ctx.getWebSockets().length) wake = Math.min(wake, now + 10000);
-    this.matchmake(now); if (this.queue.length) wake = Math.min(wake, now + (this.queue.some((q) => q.mode === 'trio') ? 1500 : 5000));
+    if (this.queue.length) wake = Math.min(wake, now + (this.queue.some((q) => q.mode === 'trio') ? 1500 : 5000));
     this.arm(busy ? now + 2 : wake, now);
   }
   /** Hébergement sans processus permanent : reprend ici l'état volatil (voir edge.ts). */
@@ -357,7 +359,7 @@ export class League extends DurableObject<Env> {
       }
       pr.checkAch(p, g, now); this.save(u);
     }
-    const sum = { id: m.id, ts: now, mode: m.mode, kind: m.kind, std: m.std, bo: m.bo, comp: !!m.comp, wins: m.wins, winner: m.winner, results: m.results, v: 4, mort: !!m.mort, place: m.place ?? null, tie: m.tie ?? null, slots: m.slots.map((s) => ({ uid: s.uid, name: s.name, avatar: s.avatar, ball: s.ball, team: s.team, pl: s.pl, gr: s.gr, victory: s.victory ?? null, bot: s.bot ?? null, quit: !!s.uid && (!!s.left || !!s.relay) })), deltas };
+    const sum = { id: m.id, ts: now, mode: m.mode, kind: m.kind, std: m.std, bo: m.bo, comp: !!m.comp, wins: m.wins, winner: m.winner, results: m.results, v: 4, mort: !!m.mort, place: m.place ?? null, tie: m.tie ?? null, slots: m.slots.map((s) => ({ uid: s.uid, name: s.name, avatar: s.avatar, ...(s.ph ? { ph: s.ph } : {}), ball: s.ball, team: s.team, pl: s.pl, gr: s.gr, victory: s.victory ?? null, bot: s.bot ?? null, quit: !!s.uid && (!!s.left || !!s.relay) })), deltas };
     if (played) this.logBots(m, now);
     if (played && humans.length) { this.sql.exec('INSERT OR REPLACE INTO matches VALUES(?,?,?)', m.id, now, JSON.stringify(sum)); for (const { s } of humans) this.sql.exec('INSERT OR REPLACE INTO mp VALUES(?,?,?)', s.uid!, m.id, now); }
     for (const { s } of humans) { if (!s.left) this.send(s.uid!, { t: 'end', sum, gains: gains[s.uid!], tour: m.tour ?? null }); this.send(s.uid!, this.me(s.uid!)); }

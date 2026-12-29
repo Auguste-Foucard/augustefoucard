@@ -3,7 +3,7 @@
 Code : `src/shared/ai.ts` (intelligence), `level()` et `rival()` dans `src/server/league.ts` (choix des adversaires), `rateBots()` et `rank()` (calcul en fin de rencontre), `src/shared/progress.ts` (formules Elo, paliers d'emblème), `src/client/emblem.ts` (emblèmes).
 
 ## Aucune triche
-Un bot passe par le même simulateur, les mêmes tirs et les mêmes règles que les joueurs. Il a ses propres améliorations, sa balle et son niveau de balle, dans les mêmes limites qu'un joueur (Force 60 à 120, Précision 30 à 100, plus le bonus de la balle). La dispersion est tirée par le serveur au moment du tir, de la même façon pour tous (un test le vérifie). Il ne connaît pas la sienne d'avance.
+Un bot passe par le même simulateur, les mêmes tirs et les mêmes règles que les joueurs. Il a ses propres améliorations, sa balle et son niveau de balle, dans les mêmes limites qu'un joueur (Force 150 et Précision 130 au plus, bonus de la balle compris). La dispersion est tirée par le serveur au moment du tir, de la même façon pour tous (un test le vérifie). Il ne connaît pas la sienne d'avance.
 
 ## Classement
 Uniquement des nombres, sans grade. Tout le monde commence à 1 000. Le calcul est un Elo : `K × (résultat − chances de gagner)`, avec K = 64 les 30 premières rencontres, 56 jusqu'à 100, puis 48. Il a lieu une seule fois, à la fin de la rencontre complète. Abandonner compte comme une défaite.
@@ -14,6 +14,7 @@ Avec K = 64 : battre un joueur à −200 / égal / +200 / +300 rapporte 15 / 32 
 |---|---|---|
 | `bots` | 1v1, joueurs virtuels | Jouer |
 | `botduo` | 2v2, joueurs virtuels (par joueur, moyenne d'équipe) | 2v2 avec un ami |
+| `trio` | 3v3 : vrais joueurs ou joueurs virtuels, un seul classement par joueur | 3v3 classé |
 | `duel`, `duo`, `ffa` | vrais joueurs uniquement | Vrais joueurs |
 | `tour` | tournois | chaque match de tournoi |
 
@@ -40,6 +41,7 @@ Rencontres complètes simulées : avec 200 points d'avance, un bot gagne 60 à 8
 ## Qui affronte-t-on ?
 - Un adversaire virtuel est choisi autour du classement du joueur, avec un écart tiré au sort (`spreadElo`) : 60 % à moins de 80 points, 28 % entre 80 et 160, 12 % entre 160 et 260, autant vers le haut que vers le bas. Ceux qu'on vient de rencontrer sont évités.
 - **2v2 :** la moyenne des classements 2v2 des deux amis.
+- **3v3 :** la moyenne des classements 3v3 de l'équipe. Une autre équipe de vrais joueurs est cherchée pendant 6 s (`TRIO_WAIT`), puis des joueurs virtuels complètent. Trois victoires donnent un coffre d'équipe (`CREW`).
 - **Tournoi :** le meilleur des deux classements, habituel ou tournoi.
 - **Vrais joueurs :** les plus proches de la file, avec une tolérance qui s'élargit avec l'attente.
 - **Entraînement :** seul endroit où l'on choisit le niveau.
@@ -48,7 +50,7 @@ Rencontres complètes simulées : avec 200 points d'avance, un bot gagne 60 à 8
 Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart moyen mesuré : 128 à 1 000, 81 à 1 400, 7 à 2 350 (largeur du terrain : 360). Au départage, chacun a un seul tir et les balles ne se touchent pas.
 
 ## Tour par tour et chocs
-Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte deux manches sur deux parcours différents : 2-0, c'est gagné ; à une manche partout, un tie-break sur une cible (un tir chacun, le plus près du centre) donne le 2-1. La première balle dans le trou gagne la manche, sans tour de plus. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.
+Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte deux manches sur deux parcours différents : 2-0, c'est gagné ; à une manche partout, un tie-break sur une cible (un tir chacun, le plus près du centre) donne le 2-1. Dès qu'une balle rentre, les autres jouent jusqu'au même nombre de tirs, puis la manche est jugée ; une égalité se règle par un départage, un tir chacun au plus près d'une cible. En équipe, on compare les balles rentrées, puis les tirs, puis les distances. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.
 
 - Commencer est un avantage : à niveau égal, celui qui commence gagne 69 % des manches à 1000, 71 % à 1300 et 90 % à 1700 (42 manches simulées par niveau). `opener()` fait donc commencer chacun à tour de rôle, d'une partie à l'autre.
 - Avant le premier tir, chacun pose sa balle dans la zone de départ (`src/shared/tee.ts`) : une bande, un rectangle ou un carré propre à chaque parcours, parfois deux. Le bot compare plusieurs positions en imaginant quelques tirs depuis chacune.

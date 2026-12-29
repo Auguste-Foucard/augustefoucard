@@ -1,5 +1,5 @@
 // Coquille hors ligne : le jeu s'ouvre même sans réseau (jouer demande une connexion). Le réseau est toujours prioritaire pour la page.
-const V = 'ppl-8c4a5cece8', SHELL = ["./","./assets/balls-116b6422e3.webp","./assets/aura-8c886270cd.webp","./assets/roll-9d5b82bcea.webp","./assets/kanit-05bf6519b5.woff2","./assets/nunito-392ceb65b7.woff2","./assets/app-c920064d64.js","./assets/app-5ef3dbe7f0.css"];
+const V = 'ppl-a861bda650', SHELL = ["./","./assets/balls-116b6422e3.webp","./assets/aura-8c886270cd.webp","./assets/roll-9d5b82bcea.webp","./assets/kanit-05bf6519b5.woff2","./assets/nunito-392ceb65b7.woff2","./assets/app-1217f6b6ca.js","./assets/app-31db0c5e83.css"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('ppl-') && n !== V).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

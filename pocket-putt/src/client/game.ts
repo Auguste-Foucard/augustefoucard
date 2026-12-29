@@ -5,10 +5,11 @@ import { BALL_R, compile, flowAt, HZ, simulate, spread, surfaceAt, type Shot, ty
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
-import type { Match, Seg } from '../shared/match.ts';
+import { TEAM as TEAMS, type Match, type Seg } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, upright, type Rot, type View } from './render.ts';
 import { effect, wake, wakeLen } from './balls.ts';
-import { avatar, icon } from './icons.ts';
+import { icon } from './icons.ts';
+import { face as pic } from './photo.ts';
 import { buzz, prefs, rolling, savePrefs, sfx } from './audio.ts';
 import { net } from './net.ts';
 
@@ -352,9 +353,9 @@ export class Game {
   /** Tableau de marque : une ligne par joueur (par équipe en 2v2) avec tirs et manches gagnées. Le chrono du tour est dans la ligne de celui qui joue. */
   drawHud() {
     const m = this.m; if (!m) return; const t = m.turn, now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1, me = m.slots[this.me], mb = m.balls[this.me];
-    const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${avatar(s.avatar, TEAM[s.team])}</button>`; };
+    const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}</button>`; };
     const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}">${l.map(face).join('')}<b>${esc(s.name)}</b><em></em><small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong><i></i></div>`; };
-    const idx = m.slots.map((_, i) => i), rows = m.mode === 'duo' ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
+    const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
     const n = m.results.filter((r) => !r.tie).length + 1, last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? (m.dec ? 'Départage' : 'Tie-break') : m.bo > 1 ? `Manche ${Math.min(n, m.bo)}/${m.bo}` : '';
     $('#board').className = m.mode; $('#board').innerHTML = t ? `<p>${cap}${eyes}</p>${rows.map(line).join('')}` : `<p>${esc(this.c.name)}${eyes}</p><div class="sr solo"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
     $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" style="--c:${POWERS[p].color}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${icon(p)}<em>${mb.uses[k]}</em></button>`).join('') : '';
