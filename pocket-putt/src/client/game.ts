@@ -1,7 +1,7 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
-import { BALL_R, compile, flowAt, FRICTION, HZ, simulate, spread, surfaceAt, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, compile, flowAt, FRICTION, HZ, simulate, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { TRAILS } from '../shared/progress.ts';
@@ -31,6 +31,8 @@ interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /*
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
 export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER ? 'à l’eau' : (d * 0.3).toFixed(2).replace('.', ',') + ' cm');
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
+/** Longueur du trait de visée : une part fixe de la distance que ce tir parcourrait sur l'herbe, sans obstacle. */
+export const beamReach = (P: Params, p: number, boost = false) => { const v = P.vmax * p * (boost ? 1.25 : 1), { a, k } = FRICTION.grass; return 24 + 0.34 * (v / k - (a / (k * k)) * Math.log(1 + (k * v) / a)); };
 const STOPS = ['wall', 'stone', 'rubber', 'candy', 'mover', 'hit', 'portal', 'lip'];
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 
@@ -236,13 +238,14 @@ export class Game {
     }
     this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g);
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), near = compile(this.c).holes.some(([x, y]) => items.some((o) => o.vis && Math.hypot(o.x - x, o.y - y) < 46));
-    if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; } this.aims(g, time, dt);
+    if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (performance.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     if (this.elim) this.skull(g);
     this.scene.over(g, tick, time, near || !!this.aim); this.scene.particles(g, dt);
+    this.aims(g, dt); // en dernier : la visée passe au-dessus du terrain, des obstacles et des balles
     for (const o of items) if (o.q.say && performance.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 24, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);
   }
@@ -337,28 +340,30 @@ export class Game {
   }
   /** Balle huilée : pendant son tir, et pendant la visée quand l'atout est armé. */
   private oily(i: number) { const p = this.play; if (p && !this.still) return p.s === i && !!(p.seg.shot.mods & 64); if (this.m!.turn && this.m!.turn.i !== i) return false; return i === this.me ? [...this.armed].some((k) => this.m!.slots[i].powers[k] === 'huile') : this.far?.s === i ? !!(this.far.mods & 64) : this.bot?.s === i && !!(this.bot.shot.mods & 64); }
-  /** Trait de visée d'un joueur : trajet exact jusqu'au premier rebond ou jusqu'à l'arrêt, puis un aperçu plus court après le rebond. */
-  private drawAim(g: CanvasRenderingContext2D, time: number, i: number, a: Aim, s: Shot) {
-    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, line = mine ? '#fff' : TEAM[m.slots[i].team], key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join();
-    if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * 9, others: this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) });
-    }
-    const pv = this.pv!, p = pv.path, n = p.length / 2, turn = pv.events.filter((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, turn.length ? Math.max(1, turn[0].t - this.pvAt) : n - 1); g.lineCap = 'round'; g.lineJoin = 'round';
+  /**
+   * Trait de visée. Il part de la balle, tout droit dans la direction du doigt, et ne dépend que du tir : sa longueur est une part fixe de la portée
+   * (force du tir et force de la balle), son ouverture est la vraie dispersion. Aucun obstacle ne peut donc le couper ni le raccourcir.
+   * La simulation ne sert qu'aux repères : le premier choc, la balle poussée, et la suite de la course avec Prisme.
+   */
+  private drawAim(g: CanvasRenderingContext2D, i: number, a: Aim, s: Shot) {
+    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, line = mine ? '#fff' : TEAM[m.slots[i].team], reach = beamReach(P, a.p, !!(s.mods & 1)), open = Math.sin(spread(P, a.p));
+    const at = (d: number, w: number): [number, number] => [b.x + a.dx * d - a.dy * w, b.y + a.dy * d + a.dx * w], h = (d: number) => 1.5 + d * open, d0 = BALL_R, quad = () => { g.beginPath(); g.moveTo(...at(d0, h(d0))); g.lineTo(...at(reach, h(reach))); g.lineTo(...at(reach, -h(reach))); g.lineTo(...at(d0, -h(d0))); g.closePath(); };
+    const tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, hot = Math.max(0, (a.p - 0.55) / 0.45), warm = mine ? `rgba(255,${Math.round(255 - 95 * hot)},${Math.round(255 - 150 * hot)},` : tint, ramp = (l: [number, string][]) => { const q = g.createLinearGradient(b.x, b.y, ...at(reach, 0)); for (const [o, c] of l) q.addColorStop(o, c + ')'); return q; };
+    g.save(); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; g.setLineDash([]);
+    g.save(); g.translate(0.8, 1.6); quad(); g.fillStyle = ramp([[0, 'rgba(10,35,50,0.22'], [0.7, 'rgba(10,35,50,0.12'], [1, 'rgba(10,35,50,0']]); g.fill(); g.restore();
+    quad(); g.fillStyle = ramp([[0, tint + '0.92'], [0.3, tint + '0.66'], [0.75, warm + '0.4'], [1, warm + '0.04']]); g.fill();
+    g.beginPath(); g.moveTo(...at(d0, 0)); g.lineTo(...at(reach, 0)); g.strokeStyle = ramp([[0, tint + '0.95'], [0.4, tint + '0.75'], [0.8, warm + '0.45'], [1, warm + '0']]); g.lineWidth = 1.4; g.stroke();
+    // Repères : recalculés seulement quand la visée change.
+    const key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join(); if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * (s.mods & 32 ? 9 : 3), others: this.field(i).map(([k, x, y]) => ({ k, x, y, P: m.slots[k].P })) }); }
+    const pv = this.pv!, p = pv.path, n = p.length / 2, stop = pv.events.find((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, stop ? Math.max(1, stop.t - this.pvAt) : n - 1);
     // Pouvoir Prisme : lui seul montre la suite de la course, rebonds compris.
-    if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
-    // Faisceau : sa longueur est une part fixe de la portée réelle du tir (balle forte = faisceau plus long), son ouverture est la vraie dispersion du tir. Il s'efface au loin et s'arrête au premier obstacle.
-    const v0 = (P.vmax * a.p) * (s.mods & 1 ? 1.25 : 1), f0 = FRICTION.grass, far = v0 / f0.k - (f0.a / (f0.k * f0.k)) * Math.log(1 + (f0.k * v0) / f0.a), reach = 24 + far * 0.3, open = Math.sin(spread(P, a.p)), L: number[] = [], R: number[] = [], mid: number[] = []; let d = 0, ex = b.x, ey = b.y;
-    for (let k = 1; k <= k1 && d < reach; k++) { const x = p[k * 2], y = p[k * 2 + 1], vx = x - ex, vy = y - ey, l = Math.hypot(vx, vy); if (l > 26) break; if (l < 1.5 && k < k1) continue; if (!l) break; const f = Math.min(1, (reach - d) / l); d += l * f; ex += vx * f; ey += vy * f; if (d < BALL_R) continue; const h = 1.5 + d * open; L.push(ex - (vy / l) * h, ey + (vx / l) * h); R.push(ex + (vy / l) * h, ey - (vx / l) * h); mid.push(ex, ey); }
-    // Obstacle au contact : le trait reste visible, court et droit.
-    if (d < 24) for (L.length = R.length = mid.length = 0, d = BALL_R; d <= 24; d += 8) { const x = b.x + a.dx * d, y = b.y + a.dy * d, h = 1.5 + d * open; L.push(x - a.dy * h, y + a.dx * h); R.push(x + a.dy * h, y - a.dx * h); mid.push(x, y); }
-    if (mid.length > 2) {
-      const fade = (c: string, top: number) => { const q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, c + top + ')'); q.addColorStop(0.35, c + top * 0.72 + ')'); q.addColorStop(0.75, c + top * 0.24 + ')'); q.addColorStop(1, c + '0)'); return q; }, poly = (q: number[]) => { g.beginPath(); for (let k = 0; k < q.length; k += 2) g.lineTo(q[k], q[k + 1]); }, tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, back: number[] = []; for (let k = R.length - 2; k >= 0; k -= 2) back.push(R[k], R[k + 1]);
-      poly([...L, ...back]); g.closePath(); g.save(); g.translate(0.8, 1.6); g.fillStyle = fade('rgba(10,35,50,', 0.2); g.fill(); g.restore(); const hot = Math.max(0, (a.p - 0.55) / 0.45), warm = mine ? `rgba(255,${Math.round(255 - 95 * hot)},${Math.round(255 - 150 * hot)},` : tint, q = g.createLinearGradient(b.x, b.y, b.x + a.dx * reach, b.y + a.dy * reach); q.addColorStop(0, tint + '0.92)'); q.addColorStop(0.3, tint + '0.62)'); q.addColorStop(0.72, warm + '0.3)'); q.addColorStop(1, warm + '0)'); g.fillStyle = q; g.fill();
-      poly(mid); g.strokeStyle = fade(tint, 0.95); g.lineWidth = 1.4; g.stroke();
+    if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); }
+    const X = p[k1 * 2], Y = p[k1 * 2 + 1]; if (stop && stop.k !== 'lip' && Math.hypot(X - b.x, Y - b.y) < reach) {
+      // Choc prévu : un anneau discret là où sera la balle. Contre une autre balle, une flèche dit vers où elle part.
+      const o = stop.k === 'hit' ? pv.others.find((q) => q.hit) : null; g.globalAlpha = o ? 0.9 : 0.75; g.strokeStyle = 'rgba(10,35,50,.35)'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, BALL_R, 0, 7); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke();
+      if (o) { const q = this.field(i).find(([k]) => k === o.k)!, z = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[z * 2] - q[1], ey = o.path[z * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = Math.max(18, Math.min(52, l * 1.5)), U = q[1] + (ex / l) * (L + 9), V = q[2] + (ey / l) * (L + 9); g.strokeStyle = TEAM[m.slots[o.k].team]; g.lineWidth = 2.4; g.beginPath(); g.moveTo(q[1] + (ex / l) * 11, q[2] + (ey / l) * 11); g.lineTo(U, V); for (const w of [2.5, -2.5]) { const a2 = Math.atan2(ey, ex) + w; g.moveTo(U, V); g.lineTo(U + Math.cos(a2) * 7, V + Math.sin(a2) * 7); } g.stroke(); }
     }
-    // Choc prévu : où les deux balles se touchent, et vers où part l'autre.
-    const hit = turn[0]?.k === 'hit' ? turn[0] : null, o = pv.others.find((q) => q.hit); if (hit && o && d >= Math.min(reach - 1, Math.hypot(p[k1 * 2] - b.x, p[k1 * 2 + 1] - b.y) - 2) && d < reach) {
-      g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.globalAlpha = 0.9; g.beginPath(); g.arc(p[k1 * 2], p[k1 * 2 + 1], BALL_R, 0, 7); g.stroke(); const q = this.field(i).find(([k]) => k === o.k)!, at = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[at * 2] - q[1], ey = o.path[at * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = Math.max(18, Math.min(52, l * 1.5)); g.strokeStyle = TEAM[m.slots[o.k].team]; g.lineWidth = 2.4; const X = q[1] + (ex / l) * (L + 9), Y = q[2] + (ey / l) * (L + 9); g.beginPath(); g.moveTo(q[1] + (ex / l) * 11, q[2] + (ey / l) * 11); g.lineTo(X, Y); for (const w of [2.5, -2.5]) { const a2 = Math.atan2(ey, ex) + w; g.moveTo(X, Y); g.lineTo(X + Math.cos(a2) * 7, Y + Math.sin(a2) * 7); } g.stroke(); g.globalAlpha = 1;
-    }
+    g.restore();
     if (mine) this.percent(g, b.x, b.y, a.dx, a.dy, a.p); // la force des autres reste leur secret
   }
   /** Pourcentage de la force maximale de la balle : une petite pastille sous la balle, ou au-dessus si le tir part vers le bas ou si la place manque. */
@@ -367,15 +372,15 @@ export class Game {
     const w = Math.max(40, g.measureText(t).width + 18), x = Math.max(x0 + w / 2 + 3, Math.min(X - w / 2 - 3, bx)); g.fillStyle = 'rgba(16,46,34,.62)'; g.beginPath(); g.roundRect(x - w / 2, y - 9.5, w, 19, 9.5); g.fill(); g.fillStyle = '#fff'; g.fillText(t, x, y + 0.8); g.textBaseline = 'alphabetic';
   }
   /** Visée à montrer cette image : la mienne, celle d'un autre joueur ou celle d'un adversaire virtuel. */
-  private aims(g: CanvasRenderingContext2D, time: number, dt: number) {
+  private aims(g: CanvasRenderingContext2D, dt: number) {
     const m = this.m!, tick = this.tick(), t = m.turn; if (this.me >= 0) this.share();
-    if (this.aim?.ok) this.drawAim(g, time, this.me, this.aim, this.shotFor()); else if (this.aim) { if (!this.aim.far) return; const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0); }
+    if (this.aim?.ok) this.drawAim(g, this.me, this.aim, this.shotFor()); else if (this.aim) { if (!this.aim.far) return; const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0); }
     else if (this.far && t?.i === this.far.s && this.still && m.phase === 'play' && performance.now() - this.far.t < 4000) {
-      const f = this.far, k = Math.min(1, dt * 13); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; const p = Math.hypot(f.x, f.y); if (p > 0.02) { this.drawAim(g, time, f.s, { dx: f.x / p, dy: f.y / p, p: Math.min(1, p) }, { tick: Math.floor(tick), dx: Math.trunc(f.x * 1000), dy: Math.trunc(f.y * 1000), mods: f.mods }); }
+      const f = this.far, k = Math.min(1, dt * 13); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; const p = Math.hypot(f.x, f.y); if (p > 0.02) { this.drawAim(g, f.s, { dx: f.x / p, dy: f.y / p, p: Math.min(1, p) }, { tick: Math.floor(tick), dx: Math.trunc(f.x * 1000), dy: Math.trunc(f.y * 1000), mods: f.mods }); }
     } else if (this.bot && t?.i === this.bot.s && !this.gh[this.bot.s].sit && this.still && m.phase === 'play') {
       const q = this.bot, h = q.shot, end = h.tick - 10, l = Math.hypot(h.dx, h.dy) || 1; if (tick < q.from) { /* il regarde le terrain */ } else if (tick < h.tick + 2 * HZ) {
         // Trois mains différentes : l'une vise d'un trait, l'autre balaie large, la dernière s'arrête, se ravise, puis corrige.
-        const u = Math.min(1, (tick - q.from) / Math.max(30, end - q.from)), e = Math.abs(h.dx * 7 + h.dy * 13), kind = e % 3, step = kind === 2 ? (u < 0.4 ? u * 1.25 : u < 0.58 ? 0.5 : 0.5 + (u - 0.58) * 1.19) : kind ? u : Math.min(1, u * 1.35), w = (1 - step) ** 2, ang = Math.atan2(h.dy, h.dx) + q.side * ([0.3, 0.75, 0.5][kind] * w + 0.045 * Math.sin(u * 11 + (e % 7)) * (1 - step)), p = Math.max(0.03, (l / 1000) * Math.min(1, step * [2.2, 1.5, 1.9][kind]) * (1 + (0.08 + 0.02 * (e % 6)) * Math.sin(u * 8) * (1 - step))), P = Math.min(1, p), dx = Math.cos(ang), dy = Math.sin(ang); this.drawAim(g, time, q.s, { dx, dy, p: P }, u >= 1 ? { ...h, tick: Math.max(h.tick, Math.floor(tick)) } : { tick: Math.floor(tick), dx: Math.trunc(dx * P * 1000), dy: Math.trunc(dy * P * 1000), mods: h.mods });
+        const u = Math.min(1, (tick - q.from) / Math.max(30, end - q.from)), e = Math.abs(h.dx * 7 + h.dy * 13), kind = e % 3, step = kind === 2 ? (u < 0.4 ? u * 1.25 : u < 0.58 ? 0.5 : 0.5 + (u - 0.58) * 1.19) : kind ? u : Math.min(1, u * 1.35), w = (1 - step) ** 2, ang = Math.atan2(h.dy, h.dx) + q.side * ([0.3, 0.75, 0.5][kind] * w + 0.045 * Math.sin(u * 11 + (e % 7)) * (1 - step)), p = Math.max(0.03, (l / 1000) * Math.min(1, step * [2.2, 1.5, 1.9][kind]) * (1 + (0.08 + 0.02 * (e % 6)) * Math.sin(u * 8) * (1 - step))), P = Math.min(1, p), dx = Math.cos(ang), dy = Math.sin(ang); this.drawAim(g, q.s, { dx, dy, p: P }, u >= 1 ? { ...h, tick: Math.max(h.tick, Math.floor(tick)) } : { tick: Math.floor(tick), dx: Math.trunc(dx * P * 1000), dy: Math.trunc(dy * P * 1000), mods: h.mods });
       }
     }
   }
@@ -411,9 +416,10 @@ export class Game {
     const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, m.balls[i].uses[k] > 0 ? '' : 'off')).join('')}</span>`);
     const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${turn ? '<em class="tm num" aria-label="Secondes restantes"></em>' : ''}${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong></div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
-    const n = Math.max(1, m.results.filter((r) => !r.tie).length + (m.phase === 'between' || m.phase === 'done' || m.tb ? 0 : 1)), all = Math.max(n, m.bo), last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
-    // Un point par manche classique, allumé dès qu'elle commence (une manche nulle en ajoute un), puis un dernier pour le tie-break.
-    const dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb ? 'Tie-break' : `Manche ${n} sur ${all}`}">${Array.from({ length: Math.min(6, all) + 1 }, (_, k) => `<i class="${k < Math.min(6, n) || m.tb ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    const last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
+    // Trois repères, jamais plus : couleur du gagnant, gris barré pour une manche nulle, contour clair pour la manche en cours.
+    const done = m.results.filter((r) => !r.tie).slice(0, 2), live = this.still ? done.length : Math.min(done.length, m.phase === 'between' ? done.length - 1 : 2), tie = this.still ? m.tie ?? m.results.find((r) => r.tie) : undefined, now3 = m.tb ? 2 : Math.max(0, live), end = m.phase === 'done' || m.winner >= 0;
+    const say = [0, 1, 2].map((k) => { const r = k < 2 ? done[k < live ? k : 9] : tie; return r ? (r.win < 0 ? 'nul' : 'won') : k === now3 && !end ? 'cur' : ''; }), dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb ? 'Manche 3 sur 3, tie-break' : `Manche ${Math.min(3, now3 + 1)} sur 3`}">${say.map((c, k) => { const r = k < 2 ? done[k] : tie; return `<i class="${c}"${c === 'won' ? ` style="--w:${TEAM[r!.win]}"` : ''}></i>`; }).join('')}</span>` : '';
     $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
     $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
     $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
