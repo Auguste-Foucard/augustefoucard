@@ -378,7 +378,7 @@ export class Game {
     } else if (m.turn) {
       const t = m.turn, on = t.i >= 0 && this.still && tick >= t.at, left = Math.max(0, Math.ceil((t.end - tick) / HZ)), bar = document.querySelector<HTMLElement>('#turn>i');
       if (on && this.told !== t.i + ':' + t.at) { this.told = t.i + ':' + t.at; if (t.i === this.me) { const one = !m.tb && m.balls.some((b) => b.fin !== null); if (tick > 90 && (one || !m.balls[this.me].place)) this.flash(one ? 'Dernière chance !' : 'À toi !'); sfx('turn'); buzz(12); } this.drawHud(); }
-      if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); }
+      if (on && bar) { bar.style.width = Math.max(0, (100 * (t.end - tick)) / (t.end - t.at)) + '%'; bar.parentElement!.classList.toggle('hot', left <= 5); const s = bar.parentElement!.querySelector('.tm'), n = String(Math.min(99, left)); if (s && s.textContent !== n) s.textContent = n; }
       this.hurry(on && t.i === this.me && !this.sent ? (t.end - tick) / HZ : 99);
     }
     const k = m.balls.map((b, i) => (this.holed(i) ? 1 : 0)).join('') + (this.still ? 'r' : 'm') + (this.canPlace() ? 'p' : '') + (m.turn ? 0 : tick >= m.balls[Math.max(0, this.me)].rest); if (k !== this.hudKey) { this.hudKey = k; this.drawHud(); }
@@ -390,7 +390,7 @@ export class Game {
     const m = this.m; if (!m) return; const t = m.turn, now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1, me = m.slots[this.me], mb = m.balls[this.me];
     const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}${s.uid ? '' : `<i class="vb">${icon('bot')}</i>`}</button>`; };
     const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, m.balls[i].uses[k] > 0 ? '' : 'off')).join('')}</span>`);
-    const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong></div>`; };
+    const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${turn ? '<em class="tm num" aria-label="Secondes restantes"></em>' : ''}${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong></div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
     const n = Math.max(1, m.results.filter((r) => !r.tie).length + (m.phase === 'between' || m.phase === 'done' || m.tb ? 0 : 1)), all = Math.max(n, m.bo), last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
     // Un point par manche classique, allumé dès qu'elle commence (une manche nulle en ajoute un), puis un dernier pour le tie-break.
@@ -400,11 +400,11 @@ export class Game {
     $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
     if (!t) this.clockNow();
   }
-  /** « Joue vite ! » : les cinq dernières secondes de mon tour, tant que je ne suis pas en train de viser. */
+  /** Compte à rebours des cinq dernières secondes de mon tour, même pendant la visée. Il s'arrête dès que le tir part. */
   private hurry(left: number) {
-    const e = $('#hurry'), show = left <= HURRY && left > 0 && !this.aim, n = Math.ceil(left); if (e.hidden === show) e.hidden = !show; if (left > HURRY) { this.secs = 0; return; }
+    const e = $('#hurry'), show = left <= HURRY && left > 0, n = Math.ceil(left); if (e.hidden === show) e.hidden = !show; if (left > HURRY) { this.secs = 0; return; }
     if (show) $('#ring').style.strokeDashoffset = String(100 - (100 * left) / HURRY);
-    if (n !== this.secs && n >= 0) { this.secs = n; $('#secs').textContent = String(n); if (n <= 5 && n) sfx('count'); }
+    if (n !== this.secs && n >= 0) { this.secs = n; const s = $('#secs'); s.textContent = String(n); s.classList.remove('beat'); void s.offsetWidth; s.classList.add('beat'); if (n <= 5 && n) sfx('count', (5 - n) / 4); }
   }
   private clockNow() { const e = $('#clock'); if (!e.textContent) e.textContent = '0:00'; }
 }

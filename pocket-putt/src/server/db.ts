@@ -20,6 +20,9 @@ export const MIGRATIONS = [
    UPDATE ladders SET rating=rating+1000, peak=peak+1000 WHERE l='tour';`,
   // Photos de profil : une petite image par joueur, remplacée à chaque changement.
   `CREATE TABLE photos(uid TEXT PRIMARY KEY, v INTEGER, data TEXT);`,
+  // Messagerie privée. `k` réunit les deux amis ; `dmr` retient le dernier message lu par chacun.
+  `CREATE TABLE dm(id INTEGER PRIMARY KEY, k TEXT, a TEXT, b TEXT, ts INTEGER, txt TEXT); CREATE INDEX dm_k ON dm(k,id); CREATE INDEX dm_b ON dm(b,id);
+   CREATE TABLE dmr(uid TEXT, f TEXT, id INTEGER, PRIMARY KEY(uid,f));`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

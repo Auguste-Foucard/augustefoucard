@@ -3,6 +3,11 @@
 import esbuild from 'esbuild'; import { builtinModules } from 'node:module'; import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
 const local = process.argv.includes('--local'), c = JSON.parse(readFileSync('edge/config.json'));
 if (local) Object.assign(c, { fn: '/fn', rt: '/rt' });
+else { // Chaque version publiée a sa note en français : un jeu modifié sans nouvelle note (src/shared/news.ts) n'est pas construit.
+  const { createHash } = await import('node:crypto'), { readdirSync, existsSync } = await import('node:fs'), h = createHash('sha256'), v = /v: '([\d.]+)'/.exec(readFileSync('src/shared/news.ts', 'utf8'))[1], F = 'edge/version.json', old = existsSync(F) ? JSON.parse(readFileSync(F)) : {};
+  for (const d of ['src', 'static']) for (const f of readdirSync(d, { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => x.parentPath + '/' + x.name).sort()) h.update(f).update(readFileSync(f));
+  const sum = h.digest('hex'); if (old.v === v && old.sum !== sum && !process.argv.includes('--meme-version')) { console.error(`Le jeu a changé depuis la version ${v} : ajoute d'abord sa note dans src/shared/news.ts.`); process.exit(1); } writeFileSync(F, JSON.stringify({ v, sum }) + '\n');
+}
 execFileSync('node', ['scripts/build.mjs'], { stdio: 'inherit', env: { ...process.env, EDGE: JSON.stringify({ fn: c.fn, rt: c.rt, key: c.key }) } });
 const out = local ? 'dist-edge' : '../public/' + c.slug; rmSync(out, { recursive: true, force: true }); cpSync('dist-edge-tmp', out, { recursive: true }); rmSync('dist-edge-tmp', { recursive: true });
 

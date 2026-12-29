@@ -36,3 +36,7 @@ Supprimer les lignes de `ppl.log` et `ppl.snaps` plus récentes que l'instantan�
 
 ## Tout retirer
 Supprimer la fonction `pocket-putt`, exécuter `drop schema ppl cascade;` (efface les comptes), supprimer `public/<slug>/`.
+
+## Notes de mise à jour
+
+Chaque publication ajoute en tête de `src/shared/news.ts` une entrée en français : numéro, date, titre, et seulement ce qui a changé. La construction de production s'arrête si le jeu a changé sans nouvelle note. La page s'affiche une fois par joueur et par version ; l'historique est dans les réglages. Publier la page avant le serveur : c'est le serveur qui signale aux pages déjà ouvertes qu'une version plus récente existe.

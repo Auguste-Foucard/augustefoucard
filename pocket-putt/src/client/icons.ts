@@ -29,6 +29,7 @@ const I: Record<string, string> = {
   retour: '<path d="M8.500 3L3 8.500 8.500 14" stroke="currentColor" stroke-width="3"/><path d="M3.500 8.500H14a6 6 0 0 1 0 12H7" stroke="currentColor" stroke-width="3"/>',
   bouclier: '<path d="M12 1.800l8.500 3v6.700c0 5.800-4 8.700-8.500 11-4.500-2.300-8.500-5.200-8.500-11V4.800z" fill="currentColor" stroke="currentColor"/><path d="M12 5.500l5 1.800v4.500c0 3.300-2 5-5 6.700-3-1.700-5-3.400-5-6.700V7.300z" fill="#fff" stroke="none"/><circle cx="12" cy="11" r="2.800" fill="currentColor" stroke="none"/>',
   home: '<path d="M3 11.500L12 4l9 7.500" stroke-width="2.800"/><path d="M6 11v9h12v-9" stroke-width="2.800"/>', bot: '<path d="M12 3v4" stroke-width="2.400"/><rect x="4" y="7" width="16" height="13" rx="4" fill="#fff"/><path d="M9 13h.1M15 13h.1" stroke-width="3.400"/>',
+  send: '<path d="M3 11.500L21 3.500l-6 17-3.500-7.500z" fill="#fff"/><path d="M11.500 13L21 3.500"/>',
   menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16" stroke-width="3.400"/>',
 };
 export const icon = (n: string, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" fill="none" stroke="#2b2a33" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] ?? ''}</svg>`;

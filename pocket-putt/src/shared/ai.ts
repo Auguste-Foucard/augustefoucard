@@ -121,7 +121,7 @@ const STYLE = [
 ];
 export interface BotView {
   c: Course; x: number; y: number; /** premier tick où la balle est jouable */ from: number;
-  P: Params; cfg: BotCfg; /** masque des pouvoirs « prochain tir » disponibles */ mods: number;
+  P: Params; cfg: BotCfg; /** il joue en équipe (2v2, 3v3) */ squad?: boolean; /** masque des pouvoirs « prochain tir » disponibles */ mods: number;
   /** un adversaire est tout près du trou : le bot accepte plus de risque */ behind: boolean;
   /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean })[];
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
@@ -187,7 +187,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
   const mk = (a: number, p: number, w: number, mods: number) => aim(a, p, t0 + Math.round(w * HZ), mods);
   const run = (a: number, p: number, w: number, mods: number) => simulate(cc, v.x, v.y, mk(a, p, w, mods), v.P, { maxBounces: maxB, others: v.others });
   /** Effet du tir sur les autres balles : écarter un adversaire du trou est utile, l'y pousser ne l'est pas. Un partenaire, c'est l'inverse. */
-  const atk = sees ? 0.2 + 0.5 * Math.min(1, (lv - 1220) / 500) : 0;
+  const atk = sees ? 0.2 + 0.5 * Math.min(1, (lv - 1220) / 500) + (v.squad ? 0.35 * Math.max(0, Math.min(1, (lv - 1720) / 500)) : 0) : 0;
   const dStart = v.mort ? distAt(n, v.c.start[0], v.c.start[1]) : 0;
   const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.water ? (v.mort && o.foe ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
   /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
@@ -209,6 +209,15 @@ export function* think(v: BotView, rnd: Rng): Generator<void, { shot: Shot; expe
     if (wx !== v.x || wy !== v.y) {
       const a = Math.atan2(wy - v.y, wx - v.x), p = speedFor(Math.sqrt((wx - v.x) ** 2 + (wy - v.y) ** 2), v.P) / v.P.vmax;
       for (const k of [0.85, 1, 1.2]) for (const o of [-0.06, 0, 0.06]) { test(a + o, p * k, 0); if (used % 3 === 0) yield; }
+    }
+  }
+  // 2 bis. Jeu de billard en équipe : à partir d'un bon niveau, il vise exprès les autres balles, pour chasser un adversaire bien placé ou pousser un équipier vers le trou.
+  if (v.squad && !goal && !v.brief && lv >= 1350 && v.others?.length) {
+    const depth = Math.min(1, (lv - 1350) / 700), plans = v.others.map((o) => ({ o, d0: distAt(n, o.x, o.y) })).filter(({ o, d0 }) => (o.foe ? d0 < 90 + 240 * depth : d0 > 25) && clear(cc, v.x, v.y, o.x, o.y)).sort((a, b) => a.d0 - b.d0).slice(0, 1 + Math.round(2 * depth));
+    for (const { o } of plans) {
+      // Équipier : le point de choc qui l'envoie vers le trou. Adversaire : plein centre, puis les deux côtés.
+      const l = Math.hypot(tx - o.x, ty - o.y) || 1, ux = (tx - o.x) / l, uy = (ty - o.y) / l, pts = o.foe ? [[0, 0], [uy * 0.9, -ux * 0.9], [-uy * 0.9, ux * 0.9]] : [[-ux * 1.9, -uy * 1.9], [-ux * 1.5, -uy * 1.5]];
+      for (const [px, py] of pts) { const X = o.x + px * BALL_R - v.x, Y = o.y + py * BALL_R - v.y, a = Math.atan2(Y, X), p = speedFor(Math.hypot(X, Y), v.P) / v.P.vmax; for (const k of o.foe ? [1.5, 2.3] : [1.25, 1.6]) test(a, p * k, 0); yield; }
     }
   }
   // 3. Exploration : tout le cercle. C'est là qu'il découvre bandes, raccourcis et portails.

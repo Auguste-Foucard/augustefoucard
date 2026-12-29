@@ -4,7 +4,7 @@ import { BALLS, BALL, BALL_MAX, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, POWERS
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
-export interface Profile {
+export interface Profile { /** dernière note de mise à jour lue */ news?: string;
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
   ball: string; trail: string; trails: string[]; avatar: string; avatars: string[]; title: string; titles: string[];
