@@ -38,17 +38,18 @@ class EdgeLeague extends League {
   at = Infinity; silence = STALE;
   resume() {
     const m = this.ctx.mem; for (const c of this.ctx.conns) this.seen.set(c, c.seen); if (!m) return false;
-    this.queue = m.queue; this.offAt = new Map(m.offAt); this.shown = new Map(m.shown); this.watch = new Map(m.watch ?? []); this.talks = new Map(m.talks ?? []); this.held = m.held ?? []; this.rung = new Map(m.rung ?? []); this.setConns(this.ctx.conns); this.fails = new Map(m.fails); for (const [id, l] of m.plans) { const r = this.runs.get(id); if (r) r.decided = l; } for (const j of m.bg ?? []) if (this.tours.has(j.tour)) this.play(j); return true;
+    this.queue = m.queue; this.offAt = new Map(m.offAt); this.shown = new Map(m.shown); this.watch = new Map(m.watch ?? []); this.talks = new Map(m.talks ?? []); this.held = m.held ?? []; this.rung = new Map(m.rung ?? []); this.setConns(this.ctx.conns); this.fails = new Map(m.fails); for (const [id, l, q] of m.plans) { const r = this.runs.get(id); if (r) { r.decided = l; if (q) r.musing = q; } } for (const j of m.bg ?? []) if (this.tours.has(j.tour)) this.play(j); return true;
   }
-  mem() { const old = Date.now() - 6e5; for (const [k, v] of this.offAt) if (v < old) this.offAt.delete(k); for (const [k, v] of this.fails) if (v.until < Date.now()) this.fails.delete(k); return { queue: this.queue, offAt: [...this.offAt], shown: [...this.shown], watch: [...this.watch], talks: [...this.talks], held: this.held, rung: [...this.rung], away: this.ctx.conns.filter((c) => c.readyState === 1 && this.hidden.has(c)).map((c) => c.id), fails: [...this.fails], bg: [...this.bg.values()].map(({ tour, stage, i, m, clock }) => ({ tour, stage, i, m, clock })), plans: [...this.runs].map(([id, r]) => [id, r.decided]) }; }
+  mem() { const old = Date.now() - 6e5; for (const [k, v] of this.offAt) if (v < old) this.offAt.delete(k); for (const [k, v] of this.fails) if (v.until < Date.now()) this.fails.delete(k); return { queue: this.queue, offAt: [...this.offAt], shown: [...this.shown], watch: [...this.watch], talks: [...this.talks], held: this.held, rung: [...this.rung], away: this.ctx.conns.filter((c) => c.readyState === 1 && this.hidden.has(c)).map((c) => c.id), fails: [...this.fails], bg: [...this.bg.values()].map(({ tour, stage, i, m, clock }) => ({ tour, stage, i, m, clock })), plans: [...this.runs].map(([id, r]) => [id, r.decided, r.musing]) }; }
   busy = false;
   arm(at, now) { this.at = at; this.busy = at <= now + 2; }
-  /** Va au bout de la réflexion des bots : rien ne doit rester en suspens entre deux requêtes (2 s de calcul au maximum par processus). */
-  kick(now) { const t0 = performance.now(); super.kick(now); while (this.busy && performance.now() - t0 < 500) super.kick(Date.now()); if (!this.runs.size && !this.queue.length && ![...this.tours.values()].some((t) => !t.done)) this.at = Infinity; }
+  /** Fait avancer la réflexion des bots. Un processus n'a que 2 s de calcul dans toute sa vie : plus il en a dépensé, plus il rend la main tôt, et le suivant reprend la réflexion notée dans `mem`. */
+  kick(now) { const t0 = performance.now(), lim = Math.max(100, Math.min(500, 1200 - spent)); super.kick(now); while (this.busy && performance.now() - t0 < lim) super.kick(Date.now()); spent += performance.now() - t0; if (!this.runs.size && !this.queue.length && ![...this.tours.values()].some((t) => !t.done)) this.at = Infinity; }
   setConns(l) { this.ctx.conns = l; for (const c of l) { this.seen.set(c, c.seen); if (c.away) this.hidden.add(c); } }
 }
 const ctxOf = (store, conns, mem) => { const c = { storage: { sql: store }, conns, mem, wait: null, getWebSockets: (u) => c.conns.filter((w) => w.readyState === 1 && (!u || w.uid === u)), blockConcurrencyWhile: (f) => { c.wait = f(); }, acceptWebSocket() {} }; return c; };
 
+let spent = 200; // calcul déjà dépensé par ce processus (ms, démarrage compris)
 let conf = null, hot = null; // état gardé entre deux requêtes d'un même processus, valable seulement si `seq` n'a pas bougé
 let turn = Promise.resolve();
 const solo = (f) => { const p = turn.then(f, f); turn = p.catch(() => {}); return p; };

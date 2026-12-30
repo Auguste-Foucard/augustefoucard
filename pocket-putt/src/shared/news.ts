@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.9.1', date: '2026-12-30', title: 'Des parties sans blocage',
+    fix: [['check', 'Sur certains longs parcours, la partie pouvait rester figée plusieurs dizaines de secondes quand un très bon joueur virtuel posait sa balle. Il réfléchit maintenant plus vite, et reprend là où il en était si le serveur est interrompu.']] },
   { v: '5.9', date: '2026-12-30', title: 'Des paquets cadeaux',
     feat: [['gift', 'Un paquet cadeau peut maintenant t’attendre au menu, avec le nom de la personne qui te l’offre. Touche-le pour l’ouvrir.']] },
   { v: '5.8', date: '2026-12-30', title: 'Les atouts se voient en grand',

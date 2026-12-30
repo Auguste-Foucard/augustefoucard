@@ -10,7 +10,7 @@ import { lengthOf } from './pars.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
 import { dazed, BALL_R, compile, HZ, segDist2, seized, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk, teesOf } from './tee.ts';
-import { CLOSE, distAt, nav, think, type BotCfg, type Plan, type Rng } from './ai.ts';
+import { CLOSE, distAt, nav, think, type BotCfg, type Memo, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
 
 export type Mode = 'duel' | 'duo' | 'trio' | 'ffa' | 'solo';
@@ -102,6 +102,7 @@ export class Runner {
   m: Match; rnd: Rng; emit: Emit;
   private brains = new Map<number, Generator<void, Plan>>();
   private plans = new Map<number, Shot>();
+  private memos = new Map<number, Memo>();
   constructor(m: Match, rnd: Rng, emit: Emit) {
     this.m = m; this.rnd = rnd; this.emit = emit;
     // Partie commencée avec les anciennes règles (tout le monde en même temps) : elle reprend du début, au tour par tour.
@@ -126,7 +127,7 @@ export class Runner {
     if (this.turns) { if (!round) { m.first ??= Math.floor(this.rnd() * m.slots.length); m.go = []; } m.turn = { i: this.order()[0], at: 0, end: TURN + PLACING }; } else delete m.s0;
     this.emit({ t: 'match', m });
   }
-  private forget() { this.brains.clear(); this.plans.clear(); }
+  private forget() { this.brains.clear(); this.plans.clear(); this.memos.clear(); }
 
   // ------------------------------------------------------------ tours
   /** Ordre de jeu : une équipe après l'autre ; celui qui commence change à chaque parcours. */
@@ -269,12 +270,15 @@ export class Runner {
   /** Tirs déjà décidés par les bots, pour reprendre un match dans un autre processus. */
   get decided(): [number, Shot][] { return [...this.plans]; }
   set decided(l: [number, Shot][]) { this.plans = new Map(l); }
+  /** Réflexions inachevées, pour les poursuivre dans un autre processus. */
+  get musing(): [number, Memo][] { return [...this.memos]; }
+  set musing(l: [number, Memo][]) { this.memos = new Map(l); }
   private replay(i: number, record = false): SimResult { const g = this.m.balls[i].seg!; return simulate(compile(this.course), g.x, g.y, g.shot, this.m.slots[i].P, { record, others: this.around(g), t: this.m.slots[i].team, home: g.h }); }
 
   presence(uid: string, online: boolean, now: number) {
     this.m.slots.forEach((s, i) => {
       if (s.uid !== uid || s.left) return;
-      if (online) { delete s.away; if (s.relay) { s.relay = false; this.brains.delete(i); this.plans.delete(i); } }
+      if (online) { delete s.away; if (s.relay) { s.relay = false; this.brains.delete(i); this.plans.delete(i); this.memos.delete(i); } }
       else s.away ??= now;
       this.emit({ t: 'slot', s: i, away: s.away ?? null, relay: !!s.relay, left: !!s.left });
     });
@@ -309,10 +313,11 @@ export class Runner {
         for (let n = 0; w >= 0 && n < 2; n++, w = this.wish(i)) if (this.power(i, w, this.tick(now), now)) break;
         const others = m.tb ? [] : m.balls.flatMap((q, k) => (k !== i && !q.out && q.fin === null ? [{ k, x: q.x, y: q.y, P: m.slots[k].P, t: m.slots[k].team, ...(q.rep ? { rep: true } : {}), ...(q.inv ? { inv: true } : {}), ...(q.anc ? { anc: true } : {}), foe: m.slots[k].team !== s.team }] : []));
         const cap = this.cap(), guard = this.turns && !m.tb && m.balls.some((o, k) => k !== i && o.fin !== null && m.slots[k].team === s.team) ? m.balls.flatMap((o, k) => (m.slots[k].team !== s.team && o.fin === null && !o.out && o.shots < cap ? [k] : [])) : [];
-        g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: aimP(s.P, b), ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.gr }, last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd);
+        const key = [m.round, m.turn?.at ?? 0, m.tb ? 1 : 0, b.shots, b.x, b.y, b.place ? 1 : 0].join(); let memo = this.memos.get(i); if (memo?.key !== key) this.memos.set(i, (memo = { key }));
+        g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: aimP(s.P, b), ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.gr }, last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd, memo);
         this.brains.set(i, g);
       }
-      while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); if (m.balls[i].place) { const [x, y] = r.value.at ?? teeClamp(this.course, ...this.course.start, this.taken(i)); this.put(i, x, y); this.emit({ t: 'placed', s: i, x, y, turn: m.turn, sit: r.value.sit }); } if (m.turn) r.value.shot.tick = Math.min(r.value.shot.tick, Math.max(m.turn.end - 1, this.tick(now))); /* même temps de jeu que les joueurs */ this.plans.set(i, r.value.shot); if (this.turns) this.emit({ t: 'aim', s: i, shot: r.value.shot, from: r.value.aim }); break; } }
+      while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); this.memos.delete(i); if (m.balls[i].place) { const [x, y] = r.value.at ?? teeClamp(this.course, ...this.course.start, this.taken(i)); this.put(i, x, y); this.emit({ t: 'placed', s: i, x, y, turn: m.turn, sit: r.value.sit }); } if (m.turn) r.value.shot.tick = Math.min(r.value.shot.tick, Math.max(m.turn.end - 1, this.tick(now))); /* même temps de jeu que les joueurs */ this.plans.set(i, r.value.shot); if (this.turns) this.emit({ t: 'aim', s: i, shot: r.value.shot, from: r.value.aim }); break; } }
       if (!this.plans.has(i)) busy = true;
       if (over()) return true;
     }
@@ -406,12 +411,12 @@ export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' 
 }
 /** Joue réellement un match sans spectateur (bots de tournoi) en temps virtuel. Rend la main régulièrement.
  *  `clock` garde l'heure virtuelle et les tirs déjà décidés : avec le match, cela suffit pour reprendre plus tard, même dans un autre processus. */
-export interface Clock { now: number; plans?: [number, Shot][] }
+export interface Clock { now: number; plans?: [number, Shot][]; muse?: [number, Memo][] }
 export function* playOut(m: Match, rnd: Rng, clock: Clock = { now: 0 }): Generator<void, Match> {
   const r = new Runner(m, rnd, () => {});
   if (!clock.now) { clock.now = 1; r.startRound(1, 0); }
-  if (clock.plans) r.decided = clock.plans;
-  while (m.phase !== 'done') { let k = 0; while (r.work(() => k++ > 0, clock.now)) { clock.plans = r.decided; yield; k = 0; } clock.now = r.nextWake(clock.now); r.advance(clock.now); clock.plans = r.decided; }
+  if (clock.plans) r.decided = clock.plans; if (clock.muse) r.musing = clock.muse;
+  while (m.phase !== 'done') { let k = 0; while (r.work(() => k++ > 0, clock.now)) { clock.plans = r.decided; clock.muse = r.musing; yield; k = 0; } clock.now = r.nextWake(clock.now); r.advance(clock.now); clock.plans = r.decided; clock.muse = r.musing; }
   return m;
 }
 export { MODS };

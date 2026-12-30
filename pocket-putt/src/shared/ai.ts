@@ -98,7 +98,7 @@ const CURVES = {
   /** vraies fautes, visibles : personne n'en est à l'abri, même tout en haut */ blunder: [0.3, 0.25, 0.225, 0.195, 0.135, 0.108, 0.08, 0.06, 0.035],
   /** essais de chaque idée avec sa propre dispersion */ robust: [0, 0, 2, 4, 6, 9, 16, 24, 26],
   /** positions d'arrivée dont il étudie le tir suivant */ look: [0, 0, 0, 0, 3, 5, 7, 9, 10],
-  /** positions de départ qu'il compare avant de poser sa balle */ spots: [2, 3, 4, 5, 6, 7, 8, 10, 12],
+  /** positions de départ qu'il compare avant de poser sa balle */ spots: [2, 3, 4, 5, 6, 6, 6, 6, 7],
   /** patience devant un obstacle mobile (s) */ wait: [0, 0, 0.4, 0.7, 1, 1.3, 1.6, 1.8, 2],
 };
 type Skill = Record<keyof typeof CURVES, number>;
@@ -180,15 +180,20 @@ export interface Plan { shot: Shot; expected: number; at?: [number, number]; sit
  */
 export const paceOf = (c: BotCfg) => { let h = 7; for (const q of c.id ?? 'x' + c.profile) h = (h * 31 + q.charCodeAt(0)) >>> 0; const base = [1.12, 0.9, 0.62, 1.2, 1][c.profile] ?? 1; return { tempo: base * (0.8 + ((h % 41) / 40) * 0.45), doubt: Math.min(0.75, [0.5, 0.25, 0.08, 0.55, 0.35][c.profile]! + ((h >> 6) % 20) / 100) }; };
 /** Générateur : rend la main après chaque petit lot de simulations, pour ne jamais bloquer le serveur. */
-export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
+/** Réflexion en cours, sauvegardée d'une requête à l'autre : un processus coupé reprend ici au lieu de tout recommencer.
+ *  `spots`, `k`, `b`, `at` : positions de départ, déjà comparées ou choisie. `n`, `c` : tirs déjà imaginés, et les meilleurs (angle, force, attente, atouts). */
+export interface Memo { key: string; spots?: [number, number][]; k?: number; b?: number; at?: [number, number]; n?: number; c?: [number, number, number, number][] }
+/** Ticks de physique qu'un bot peut imaginer pour un tir, et pour comparer une position de départ. Seuls les très longs roulements des meilleurs l'atteignent. */
+const EFFORT = 260_000, GLANCE = 38_000;
+export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan> {
   if (v.place) {
     // Il compare plusieurs positions de départ en imaginant quelques tirs depuis chacune, garde la meilleure, puis réfléchit vraiment.
-    const spots = teeSpots(v.c, Math.round(skillOf(ratingOf(v.cfg)).spots), rnd, v.place.taken); let at = spots[0], b = INF;
-    if (spots.length > 1) for (const [x, y] of spots) { const r = yield* think({ ...v, place: undefined, x, y, mods: 0, brief: true }, rnd); if (r.expected < b) { b = r.expected; at = [x, y]; } }
+    const spots = teeSpots(v.c, Math.round(skillOf(ratingOf(v.cfg)).spots), rnd, v.place.taken); let at = memo?.at ?? spots[0], b = memo?.b ?? INF; if (memo?.spots) spots.splice(0, spots.length, ...memo.spots); else if (memo) memo.spots = [...spots];
+    if (spots.length > 1) for (let k = memo?.k ?? 0; k < spots.length; k++) { const [x, y] = spots[k], r = yield* think({ ...v, place: undefined, x, y, mods: 0, brief: true }, rnd); if (r.expected < b) { b = r.expected; at = [x, y]; } if (memo) { memo.k = k + 1; memo.b = b; memo.at = at; } }
     // Il regarde le terrain, pose sa balle, et parfois se ravise avant de viser.
     const { tempo, doubt } = paceOf(v.cfg), sit: [number, number, number][] = []; let t = v.from + Math.round((0.35 + rnd() * 1.25) * tempo * HZ);
     if (rnd() < doubt) { const other = spots.length > 1 && rnd() < 0.5 ? spots[1 + Math.floor(rnd() * (spots.length - 1))] : teeClamp(v.c, at[0] + (rnd() - 0.5) * 46, at[1] + (rnd() - 0.5) * 26, v.place.taken); if (Math.hypot(other[0] - at[0], other[1] - at[1]) > 7) { sit.push([other[0], other[1], t]); t += Math.round((0.5 + rnd() * 0.8) * tempo * HZ); } }
-    sit.push([at[0], at[1], t]); return { ...(yield* think({ ...v, place: undefined, x: at[0], y: at[1], from: t }, rnd)), at, sit };
+    sit.push([at[0], at[1], t]); return { ...(yield* think({ ...v, place: undefined, x: at[0], y: at[1], from: t }, rnd, memo)), at, sit };
   }
   const lv = ratingOf(v.cfg), sk = skillOf(lv), st = STYLE[v.cfg.profile], cc = compile(v.c), n = nav(v.c), goal = v.target;
   yield;
@@ -204,7 +209,8 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
     return { tick, dx, dy, mods };
   };
   const mk = (a: number, p: number, w: number, mods: number) => aim(a, p, t0 + Math.round(w * HZ), mods);
-  const run = (a: number, p: number, w: number, mods: number) => simulate(cc, v.x, v.y, mk(a, p, w, mods), v.P, { maxBounces: maxB, others: v.others, t: v.t });
+  let ticks = 0; const most = v.brief ? GLANCE : EFFORT;
+  const run = (a: number, p: number, w: number, mods: number) => { const s = mk(a, p, w, mods), r = simulate(cc, v.x, v.y, s, v.P, { maxBounces: maxB, others: v.others, t: v.t }); ticks += r.end - s.tick; return r; };
   /** Effet du tir sur les autres balles : écarter un adversaire du trou est utile, l'y pousser ne l'est pas. Un partenaire, c'est l'inverse. */
   const atk = sees ? 0.2 + 0.5 * Math.min(1, (lv - 1220) / 500) + (v.squad ? 0.35 * Math.max(0, Math.min(1, (lv - 1720) / 500)) : 0) : 0;
   const dStart = v.others?.length ? distAt(n, v.c.start[0], v.c.start[1]) : 0;
@@ -234,11 +240,14 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   const test = (a: number, p: number, w: number, mods = 0) => { p = Math.max(0.05, Math.min(1, p)); used++; const r = run(a, p, w, mods), s = score(r, w) + (mods & (MODS.oil | MODS.kill) ? oilCost : 0); cands.push({ a, p, w, s, mods, r, q: s - (sees && !goal && !guard && !r.holed && r.miss < 70 ? 1.3 * (1 - r.miss / 70) : 0) }); };
   // Il n'attend que s'il y a une raison d'attendre : un obstacle mobile ou une force intermittente.
   const timed = !goal && (!!v.c.movers?.length || !!v.c.forces?.some((f) => f.pulse)), wait = () => (timed && sk.wait && rnd() < 0.6 ? rnd() * sk.wait : 0);
+  /** Note l'avancement tous les 60 tirs ; à la reprise, seules les meilleures idées sont rejouées. */
+  const note = () => { if (memo && used - (memo.n ?? 0) >= 60) { memo.n = used; memo.c = [...cands].sort((a, b) => a.q - b.q).slice(0, 24).map((c) => [c.a, c.p, c.w, c.mods]); } };
+  const back = memo?.c ? memo.n! : 0; if (back) { for (const c of memo!.c!) test(...c); yield; used = back; }
   // 1. Tir direct vers le but, dosé.
   const base = speedFor(hd, v.P) / v.P.vmax;
-  if (goal || clear(cc, v.x, v.y, tx, ty)) { for (const k of goal ? [0.92, 1, 1.08] : [1.0, 1.12, 1.25]) { test(ha, base * k, 0); if (slick) test(ha, base * k, 0, MODS.oil); } yield; }
+  if (!back && (goal || clear(cc, v.x, v.y, tx, ty))) { for (const k of goal ? [0.92, 1, 1.08] : [1.0, 1.12, 1.25]) { test(ha, base * k, 0); if (slick) test(ha, base * k, 0, MODS.oil); } yield; }
   // 2. Vers le point le plus lointain visible sur le chemin du trou.
-  if (!goal) {
+  if (!goal && !back) {
     const [wx, wy] = waypoint(cc, n, v.x, v.y);
     if (wx !== v.x || wy !== v.y) {
       const a = Math.atan2(wy - v.y, wx - v.x), p = speedFor(Math.sqrt((wx - v.x) ** 2 + (wy - v.y) ** 2), v.P) / v.P.vmax;
@@ -250,7 +259,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   const wetPast = (x: number, y: number, ux: number, uy: number, reach: number) => { for (let d = 14; d < reach; d += 9) { const X = x + ux * d, Y = y + uy * d; if (!inPoly(v.c.outline, X, Y)) return false; if (surfaceAt(v.c, X, Y) === 'water') return true; } return false; };
   const push = (o: { x: number; y: number }, x = v.x, y = v.y) => { const l = Math.hypot(o.x - x, o.y - y) || 1; return l < 420 && wetPast(o.x, o.y, (o.x - x) / l, (o.y - y) / l, 130); };
   const hunt = !!v.mort && lv >= 1450;
-  if ((v.squad ? lv >= 1350 : hunt && v.others?.some((o) => o.foe && push(o))) && !goal && !v.brief && v.others?.length) {
+  if ((v.squad ? lv >= 1350 : hunt && v.others?.some((o) => o.foe && push(o))) && !goal && !v.brief && !back && v.others?.length) {
     const depth = Math.min(1, (lv - 1350) / 700), plans = v.others.map((o) => ({ o, d0: distAt(n, o.x, o.y) })).filter(({ o, d0 }) => (o.foe ? (v.squad && d0 < 90 + 240 * depth) || (hunt && push(o)) : d0 > 25) && clear(cc, v.x, v.y, o.x, o.y)).sort((a, b) => a.d0 - b.d0).slice(0, 1 + Math.round(2 * depth));
     for (const { o } of plans) {
       // Équipier : le point de choc qui l'envoie vers le trou. Adversaire : plein centre, puis les deux côtés.
@@ -260,9 +269,9 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   }
   // Assassin en main : il vise les adversaires mieux placés que lui, s'il a une ligne de tir.
   const blade = !!(v.mods & MODS.kill) && !goal && !v.brief && lv >= 1200;
-  if (blade) for (const o of (v.others ?? []).filter((o) => o.foe && clear(cc, v.x, v.y, o.x, o.y)).sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 2)) { const l = Math.hypot(o.x - v.x, o.y - v.y) || 1, a = Math.atan2(o.y - v.y, o.x - v.x), p = speedFor(l, v.P) / v.P.vmax; for (const k of [1.15, 1.6, 2.2]) for (const e of [0, BALL_R / l, -BALL_R / l]) test(a + e, p * k, 0, MODS.kill); yield; }
+  if (blade && !back) for (const o of (v.others ?? []).filter((o) => o.foe && clear(cc, v.x, v.y, o.x, o.y)).sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 2)) { const l = Math.hypot(o.x - v.x, o.y - v.y) || 1, a = Math.atan2(o.y - v.y, o.x - v.x), p = speedFor(l, v.P) / v.P.vmax; for (const k of [1.15, 1.6, 2.2]) for (const e of [0, BALL_R / l, -BALL_R / l]) test(a + e, p * k, 0, MODS.kill); yield; }
   // 2 ter. Il protège l'avance de son équipe : choc sur l'adversaire le plus menaçant, ou balle posée sur sa route.
-  if (guard) for (const o of [...foes].sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 3)) {
+  if (guard && !back) for (const o of [...foes].sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 3)) {
     const l = Math.hypot(o.x - v.x, o.y - v.y) || 1, a = Math.atan2(o.y - v.y, o.x - v.x), p = speedFor(l, v.P) / v.P.vmax; for (const k of [1.5, 2.3]) for (const e of [0, BALL_R / l, -BALL_R / l]) test(a + e, p * k, 0); yield;
     for (const t of [0.4, 0.65, 0.85]) { const X = o.x + (tx - o.x) * t - v.x, Y = o.y + (ty - o.y) * t - v.y; test(Math.atan2(Y, X), speedFor(Math.hypot(X, Y), v.P) / v.P.vmax, 0); } yield;
   }
@@ -271,18 +280,18 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   for (let i = 0; used < explore; i++) {
     const a = ((i + off) / rays) * Math.PI * 2 + (rnd() - 0.5) * 0.1;
     test(a, i < rays && !goal ? 1 : 0.2 + rnd() * 0.8, wait(), slick && i % 3 === 2 ? MODS.oil : 0);
-    if (used % 3 === 0) yield;
+    note(); if (used % 3 === 0) yield;
   }
   // Sur un grand terrain, ou après un plongeon, il met de côté quelques plans au sec vraiment différents : l'affinage ne garderait que des copies d'une seule idée, et il s'entêterait sur un raccourci que sa main ne tient pas.
   const plans: Cand[] = []; if (sees && !goal && (v.c.size || wet)) for (const c of [...cands].sort((a, b) => a.q - b.q)) { if (!c.r.water && c.r.stopped && plans.every((q) => Math.abs(Math.atan2(Math.sin(q.a - c.a), Math.cos(q.a - c.a))) > 0.28)) plans.push(c); if (plans.length > 5) break; }
   // 4. Raffinement des meilleures idées, de plus en plus fin.
-  let sig = 0.12;
-  while (used < sims) {
+  let sig = Math.max(0.004, 0.12 * 0.985 ** Math.max(0, back - explore));
+  while (used < sims && ticks < most) {
     cands.sort((a, b) => a.q - b.q);
     if (cands.length > 120) cands.length = 120;
     const c = cands[Math.floor(rnd() * rnd() * Math.min(10, cands.length))];
     test(c.a + gauss(rnd) * sig, c.p * (1 + gauss(rnd) * sig), Math.max(0, c.w + (c.w ? gauss(rnd) * sig : 0)), c.mods);
-    sig = Math.max(0.004, sig * 0.985);
+    sig = Math.max(0.004, sig * 0.985); note();
     if (used % 3 === 0) yield;
   }
   cands.sort((a, b) => a.s - b.s);
