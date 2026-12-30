@@ -44,8 +44,10 @@ export const RARITIES = [
   { name: 'Légendaire', color: '#f2a516', up: [0, 35, 80, 160, 300], coins: [0, 600, 1500, 3000, 6000], dup: 90, gems: 200 },
   { name: 'Mythique', color: '#8a2bff', up: [0, 60, 140, 280, 500], coins: [0, 1000, 2500, 5000, 9000], dup: 220, gems: 900 },
   { name: 'Ancestrale', color: '#e8472a', up: [0, 100, 220, 420, 750], coins: [0, 1800, 4500, 9000, 16000], dup: 500, gems: 3000 },
+  /** Hors catalogue : ni coffre, ni boutique. Une seule balle, à une seule personne. */
+  { name: 'Unique', color: '#e9c46a', up: [0, 100, 220, 420, 750], coins: [0, 1800, 4500, 9000, 16000], dup: 0, gems: 0 },
 ];
-export const EPIC = 2, LEGEND = 3, MYTHIC = 4, ANCIENT = 5;
+export const EPIC = 2, LEGEND = 3, MYTHIC = 4, ANCIENT = 5, UNIQUE = 6;
 /** Élément d'une balle ancestrale : il décide de son aura et de son apparition. */
 export const ELEMENT: Record<string, 'nuit' | 'glace' | 'feu'> = { neant: 'nuit', funeste: 'nuit', glacier: 'glace', blizzard: 'glace', lave: 'feu', phenix: 'feu' };
 export const BALL_MAX = 5;
@@ -122,7 +124,7 @@ export const BALLS: Ball[] = [
   b('forge', 'Forge des Dieux', 5, 61, '#15110d', '#ff9d1c', { pow: 30, pre: 15 }, 'Trois coups de marteau ont suffi à la créer.', 'bande'),
   b('architecte', 'Architecte', 5, 62, '#1c1a52', '#cbb8ff', { pow: 22, pre: 22 }, 'Elle dessine des chemins qui n’existent pas.', 'bande'),
   b('roi', 'Roi de l’Échiquier', 5, 63, '#14110c', '#ffd257', { pow: 24, pre: 20 }, 'Échec, et trou.', 'trou'),
-  { ...b('reine', 'Reine de l’Échiquier', 5, 64, '#14110c', '#ffd257', { pow: 24, pre: 20 }, 'La plus puissante de l’échiquier.', 'trou'), solo: true },
+  { ...b('reine', 'La Reine ♡', UNIQUE, 64, '#efe0c4', '#ffd257', { pre: 32, pow: 14 }, 'Reine de l’Échiquier, édition unique. Il n’en existe qu’une, offerte par Auguste.', 'trou'), solo: true },
 ];
 /** Balles que tout le monde peut réunir. */
 export const COMMON_SET = BALLS.filter((x) => !x.solo);

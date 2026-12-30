@@ -129,13 +129,13 @@ Object.assign(FX, {
 const SKIN = (c: C) => { ribbon(c, '#ffffff', 0.4, 0.4); each(c, 3, { size: 0.36, side: 1.2, spin: 1 }, (g) => flake(g, '#ffffff')); sparksOf(c, [c.b.c1, c.b.c2], 3, 0.14); };
 export const hasFx = (id: string) => id in FX;
 /** Durée de vie d'un repère, en secondes : la traînée s'allonge avec la rareté. */
-const LIFE = [0.34, 0.46, 0.6, 0.72, 0.85, 1];
+const LIFE = [0.34, 0.46, 0.6, 0.72, 0.85, 1, 0.85];
 export function drawTrail(g: Ctx, b: Ball, p: Path, r: number, t: number) {
   const L = b.skin ? 0.5 : LIFE[b.rar]; while (p.l.length && t - p.l[0].t > L) p.l.shift(); if (p.l.length < 2) return; const c = { g, l: p.l, r, t, L, b }; g.save(); if (b.rar < 2 && !b.skin) { ribbon(c, '#ffffff', 0.95, 0.2); ribbon(c, b.c2, 0.7, 0.42); } // sous le motif des plus simples, un sillage à leur couleur
   (FX[b.id] ?? (b.skin ? SKIN : FX.atlas))(c); g.restore();
 }
 /** Couleurs des éclats au rebond, propres à chaque balle. */
-export const sparks = (b: Ball) => (b.rar === ANCIENT ? [b.c2, '#ffffff', b.c1] : [b.c2, '#ffffff']);
+export const sparks = (b: Ball) => (b.rar >= ANCIENT ? [b.c2, '#ffffff', b.c1] : [b.c2, '#ffffff']);
 /** Démonstration en boucle pour la fiche d'une balle : elle attend, roule jusqu'au trou, puis y tombe. Renvoie sa position, sa vitesse et le temps écoulé depuis la chute (négatif avant). */
 export const DEMO = { idle: 1.1, roll: 1.15, all: 4 };
 export function demo(p: Path, w: number, h: number, t: number, fresh: boolean): { x: number; y: number; v: number; fall: number; hole: [number, number] } {

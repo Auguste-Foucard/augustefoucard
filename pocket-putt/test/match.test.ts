@@ -182,7 +182,7 @@ test('un joueur déconnecté est relayé par un bot puis reprend la main', () =>
   r.presence('u', false, 4000); r.advance(18000); assert.ok(!m.slots[0].relay); r.advance(19001); assert.ok(m.slots[0].relay); r.presence('u', true, 20000); assert.ok(!m.slots[0].relay);
 });
 test('économie : 65 balles, montée de niveau', () => {
-  assert.equal(BALLS.length, 66); assert.equal(new Set(BALLS.map((b) => b.id)).size, 66); assert.deepEqual(BALLS.filter((b) => b.solo).map((b) => b.id), ['reine']); assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 14, 12, 13]);
+  assert.equal(BALLS.length, 66); assert.equal(new Set(BALLS.map((b) => b.id)).size, 66); assert.deepEqual(BALLS.filter((b) => b.solo).map((b) => b.id), ['reine']); assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 14, 12, 12, 1]); assert.ok(BALLS.every((b) => b.solo || (b.st.pre ?? 0) < BALLS.find((x) => x.solo)!.st.pre!), 'la meilleure précision du catalogue');
   const p = pr.freshProfile(), g = pr.noGains(); pr.grant(p, g, { xp: 5000 }); assert.ok(g.levels.length > 10); assert.equal(pr.levelOf(1e9).lvl, 100);
   assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 63, pre: 33 }); assert.equal(pr.upgradeStat(p, 'pow'), null); assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 66, pre: 33 }); p.coins = 0; assert.ok(pr.upgradeStat(p, 'pow'));
   assert.equal(pr.hydrate({ coins: 7 }).coins, 7);
@@ -234,7 +234,7 @@ test('traînées : tout ce qui a été dépensé est rendu, une seule fois', () 
   assert.deepEqual([p.coins, p.gems, p.ball, p.balls.cerise.lvl], [10 + 300 + 1500, 5 + 70 + 10, 'cerise', 2]); assert.ok(!('trail' in p) && !('trails' in p)); assert.deepEqual(again, p); assert.ok(pr.buy(p, 'trail', 'craie'), 'plus rien à acheter');
 });
 test('adversaires : collections variées, de plus en plus prestigieuses', () => {
-  const rar = new Map(BALLS.map((b) => [b.id, b.rar])), t = RIVALS.length / 4, avg = (i: number) => RIVALS.slice(i * t, (i + 1) * t).reduce((a, q) => a + rar.get(q.ball)!, 0) / t; assert.ok(avg(0) < avg(1) && avg(1) < avg(2) && avg(2) < avg(3)); assert.equal(new Set(RIVALS.map((q) => q.ball)).size, BALLS.length, 'toutes les balles sont portées');
+  const rar = new Map(BALLS.map((b) => [b.id, b.rar])), t = RIVALS.length / 4, avg = (i: number) => RIVALS.slice(i * t, (i + 1) * t).reduce((a, q) => a + rar.get(q.ball)!, 0) / t; assert.ok(avg(0) < avg(1) && avg(1) < avg(2) && avg(2) < avg(3)); assert.equal(new Set(RIVALS.map((q) => q.ball)).size, BALLS.filter((b) => !b.solo).length, 'toutes les balles sont portées');
   for (const q of RIVALS) { assert.ok(q.balls.length && !q.balls.includes(q.ball)); for (const b of q.balls) assert.ok(rar.get(b)! <= rar.get(q.ball)!, q.id); }
 });
 test('anciennes cartes converties en éclats, balles et niveaux conservés', () => {

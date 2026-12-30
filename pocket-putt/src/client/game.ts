@@ -328,7 +328,7 @@ export class Game {
     this.scene.sky(g, time, this.see);
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     this.above(g, items, time); if (this.elim) this.skull(g);
-    this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (clk.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s); return true; }); this.names(g, items, dt); this.scene.particles(g, dt);
+    this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (clk.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s, (f.y - this.see[1]) / HOLE_R); return true; }); this.names(g, items, dt); this.scene.particles(g, dt);
     this.aims(g, dt); // en dernier : la visée passe au-dessus du terrain, des obstacles et des balles
     for (const o of items) if (o.q.say && clk.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 27, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);

@@ -36,6 +36,8 @@ export const MIGRATIONS = [
    CREATE TABLE inv(t TEXT, f TEXT, code TEXT, ts INTEGER, seen INTEGER, data TEXT, PRIMARY KEY(t,f));`,
   // Cadeaux déposés par l'administration : une balle, de la part de quelqu'un. La ligne disparaît quand le joueur ouvre le paquet.
   `CREATE TABLE gifts(id INTEGER PRIMARY KEY, uid TEXT, ball TEXT, who TEXT, ts INTEGER); CREATE INDEX gi_u ON gifts(uid,id);`,
+  // Balles uniques : une seule propriétaire, inscrite au moment du cadeau. La clé interdit d'en avoir une seconde.
+  `CREATE TABLE solo(ball TEXT PRIMARY KEY, uid TEXT NOT NULL);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

@@ -5,10 +5,10 @@
 import assert from 'node:assert/strict'; import postgres from 'postgres'; import { chromium, log, player, sleep, uniq } from './e2e-lib.mjs';
 import { BALL, BALLS, ballOf, statsOf, params } from '../src/shared/data.ts';
 const LAST = JSON.parse(/LAST = (\[.*?\])/.exec((await import('node:fs')).readFileSync('src/client/finish.ts', 'utf8'))[1]), lasts = (b) => (b.skin ? 0.9 : LAST[b.rar]);
-const MODE = process.env.MODE ?? 'duel', N = { duel: 2, duo: 4, trio: 6 }[MODE], H = Math.min(N, Number(process.env.HUMANS ?? N)), IDS = ['roi', 'sphinx', 'miroir', 'arbre', 'forge', 'carillon'], VISE = 'leviathan';
+const MODE = process.env.MODE ?? 'duel', N = { duel: 2, duo: 4, trio: 6 }[MODE], H = Math.min(N, Number(process.env.HUMANS ?? N)), IDS = [process.env.BALLE ?? 'roi', 'sphinx', 'miroir', 'arbre', 'forge', 'carillon'], VISE = 'leviathan';
 const b = await chromium.launch(), P = await Promise.all([...Array(H + 1)].map((_, i) => player(b, uniq(['Ana', 'Bob', 'Cle', 'Dan', 'Eva', 'Fil', 'Gus'][i])))), W = P[H], J = P.slice(0, H); await Promise.all(P.map((p) => p.signup()));
 const sql = postgres(`postgres://postgres@127.0.0.1:5544/b${new URL(process.env.URL).port}`, { max: 1, onnotice() {} }), LOCK = Number(/LOCK = ([\d_]+)/.exec((await import('node:fs')).readFileSync('src/server/edge.ts', 'utf8'))[1].replaceAll('_', ''));
-const give = async (p, ball, up) => { const id = await p.state(() => __ppl.S.me.id), me = await p.state(() => __ppl.S.me.p), d = { ...me, up, balls: { ...me.balls, [ball]: { lvl: 1 } }, ball }; await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; const n = Number((await tx`select seq from ppl.state where id = 1`)[0].seq) + 1; await tx`insert into ppl.log(seq, data) values(${n}, ${tx.json([['UPDATE users SET data=? WHERE id=?', [JSON.stringify(d), id]]])})`; await tx`update ppl.state set seq = ${n} where id = 1` }); };
+const give = async (p, ball, up) => { const id = await p.state(() => __ppl.S.me.id), me = await p.state(() => __ppl.S.me.p), d = { ...me, up, balls: { ...me.balls, [ball]: { lvl: 1 } }, ball }; await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; const n = Number((await tx`select seq from ppl.state where id = 1`)[0].seq) + 1; await tx`insert into ppl.log(seq, data) values(${n}, ${tx.json([['UPDATE users SET data=? WHERE id=?', [JSON.stringify(d), id]], ...(BALL.get(ball).solo ? [['INSERT INTO solo(ball,uid) VALUES(?,?)', [ball, id]]] : [])])})`; await tx`update ppl.state set seq = ${n} where id = 1` }); };
 /** Espions posés sur le vrai rendu. */
 const spy = (p) => p.state(() => {
   const G = __ppl.game, L = (window.__fin = []), hole = G.hole.bind(G); let cur = null;
@@ -29,6 +29,8 @@ try {
   const human = ref.filter((x) => J.some((p) => p.name === x[0])).map((x) => x[1]); for (const x of ref) if (!J.some((p) => p.name === x[0])) assert.ok(!human.includes(x[1]), 'un adversaire virtuel ne copie pas la balle d’un joueur');
   // toucher la ligne d'un joueur, n'importe où sur son nom, ouvre son classement et ses statistiques ; la retoucher les referme
   for (const p of J.slice(0, 2)) for (let k = 0; k < 2; k++) { const row = p.page.locator('#board .sr b').nth(k); await row.tap(); await p.page.waitForSelector('#qs .mini .mt'); await sleep(350); const x = await p.page.textContent('#qs .mini'); assert.match(x, /Force/); assert.match(x, /Précision/); if (p === J[0]) await p.shot(`${MODE}-fiche${k}`); await row.tap(); await p.page.waitForSelector('#qs .mini', { state: 'detached' }); } log('fiches ouvertes depuis le tableau');
+  // ce que voient l'adversaire et le spectateur : la traînée, puis la finition
+  let fini = false; const oeil = Promise.all([[J[1], 'adversaire'], [W, 'spectateur']].map(async ([p, n]) => { const vu = {}; while (!fini) { const q = await p.state(() => { const G = __ppl.game, i = G.m?.slots.findIndex((s) => s.name === window.__qui) ?? -1; return !G.m ? null : G.fins.some((f) => f.id === window.__balle) ? 'finition' : G.gh[i]?.q === undefined && (G.gh[i]?.v ?? 0) > 220 ? 'trainee' : null; }).catch(() => null); if (q && (vu[q] ?? 0) < 6) { vu[q] = (vu[q] ?? 0) + 1; await p.shot(`${n}-${q}-${vu[q]}`).catch(() => {}); } else await sleep(60); } })); for (const p of [J[1], W]) await p.state(([a, b]) => { window.__qui = a; window.__balle = b; }, [J[0].name, IDS[0]]);
   let cut = false, seen = false, k = 0, shots = 0; const t = Date.now(), over = (p) => p.state(() => __ppl.game.m?.phase === 'done' && !!document.querySelector('.board h1'));
   while (Date.now() - t < 330000) {
     let done = 0; for (const p of J) { if (await over(p)) { done++; continue; } if (await p.playTurn()) shots++; } if (done === J.length) break; k++;
@@ -38,7 +40,7 @@ try {
     if (k % 5 === 0) { const all = [...J, ...(seen ? [W] : [])], still = (await Promise.all(all.map((p) => p.state(() => __ppl.game.still && __ppl.game.m?.phase === 'play' ? JSON.stringify(__ppl.game.m.balls.map((q) => [q.x, q.y])) : null)))); if (still.every((x) => x && x === still[0])) { await sleep(350); const again = await Promise.all(all.map((p) => p.state(() => __ppl.game.still ? JSON.stringify(__ppl.game.m.balls.map((q) => [q.x, q.y])) : null))), e = await Promise.all(all.map(ecran)); if (again.every((x) => x === still[0])) { for (const o of e.slice(1)) o.forEach((q, i) => { if (!q[3] && !e[0][i][3]) assert.ok(Math.hypot(q[0] - e[0][i][0], q[1] - e[0][i][1]) <= 3, `balle ${i} décalée ${JSON.stringify([q, e[0][i]])}`); }); if (!globalThis.shot) { globalThis.shot = 1; await Promise.all(all.map((p, i) => p.shot(`${MODE}-ecran${i}`))); } } } }
     await sleep(90);
   }
-  await sleep(2500); await W.wait(() => __ppl.game.m === null || __ppl.game.m.phase === 'done', null, 15000);
+  await sleep(2500); fini = true; await oeil; await W.wait(() => __ppl.game.m === null || __ppl.game.m.phase === 'done', null, 15000);
   const F = await Promise.all([...J, W].map(fins)), first = F[0]; log('finitions vues par le premier joueur :', first.map((f) => `m${f.r + 1} ${f.id} ${f.ms} ms`).join(', '));
   assert.ok(first.length >= 1, 'au moins une balle rentrée');
   for (const [i, l] of F.entries()) {

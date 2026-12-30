@@ -63,7 +63,7 @@ function count(root: HTMLElement) {
 }
 /** La balle. `from` : hauteur du coffre déjà à l'écran ; il se referme, remonte, et tremble une dernière fois. */
 export function openChest(l: ChestLoot, info: string, from = -1) {
-  closeChest(); const me = run, b = BALL.get(l.ball)!, R = l.rar, el = R === ANCIENT ? ELEMENT[l.ball] ?? '' : '', bought = l.type < 0, fresh = l.isNew, box = CHEST_TINT[l.type] ?? GOLD;
+  closeChest(); const me = run, b = BALL.get(l.ball)!, R = Math.min(l.rar, ANCIENT), el = R === ANCIENT ? ELEMENT[l.ball] ?? '' : '', bought = l.type < 0, fresh = l.isNew, box = CHEST_TINT[l.type] ?? GOLD;
   const TINT = { nuit: '#7a1fd0', glace: '#2a9be8', feu: '#ff4a0a', '': R === LEGEND ? GOLD : R === MYTHIC ? '#8a2bff' : R === ANCIENT ? b.c2 : RARITIES[R].color }[el], colors = { nuit: ['#7a1fd0', '#c77bff', '#2a0a4a', '#ffffff'], glace: ['#8fe6ff', '#ffffff', '#2a9be8', '#d6f6ff'], feu: ['#ff4a0a', '#ffb02e', '#ffe27a', '#e8330a'], '': [['#ffffff'], ['#4fe08a', '#3aa8ff', '#ffffff'], ['#a24dff', '#d9a6ff', '#ffffff'], [GOLD, '#fff1b8', '#ff9d1f'], ['#8a2bff', '#c77bff', GOLD, '#ff9df5'], [b.c2, '#ffffff', GOLD]][R] ?? ['#ffffff'] }[el];
   // instants clés, en secondes : couvercle, silhouette, aura, apparition, démonstration, résultat
   const best = fresh && R >= LEGEND, LID = bought ? 0 : fresh ? KNOCK[R] : 0.56, OUT = LID + (bought ? 0.05 : 0.1), AURA = OUT + (fresh ? 0.25 : 0.2), BOOM = fresh ? AURA + HOLD[R] : AURA, SHOW = fresh ? REV[R] : 0.2, GO = best ? BOOM + SHOW + 0.1 : 1e9, FALL = GO + ROLL, FIN = Math.min(1.3, lasts(b)), END = best ? FALL + FIN : BOOM + SHOW + (fresh ? 0.25 : 0.2);

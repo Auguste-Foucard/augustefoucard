@@ -1,21 +1,26 @@
 /** Illustrations des balles et effets par rareté : lueur, éclats, aura et éclairs. Aucun flou calculé en direct : tout reste fluide sur téléphone. */
 import { ANCIENT, ELEMENT, LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
 /** Adresses des trois planches, remplacées par la fabrication (scripts/build.mjs). */
-declare const __IMG__: { balls: string; aura: string; roll: string; crest: string; fins: string };
+declare const __IMG__: { balls: string; aura: string; roll: string; crest: string; fins: string; reine: string };
 type Ctx = CanvasRenderingContext2D;
 const N = 208, M = 264, TEX = 96, COLS = 7, S = 1.36, load = (src: string) => { const i = new Image(); i.decoding = 'async'; i.src = src; return i; };
 const sheet = load(__IMG__.balls), aura = load(__IMG__.aura), roll = load(__IMG__.roll), figs = load(__IMG__.fins), ok = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
 /** Appelé quand les illustrations sont prêtes, pour redessiner ce qui l'a été avant. */
 export const ready = Promise.allSettled([sheet, aura, roll, figs].map((i) => i.decode()));
+/** Planche de la balle Unique, chargée la première fois qu'on la voit : la balle, sa texture dépliée, sa Reine et ses pièces. `onRoyal` : à faire quand elle arrive. */
+let queen: HTMLImageElement | null = null; export const onRoyal: (() => void)[] = [];
+export const royal = (): HTMLImageElement | null => { if (!queen) { queen = load(__IMG__.reine); queen.onload = () => { for (const f of onRoyal) f(); }; } return ok(queen) ? queen : null; };
 const cell = (b: Ball): [number, number] => [b.img! % COLS, Math.floor(b.img! / COLS)];
 /** Balle illustrée, reflet compris, pour les menus. Renvoie faux tant que l'image n'est pas chargée. */
-export function art(g: Ctx, b: Ball, r: number): boolean { if (b.img === undefined || !ok(sheet)) return false; const [i, j] = cell(b); g.drawImage(sheet, i * N, j * N, N, N, -r, -r, r * 2, r * 2); return true; }
+export function art(g: Ctx, b: Ball, r: number): boolean { if (b.solo) { const q = royal(); if (q) g.drawImage(q, 0, 0, 416, 416, -r, -r, r * 2, r * 2); return !!q; } if (b.img === undefined || !ok(sheet)) return false; const [i, j] = cell(b); g.drawImage(sheet, i * N, j * N, N, N, -r, -r, r * 2, r * 2); return true; }
 /** Texture dépliée, à poser sur la sphère quand la balle roule. */
-export function texture(g: Ctx, b: Ball, n: number): boolean { if (b.img === undefined || !ok(roll)) return false; const [i, j] = cell(b); g.drawImage(roll, i * TEX, j * TEX, TEX, TEX, 0, 0, n, n); return true; }
+export function texture(g: Ctx, b: Ball, n: number): boolean { if (b.solo) { const q = royal(); if (q) g.drawImage(q, 0, 424, 384, 384, 0, 0, n, n); return !!q; } if (b.img === undefined || !ok(roll)) return false; const [i, j] = cell(b); g.drawImage(roll, i * TEX, j * TEX, TEX, TEX, 0, 0, n, n); return true; }
 
 /** Personnages et objets des balles les plus rares, découpés dans leurs illustrations : x, y, largeur, hauteur dans la planche. */
-const FIGS = { levia: [0, 0, 234, 221], archi: [238, 0, 222, 206], sphinx: [464, 0, 230, 205], arbre: [698, 0, 256, 204], songe: [0, 225, 232, 186], recif: [236, 225, 183, 165], roi: [423, 225, 70, 162], reine: [890, 225, 70, 162], rose: [497, 225, 159, 161], myce: [660, 225, 213, 148], rideau: [0, 415, 211, 148], monarque: [215, 415, 206, 145], ruche: [425, 415, 196, 137], pantin: [625, 415, 132, 135], marteau: [761, 415, 154, 135], glace2: [919, 415, 67, 130], glace1: [0, 567, 73, 120], cloche: [77, 567, 91, 103], koi: [172, 567, 177, 101], glace3: [353, 567, 84, 92], carte: [441, 567, 79, 80], cavalier: [524, 567, 58, 75], tour: [586, 567, 52, 72], champi: [642, 567, 52, 71], corail: [698, 567, 70, 63], cellule: [772, 567, 63, 62], papillon: [839, 567, 60, 59], enclume: [0, 691, 158, 57], note1: [162, 691, 40, 56], note2: [206, 691, 38, 54], abeille: [248, 691, 53, 52], ankh: [305, 691, 30, 52], oeil: [339, 691, 60, 43], vis: [403, 691, 42, 42], masque: [449, 691, 45, 41], ecrou: [498, 691, 39, 35], cube: [541, 691, 34, 33], pin: [579, 691, 21, 32], pyra: [604, 691, 36, 32], fort: [644, 691, 49, 31], poisson: [697, 691, 55, 27], etoile: [756, 691, 34, 26], petale: [794, 691, 33, 24], feuille: [831, 691, 12, 20], bulle: [847, 691, 17, 16] } as const;
-export type Fig = keyof typeof FIGS;
+const FIGS = { levia: [0, 0, 234, 221], archi: [238, 0, 222, 206], sphinx: [464, 0, 230, 205], arbre: [698, 0, 256, 204], songe: [0, 225, 232, 186], recif: [236, 225, 183, 165], roi: [423, 225, 70, 162], rose: [497, 225, 159, 161], myce: [660, 225, 213, 148], rideau: [0, 415, 211, 148], monarque: [215, 415, 206, 145], ruche: [425, 415, 196, 137], pantin: [625, 415, 132, 135], marteau: [761, 415, 154, 135], glace2: [919, 415, 67, 130], glace1: [0, 567, 73, 120], cloche: [77, 567, 91, 103], koi: [172, 567, 177, 101], glace3: [353, 567, 84, 92], carte: [441, 567, 79, 80], cavalier: [524, 567, 58, 75], tour: [586, 567, 52, 72], champi: [642, 567, 52, 71], corail: [698, 567, 70, 63], cellule: [772, 567, 63, 62], papillon: [839, 567, 60, 59], enclume: [0, 691, 158, 57], note1: [162, 691, 40, 56], note2: [206, 691, 38, 54], abeille: [248, 691, 53, 52], ankh: [305, 691, 30, 52], oeil: [339, 691, 60, 43], vis: [403, 691, 42, 42], masque: [449, 691, 45, 41], ecrou: [498, 691, 39, 35], cube: [541, 691, 34, 33], pin: [579, 691, 21, 32], pyra: [604, 691, 36, 32], fort: [644, 691, 49, 31], poisson: [697, 691, 55, 27], etoile: [756, 691, 34, 26], petale: [794, 691, 33, 24], feuille: [831, 691, 12, 20], bulle: [847, 691, 17, 16] } as const;
+/** Les pièces de La Reine : ivoire et or, puis en lumière. */
+const ROYAL = { reine: [416, 0, 208, 463], holo: [628, 0, 138, 259], hcav: [628, 264, 49, 64], htour: [680, 264, 54, 65], hpion: [737, 264, 42, 60] } as const;
+export type Fig = keyof typeof FIGS | keyof typeof ROYAL;
 /** Dessine une figure de hauteur `h`, centrée sur l'origine, ou posée dessus si `foot`. */
 /** Les hiéroglyphes, trop fins pour l'illustration, sont tracés : hauteur 1, or cerné de brun. */
 const GLYPH: Partial<Record<Fig, (g: Ctx) => void>> = {
@@ -23,7 +28,7 @@ const GLYPH: Partial<Record<Fig, (g: Ctx) => void>> = {
   pyra: (g) => { g.beginPath(); g.moveTo(0, -0.42); g.lineTo(0.52, 0.42); g.lineTo(-0.52, 0.42); g.closePath(); g.moveTo(0, -0.04); g.lineTo(0.2, 0.26); g.lineTo(-0.2, 0.26); g.closePath(); },
   oeil: (g) => { g.beginPath(); g.moveTo(-0.62, -0.36); g.quadraticCurveTo(0, -0.6, 0.62, -0.24); g.moveTo(-0.6, -0.02); g.quadraticCurveTo(-0.05, -0.42, 0.62, -0.02); g.quadraticCurveTo(0, 0.2, -0.6, -0.02); g.moveTo(0.18, 0.1); g.lineTo(0.2, 0.44); g.moveTo(-0.02, 0.12); g.quadraticCurveTo(-0.2, 0.46, -0.52, 0.4); g.moveTo(0.1, -0.07); g.arc(0, -0.07, 0.1, 0, 6.3); },
 };
-export function fig(g: Ctx, n: Fig, h: number, foot = false) { const v = GLYPH[n]; if (v) { g.save(); if (foot) g.translate(0, -h / 2); g.scale(h, h); g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['#7a4a0c', 0.21], ['#ffd257', 0.12], ['#fff3b8', 0.04]] as const) { v(g); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } g.restore(); return; } if (!ok(figs)) return; const [x, y, w, H] = FIGS[n], W = (h * w) / H; g.drawImage(figs, x, y, w, H, -W / 2, foot ? -h : -h / 2, W, h); }
+export function fig(g: Ctx, n: Fig, h: number, foot = false) { const v = GLYPH[n]; if (v) { g.save(); if (foot) g.translate(0, -h / 2); g.scale(h, h); g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['#7a4a0c', 0.21], ['#ffd257', 0.12], ['#fff3b8', 0.04]] as const) { v(g); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } g.restore(); return; } const im = n in ROYAL ? royal() : figs; if (!im || !ok(im)) return; const [x, y, w, H] = n in ROYAL ? ROYAL[n as keyof typeof ROYAL] : FIGS[n as keyof typeof FIGS], W = (h * w) / H; g.drawImage(im, x, y, w, H, -W / 2, foot ? -h : -h / 2, W, h); }
 /** Auras dessinées une par une (nouvelles.ts). Origine au centre de la balle, un rayon par unité ; `back` : derrière elle. */
 export const AURAS: Record<string, (g: Ctx, t: number, back: boolean) => void> = {};
 

@@ -8,10 +8,10 @@ import { glow } from './balls.ts';
 import { bubble, circ, clock, crown, feather, fill, flake, flame, flower, leaf, line, moon, petal, poly, RAIN, shard, skull, star } from './trails.ts';
 type Ctx = CanvasRenderingContext2D;
 /** Durée selon la rareté, en secondes. */
-const LAST = [0.6, 0.75, 0.95, 1.15, 1.35, 1.5];
+const LAST = [0.6, 0.75, 0.95, 1.15, 1.35, 1.5, 1.5];
 export const lasts = (b: Ball) => (b.skin ? 0.9 : LAST[b.rar]);
 /** g : origine au centre du trou, un rayon de trou par unité. u : avancement de 0 à 1. s : graine commune à tous les écrans. */
-export interface F { g: Ctx; u: number; s: number }
+export interface F { g: Ctx; u: number; s: number; /** place libre au-dessus du trou */ top: number }
 export type Draw = (g: Ctx, h: number, i: number) => void;
 export const TAU = Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); }, cl = (x: number) => Math.max(0, Math.min(1, x));
 export const ease = (x: number) => 1 - (1 - cl(x)) ** 3, back = (x: number) => { const q = cl(x) - 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; }, pick = <T,>(l: T[], h: number) => l[Math.floor(h * l.length) % l.length];
@@ -138,8 +138,8 @@ export const FIN: Record<string, (f: F) => void> = {
 const noel = (b: Ball) => (f: F) => { halo(f, b.c1, 2.8, 0.6); fly(f, 7, 2.9, 0.46, (g) => flake(g, '#ffffff'), { up: 0.4 }); fly(f, 12, 3, 0.2, dot([b.c1, b.c2, '#ffd257']), { k: 5, up: 0.7 }); };
 export const hasFinish = (id: string) => id in FIN;
 /** Dessine la finition ; `t` : secondes écoulées. Rend faux une fois terminée. Tout s'efface en douceur sur la fin. */
-export function drawFinish(g: Ctx, b: Ball, x: number, y: number, r: number, t: number, seed: number): boolean {
-  const u = t / lasts(b); if (u >= 1) return false; if (u <= 0) return true; g.save(); g.translate(x, y); g.scale(r, r); g.lineCap = g.lineJoin = 'round'; const f = { g, u, s: (seed % 997) + 1 }; (FIN[b.id] ?? (b.skin ? noel(b) : FIN.atlas))(f); g.restore(); return true;
+export function drawFinish(g: Ctx, b: Ball, x: number, y: number, r: number, t: number, seed: number, top = 99): boolean {
+  const u = t / lasts(b); if (u >= 1) return false; if (u <= 0) return true; g.save(); g.translate(x, y); g.scale(r, r); g.lineCap = g.lineJoin = 'round'; const f = { g, u, s: (seed % 997) + 1, top }; (FIN[b.id] ?? (b.skin ? noel(b) : FIN.atlas))(f); g.restore(); return true;
 }
 
 /** Aura au repos : ce qui tourne ou flotte autour de la balle immobile. n éléments, taille, distance, mouvement : orbite, montée, ou aspiration. */
