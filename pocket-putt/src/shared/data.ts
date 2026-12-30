@@ -51,7 +51,7 @@ export const ELEMENT: Record<string, 'nuit' | 'glace' | 'feu'> = { neant: 'nuit'
 export const BALL_MAX = 5;
 export type Pattern = 'bauble' | 'snow' | 'ginger' | 'deer' | 'santa' | 'gold' | 'gift' | 'plain' | 'img';
 /** `img` : case de l'illustration dans les planches. */
-export interface Ball { id: string; name: string; rar: number; c1: string; c2: string; pat: Pattern; st: Partial<StatLevels>; special?: Trait; desc: string; img?: number; /** apparence d'événement, sans aucun bonus */ skin?: boolean }
+export interface Ball { id: string; name: string; rar: number; c1: string; c2: string; pat: Pattern; st: Partial<StatLevels>; special?: Trait; desc: string; img?: number; /** jamais dans les coffres ni la boutique : seulement offerte, et comptée nulle part comme manquante */ solo?: boolean; /** apparence d'événement, sans aucun bonus */ skin?: boolean }
 const b = (id: string, name: string, rar: number, img: number, c1: string, c2: string, st: Partial<StatLevels>, desc: string, special?: Trait): Ball => ({ id, name, rar, pat: img < 0 ? 'plain' : 'img', img: img < 0 ? undefined : img, c1, c2, st, desc, special });
 /** Bonus au niveau 1 de la balle ; chaque niveau suivant ajoute 25 %. Chaque balle a son rôle : c1 est sa couleur dominante, c2 celle de ses effets. */
 export const BALLS: Ball[] = [
@@ -122,7 +122,10 @@ export const BALLS: Ball[] = [
   b('forge', 'Forge des Dieux', 5, 61, '#15110d', '#ff9d1c', { pow: 30, pre: 15 }, 'Trois coups de marteau ont suffi à la créer.', 'bande'),
   b('architecte', 'Architecte', 5, 62, '#1c1a52', '#cbb8ff', { pow: 22, pre: 22 }, 'Elle dessine des chemins qui n’existent pas.', 'bande'),
   b('roi', 'Roi de l’Échiquier', 5, 63, '#14110c', '#ffd257', { pow: 24, pre: 20 }, 'Échec, et trou.', 'trou'),
+  { ...b('reine', 'Reine de l’Échiquier', 5, 64, '#14110c', '#ffd257', { pow: 24, pre: 20 }, 'La plus puissante de l’échiquier.', 'trou'), solo: true },
 ];
+/** Balles que tout le monde peut réunir. */
+export const COMMON_SET = BALLS.filter((x) => !x.solo);
 export const BALL = new Map(BALLS.map((x) => [x.id, x]));
 /** Anciennes balles remplacées par une balle de la nouvelle collection, toujours de valeur égale ou supérieure. */
 export const MOVED: Record<string, string> = { galet: 'coquille', sabot: 'citron', menthe: 'noisette', trefle: 'marine', brique: 'sillage', pollen: 'boussole', reglisse: 'comete', ambre: 'brume', mousse: 'quartz' };

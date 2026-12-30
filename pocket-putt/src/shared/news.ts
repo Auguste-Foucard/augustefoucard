@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.9', date: '2026-12-30', title: 'Des paquets cadeaux',
+    feat: [['gift', 'Un paquet cadeau peut maintenant t’attendre au menu, avec le nom de la personne qui te l’offre. Touche-le pour l’ouvrir.']] },
   { v: '5.8', date: '2026-12-30', title: 'Les atouts se voient en grand',
     play: [['spark', 'Quand quelqu’un utilise un atout, sa carte s’affiche en grand avec son nom, chez tous les joueurs et les spectateurs. C’est pareil quand un joueur virtuel en utilise un.']],
     fix: [['check', 'Les joueurs virtuels ne jouaient jamais leurs cartes Invincible, Confusion et Échange. Ils s’en servent maintenant.']] },

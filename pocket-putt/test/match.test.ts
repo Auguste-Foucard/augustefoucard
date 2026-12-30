@@ -182,7 +182,7 @@ test('un joueur déconnecté est relayé par un bot puis reprend la main', () =>
   r.presence('u', false, 4000); r.advance(18000); assert.ok(!m.slots[0].relay); r.advance(19001); assert.ok(m.slots[0].relay); r.presence('u', true, 20000); assert.ok(!m.slots[0].relay);
 });
 test('économie : 65 balles, montée de niveau', () => {
-  assert.equal(BALLS.length, 65); assert.equal(new Set(BALLS.map((b) => b.id)).size, 65); assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 14, 12, 12]);
+  assert.equal(BALLS.length, 66); assert.equal(new Set(BALLS.map((b) => b.id)).size, 66); assert.deepEqual(BALLS.filter((b) => b.solo).map((b) => b.id), ['reine']); assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 14, 12, 13]);
   const p = pr.freshProfile(), g = pr.noGains(); pr.grant(p, g, { xp: 5000 }); assert.ok(g.levels.length > 10); assert.equal(pr.levelOf(1e9).lvl, 100);
   assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 63, pre: 33 }); assert.equal(pr.upgradeStat(p, 'pow'), null); assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 66, pre: 33 }); p.coins = 0; assert.ok(pr.upgradeStat(p, 'pow'));
   assert.equal(pr.hydrate({ coins: 7 }).coins, 7);

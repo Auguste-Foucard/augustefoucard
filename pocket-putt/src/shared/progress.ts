@@ -1,7 +1,7 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CHEST_TITLES, earn, NIVEAUX, TITLES } from './titres.ts';
 import { CLASSICS, COURSES } from './courses.ts';
-import { BALLS, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
+import { COMMON_SET as SET, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
@@ -144,7 +144,7 @@ function drawCard(p: Profile, type: number, not: PowerId | undefined, rnd: () =>
 }
 /** Donne une balle de cette rareté. Une balle qui manque à la collection a trois fois plus de chances de sortir ; en double, elle se change en éclats. */
 function takeBall(p: Profile, rar: number, rnd: () => number) {
-  const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
+  const pool = SET.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
   if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; return { id: b.id, rar, isNew, shards };
 }
 /** Une balle précise, offerte : si le joueur l'a déjà, elle devient des éclats comme un doublon de coffre. */
@@ -191,7 +191,7 @@ export const AVATAR_PRICE: Record<string, number> = { etoile: 30, couronne: 80 }
 export function buy(p: Profile, kind: string, id: string): string | null {
   // Une carte achetée est une utilisation de plus dans la réserve, rien d'autre.
   if (kind === 'card') { if (!Object.hasOwn(POWERS, id)) return 'Article inconnu.'; const k = id as PowerId, q = POWERS[k], n = p.stock[k] ?? 0; if (n >= CARD_CAP[q.rar]) return 'Ta réserve est pleine pour cette carte.'; if (p.coins < q.price) return 'Il te manque ' + (q.price - p.coins) + ' pièces.'; p.coins -= q.price; p.stock[k] = n + 1; if (!p.cards.includes(k)) p.cards.push(k); return null; }
-  if (kind === 'ball') { const b = BALLS.find((x) => x.id === id), c = b && RARITIES[b.rar].gems; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
+  if (kind === 'ball') { const b = SET.find((x) => x.id === id), c = b && RARITIES[b.rar].gems; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
   const c = AVATAR_PRICE[id]; if (kind !== 'avatar' || !c) return 'Article inconnu.'; if (p.avatars.includes(id)) return 'Déjà possédé.';
   if (p.gems < c) return 'Pas assez de diamants.'; p.gems -= c; p.avatars.push(id); p.avatar = id; return null;
 }
@@ -231,12 +231,12 @@ export function claimLogin(p: Profile, now: number): Gains | null {
   p.login.streak = p.login.day === d - 1 ? p.login.streak + 1 : 1; p.login.day = d;
   const k = (p.login.streak - 1) % 7, g = noGains(); grant(p, g, { coins: 50 + 20 * k, gems: k === 6 ? 5 : 0, chest: k === 6 ? 2 : k === 2 || k === 4 ? 0 : undefined }); return g;
 }
-export const ownedBalls = (p: Profile) => BALLS.filter((b) => p.balls[b.id]).length;
+export const ownedBalls = (p: Profile) => SET.filter((b) => p.balls[b.id]).length;
 /** `n` : avancée affichée tant que le succès n'est pas réussi. */
 export interface Achievement { name: string; desc: string; ok: (p: Profile) => boolean; coins: number; gems?: number; n?: (p: Profile) => [number, number] }
 /** Succès d'une collection de balles : réussi quand elles sont toutes possédées. */
 export const setAch = (name: string, desc: string, ids: string[], coins: number, gems = 0): Achievement => { const have = (p: Profile) => ids.filter((id) => p.balls[id]).length; return { name, desc, ok: (p) => ids.length > 0 && have(p) === ids.length, coins, gems, n: (p) => [have(p), ids.length] }; };
-const rare = (r: number) => BALLS.filter((b) => b.rar === r).map((b) => b.id), of = (e: string) => Object.keys(ELEMENT).filter((id) => ELEMENT[id] === e);
+const rare = (r: number) => SET.filter((b) => b.rar === r).map((b) => b.id), of = (e: string) => Object.keys(ELEMENT).filter((id) => ELEMENT[id] === e);
 export const ACH: Record<string, Achievement> = {
   first: { name: 'Première balle', desc: 'Termine un match', ok: (p) => p.tot.games >= 1, coins: 50 }, win1: { name: 'Goût de la victoire', desc: 'Gagne un match', ok: (p) => p.tot.wins >= 1, coins: 80 },
   hio: { name: 'Trou en un', desc: 'Rentre la balle en un seul tir', ok: (p) => p.tot.hio >= 1, coins: 150 }, hio25: { name: 'Sniper', desc: '25 trous en un', ok: (p) => p.tot.hio >= 25, coins: 600 },
@@ -250,8 +250,8 @@ export const ACH: Record<string, Achievement> = {
   balls3: { name: 'Premières trouvailles', desc: 'Possède 3 balles', ok: (p) => ownedBalls(p) >= 3, coins: 100 },
   set0: setAch('Les classiques', 'Réunis toutes les balles communes', rare(0), 300, 5), set1: setAch('Belle vitrine', 'Réunis toutes les balles rares', rare(1), 600, 10), set2: setAch('Collection épique', 'Réunis toutes les balles épiques', rare(2), 1200, 20),
   set3: setAch('Salle des légendes', 'Réunis toutes les balles légendaires', rare(3), 2500, 40), set4: setAch('Mythologie', 'Réunis toutes les balles mythiques', rare(4), 5000, 80),
-  nuit: setAch('Maîtrise des ténèbres', 'Réunis les ancestrales des ténèbres', of('nuit'), 3000, 50), glace: setAch('Maîtrise de la glace', 'Réunis les ancestrales de glace', of('glace'), 3000, 50), feu: setAch('Maîtrise du feu', 'Réunis les ancestrales de feu', of('feu'), 3000, 50), mondes: setAch('Bâtisseur de mondes', 'Réunis les six ancestrales des mondes', BALLS.filter((b) => b.rar === 5 && !ELEMENT[b.id]).map((b) => b.id), 6000, 100),
-  balls30: { name: 'Collection complète', desc: 'Possède toutes les balles', ok: (p) => ownedBalls(p) >= BALLS.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
+  nuit: setAch('Maîtrise des ténèbres', 'Réunis les ancestrales des ténèbres', of('nuit'), 3000, 50), glace: setAch('Maîtrise de la glace', 'Réunis les ancestrales de glace', of('glace'), 3000, 50), feu: setAch('Maîtrise du feu', 'Réunis les ancestrales de feu', of('feu'), 3000, 50), mondes: setAch('Bâtisseur de mondes', 'Réunis les six ancestrales des mondes', SET.filter((b) => b.rar === 5 && !ELEMENT[b.id]).map((b) => b.id), 6000, 100),
+  balls30: { name: 'Collection complète', desc: 'Possède toutes les balles', ok: (p) => ownedBalls(p) >= SET.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
 };
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, gems: a.gems, xp: 25 }); } }
 
