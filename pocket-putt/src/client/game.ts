@@ -7,6 +7,7 @@ import { drawBubble, drawField, drawMoor, drawRam, drawAegis, drawDizzy, drawRip
 import { inTee, teeClamp, teesOf } from '../shared/tee.ts';
 import { BALL, POWERS, QUICK, type PowerId, RARITIES } from '../shared/data.ts';
 import { aimP, aside, marks, IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
+import { biomeOf, pickBiome, skin } from './skins.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
 import { drawFinish, idle, lasts } from './finish.ts';
@@ -72,7 +73,9 @@ export class Game {
   }
   /** dernière hauteur mesurée au lancement */ private seen = innerHeight;
   tick() { return this.m ? ((net.now() - this.m.t0) * HZ) / 1000 : (performance.now() * HZ) / 1000; }
-  show(id: string) { const c = course(id); if (c !== this.c || !!c.size !== !!this.cam) { this.cam = c.size ? new Camera(c) : null; this.wake = performance.now(); this.fingers.clear(); } this.c = c; this.scene = new Scene(c); this.layout(); $('#lens').hidden = !this.cam; $('#lens').classList.remove('on'); }
+  /** Même parcours, habillé pour cette manche : tous les joueurs, les spectateurs et les ralentis voient le même décor. */
+  private dressed(id: string) { const m = this.m as (Match & { look?: [string[], number] }) | null, c = course(id); if (!m || m.courses[m.round] !== id || m.kind === 'daily') return c; const [l, r] = m.look ?? [m.courses, m.round]; return skin(c, pickBiome(l[0] + m.slots.map((s) => s.name).join(), r, l.map((x) => course(x)))); }
+  show(id: string) { const c = this.dressed(id); if (c !== this.c || !!c.size !== !!this.cam) { this.cam = c.size ? new Camera(c) : null; this.wake = performance.now(); this.fingers.clear(); } this.c = c; this.scene = new Scene(c); this.layout(); $('#lens').hidden = !this.cam; $('#lens').classList.remove('on'); }
   /**
    * Hauteur de l'écran. Au lancement de l'appli installée, l'iPhone annonce une page trop courte (il lui manque la barre d'état), puis l'agrandit
    * si la racine demande tout l'écran : c'est le rôle de 100vh dans style.css. Il ne faut donc jamais figer la racine à la hauteur mesurée ici.
@@ -336,6 +339,7 @@ export class Game {
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (performance.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
     this.powers(g, items, time, dt); this.streak(g); for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, performance.now() / 1000); // sous toutes les balles
+    this.scene.sky(g, time, this.see);
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     this.above(g, items, time); if (this.elim) this.skull(g);
     this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (performance.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s); return true; }); this.names(g, items, dt); this.scene.particles(g, dt);
@@ -415,13 +419,13 @@ export class Game {
   /** Plus rien à voir sur ce terrain : balles arrêtées et finitions terminées. */
   get quiet() { return !this.m || document.hidden || (this.still && this.fins.every((f) => performance.now() - f.t >= lasts(ballOf(f.id)) * 1000)); }
   private event(e: { k: string; t: number; x: number; y: number; v: number; b?: number }, i: number) {
-    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, (e.v / 1500) ** 0.7); if (SHOCK.includes(e.k)) { this.squash(i, e.t, p); const a = this.gh[i].hit?.a ?? 0; if (e.k !== 'hit') this.push(-Math.cos(a), -Math.sin(a), p); } const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
+    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, (e.v / 1500) ** 0.7); if (SHOCK.includes(e.k)) { this.squash(i, e.t, p); const a = this.gh[i].hit?.a ?? 0; if (e.k !== 'hit') this.push(-Math.cos(a), -Math.sin(a), p); } const s = this.scene, vol = this.c.theme === 'volcan' || biomeOf(this.c) === 'volcanique'; sfx(e.k, p, far);
     if (p > 0.12 && SHOCK.includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); s.burst(e.x, e.y, Math.round(2 + p * 6), sparks(ballOf(this.m!.slots[i].ball)), 70 + 110 * p, 1.9, 0.4); }
     if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'spring') { s.ping(e.x, e.y); s.burst(e.x, e.y, 12, ['#ffd257', '#ff3f8e', '#ffffff'], 170, 2.6, 0.45); } else if (e.k === 'leap') s.burst(e.x, e.y, 14, ['#9fd0ff', '#ffffff'], 130, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'tape') s.burst(e.x, e.y, 9, ['#ffb347', '#fff0c8'], 55, 2, 0.4); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(Math.round(10 + 20 * p)); }
     else if (e.k === 'float') s.burst(e.x, e.y, 14, ['#bfefff', '#ffffff', '#5cc8ee'], 80, 2.4, 0.6, 40); else if (e.k === 'wave') { this.waves.push({ x: e.x, y: e.y, t: performance.now() }); buzz(24); }
     else if (e.k === 'repel') { const p = this.play!, f = p.r.others.find((o) => o.k === i), at = [e.x, e.y]; void f; let best: { k: number; hits: Ripple[] } | null = null, d = 1e9; for (const z of this.shields) { const g = this.gh[z.k], q = Math.hypot(g.x - at[0], g.y - at[1]); if (q < d && z.k !== i) { d = q; best = z; } } if (best) { const g = this.gh[best.k]; best.hits.push({ x: at[0], y: at[1], a: Math.atan2(at[1] - g.y, at[0] - g.x), t: 0 }); if (best.hits.length > 5) best.hits.shift(); } }
-    else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') { s.burst(e.x, e.y, 14, ['#7a4fd0', '#c9b3ff', '#ffffff'], 110, 2.4, 0.4); this.rings.push({ x: e.x, y: e.y, t: performance.now(), p: 0.55 }); if (e.v) this.gh[i].pop = performance.now() - 90; } else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
+    else if (e.k === 'splash') { if (this.c.theme === 'iles' && biomeOf(this.c) !== 'lagon') s.burst(e.x, e.y, 22, '#fff', 110, 3, 0.7, 60); else s.splash(e.x, e.y, vol); } else if (e.k === 'portal') { s.burst(e.x, e.y, 14, ['#7a4fd0', '#c9b3ff', '#ffffff'], 110, 2.4, 0.4); this.rings.push({ x: e.x, y: e.y, t: performance.now(), p: 0.55 }); if (e.v) this.gh[i].pop = performance.now() - 90; } else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
     else if (e.k === 'hole') this.hole(e, i);
     if (i === this.me && p > 0.4 && e.k !== 'hit' && SHOCK.includes(e.k)) buzz(Math.round(3 + 9 * p));
   }

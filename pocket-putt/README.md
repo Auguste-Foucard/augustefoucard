@@ -59,6 +59,7 @@ Les tests e2e visent le serveur local ; `URL`, `CODE` et `ADMIN` permettent d'en
 - Grands terrains : `Course.size` et `Course.guide` (`src/shared/terrains5.ts`, `terrains7.ts`). `src/shared/pars.ts` contient le nombre moyen de tirs mesuré par parcours, et `MIX` dans `match.ts` la part des parcours courts, intermédiaires, longs et experts (25/40/25/10) ; au plus un long ou expert par rencontre.
 - Cartes d'atout : rareté et prix dans `POWERS` (`data.ts`), chances par coffre dans `CARD_W` (`progress.ts`). Une carte Légendaire ou Mythique (`precious`) s'équipe seule et sert une fois par partie.
 - Classement mondial : RPC `ladder` et `find` de `league.ts`, calculés sur tous les comptes, sans les bots.
+- Décors : `src/client/skins.ts` choisit l'environnement d'une manche (mêmes murs, même physique), `biomes.ts` le dessine (matières, décor, eau, ambiance). Le serveur n'en sait rien.
 - Vue des grands terrains : `src/client/camera.ts`.
 - Replays : `src/shared/film.ts` note les tirs, pas l'image. Un film se rejoue avec le même moteur et n'est plus proposé si la physique ou le terrain a changé. Table `films`, dix rencontres et dix beaux coups par joueur.
 - `src/shared` : règles communes au serveur et au client (physique déterministe à 120 Hz, parcours, bots, progression, événements)

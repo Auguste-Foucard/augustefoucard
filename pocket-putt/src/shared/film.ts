@@ -10,7 +10,7 @@ import { aside, type Match, type Seg, type Slot } from './match.ts';
 /** Un tir : manche, joueur, balle, tir, puis les autres balles et l'endroit sec d'où venait une balle à l'eau. */
 export type Take = [round: number, s: number, x: number, y: number, tick: number, dx: number, dy: number, mods: number, o: NonNullable<Seg['o']>, h?: [number, number]];
 export type FilmSlot = Pick<Slot, 'uid' | 'name' | 'avatar' | 'ph' | 'ball' | 'lvl' | 'team' | 'P' | 'powers' | 'pres'> & { bot?: 1 };
-export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; takes: Take[]; /** beau coup : ce qui le distingue */ tag?: string }
+export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; takes: Take[]; /** beau coup : ce qui le distingue */ tag?: string; /** beau coup : parcours de la rencontre et manche, pour retrouver le même décor */ look?: [string[], number] }
 /** Ce que montre la liste, sans les tirs. */
 export interface FilmCard { id: string; kind: 0 | 1; ts: number; mode: Match['mode']; course: string; tag?: string; win: boolean; score: string; vs: string; shots: number }
 
@@ -45,7 +45,7 @@ export function highlights(f: Film, i: number): { score: number; film: Film }[] 
     if (!r.holed && !kills && !wet) continue;
     const score = Math.round((r.holed ? 10 + (k === 1 ? 45 : 0) + Math.min(6, r.bounces) * 7 + far / 14 : 0) + kills * 38 + wet * 34 + (c.size && r.holed ? 6 : 0)); if (score < 36) continue;
     const tag = r.holed && k === 1 ? 'Trou en un' : kills ? 'Élimination' : wet ? 'À l’eau !' : r.bounces > 2 ? `${r.bounces} rebonds` : far > 260 ? 'De très loin' : 'Beau coup';
-    out.push({ score, film: { ...f, me: i, takes: [[0, ...t.slice(1)] as Take], courses: [f.courses[t[0]]], sig: [f.sig[t[0]]], res: [], wins: f.wins.map(() => 0), winner: -1, tag } });
+    out.push({ score, film: { ...f, me: i, takes: [[0, ...t.slice(1)] as Take], courses: [f.courses[t[0]]], look: [f.courses, t[0]], sig: [f.sig[t[0]]], res: [], wins: f.wins.map(() => 0), winner: -1, tag } });
   }
   return out.sort((a, b) => b.score - a.score);
 }
