@@ -81,3 +81,13 @@ test('Ancrage : immobile jusqu’à son prochain tir, mais Assassin l’élimine
   g.put(1, p[0], p[1] + 70); g.shoot(1, 0, -500, [0]); assert.ok(b[0].out && b[0].place && !b[0].anc, 'éliminée par Assassin');
   g.put(0, 180, 300); b[0].anc = 1; g.shoot(0, 0, -50); assert.equal(b[0].anc, undefined, 'libre dès son tir suivant');
 });
+test('Les bots jouent vraiment leurs cartes immédiates, au début de leur tour, avant de viser', () => {
+  const n: Record<string, number> = { invincible: 0, confusion: 0, echange: 0 };
+  for (let g = 0; g < 8; g++) for (const id of ['invincible', 'confusion', 'echange'] as PowerId[]) {
+    const S = [0, 1].map((team): Slot => ({ uid: null, name: 'B' + team, avatar: 'balle', ball: 'atlas', lvl: 1, team, P: params(statsOf({ pow: 10, pre: 10 }, 'atlas', 1)), powers: [id], bot: { diff: 1, profile: team, r: 1000 } }));
+    const m = newMatch({ id: 'carte' + g, room: 'r', mode: 'duel', kind: 'friendly', std: true, bo: 2, slots: S, courses: ['archipel', 'essai-lac'], mort: true }); let now = 1, aimed = -1;
+    const r = new Runner(m, Math.random, (e: any) => { if (e.t === 'aim') aimed = m.turn!.at; if (e.t === 'cast' || e.t === 'swap') { n[id]++; assert.ok(r.tick(now) >= m.turn!.at, 'pas avant son tour'); assert.notEqual(aimed, m.turn!.at, 'avant de viser'); } });
+    r.startRound(1, 0); while (m.phase !== 'done') { while (r.work(() => false, now)); now = r.nextWake(now); r.advance(now); }
+  }
+  console.log('cartes immédiates jouées par les bots', JSON.stringify(n)); assert.ok(n.invincible > 4 && n.confusion > 4 && n.echange > 0, JSON.stringify(n));
+});

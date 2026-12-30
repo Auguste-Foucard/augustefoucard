@@ -7,7 +7,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 export type Line = [string, string];
 export const NOTES: Note[] = [
   { v: '5.8', date: '2026-12-30', title: 'Les atouts se voient en grand',
-    play: [['spark', 'Quand quelqu’un utilise un atout, sa carte s’affiche en grand avec son nom, chez tous les joueurs et les spectateurs. C’est pareil quand un joueur virtuel en utilise un.']] },
+    play: [['spark', 'Quand quelqu’un utilise un atout, sa carte s’affiche en grand avec son nom, chez tous les joueurs et les spectateurs. C’est pareil quand un joueur virtuel en utilise un.']],
+    fix: [['check', 'Les joueurs virtuels ne jouaient jamais leurs cartes Invincible, Confusion et Échange. Ils s’en servent maintenant.']] },
   { v: '5.7', date: '2026-12-30', title: 'Poussé à l’eau, tu reviens à ta place',
     play: [['flag', 'Un adversaire qui te pousse dans l’eau ou dans le vide ne t’élimine plus : ta balle revient là où elle était. Tu ne repars de la zone de départ que si un adversaire s’est arrêté à ta place, ou si son Assassin te touche. Les joueurs virtuels suivent la même règle.']] },
   { v: '5.6', date: '2026-12-30', title: 'La Ligue 2v2',

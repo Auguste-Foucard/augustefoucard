@@ -282,6 +282,17 @@ export class Runner {
   leave(uid: string) { this.m.slots.forEach((s, i) => { if (s.uid === uid) { s.left = true; s.relay = true; this.emit({ t: 'slot', s: i, away: null, relay: true, left: true }); } }); }
 
   // ------------------------------------------------------------ bots
+  private ready(i: number) { return Math.max(this.m.turn!.at, this.m.balls[i].rest); }
+  /** Carte immédiate qu'un bot veut jouer à ce tour, -1 sinon. Le hasard est fixé par le tour : la réponse ne change pas d'un passage à l'autre. */
+  private wish(i: number): number {
+    const m = this.m, s = m.slots[i], b = m.balls[i], t = m.turn; if (!s.bot || !t || t.i !== i || m.tb || b.fin !== null) return -1;
+    const want = (id: PowerId, p: number) => { const k = s.powers.indexOf(id); if (k < 0 || b.uses[k] <= 0) return -1; let h = 7; for (const c of m.id + m.round + ':' + t.at + id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (Math.imul(h ^ (h >>> 15), 0x9e3779b1) >>> 0) / 2 ** 32 < p ? k : -1; };
+    // Échange : seulement si l'adversaire le plus proche est nettement mieux placé, et pas à tous les coups.
+    if (!b.place && !b.out) { const near = this.nearest(i), k = near < 0 ? -1 : want('echange', 0.7), n = nav(this.course); if (k >= 0 && distAt(n, b.x, b.y) - distAt(n, m.balls[near].x, m.balls[near].y) > 190) return k; }
+    // Invincible et Confusion : dès qu'ils peuvent servir, mais pas à tous les coups.
+    if (m.balls.some((o, k) => m.slots[k].team !== s.team && o.fin === null && !o.daze)) { const k = want('confusion', 0.4); if (k >= 0) return k; }
+    return b.inv ? -1 : want('invincible', 0.3);
+  }
   /** Avance la réflexion des bots. Renvoie true s'il reste du travail. */
   work(over: () => boolean, now: number): boolean {
     const m = this.m;
@@ -293,11 +304,9 @@ export class Runner {
       if (!g) {
         const s = m.slots[i], b = m.balls[i];
         let mods = 0; if (s.bot) s.powers.forEach((p, k) => { if (b.uses[k] > 0 && POWERS[p].when === 'next') mods |= POWERS[p].mod; });
-        // Échange : seulement si l'adversaire le plus proche est nettement mieux placé, et pas à tous les coups.
-        const e = s.bot && !b.place && !b.out && !m.tb ? s.powers.findIndex((p, k) => p === 'echange' && b.uses[k] > 0) : -1, near = e >= 0 ? this.nearest(i) : -1;
-        if (near >= 0 && this.tick(now) >= b.rest && this.rnd() < 0.7) { const n = nav(this.course), o = m.balls[near]; if (distAt(n, b.x, b.y) - distAt(n, o.x, o.y) > 190) this.power(i, e, this.tick(now), now); }
-        // Invincible et Confusion : dès qu'ils peuvent servir, mais pas à tous les coups.
-        if (s.bot && this.turns && !m.tb && this.tick(now) >= b.rest) for (const [id, p] of [['confusion', 0.4], ['invincible', 0.3]] as const) { const k = s.powers.indexOf(id); if (k >= 0 && b.uses[k] > 0 && this.rnd() < p) this.power(i, k, this.tick(now), now); }
+        // Une carte qui agit tout de suite se joue au vrai début de son tour, balles arrêtées, et avant de viser : jusque-là, il attend.
+        let w = this.wish(i); if (w >= 0 && this.tick(now) < this.ready(i)) continue;
+        for (let n = 0; w >= 0 && n < 2; n++, w = this.wish(i)) if (this.power(i, w, this.tick(now), now)) break;
         const others = m.tb ? [] : m.balls.flatMap((q, k) => (k !== i && !q.out && q.fin === null ? [{ k, x: q.x, y: q.y, P: m.slots[k].P, t: m.slots[k].team, ...(q.rep ? { rep: true } : {}), ...(q.inv ? { inv: true } : {}), ...(q.anc ? { anc: true } : {}), foe: m.slots[k].team !== s.team }] : []));
         const cap = this.cap(), guard = this.turns && !m.tb && m.balls.some((o, k) => k !== i && o.fin !== null && m.slots[k].team === s.team) ? m.balls.flatMap((o, k) => (m.slots[k].team !== s.team && o.fin === null && !o.out && o.shots < cap ? [k] : [])) : [];
         g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: aimP(s.P, b), ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.gr }, last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd);
@@ -342,7 +351,7 @@ export class Runner {
     if (m.phase === 'between') w.push(m.until);
     if (m.phase === 'play') {
       for (const s of this.plans.values()) w.push(this.ms(s.tick));
-      if (t) { if (t.i < 0) w.push(this.ms(t.at + NET.grace - PAUSE)); else if (!this.isBot(t.i)) w.push(this.ms(t.end + NET.late)); }
+      if (t) { if (t.i < 0) w.push(this.ms(t.at + NET.grace - PAUSE)); else if (!this.isBot(t.i)) w.push(this.ms(t.end + NET.late)); else if (!this.plans.has(t.i) && !this.brains.has(t.i) && this.wish(t.i) >= 0) w.push(this.ms(this.ready(t.i))); }
       else { w.push(this.ms(this.limit + NET.grace)); if (m.balls.every((b) => b.fin !== null)) w.push(this.ms(Math.max(...m.balls.map((b) => b.fin!)) + NET.grace)); }
     }
     for (const s of m.slots) if (s.uid && s.away && !s.relay) w.push(s.away + RELAY_AFTER + 1);
