@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.4', date: '2026-12-30', title: 'Préviens-moi !',
+    feat: [['friends', 'Reçois une notification sur ton téléphone, même jeu fermé : message privé, invitation à jouer, à rejoindre une équipe ou un tournoi, demande d’ami. Touche-la pour arriver au bon endroit. À activer dans les réglages, un choix par type. Sur iPhone, il faut d’abord ajouter le jeu à l’écran d’accueil.'], ['flag', 'Tu peux inviter un ami dont le jeu est fermé, s’il a activé les notifications. L’invitation reste valable dix minutes.']],
+    play: [['check', 'Le nombre de messages non lus s’affiche sur l’icône du jeu, si ton téléphone le permet.']] },
   { v: '5.3', date: '2026-12-30', title: 'Des titres à collectionner',
     feat: [['podium', 'Plus de cent nouveaux titres, souvent ridicules. Certains tombent des coffres ou des niveaux, d’autres récompensent un exploit… ou un raté mémorable. À toi de les découvrir : tu peux équiper un titre dès qu’il se révèle.'], ['crown', 'Ton titre s’affiche sous ton pseudo : profil, classement, salon, présentation des joueurs et fin de partie. Les plus rares scintillent.'], ['friends', 'Dans le profil d’un ami, revois ses trois dernières parties : tirs, atouts, effets et résultat de chaque manche. Pause, x2 et x4.']],
     play: [['flag', 'Tous les parcours tiennent en entier à l’écran. Plus de zoom ni de vue qui suit la balle ; les 22 plus grands ont été resserrés.'], ['clock', 'La liste d’amis indique la vraie dernière connexion de chacun.'], ['friends', '« Ton apparence » va à l’essentiel : ta photo, ton titre et ta collection.']],

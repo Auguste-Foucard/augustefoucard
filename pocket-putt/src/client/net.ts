@@ -26,6 +26,7 @@ export class Net {
     };
     ws.onclose = (e) => { if (this.ws !== ws) return; this.ws = null; const was = this.up; this.up = false; for (const f of this.wait.values()) f({ error: 'Connexion interrompue.' }); this.wait.clear(); if (e.code === 4001) { this.stopped = true; this.denied(); return; } if (was) this.state(false); this.timer = window.setTimeout(() => this.open(), Math.min(8000, 300 * 1.7 ** this.tries++)); };
   }
+  away(on: boolean) { if (this.up) this.ws?.send(JSON.stringify({ t: 'away', on })); }
   private ping() { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); }
   /** Appelé chaque seconde : détecte les connexions mortes (fréquent sur mobile après une mise en veille). */
   beat() { if (this.stopped) return; if (!this.ws) return; const q = performance.now() - this.lastIn; if (q > 9000) { const w = this.ws; this.ws = null; w.close(); if (this.up) { this.up = false; this.state(false); } this.open(); } else if (q > 2500 || performance.now() % 5000 < 1000) this.ping(); }

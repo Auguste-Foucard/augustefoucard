@@ -7,3 +7,24 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => caches.match('./')));
   else e.respondWith(caches.match(e.request, { cacheName: V }).then((r) => r || fetch(e.request)));
 });
+// Notification push : elle s'affiche même jeu fermé. Une même étiquette remplace la précédente, donc jamais deux fois la même.
+const APPLE = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/Chrome|Firefox/.test(navigator.userAgent);
+const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+  let m = {}; try { m = e.data.json(); } catch { /* message vide */ }
+  if (typeof m.n === 'number' && self.navigator.setAppBadge) await (m.n ? self.navigator.setAppBadge(m.n) : self.navigator.clearAppBadge()).catch(() => {});
+  const seen = (await windows()).some((c) => c.visibilityState === 'visible'), late = m.exp && Date.now() > m.exp, old = m.tag ? await self.registration.getNotifications({ tag: m.tag }) : [];
+  if (old.some((o) => o.data && o.data.id === m.id)) return;
+  if ((seen || late) && !APPLE) return; // le jeu est à l'écran : il prévient lui-même
+  await self.registration.showNotification(late ? 'Invitation expirée' : m.t || 'Pocket Putt League', { body: late ? '' : m.b || '', tag: m.tag || 'jeu', renotify: !seen && !late, silent: !!(seen || late), icon: './icons/icon-192.png?v=3', badge: './icons/badge-96.png', data: { go: m.go || '', id: m.id, exp: m.exp } });
+  if (seen || late) for (const o of await self.registration.getNotifications({ tag: m.tag || 'jeu' })) o.close(); // l'iPhone exige un affichage : on le retire aussitôt
+})()));
+self.addEventListener('notificationclick', (e) => {
+  const go = e.notification.data && e.notification.data.go; e.notification.close();
+  e.waitUntil((async () => {
+    if (go) await caches.open('putt-go').then((c) => c.put('./go', new Response(JSON.stringify({ go, ts: Date.now() })))).catch(() => {});
+    const url = new URL(go ? './?go=' + encodeURIComponent(go) : './', self.registration.scope).href, l = (await windows()).filter((c) => c.url.startsWith(self.registration.scope)), c = l.find((x) => x.visibilityState === 'visible') || l[0];
+    if (c) { try { await c.focus(); c.postMessage({ go }); return; } catch { /* fenêtre fermée entre-temps */ } }
+    await self.clients.openWindow(url);
+  })());
+});

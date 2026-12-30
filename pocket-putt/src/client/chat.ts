@@ -12,6 +12,7 @@ interface Msg { id: number; a: string; ts: number; txt: string; /** envoi en cou
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export interface Host { friends(): Any[]; me(): string; full(): number; toast(html: string, uid: string): void; changed(): void }
 let H: Host, box: HTMLElement, list: HTMLElement, field: HTMLInputElement, uid = '', l: Msg[] = [], more = false, busy = false, tmp = -1, kbWait = 0, kbH = 0, tries = 0, low = true;
+import * as notif from './notif.ts';
 const DRAFT = new Map<string, string>();
 const playing = () => document.body.classList.contains('playing');
 export const unread = () => H.friends().reduce((a, f) => a + (f.un ?? 0), 0);
@@ -40,7 +41,7 @@ export function layout() {
   if (kb && top > 0 && tries-- > 0) scrollTo(0, 0); if (low) list.scrollTop = 1e7;
 }
 export function openChat(u = '') {
-  const f = H.friends().find((x) => x.uid === u); uid = f ? u : ''; l = []; more = false; low = true; box.hidden = false; document.body.classList.add('dming'); field.value = DRAFT.get(uid) ?? ''; draw(true); layout(); sfx('open'); if (uid) void load();
+  const f = H.friends().find((x) => x.uid === u); uid = f ? u : ''; l = []; more = false; low = true; box.hidden = false; document.body.classList.add('dming'); field.value = DRAFT.get(uid) ?? ''; draw(true); layout(); sfx('open'); if (uid) { notif.clear('m:' + uid); void load(); }
 }
 export function closeChat() { if (box.hidden) return; field.blur(); box.hidden = true; uid = ''; l = []; document.body.classList.remove('dming'); H.changed(); }
 /** Liste d'amis mise à jour : statuts et messages non lus. */
@@ -51,7 +52,7 @@ async function load(before?: number) {
   const h = list.scrollHeight, t = list.scrollTop, keep = l.filter((m) => !r.l.some((x: Msg) => x.id === m.id)); more = !!r.more; l = before ? [...r.l, ...keep] : [...r.l, ...keep.filter((m) => m.st)]; const f = H.friends().find((x) => x.uid === u); if (f && !before) f.un = 0; draw(true); H.changed();
   if (before) list.scrollTop = t + list.scrollHeight - h; else { low = true; list.scrollTop = 1e7; }
 }
-function read() { const last = l.filter((m) => !m.st).at(-1), f = H.friends().find((x) => x.uid === uid); if (!last || document.hidden) return; if (f) f.un = 0; net.send('dmread', { uid, id: last.id }); H.changed(); }
+function read() { const last = l.filter((m) => !m.st).at(-1), f = H.friends().find((x) => x.uid === uid); if (!last || document.hidden) return; if (f) f.un = 0; notif.clear('m:' + uid); net.send('dmread', { uid, id: last.id }); H.changed(); }
 /** Message reçu en direct (ou envoyé depuis un autre appareil). */
 export function onDm(m: Any) {
   const f = H.friends().find((x) => x.uid === m.with), mine = m.d.a === H.me();
@@ -68,6 +69,6 @@ function draw(body: boolean) {
   const f = H.friends().find((x) => x.uid === uid), n = unread(), x = `<button data-a="dmclose" aria-label="Fermer">${icon('close')}</button>`; box.classList.toggle('conv', !!f);
   const h = f ? `<button data-a="dm" aria-label="Toutes les conversations">${icon('back')}${n ? `<span class="dot">${n}</span>` : ''}</button>${face(f, '', 'sm')}<div class="grow"><b>${esc(f.name)}</b>${status(f)}</div>${x}` : `<h2 class="grow">Messages</h2>${x}`, e = box.querySelector('header')!; if (e.innerHTML !== h) e.innerHTML = h;
   if (!body) return; const top = list.scrollTop;
-  if (!f) { const a = [...H.friends()].sort((p, q) => (q.un ?? 0) - (p.un ?? 0) || (q.lm ?? 0) - (p.lm ?? 0)); list.innerHTML = a.length ? a.map((q) => `<button class="li" data-a="dm:${q.uid}">${face(q)}<div class="grow"><b>${esc(q.name)}</b>${status(q)}</div>${q.un ? `<span class="dot">${q.un}</span>` : ''}</button>`).join('') : '<p class="mute c">Ajoute un ami pour lui écrire.</p>'; list.scrollTop = top; return; }
+  if (!f) { const a = [...H.friends()].sort((p, q) => (q.un ?? 0) - (p.un ?? 0) || (q.lm ?? 0) - (p.lm ?? 0)); list.innerHTML = (a.length && !notif.asked() && notif.state() === 'ok' ? `<button class="li ntf" data-a="notif:mif:true">${icon('chat')}<div class="grow"><b>Activer les notifications</b><small>Messages, invitations et demandes d’ami, même jeu fermé.</small></div></button>` : '') + (a.length ? a.map((q) => `<button class="li" data-a="dm:${q.uid}">${face(q)}<div class="grow"><b>${esc(q.name)}</b>${status(q)}</div>${q.un ? `<span class="dot">${q.un}</span>` : ''}</button>`).join('') : '<p class="mute c">Ajoute un ami pour lui écrire.</p>'); list.scrollTop = top; return; }
   let d = ''; list.innerHTML = l.length ? l.map((m, i) => { const k = day(m.ts), s = k === d ? '' : `<p class="day">${(d = k)}</p>`, me = m.a === H.me(), p = l[i + 1], end = !p || p.a !== m.a || p.ts - m.ts > 3e5; return `${s}<div class="mg${me ? ' me' : ''}${m.st ? ' ' + m.st : ''}${end ? ' end' : ''}"><span>${esc(m.txt)}</span>${m.st === 'fail' ? '<small>Non envoyé</small>' : end ? `<small class="num">${new Date(m.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>` : ''}</div>`; }).join('') : busy ? '' : `<p class="mute c">Écris le premier message à ${esc(f.name)}.</p>`; list.scrollTop = top;
 }

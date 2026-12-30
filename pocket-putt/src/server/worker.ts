@@ -1,6 +1,6 @@
 import { League } from './league.ts';
 export { League };
-export interface Env { LEAGUE: DurableObjectNamespace<League>; ASSETS: Fetcher; GAME_PATH: string; ADMIN_KEY?: string }
+export interface Env { LEAGUE: DurableObjectNamespace<League>; ASSETS: Fetcher; GAME_PATH: string; ADMIN_KEY?: string; /** clé publique des notifications (version Supabase seulement) */ VAPID_PUB?: string; /** bancs d'essai : accepte n'importe quel service de push */ PUSH_ANY?: string }
 
 const HEADERS: Record<string, string> = {
   'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet, noimageindex', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',

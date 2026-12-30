@@ -299,7 +299,7 @@ test('migration Elo : duos et tournois existants sont repris, rien n’est perdu
 });
 
 test('migration du classement unique : le 1v1 sert de base, rien n’est perdu', async () => {
-  const { DatabaseSync } = await import('node:sqlite'), { MIGRATIONS } = await import('../src/server/db.ts'), db = new DatabaseSync(':memory:'), n = MIGRATIONS.length - 1; for (const m of MIGRATIONS.slice(0, n)) db.exec(m);
+  const { DatabaseSync } = await import('node:sqlite'), { MIGRATIONS } = await import('../src/server/db.ts'), db = new DatabaseSync(':memory:'), n = MIGRATIONS.findIndex((m) => m.includes("'global',MAX(")); for (const m of MIGRATIONS.slice(0, n)) db.exec(m);
   db.exec("INSERT INTO ladders VALUES('a','bots',1,1234,1300,9,4,1,3),('a','trio',1,1500,1550,3,1,2,5),('a','duel',1,1180,1200,1,2,-1,1),('b','bots',1,1000,1000,0,0,0,0),('b','botduo',1,1120,1160,2,1,1,2),('c','bots',1,1000,1000,0,0,0,0),('d','bots',1,900,1000,1,4,-2,1),('d','trio',1,1400,1400,4,0,4,4); INSERT INTO pairs VALUES('ab','a','b',1050,1060,3,2,1,1); INSERT INTO duos VALUES('ab','a','b',1100,1150,5,2,1,2)"); db.exec(MIGRATIONS[n]);
   const g = (u: string) => { const r = db.prepare("SELECT rating,peak,w,x,best FROM ladders WHERE uid=? AND l='global'").get(u) as Record<string, number>; return [r.rating, r.peak, r.w, r.x, r.best]; };
   assert.deepEqual(g('a'), [1234, 1550, 13, 7, 5]); assert.deepEqual(g('b'), [1120, 1160, 2, 1, 2], 'jamais joué en 1v1 : son autre classement'); assert.deepEqual(g('c'), [1000, 1000, 0, 0, 0]); assert.deepEqual(g('d'), [900, 1400, 5, 4, 4]);

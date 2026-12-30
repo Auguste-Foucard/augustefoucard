@@ -33,6 +33,16 @@ Retirer le jeu du site : supprimer la route `augustefoucard.fr/<adresse>*` dans 
 
 Offre gratuite de Cloudflare, sans carte bancaire : 100 000 requêtes par jour (20 messages WebSocket reçus comptent pour une), environ 28 h par jour de serveur de jeu actif, 100 000 lignes écrites par jour, 5 Go de données. Au-delà, le jeu refuse les opérations jusqu'à minuit UTC ; rien n'est facturé. Largement assez pour un groupe d'amis, pas pour des centaines de joueurs simultanés. Tous les joueurs partagent un seul objet durable.
 
+## Notifications push
+
+- Web Push standard : `src/server/push.ts` chiffre et signe, l'envoi part directement chez Apple, Google, Mozilla ou Microsoft. Aucun service payant, aucun compte à créer.
+- La paire de clés du serveur est créée une seule fois et gardée dans `ppl.conf` (schéma privé). Ne jamais la remplacer : tous les téléphones devraient se réabonner.
+- Un abonnement par appareil (table `push`), rattaché au compte connecté, oublié à la déconnexion, au changement de mot de passe et quand le téléphone le ferme.
+- Joueur devant le jeu : annonce dans le jeu. Jeu en arrière-plan ou fermé : notification. Fermeture brutale : le serveur vérifie quatorze secondes plus tard.
+- Une invitation vaut dix minutes, tant que son auteur attend et qu'il reste une place.
+- iPhone : iOS 16.4 ou plus, jeu ajouté à l'écran d'accueil. Android : pas de nombre sur l'icône dans Chrome, le système affiche un point.
+- Suivi : les journaux de la fonction montrent `push <service> <code>`, sans pseudo ni contenu. Essais : `push.test.ts`, `e2e-push.mjs`.
+
 ## Tests
 
 | Commande | Contenu |

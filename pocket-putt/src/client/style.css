@@ -563,3 +563,5 @@ nav{background:var(--bar,#2b8a4a);box-shadow:inset 0 1px 0 rgba(170,240,190,.35)
 .fr .row,.fr .row>div{min-width:0}.fr .row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr .stx{align-items:flex-start}.fr .stx .st{margin-top:3px}
 .vc .tt:is(.r0,.r1,.r2),.rc .tt:is(.r0,.r1,.r2){color:color-mix(in srgb,var(--c),#fff 72%)}
 .myr{padding-block:7px}.myr .tt{font-size:12.5px;line-height:1.1}.myr .bar{margin:3px 0}
+.ntfs{margin:6px 0 14px}.ntfs>div{display:flex;align-items:center;gap:10px;margin-bottom:6px}.ntfs span{flex:1;font-weight:750;font-size:14px}.ntfs .seg{flex:0 0 132px;margin:0}
+.ntf svg{width:26px;height:26px;flex:none;color:var(--sun)}.ntf small{display:block}

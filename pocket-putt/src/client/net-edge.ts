@@ -29,7 +29,7 @@ export class Net {
       if (m.event === 'phx_close' || m.event === 'phx_error') { this.drop(); return; }
       if (m.event === 'phx_reply' && m.ref === '1' && this.opening) {
         this.opening = false; if (m.payload?.status !== 'ok') { this.drop(); return; }
-        try { const t = performance.now(), r = (await post({ op: 'open', tk, c, old: this.old })) as Pack; if (this.rt !== ws) return; clearTimeout(give); if (r.denied) { this.stopped = true; this.drop(false); this.denied(); return; } if (!Array.isArray(r.m)) { this.drop(); return; } this.clock(r, t); this.old = c; this.seq = 0; this.tries = 0; this.lastBeat = performance.now(); this.up = true; this.state(true); this.enter(); this.take(r); void this.flush(); } catch { this.drop(); }
+        try { const t = performance.now(), r = (await post({ op: 'open', tk, c, old: this.old, h: document.hidden ? 1 : 0 })) as Pack; if (this.rt !== ws) return; clearTimeout(give); if (r.denied) { this.stopped = true; this.drop(false); this.denied(); return; } if (!Array.isArray(r.m)) { this.drop(); return; } this.clock(r, t); this.old = c; this.seq = 0; this.tries = 0; this.lastBeat = performance.now(); this.up = true; this.state(true); this.enter(); this.take(r); void this.flush(); } catch { this.drop(); }
       }
     };
     ws.onclose = () => { if (this.rt === ws) this.drop(); };
@@ -55,6 +55,9 @@ export class Net {
   }
   private async ping() { this.lastBeat = performance.now(); const c = this.c, t = performance.now(); try { const r = (await post({ op: 'beat', c })) as Pack; if (c === this.c && this.up) this.after(r, t); } catch { if (c === this.c && this.up) this.drop(); } }
   wake() { if (this.stopped) return; this.tries = 0; if (!this.rt) this.open(); else if (this.up) void this.ping(); }
+  /** Prévient le serveur que le jeu passe à l'arrière-plan ou revient : c'est ce qui décide entre une annonce dans le jeu et une notification. */
+  private veil: Promise<unknown> = Promise.resolve();
+  away(on: boolean) { const c = this.c, f = async () => { if (!this.up || c !== this.c) return; const t = performance.now(); try { const r = (await post({ op: 'away', c, on }, true)) as Pack; if (c === this.c && this.up) this.after(r, t); } catch { /* le prochain signe de vie suffira */ } }; if (on) this.veil = f(); else this.veil = this.veil.then(f); }
   /** Canal du match, entre joueurs : la visée passe directement d'un téléphone à l'autre, sans solliciter le serveur de jeu. */
   private room: string | null = null;
   live(id: string | null) { if (id === this.room) return; if (this.room && this.rt?.readyState === 1) this.rt.send(JSON.stringify({ topic: 'realtime:ppl-v-' + this.room, event: 'phx_leave', payload: {}, ref: 'v0' })); this.room = id; this.enter(); }

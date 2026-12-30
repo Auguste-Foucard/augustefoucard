@@ -1,3 +1,4 @@
+import { pushHost, type Push } from './push.ts';
 import { cardOf, facts, filmOf, highlights, valid, type Film } from '../shared/film.ts';
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker.ts';
@@ -39,6 +40,10 @@ const DAILY_TRIES = 3, MAX_CHESTS = 12, PHOTO_MAX = 26000, PHOTO_DAY = 12;
 const shuffle = <T,>(a: T[]): T[] => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clampInt = (v: unknown, a: number, b: number, d: number) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : d; };
 
+/** Notification à faire : message privé, invitation ou demande d'ami. */
+type Kind = 'm' | 'i' | 'f'; interface Ring { k: Kind; from: string; id?: number; txt?: string; code?: string }
+const INV_MS = 6e5, LABEL: Record<string, string> = { duel: '1v1', duo: '2v2', trio: '3v3', ffa: 'chacun pour soi' };
+
 /**
  * Le « clubhouse » : un unique objet durable qui fait autorité sur les comptes, les salons, les matchs et les classements.
  * Tout ce qui doit survivre est en SQLite ; les matchs en cours sont aussi enregistrés à chaque tir, donc un redémarrage ne les perd pas.
@@ -57,6 +62,8 @@ export class League extends DurableObject<Env> {
   /** Dernier signe de vie de chaque connexion et heure de départ de chaque joueur, pour des statuts fiables. */
   seen = new WeakMap<WebSocket, number>(); offAt = new Map<string, number>(); shown = new Map<string, string>();
   timer: ReturnType<typeof setTimeout> | null = null; timerAt = Infinity;
+  /** Notifications prêtes à partir, notifications retenues le temps de savoir si le joueur a vraiment l'écran sous les yeux, et dernières envoyées. */
+  outbox: Push[] = []; held: { uid: string; n: Ring; at: number }[] = []; rung = new Map<string, number>(); hidden = new WeakSet<WebSocket>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env); this.sql = ctx.storage.sql;
@@ -120,7 +127,7 @@ export class League extends DurableObject<Env> {
       if (!u || !(await auth.same(h, (path === 'login' ? u.pw : u.rec) as string))) { fail(k); fail('i' + ip); return this.json({ error: path === 'login' ? 'Pseudo ou mot de passe incorrect.' : 'Pseudo ou clé de secours incorrects.' }, 403); }
       if (path === 'recover') {
         const pw = typeof b.pw === 'string' ? b.pw : ''; if (pw.length < 6 || pw.length > 200) return this.json({ error: 'Mot de passe : 6 caractères minimum.' }, 400);
-        const rec = auth.code(12); this.sql.exec('UPDATE users SET pw=?, rec=? WHERE id=?', await auth.hashPw(pw, u.salt as string), await auth.hashPw(rec, u.salt as string), u.id); this.sql.exec('DELETE FROM sessions WHERE uid=?', u.id);
+        this.sql.exec('DELETE FROM push WHERE uid=?', u.id); const rec = auth.code(12); this.sql.exec('UPDATE users SET pw=?, rec=? WHERE id=?', await auth.hashPw(pw, u.salt as string), await auth.hashPw(rec, u.salt as string), u.id); this.sql.exec('DELETE FROM sessions WHERE uid=?', u.id);
         return this.login(u.id as string, { recovery: rec });
       }
       this.fails.delete(k); return this.login(u.id as string, {});
@@ -134,7 +141,7 @@ export class League extends DurableObject<Env> {
       const run = this.matchOf(uid); if (run) { const i = run.m.slots.findIndex((s) => s.uid === uid); run.m.slots[i].ph = u.p.photo; run.emit({ t: 'photo', s: i, ph: u.p.photo }); } this.kick(now);
       return this.json({ ok: true, v: u.p.photo });
     }
-    if (path === 'logout') { const t = this.cookie(req); if (t) this.sql.exec('DELETE FROM sessions WHERE h=?', await auth.sha(t)); return this.json({ ok: true }, 200, `pp=; Path=${base}; Max-Age=0; HttpOnly; Secure; SameSite=Strict`); }
+    if (path === 'logout') { if (uid && typeof b.ep === 'string') this.sql.exec('DELETE FROM push WHERE ep=? AND uid=?', b.ep, uid); const t = this.cookie(req); if (t) this.sql.exec('DELETE FROM sessions WHERE h=?', await auth.sha(t)); return this.json({ ok: true }, 200, `pp=; Path=${base}; Max-Age=0; HttpOnly; Secure; SameSite=Strict`); }
     return this.json({ error: 'Introuvable.' }, 404);
   }
   eventList(): Msg[] { return [...EVENTS.values()].map((e) => ({ id: e.id, start: e.start, end: e.end, ...(BUILTIN.has(e.id) ? {} : { def: e }) })); }
@@ -175,12 +182,12 @@ export class League extends DurableObject<Env> {
   prestige(uid: string): number { const u = this.user(uid), n = pr.checkPrestige(u.p, this.row(uid).peak); if (n) this.save(u); return n; }
   me(uid: string): Msg {
     const u = this.user(uid), now = Date.now(); this.prestige(uid); if (pr.refreshMissions(u.p, now)) this.save(u);
-    const s = pr.seasonOf(now); return { t: 'me', v: VERSION, id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now };
+    const s = pr.seasonOf(now); return { t: 'me', v: VERSION, id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
   }
   mini(uid: string) { const u = this.user(uid); return { uid, name: u.name, avatar: u.p.avatar, ...(u.p.photo ? { ph: u.p.photo } : {}), lvl: pr.levelOf(u.p.xp).lvl, title: u.p.title, ...(u.p.pres ? { pres: u.p.pres } : {}) }; }
   friends(uid: string): Msg {
     const rows = this.sql.exec('SELECT a,b,ok FROM friends WHERE a=? OR b=?', uid, uid).toArray(), list: Msg[] = [], asks: Msg[] = [], sent: Msg[] = [];
-    for (const r of rows) { const o = (r.a === uid ? r.b : r.a) as string, m = this.mini(o); if (r.ok) list.push({ ...m, ...this.status(o), on: this.lastOn(o), duo: this.duo(uid, o), last: this.lastWith(uid, o)?.mode ?? null, un: this.unread(uid, o), lm: (this.sql.exec('SELECT MAX(ts) AS t FROM dm WHERE k=?', [uid, o].sort().join('|')).one().t as number) ?? 0 }); else if (r.b === uid) asks.push(m); else sent.push(m); }
+    for (const r of rows) { const o = (r.a === uid ? r.b : r.a) as string, m = this.mini(o); if (r.ok) list.push({ ...m, ...this.status(o), ...(this.rings(o, 'i') ? { nt: 1 } : {}), on: this.lastOn(o), duo: this.duo(uid, o), last: this.lastWith(uid, o)?.mode ?? null, un: this.unread(uid, o), lm: (this.sql.exec('SELECT MAX(ts) AS t FROM dm WHERE k=?', [uid, o].sort().join('|')).one().t as number) ?? 0 }); else if (r.b === uid) asks.push(m); else sent.push(m); }
     const ord = ['free', 'room', 'play', 'off']; list.sort((a, b) => ord.indexOf(a.st as string) - ord.indexOf(b.st as string)); return { t: 'friends', list, asks, sent };
   }
   /** Messages non lus venant d'un ami. */
@@ -201,6 +208,42 @@ export class League extends DurableObject<Env> {
   lastOn(uid: string): number { return this.online(uid) ? Date.now() : this.user(uid).p.on ?? (this.sql.exec('SELECT seen FROM users WHERE id=?', uid).one().seen as number); }
   tellFriends(uid: string) { for (const f of this.friendIds(uid)) if (this.online(f)) this.send(f, this.friends(f)); }
 
+  // ================================================================ notifications push
+  /** Le joueur a-t-il le jeu sous les yeux ? Un téléphone verrouillé ou une application fermée brutalement cesse de donner signe de vie. */
+  here(uid: string, now = Date.now()) { return this.ctx.getWebSockets(uid).some((w) => w.readyState === 1 && !this.hidden.has(w) && now - (this.seen.get(w) ?? 0) < 7000); }
+  /** Cet ami peut-il être prévenu jeu fermé ? */
+  rings(uid: string, k: Kind) { return !!this.env.VAPID_PUB && this.sql.exec('SELECT ep FROM push WHERE uid=? AND w LIKE ? LIMIT 1', uid, `%${k}%`).toArray().length > 0; }
+  /** Prévient le téléphone d'un joueur. S'il a le jeu ouvert, on vérifie d'abord, quelques secondes plus tard, qu'il l'a vraiment. */
+  ring(uid: string, n: Ring, now = Date.now()) {
+    if (!this.rings(uid, n.k)) return; const id = `${n.k}|${uid}|${n.from}|${n.code ?? n.id ?? ''}`, gap = n.k === 'f' ? 6e5 : 2e4; for (const [k, t] of this.rung) if (now - t > 6e5) this.rung.delete(k);
+    if (now - (this.rung.get(id) ?? 0) < gap) return; this.rung.set(id, now); this.held = this.held.filter((h) => h.uid !== uid || h.n.k !== n.k || h.n.from !== n.from); // la plus récente remplace celle qui attendait
+    if (this.here(uid, now)) this.held.push({ uid, n, at: now + 14e3 }); else this.push(uid, n, now);
+  }
+  release(now = Date.now()) { const l = this.held; this.held = []; for (const h of l) if (!this.here(h.uid, now)) this.push(h.uid, h.n, now); else if (now < h.at) this.held.push(h); }
+  /** Plus rien à annoncer si le message a été lu, la demande traitée ou l'invitation close. */
+  push(uid: string, n: Ring, now: number) {
+    const who = this.user(n.from).name, all = this.friendIds(uid).reduce((a, f) => a + this.unread(uid, f), 0); let t = who, b = '', go = '', ttl = 259200;
+    if (n.k === 'm') { const c = this.unread(uid, n.from); if (!c) return; b = (n.txt!.length > 140 ? n.txt!.slice(0, 139) + '…' : n.txt!) + (c > 1 ? ` (${c} non lus)` : ''); go = 'm:' + n.from; }
+    else if (n.k === 'f') { if (!this.sql.exec('SELECT a FROM friends WHERE a=? AND b=? AND ok=0', n.from, uid).toArray().length) return; t = 'Demande d’ami'; b = who + ' veut t’ajouter en ami.'; go = 'f'; }
+    else { const v = this.invOf(uid, n.from, now); if (!v || v.code !== n.code) return; t = v.rematch ? who + ' veut sa revanche' : `${who} t’invite`; b = v.mode === 'tour' ? 'Rejoins son tournoi.' : v.team ? `Rejoins son équipe en ${LABEL[v.mode]}.` : `Rejoins la partie (${LABEL[v.mode]}).`; go = 'i:' + v.code; ttl = Math.floor((v.ts + INV_MS - now) / 1000); }
+    const tag = n.k + ':' + n.from, topic = tag.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32), body = { id: `${tag}:${n.id ?? n.code ?? now}`, t, b, tag, go, n: all, exp: now + ttl * 1000 };
+    for (const s of this.sql.exec('SELECT ep,k,a FROM push WHERE uid=? AND w LIKE ?', uid, `%${n.k}%`).toArray()) this.outbox.push({ sub: s as never, body, ttl, topic });
+  }
+  /** L'application passe à l'arrière-plan ou revient à l'écran. */
+  away(ws: WebSocket, on: boolean, now = Date.now()) { if (on) { this.hidden.add(ws); this.release(now); return; } this.hidden.delete(ws); this.seen.set(ws, now); const uid = (ws.deserializeAttachment() as { uid: string }).uid; this.invites(uid, now); }
+  /** Une invitation vaut dix minutes, tant que son auteur attend dans un salon où il reste une place. */
+  invOf(uid: string, from: string, now: number): { mode: Room['mode']; team: boolean; rematch?: boolean; code: string; ts: number } | null {
+    const v = this.sql.exec('SELECT * FROM inv WHERE t=? AND f=?', uid, from).toArray()[0], r = v && this.rooms.get(v.code as string); if (!v) return null;
+    if (!r || now - (v.ts as number) > INV_MS || !this.free(r) || !r.seats.some((s) => s?.uid === from) || r.seats.some((s) => s?.uid === uid) || !this.friendIds(uid).includes(from)) { this.sql.exec('DELETE FROM inv WHERE t=? AND f=?', uid, from); return null; }
+    return { ...JSON.parse(v.data as string), code: v.code, ts: v.ts as number };
+  }
+  /** Invitations encore ouvertes que le joueur n'a pas pu voir : le jeu était fermé. */
+  invites(uid: string, now: number) { for (const { f } of this.sql.exec('SELECT f FROM inv WHERE t=? AND seen=0', uid).toArray()) { const v = this.invOf(uid, f as string, now); if (!v) continue; this.sql.exec('UPDATE inv SET seen=1 WHERE t=? AND f=?', uid, f); this.send(uid, { t: 'invite', from: this.mini(f as string), code: v.code, mode: v.mode, team: v.team, ...(v.rematch ? { rematch: true } : {}) }); } }
+  call(uid: string, f: string, r: Room, now: number, rematch = false) {
+    const m = { mode: r.mode, team: !!r.opts.comp, ...(rematch ? { rematch } : {}) }, here = this.here(f, now); this.sql.exec('INSERT OR REPLACE INTO inv VALUES(?,?,?,?,?,?)', f, uid, r.code, now, here ? 1 : 0, JSON.stringify(m));
+    if (here) this.send(f, { t: 'invite', from: this.mini(uid), code: r.code, ...m }); this.ring(f, { k: 'i', from: uid, code: r.code }, now);
+  }
+
   // ================================================================ connexions
   connected(uid: string, ws: WebSocket) {
     const now = Date.now(), first = this.ctx.getWebSockets(uid).filter((w) => w.readyState === 1).length < 2, off = this.offAt.get(uid); this.seen.set(ws, now); ws.send(JSON.stringify(this.eventMsg())); ws.send(JSON.stringify(this.me(uid))); ws.send(JSON.stringify(this.friends(uid)));
@@ -208,7 +251,7 @@ export class League extends DurableObject<Env> {
     const m = this.matchOf(uid), w = this.runs.get(this.watch.get(uid)?.mid ?? ''); if (m) { m.presence(uid, true, now); ws.send(JSON.stringify({ t: 'match', m: this.view(m.m), now })); this.dirty.add(m.m.id); } else if (w) ws.send(JSON.stringify({ t: 'match', m: this.view(w.m), now }));
     // Une coupure réseau brève n'est pas une nouvelle arrivée : on n'annonce qu'après deux minutes d'absence.
     if (first && (!off || now - off > 120e3)) for (const f of this.friendIds(uid)) if (this.online(f)) this.send(f, { t: 'friendOn', who: this.mini(uid) });
-    this.offAt.delete(uid); this.kick(now);
+    this.offAt.delete(uid); this.invites(uid, now); this.kick(now);
   }
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const now = Date.now(), uid = (ws.deserializeAttachment() as { uid: string }).uid; this.seen.set(ws, now);
@@ -216,6 +259,7 @@ export class League extends DurableObject<Env> {
     const q = this.rate.get(ws) ?? { t: now, n: 0 }; if (now - q.t > 1000) { q.t = now; q.n = 0; } q.n++; this.rate.set(ws, q); if (q.n > 40) { if (q.n > 400) ws.close(4008, 'débit'); return; }
     let m: Msg; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'bye') { ws.close(1000, 'bye'); this.gone(ws); return; }
+    if (m.t === 'away') { this.away(ws, !!m.on); return; }
     if (m.t === 'ping') { ws.send(JSON.stringify({ t: 'pong', c: m.c, now })); return; }
     if (!Object.hasOwn(this.ops, String(m.t))) return; const fn = this.ops[m.t as string];
     let re: Msg | string | null | void;
@@ -593,7 +637,7 @@ export class League extends DurableObject<Env> {
       if ((this.sql.exec('SELECT COUNT(*) AS n FROM dm WHERE a=? AND ts>?', uid, now - 10e3).one().n as number) >= 8) return 'Doucement ! Attends quelques secondes.';
       const k = [uid, f].sort().join('|'), id = (this.sql.exec('SELECT COALESCE(MAX(id),0) AS n FROM dm').one().n as number) + 1; this.sql.exec('INSERT INTO dm(id,k,a,b,ts,txt) VALUES(?,?,?,?,?,?)', id, k, uid, f, now, txt); this.sql.exec('INSERT OR REPLACE INTO dmr VALUES(?,?,?)', uid, f, id);
       this.sql.exec('DELETE FROM dm WHERE k=? AND id<=COALESCE((SELECT id FROM dm WHERE k=? ORDER BY id DESC LIMIT 1 OFFSET ?),0)', k, k, DM_KEEP);
-      this.count(this.user(uid), 'talk'); this.save(this.user(uid)); const d = { id, a: uid, ts: now, txt }; this.send(uid, { t: 'dm', with: f, d }); this.send(f, { t: 'dm', with: uid, d, who: this.mini(uid), n: this.unread(f, uid) }); return { sent: id };
+      this.count(this.user(uid), 'talk'); this.save(this.user(uid)); const d = { id, a: uid, ts: now, txt }; this.send(uid, { t: 'dm', with: f, d }); this.send(f, { t: 'dm', with: uid, d, who: this.mini(uid), n: this.unread(f, uid) }); this.ring(f, { k: 'm', from: uid, id, txt }, now); return { sent: id };
     },
     dms(uid, m) {
       const f = String(m.uid); if (!this.friendIds(uid).includes(f)) return 'Tu ne peux écrire qu’à tes amis.'; const k = [uid, f].sort().join('|'), to = clampInt(m.before, 1, 1e15, 1e15), l = this.sql.exec('SELECT id,a,ts,txt FROM dm WHERE k=? AND id<? ORDER BY id DESC LIMIT 41', k, to).toArray();
@@ -604,12 +648,20 @@ export class League extends DurableObject<Env> {
     news(uid, m) { const v = String(m.v); if (!/^\d{1,3}\.\d{1,3}$/.test(v)) return; const u = this.user(uid); if (u.p.news === v) return; u.p.news = v; this.save(u); },
     /** Titres révélés : ils ne seront plus annoncés. */
     vu(uid) { const u = this.user(uid); if (!u.p.fresh.length) return; u.p.fresh = []; this.save(u); },
+    /** Abonnement de cet appareil aux notifications. `w` vide : il n'en veut plus. */
+    push(uid, m, now) {
+      const ep = String(m.ep ?? ''), w = ['m', 'i', 'f'].filter((k) => String(m.w ?? '').includes(k)).join(''); if (!w) { this.sql.exec('DELETE FROM push WHERE ep=? AND uid=?', ep, uid); this.tellFriends(uid); return {}; }
+      if (!this.env.VAPID_PUB || !pushHost(ep, !!this.env.PUSH_ANY) || !/^[\w-]{87}$/.test(String(m.k)) || !/^[\w-]{22}$/.test(String(m.a))) return 'Cet appareil ne peut pas recevoir de notifications.';
+      const o = this.sql.exec('SELECT * FROM push WHERE ep=?', ep).toArray()[0]; if (o && o.uid === uid && o.k === m.k && o.a === m.a && o.w === w && now - (o.ts as number) < 864e5) return {};
+      this.sql.exec('INSERT OR REPLACE INTO push VALUES(?,?,?,?,?,?)', ep, uid, m.k, m.a, w, now); this.sql.exec('DELETE FROM push WHERE uid=? AND ep NOT IN (SELECT ep FROM push WHERE uid=? ORDER BY ts DESC LIMIT 6)', uid, uid); if (o?.w !== w || o?.uid !== uid) this.tellFriends(uid); return {};
+    },
     // --- salons
     quick(uid, m, now) { if (this.matchOf(uid)) return 'Tu es déjà en match.'; const mode = (['duel', 'duo', 'trio', 'ffa', 'solo'] as const).find((x) => x === m.mode); if (!mode) return 'Mode inconnu.'; const train = !!m.training || mode === 'solo', r = this.makeRoom([uid], mode, train ? 'training' : 'friendly', this.options({ ...m, comp: !train }, mode, undefined, train)); return !train && mode !== 'ffa' ? this.search(r, now) : this.startRoom(r, now); },
     create(uid, m) { if (this.matchOf(uid)) return 'Tu es déjà en match.'; const mode = (['duel', 'duo', 'trio', 'ffa', 'tour'] as const).find((x) => x === m.mode) ?? 'duo', r = this.makeRoom([uid], mode, 'friendly', this.options({ ...m, comp: !!TEAM[mode] && !!m.team2 }, mode)); this.pushRoom(r); return { code: r.code }; },
-    join(uid, m) {
+    join(uid, m, now) {
+      if (m.inv && !this.friendIds(uid).some((f) => this.invOf(uid, f, now)?.code === m.code) && !this.rooms.get(String(m.code))?.seats.some((s) => s?.uid === uid)) return 'Cette invitation n’est plus valable.';
       const r = this.rooms.get(String(m.code ?? '').trim().toUpperCase()); if (!r || r.kind === 'daily' || r.kind === 'training') return 'Aucun salon avec ce code.'; if (r.seats.some((s) => s?.uid === uid)) { this.pushRoom(r); return null; }
-      if (this.matchOf(uid)) return 'Tu es déjà en match.'; const i = r.seats.findIndex((s) => !s); if (i < 0 || !this.free(r)) return 'Ce salon est complet.'; this.leaveRoom(uid); r.seats[i] = { uid }; if (r.opts.comp) r.ready.push(uid); // en équipe, rejoindre suffit : l'hôte peut lancer tout de suite
+      if (this.matchOf(uid)) return 'Tu es déjà en match.'; const i = r.seats.findIndex((s) => !s); if (i < 0 || !this.free(r)) return 'Ce salon est complet.'; this.leaveRoom(uid); r.seats[i] = { uid }; this.sql.exec('DELETE FROM inv WHERE t=? AND code=?', uid, r.code); if (r.opts.comp) r.ready.push(uid); // en équipe, rejoindre suffit : l'hôte peut lancer tout de suite
       this.pushRoom(r); return { code: r.code };
     },
     leave(uid) { this.leaveRoom(uid); this.send(uid, { t: 'room', room: null }); },
@@ -621,11 +673,11 @@ export class League extends DurableObject<Env> {
     ready(uid, m) { const r = this.roomOf(uid); if (!r) return 'Salon fermé.'; r.ready = r.ready.filter((x) => x !== uid); if (m.on) r.ready.push(uid); this.pushRoom(r); },
     start(uid, _m, now) { const r = this.roomOf(uid); if (!r || r.host !== uid) return 'Seul l’hôte peut lancer.'; if (r.seats.some((s) => s && s.uid !== uid && this.online(s.uid) && !r.ready.includes(s.uid))) return 'Tout le monde n’est pas prêt.'; for (const s of r.seats) if (s && s.uid !== uid && !this.online(s.uid)) this.leaveRoom(s.uid); if (TEAM[r.mode] && r.opts.comp) return this.search(r, now); return this.startRoom(r, now); },
     kickout(uid, m) { const r = this.roomOf(uid); if (!r || r.host !== uid || r.match || m.uid === uid) return 'Impossible.'; if (r.seats.some((s) => s?.uid === m.uid)) { this.leaveRoom(m.uid as string); this.send(m.uid as string, { t: 'room', room: null }); } },
-    invite(uid, m) { const r = this.roomOf(uid), f = String(m.uid); if (!r) return 'Crée d’abord un salon.'; if (!this.friendIds(uid).includes(f)) return 'Ce joueur n’est pas dans tes amis.'; if (!this.online(f)) return 'Ton ami n’est pas connecté : envoie-lui le code ' + r.code + '.'; this.send(f, { t: 'invite', from: this.mini(uid), code: r.code, mode: r.mode, team: !!r.opts.comp }); return {}; },
+    invite(uid, m, now) { const r = this.roomOf(uid), f = String(m.uid); if (!r) return 'Crée d’abord un salon.'; if (!this.friendIds(uid).includes(f)) return 'Ce joueur n’est pas dans tes amis.'; if (!this.online(f) && !this.rings(f, 'i')) return 'Ton ami n’est pas connecté : envoie-lui le code ' + r.code + '.'; this.call(uid, f, r, now); return this.here(f, now) ? {} : { far: true }; },
     /** Revanche : recrée le même type de partie que la dernière jouée ensemble et invite l'ami. */
-    rematch(uid, m) {
-      const f = String(m.uid), last = this.lastWith(uid, f); if (!this.friendIds(uid).includes(f) || !last) return 'Vous n’avez pas encore joué ensemble.'; const s = this.status(f); if (s.st === 'off') return 'Ton ami est hors ligne.'; if (s.st === 'play') return 'Ton ami est en pleine partie.'; if (this.matchOf(uid)) return 'Tu es déjà en match.';
-      const mode = last.mode === 'solo' ? 'duel' : last.mode, r = this.makeRoom([uid], mode, 'friendly', this.options({ std: last.std, comp: last.team && !!TEAM[mode] }, mode)); this.pushRoom(r); this.send(f, { t: 'invite', from: this.mini(uid), code: r.code, mode, team: !!r.opts.comp, rematch: true }); return { code: r.code };
+    rematch(uid, m, now) {
+      const f = String(m.uid), last = this.lastWith(uid, f); if (!this.friendIds(uid).includes(f) || !last) return 'Vous n’avez pas encore joué ensemble.'; const s = this.status(f); if (s.st === 'off' && !this.rings(f, 'i')) return 'Ton ami est hors ligne.'; if (s.st === 'play') return 'Ton ami est en pleine partie.'; if (this.matchOf(uid)) return 'Tu es déjà en match.';
+      const mode = last.mode === 'solo' ? 'duel' : last.mode, r = this.makeRoom([uid], mode, 'friendly', this.options({ std: last.std, comp: last.team && !!TEAM[mode] }, mode)); this.pushRoom(r); this.call(uid, f, r, now, true); return { code: r.code };
     },
     cancel(uid, _m, now) { return this.cancel(uid, now); },
     unqueue(uid) { this.queue = this.queue.filter((q) => { if (!q.uids.includes(uid)) return true; for (const x of q.uids) this.send(x, { t: 'queue', on: null }); return false; }); },
@@ -653,7 +705,7 @@ export class League extends DurableObject<Env> {
     addFriend(uid, m, now) {
       const q = String(m.code ?? '').trim(), f = (m.uid ? this.sql.exec('SELECT id FROM users WHERE id=?', String(m.uid)) : this.sql.exec('SELECT id FROM users WHERE code=? OR lname=?', q.toUpperCase(), q.toLowerCase())).toArray()[0]?.id as string | undefined; if (!f) return 'Aucun joueur avec cet identifiant.'; if (f === uid) return 'C’est ton propre identifiant !';
       const ex = this.sql.exec('SELECT a,ok FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', uid, f, f, uid).toArray()[0]; if (ex?.ok) return 'Vous êtes déjà amis.'; if (ex?.a === uid) return 'Demande déjà envoyée.';
-      if (ex) this.sql.exec('UPDATE friends SET ok=1 WHERE a=? AND b=?', f, uid); else this.sql.exec('INSERT INTO friends VALUES(?,?,0,?)', uid, f, now); this.send(uid, this.friends(uid)); this.send(f, this.friends(f)); this.send(f, { t: 'toast', msg: ex ? this.user(uid).name + ' est maintenant ton ami.' : this.user(uid).name + ' veut t’ajouter en ami.' }); return { name: this.user(f).name, done: !!ex };
+      if (ex) this.sql.exec('UPDATE friends SET ok=1 WHERE a=? AND b=?', f, uid); else this.sql.exec('INSERT INTO friends VALUES(?,?,0,?)', uid, f, now); this.send(uid, this.friends(uid)); this.send(f, this.friends(f)); this.send(f, { t: 'toast', msg: ex ? this.user(uid).name + ' est maintenant ton ami.' : this.user(uid).name + ' veut t’ajouter en ami.' }); if (!ex) this.ring(f, { k: 'f', from: uid }, now); return { name: this.user(f).name, done: !!ex };
     },
     answer(uid, m) { const f = String(m.uid); if (m.ok) this.sql.exec('UPDATE friends SET ok=1 WHERE a=? AND b=?', f, uid); else this.sql.exec('DELETE FROM friends WHERE a=? AND b=? AND ok=0', f, uid); this.send(uid, this.friends(uid)); this.send(f, this.friends(f)); if (m.ok) this.send(f, { t: 'toast', msg: this.user(uid).name + ' a accepté ta demande.' }); },
     unfriend(uid, m) { const f = String(m.uid); this.sql.exec('DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', uid, f, f, uid); this.send(uid, this.friends(uid)); this.send(f, this.friends(f)); },

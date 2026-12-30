@@ -30,6 +30,10 @@ export const MIGRATIONS = [
   `INSERT OR IGNORE INTO ladders(uid,l,season,rating,peak,w,x,streak,best) SELECT t.uid,'global',MAX(t.season),(SELECT q.rating FROM ladders q WHERE q.uid=t.uid AND q.l<>'global' ORDER BY (q.w+q.x>0) DESC,(q.l IN ('bots','duel')) DESC,q.rating DESC LIMIT 1),MAX(t.peak),SUM(t.w),SUM(t.x),0,MAX(t.best) FROM ladders t WHERE t.l<>'global' GROUP BY t.uid;
    INSERT OR IGNORE INTO duos(k,a,b,rating,peak,w,x,streak,best) SELECT k,a,b,1000,1000,0,0,0,0 FROM pairs WHERE w+x>0;
    UPDATE duos SET w=w+COALESCE((SELECT p.w FROM pairs p WHERE p.k=duos.k),0), x=x+COALESCE((SELECT p.x FROM pairs p WHERE p.k=duos.k),0);`,
+  // Notifications push : un abonnement par appareil, rattaché au compte qui y est connecté (`w` : m messages, i invitations, f demandes d'ami).
+  // `inv` garde la dernière invitation de chaque ami, pour la retrouver en ouvrant le jeu.
+  `CREATE TABLE push(ep TEXT PRIMARY KEY, uid TEXT, k TEXT, a TEXT, w TEXT, ts INTEGER); CREATE INDEX pu_u ON push(uid);
+   CREATE TABLE inv(t TEXT, f TEXT, code TEXT, ts INTEGER, seen INTEGER, data TEXT, PRIMARY KEY(t,f));`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');
