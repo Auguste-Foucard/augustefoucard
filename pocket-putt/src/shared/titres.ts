@@ -1,17 +1,18 @@
 /**
  * Titres : purement cosmétiques. Leur rareté ne dit rien de leur sérieux.
- * Trois origines : les niveaux, les coffres et les exploits secrets (réussis ou ratés). Un titre qu'on n'a pas n'est jamais montré, ni compté, ni annoncé par le jeu.
+ * Presque tous se trouvent dans les coffres, rarement. Seuls quelques paliers de niveau et les exploits exceptionnels en donnent un directement. Un titre qu'on n'a pas n'est jamais montré, ni compté, ni annoncé par le jeu.
  */
 import type { Profile } from './progress.ts';
 
-/** Titres gagnés en montant de niveau. */
-export const TITLES: Record<number, string> = {
+/** Titres inspirés des niveaux. Seuls les grands paliers sont offerts, les autres sont dans les coffres. */
+export const NIVEAUX: Record<number, string> = {
   2: 'Petit poussin', 3: 'Puceau', 4: 'Cousin éloigné', 5: 'Joueur du dimanche', 6: 'Moule à gaufres', 8: 'Canard', 9: 'Slip kangourou', 10: 'Habitué du green', 12: 'Expert en rien', 13: 'Touriste', 14: 'Grille-pain', 16: 'Gratte-bunker', 17: 'Patate chaude', 18: 'Beau-frère',
   20: 'Fine gâchette', 22: 'Papi flingueur', 24: 'Claquettes-putter', 25: 'Le Jnoune', 27: 'Baron du barbecue', 30: 'Le Dominant', 33: 'Turbo-tonton', 35: 'Roi des bandes', 38: 'Sa Majesté Jean-Mi', 40: 'Boss final', 42: 'Général Cornichon', 45: 'Patron du green', 48: 'Grand Manitou',
   50: 'Maître du putt', 55: 'Monument historique', 60: 'Intouchable', 65: 'Dinosaure certifié', 70: 'Relique sacrée', 75: 'Virtuose', 80: 'Retraité de choc', 90: 'Terreur du 18', 95: 'Presque légendaire', 100: 'Légende du club',
 };
-/** Titres trouvés dans les coffres, de Commun à Ancestral. */
-export const CHEST_TITLES: string[][] = [
+const PALIERS = [10, 25, 50, 75, 100];
+export const TITLES: Record<number, string> = Object.fromEntries(PALIERS.map((l) => [l, NIVEAUX[l]]));
+const COFFRES: string[][] = [
   ['Pigeon', 'Tonton putt', 'Main gauche', 'Stagiaire', 'Roi du râteau', 'Chèvre certifiée', 'Balle perdue', 'Merguez', 'Tombé à l’eau', 'Joueur du goûter', 'Chips molle', 'Poulet rôti', 'Camembert coulant', 'Chaussette seule', 'Roi du kebab', 'Biscotte', 'Tracteur', 'Boudin', 'Pelle à tarte', 'Concombre'],
   ['Le Mytho', 'Rage quit', 'Zinzin du putt', 'Coup de bol', 'Pas fait exprès', 'Le Daron', 'La Daronne', 'Excuse officielle', 'Lunettes sales', 'Ministre du gras', 'Hamster nerveux', 'Docteur en sieste', 'Cassoulet atomique', 'Vendeur de tapis', 'Loutre de combat', 'Clown de service', 'Dentiste du green'],
   ['Le Parrain', 'Sang-froid', 'Tueur silencieux', 'Bête de foire', 'Le Boucher', 'Casse-moral', 'Sans pitié', 'Le Cerveau', 'Ninja du gazon', 'Baguette tactique', 'Canapé vivant', 'Licorne en crise', 'Chihuahua enragé', 'Croissant d’élite', 'Maman est fière', 'Ingénieur raclette', 'Espion du PMU'],
@@ -61,20 +62,24 @@ const TOUJOURS: [titre: string, rarete: number, si: (p: Profile) => boolean][] =
   ['Picsou', 2, (p) => p.coins >= 20000], ['Fauché', 1, (p) => p.coins < 10 && p.tot.games > 3], ['Croqueur de diamants', 3, (p) => p.gems >= 400], ['Dresseur de balles', 2, (p) => Object.keys(p.balls).length >= 30], ['Crise d’identité', 1, (p) => odd(p, 'title') >= 15], ['Photogénique', 1, (p) => odd(p, 'photo') >= 3], ['Pipelette', 1, (p) => odd(p, 'talk') >= 100],
   ['Concierge', 1, (p) => odd(p, 'watch') >= 5], ['Gardien d’immeuble', 3, (p) => odd(p, 'watch') >= 40], ['Agent immobilier', 2, (p) => Object.keys(p.best).length >= 80], ['Marteau-piqueur', 2, (p) => odd(p, 'full') >= 100], ['Poissard', 1, (p) => odd(p, 'poor') >= 10], ['Accro aux coffres', 2, (p) => odd(p, 'open') >= 60], ['Cambrioleur', 4, (p) => odd(p, 'open') >= 300], ['Assidu louche', 2, (p) => p.login.streak >= 14], ['Meilleur ami', 1, (p) => Object.values(p.partners).some((x) => x.n >= 20)],
 ];
-const RAR = new Map<string, number>([['Apprenti', 0], ...CHEST_TITLES.flatMap((l, r) => l.map((t): [string, number] => [t, r])), ...PARTIE.map(([t, r]): [string, number] => [t, r]), ...TOUJOURS.map(([t, r]): [string, number] => [t, r]), ...Object.entries(TITLES).map(([k, t]): [string, number] => { const l = Number(k); return [t, l >= 100 ? 5 : l >= 75 ? 4 : l >= 50 ? 3 : l >= 30 ? 2 : l >= 16 ? 1 : 0]; })]);
+const RAR = new Map<string, number>([['Apprenti', 0], ...COFFRES.flatMap((l, r) => l.map((t): [string, number] => [t, r])), ...PARTIE.map(([t, r]): [string, number] => [t, r]), ...TOUJOURS.map(([t, r]): [string, number] => [t, r]), ...Object.entries(NIVEAUX).map(([k, t]): [string, number] => { const l = Number(k); return [t, l >= 100 ? 5 : l >= 75 ? 4 : l >= 50 ? 3 : l >= 30 ? 2 : l >= 16 ? 1 : 0]; })]);
 /** Rareté d'un titre ; ceux des événements sont légendaires. */
 export const titleRar = (t: string): number => RAR.get(t) ?? 3;
 export const allTitles = () => [...RAR.keys()];
 export const SECRETS = [...PARTIE.map((x) => x[0]), ...TOUJOURS.map((x) => x[0])];
+/** Un exploit ne donne son titre sur-le-champ qu'à partir de Mythique : une partie ordinaire n'en rapporte pas. */
+const EXPLOIT = 4;
+/** Titres trouvés dans les coffres, de Commun à Ancestral : tous ceux qui ne se gagnent pas autrement. */
+export const CHEST_TITLES: string[][] = COFFRES.map((l, r) => [...l, ...[...Object.entries(NIVEAUX).filter(([k]) => !TITLES[Number(k)]).map(([, t]) => t), ...PARTIE.filter((x) => x[1] < EXPLOIT).map((x) => x[0]), ...TOUJOURS.filter((x) => x[1] < EXPLOIT).map((x) => x[0])].filter((t) => RAR.get(t) === r)]);
 /** Donne un titre : il rejoint la collection et attend sa révélation. */
 export function earn(p: Profile, t: string): boolean { if (p.titles.includes(t)) return false; p.titles.push(t); (p.fresh ??= []).push(t); return true; }
 /** Cherche les titres mérités, avec ou sans rencontre. */
 export function discover(p: Profile, f?: Faits) {
-  if (f) { p.odd.down = f.win ? 0 : odd(p, 'down') + 1; p.odd.full = odd(p, 'full') + n(f.shots, (c) => c.p >= 99); for (const [t, , si] of PARTIE) if (!p.titles.includes(t) && si(f, p)) earn(p, t); }
-  for (const [t, , si] of TOUJOURS) if (!p.titles.includes(t) && si(p)) earn(p, t);
+  if (f) { p.odd.down = f.win ? 0 : odd(p, 'down') + 1; p.odd.full = odd(p, 'full') + n(f.shots, (c) => c.p >= 99); for (const [t, r, si] of PARTIE) if (r >= EXPLOIT && !p.titles.includes(t) && si(f, p)) earn(p, t); }
+  for (const [t, r, si] of TOUJOURS) if (r >= EXPLOIT && !p.titles.includes(t) && si(p)) earn(p, t);
 }
 /** Titre d'un adversaire virtuel : toujours le même pour un même joueur, choisi parmi ceux que son niveau rend crédibles. */
 export function botTitle(id: string, lvl: number): string {
-  let h = 7; for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; const top = lvl < 8 ? 0 : lvl < 16 ? 1 : lvl < 30 ? 2 : lvl < 50 ? 3 : lvl < 75 ? 4 : 5, l = allTitles().filter((t) => { const r = titleRar(t); return r <= top && r >= top - 2 && !Object.entries(TITLES).some(([k, v]) => v === t && Number(k) > lvl); });
+  let h = 7; for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; const top = lvl < 8 ? 0 : lvl < 16 ? 1 : lvl < 30 ? 2 : lvl < 50 ? 3 : lvl < 75 ? 4 : 5, l = allTitles().filter((t) => { const r = titleRar(t); return r <= top && r >= top - 2 && !Object.entries(NIVEAUX).some(([k, v]) => v === t && Number(k) > lvl); });
   return l[h % l.length];
 }

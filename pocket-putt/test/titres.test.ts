@@ -7,10 +7,12 @@ const gain = (f: Partial<Faits>, title = 'Apprenti') => { const p = pr.freshProf
 test('catalogue : plus de cent nouveaux titres, uniques, courts, toutes raretés', () => {
   const all = allTitles(); assert.ok(all.length >= 200); assert.equal(new Set(all).size, all.length); assert.ok(all.every((t) => t.length <= 20 && !t.includes(':'))); assert.ok(SECRETS.length >= 80); for (const r of [0, 1, 2, 3, 4, 5]) assert.ok(SECRETS.some((t) => titleRar(t) === r), 'rareté ' + r);
 });
-test('exploits et ratés donnent leur titre, une partie ordinaire ne donne rien', () => {
+test('seuls les exploits exceptionnels donnent un titre, le reste est dans les coffres', () => {
   assert.deepEqual(gain({ shots: [tir(), tir()] }), []);
-  assert.ok(gain({ shots: [tir({ wet: true }), tir({ wet: true }), tir({ wet: true })] }).includes('Sous-marin')); assert.ok(gain({ shots: [tir({ gift: 1 })] }).includes('Donateur généreux')); assert.ok(gain({ shots: [tir({ bounces: 9 })] }).includes('Boule de flipper')); assert.ok(gain({ hio: 3 }).includes('Aspirateur à trous')); assert.ok(gain({ elo: 1234 }).includes('Un, deux, trois'));
-  assert.ok(gain({ hio: 1 }, 'Puceau').includes('Plus puceau')); assert.ok(!gain({ hio: 1 }).includes('Plus puceau')); assert.ok(gain({ shots: [tir({ wet: true })] }, 'Canard').includes('Canard laqué'));
+  assert.deepEqual(gain({ shots: [tir({ wet: true }), tir({ wet: true }), tir({ wet: true }), tir({ gift: 1 }), tir({ bounces: 15 })], card: [{ shots: 10, holed: false }, { shots: 3, holed: false }] }), []); assert.deepEqual(gain({ shots: [tir({ holed: true, bounces: 8 })] }), ['Accident géométrique']); assert.ok(gain({ hio: 3 }).includes('Aspirateur à trous')); assert.ok(gain({ elo: 1234 }).includes('Un, deux, trois'));
+  const chest = pr.CHEST_TITLES.flat(); assert.equal(new Set(chest).size, chest.length); for (const t of ['Sous-marin', 'Plus puceau', 'Canard laqué', 'Abonné', 'Petit poussin']) assert.ok(chest.includes(t), t);
+  for (const t of allTitles()) assert.equal(Number(chest.includes(t)) + Number(Object.values(pr.TITLES).includes(t)) + Number(SECRETS.includes(t) && titleRar(t) >= 4) + Number(t === 'Apprenti'), 1, t + ' : une seule origine'); chest.forEach((t) => assert.ok(pr.CHEST_TITLES[titleRar(t)].includes(t)));
+  const p = pr.freshProfile(); p.tot.games = 300; p.coins = 30000; p.tot.water = 200; discover(p); assert.deepEqual(p.titles, ['Apprenti']);
 });
 test('un titre gagné attend sa révélation, une seule fois', () => {
   const p = pr.freshProfile(); assert.ok(earn(p, 'Pigeon')); assert.ok(!earn(p, 'Pigeon')); assert.deepEqual(p.fresh, ['Pigeon']); assert.equal(p.titles.filter((t) => t === 'Pigeon').length, 1);

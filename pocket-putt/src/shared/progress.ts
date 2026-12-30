@@ -1,5 +1,5 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
-import { CHEST_TITLES, earn, TITLES } from './titres.ts';
+import { CHEST_TITLES, earn, NIVEAUX, TITLES } from './titres.ts';
 import { CLASSICS, COURSES } from './courses.ts';
 import { BALLS, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
@@ -8,7 +8,7 @@ export interface SeasonRow { season: number; ladder: string; rating: number; pea
 export interface Profile { /** dernière note de mise à jour lue */ news?: string;
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
-  ball: string; avatar: string; avatars: string[]; title: string; titles: string[]; /** titres gagnés, pas encore révélés */ fresh: string[]; /** compteurs des titres secrets */ odd: Record<string, number>; /** dernière présence, en ms */ on?: number;
+  ball: string; avatar: string; avatars: string[]; title: string; titles: string[]; /** titres gagnés, pas encore révélés */ fresh: string[]; /** compteurs des titres secrets */ odd: Record<string, number>; /** titres de niveau d'avant la 5.5 déjà remis */ tl: number; /** dernière présence, en ms */ on?: number;
   /** les deux atouts équipés */ powers: PowerId[]; /** cartes d'atout découvertes */ cards: PowerId[]; /** cartes restantes de chaque atout */ stock: Partial<Record<PowerId, number>>; /** coffres d'affilée sans balle */ nob: number; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
   ach: Record<string, number>;
@@ -24,7 +24,7 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
 /** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
 export const freshProfile = (): Profile => ({
   v: 4, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
-  balls: { atlas: { lvl: 1 } }, ball: 'atlas', avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'], fresh: [], odd: {},
+  balls: { atlas: { lvl: 1 } }, ball: 'atlas', avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'], fresh: [], odd: {}, tl: 1,
   powers: ['impulsion', 'rebond'], cards: ['impulsion', 'rebond'], stock: { impulsion: 5, rebond: 6 }, nob: 9, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], pres: 0, ev: {},
@@ -41,6 +41,8 @@ export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>
   p.stock = { ...(raw.stock ?? Object.fromEntries(p.cards.map((id) => [id, OLD_GIFT[id] ?? 1]))) };
   // Une seule carte précieuse équipée : la seconde retourne dans la réserve, sans rien perdre.
   if (p.powers.filter(precious).length > 1) { const k = p.powers.findIndex((id, i) => i > 0 && precious(id)), to = [...p.cards, ...POWER_IDS].find((id) => !precious(id) && !p.powers.includes(id) && (p.stock[id] ?? 0) > 0) ?? POWER_IDS.find((id) => !precious(id) && !p.powers.includes(id))!; p.powers = p.powers.map((id, i) => (i === k ? to : id)) as Profile['powers']; }
+  // Avant la 5.5, presque chaque niveau donnait un titre : ceux qui étaient acquis sont remis une dernière fois, sans annonce.
+  if (!raw.tl) p.titles = [...new Set([...p.titles, ...Object.keys(NIVEAUX).filter((l) => Number(l) <= levelOf(p.xp).lvl).map((l) => NIVEAUX[Number(l)])])];
   // Les nouveaux titres de niveau sont donnés à ceux qui y sont déjà ; une ancienne animation de victoire gagnée à Noël devient un titre.
   p.titles = [...p.titles]; p.fresh = [...p.fresh]; p.odd = { ...p.odd }; const lvl = levelOf(p.xp).lvl; for (const t of [...Object.keys(TITLES).filter((l) => Number(l) <= lvl).map((l) => TITLES[Number(l)]), ...p.victories.map((v) => ({ xneige: 'Bonhomme de neige', xlumieres: 'Guirlande humaine' })[v])]) if (t) earn(p, t);
   const q = (raw.v ?? 1) < 2 ? recast(p) : p; const r = (raw.v ?? 1) < 3 ? refund(q, raw.trails) : q; return (raw.v ?? 1) < 4 ? { ...r, v: 4, chests: r.chests.map((c) => (c === 2 ? 4 : c)) } : r; // six coffres : le royal change de place

@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.5', date: '2026-12-30', title: 'Des titres vraiment rares',
+    play: [['chest', 'Les titres se trouvent maintenant surtout dans les coffres, et rarement. Une partie ordinaire n’en donne plus : seuls les exploits exceptionnels et les niveaux 10, 25, 50, 75 et 100 en offrent un directement. Tous ceux que tu as déjà restent à toi.']] },
   { v: '5.4', date: '2026-12-30', title: 'Préviens-moi !',
     feat: [['friends', 'Reçois une notification sur ton téléphone, même jeu fermé : message privé, invitation à jouer, à rejoindre une équipe ou un tournoi, demande d’ami. Touche-la pour arriver au bon endroit. À activer dans les réglages, un choix par type. Sur iPhone, il faut d’abord ajouter le jeu à l’écran d’accueil.'], ['flag', 'Tu peux inviter un ami dont le jeu est fermé, s’il a activé les notifications. L’invitation reste valable dix minutes.']],
     play: [['check', 'Le nombre de messages non lus s’affiche sur l’icône du jeu, si ton téléphone le permet.']] },

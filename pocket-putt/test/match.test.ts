@@ -220,6 +220,7 @@ test('titres : gagnés par niveau, y compris pour les anciens, et dans les coffr
   const all = pr.allTitles(); assert.ok(all.length >= 50); assert.equal(new Set(all).size, all.length); assert.ok(all.every((t) => t.length <= 20));
   const xp = (l: number) => { let x = 0; for (let i = 1; i < l; i++) x += pr.xpNeed(i); return x; }, old = pr.hydrate({ v: 4, xp: xp(26), titles: ['Apprenti', 'Joueur du dimanche'], title: 'Joueur du dimanche', victories: ['confettis', 'xneige'] } as never);
   for (const t of ['Puceau', 'Canard', 'Le Jnoune', 'Bonhomme de neige']) assert.ok(old.titles.includes(t), t); assert.ok(!old.titles.includes('Le Dominant')); assert.equal(old.title, 'Joueur du dimanche'); assert.equal(old.titles.filter((t) => t === 'Joueur du dimanche').length, 1); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(old))), old);
+  const neuf = pr.hydrate({ ...pr.freshProfile(), xp: xp(26) } as never); assert.deepEqual(neuf.titles, ['Apprenti', 'Habitué du green', 'Le Jnoune'], 'depuis la 5.5, seuls les paliers en donnent'); assert.deepEqual(old.fresh, ['Bonhomme de neige']);
   const p = pr.freshProfile(); let k = 0; for (let i = 0; i < 4000; i++) { p.chests = [i % 6]; const l = pr.openChest(p, 0, Math.random)!; if (l.title) { k++; assert.equal(l.title.rar, pr.titleRar(l.title.t)); } } assert.equal(k, pr.CHEST_TITLES.flat().length, 'tous trouvables'); assert.equal(new Set(p.titles).size, p.titles.length);
 });
 test('traînées : tout ce qui a été dépensé est rendu, une seule fois', () => {
