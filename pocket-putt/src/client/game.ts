@@ -36,8 +36,8 @@ export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER 
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
 /** Demi-largeur du trait : un tiers du diamètre de la balle, d'un bord à l'autre. */
 export const BEAM = 0.33 * BALL_R;
-/** Longueur du trait de visée pour `n` % de force : elle grandit régulièrement, la même pour toutes les balles, et reste toujours en deçà de la distance parcourue sur l'herbe. */
-export const beamReach = (n: number) => BALL_R + (n < 100 ? 1.45 * n : 145 + 1.1 * (n - 100));
+/** Longueur du trait de visée pour `n` % de force : elle grandit régulièrement, la même pour toutes les balles. Elle dit la puissance, pas l’endroit où la balle s’arrêtera. */
+export const beamReach = (n: number) => BALL_R + (n < 100 ? 2.9 * n : 290 + 1.8 * (n - 100));
 /** Du geste (points d'écran) au pourcentage : le même pour tout le monde. Un point vaut 0,3 % au départ et 0,75 % à 100 % ; plus de Force se tire plus loin, sans rendre le doigt nerveux. */
 export const pull = (l: number) => l * (0.3 + 0.0011 * l);
 /** L'inverse : la course du doigt pour un pourcentage. */

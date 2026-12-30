@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '3.6', date: '2026-12-30', title: 'Un trait deux fois plus long',
+    play: [['target', 'Le trait de visée est deux fois plus long à puissance égale : à 20 %, il a la longueur qu’il avait à 40 %. La force des tirs et le geste ne changent pas.']] },
   { v: '3.5', date: '2026-12-30', title: 'Un tir que tu maîtrises',
     feat: [['target', 'Ta Précision est un vrai seuil : jusqu’à ce pourcentage, la balle part exactement où tu vises. Au-delà, le trait s’ouvre en éventail et la balle part quelque part dedans.'], ['target', 'Nouveau trait de visée, plus épais, crème, qui s’efface vers son bout. Sa longueur suit ton pourcentage.']],
     play: [['user', 'Le dosage est plus fin : le même geste donne le même pourcentage avec toutes les balles, et un geste commencé près du bas de l’écran n’est plus brusque.'], ['duel', 'Les tirs sous 50 % vont un peu moins loin, pour mieux doser les petits putts.'], ['gem', 'La collection sépare tes statistiques et le bonus de ta balle, et compare chaque balle avec la tienne.']],
