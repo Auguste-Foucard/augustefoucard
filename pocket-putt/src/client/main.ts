@@ -230,8 +230,8 @@ const ligPrizes = () => `<div class="lgz num">${LIG_PRIZE.map((z, i) => `<div><b
 /** Ligue 2v2 : classement, puis les trois journées. */
 function ligue(t: Any): string {
   const rows = ligTable(t.stages, (e) => t.entries[e].r), win = t.done ? t.entries[rows[0].e] : null;
-  return `${win ? `<div class="champ">${art('cup')}<div><small>Vainqueur</small><h2>${esc(win.name)}</h2></div></div>` : ''}<table class="lgt num"><thead><tr><th></th><th>Équipe</th><th>J</th><th>+/−</th><th>Pts</th></tr></thead><tbody>${rows.map((r, i) => { const E = t.entries[r.e]; return `<tr class="${E.uids.includes(S.me.id) ? 'hum' : ''}"><td>${i + 1}</td><td><span>${esc(E.name)}</span></td><td>${r.n}</td><td>${r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}${Math.abs(r.diff)}</td><td><b>${r.pts}</b></td></tr>`; }).join('')}</tbody></table>
-  <div class="lgj">${LIG_PLAN.map((l, i) => `<h3>Journée ${i + 1}</h3><div>${l.map(([a, b]) => pairHtml(t, t.stages[i]?.find((p: Any) => p.a === a && p.b === b) ?? { a, b, win: -1, score: '', wait: true })).join('')}</div>`).join('')}</div><p class="c shd">${t.done ? '' : tourText(t)}</p>`;
+  return `${win ? `<div class="champ">${art('cup')}<div><small>Vainqueur</small><h2>${esc(win.name)}</h2></div></div>` : ''}<table class="lgt num"><thead><tr><th></th><th>Équipe</th><th>J</th><th>+/−</th><th>Pts</th></tr></thead><tbody>${rows.map((r, i) => { const E = t.entries[r.e]; return `<tr class="${E.uids.includes(S.me.id) ? 'hum' : ''}"><td>${i + 1}</td><td><span>${esc(E.name)}</span></td><td>${r.n}</td><td>${r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}${Math.abs(r.diff)}</td><td><b>${r.pts}</b></td></tr>`; }).join('')}</tbody></table>${t.done ? '' : `<p class="c shd">${tourText(t)}</p>`}
+  <div class="lgj">${LIG_PLAN.map((l, i) => `<h3>Journée ${i + 1}</h3><div>${l.map(([a, b]) => pairHtml(t, t.stages[i]?.find((p: Any) => p.a === a && p.b === b) ?? { a, b, win: -1, score: '', wait: true })).join('')}</div>`).join('')}</div>`;
 }
 function bracket(t: Any): string {
   const n = Math.log2(t.size), names = ['Finale', 'Demi-finales', 'Quarts', 'Huitièmes'], cols: string[] = [];
