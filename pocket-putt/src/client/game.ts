@@ -1,11 +1,11 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, sizeOf, W, type Course } from '../shared/course.ts';
-import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, simulate, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { Camera } from './camera.ts';
 import { drawBubble, drawField, drawRam, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
 import { inTee, teeClamp, teesOf } from '../shared/tee.ts';
-import { BALL, forceOf, POWERS, QUICK, speedOf, type PowerId } from '../shared/data.ts';
+import { BALL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { aside, IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
@@ -34,10 +34,14 @@ interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /*
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
 export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER ? 'à l’eau' : (d * 0.3).toFixed(2).replace('.', ',') + ' cm');
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
-/** Longueur du trait de visée, d'après la vraie vitesse de départ : la même force donne le même trait avec toutes les balles. Bornée pour ne jamais traverser le terrain. */
-export const beamReach = (v: number) => 16 + 0.076 * v;
-/** Du geste (0 à 1) à la force : la première moitié de la course ne donne qu'un tiers de la force, pour doser les petits tirs au pour cent près ; la fin monte franchement. */
-export const pull = (u: number) => u * (0.32 + 0.68 * u);
+/** Demi-largeur du trait : un tiers du diamètre de la balle, d'un bord à l'autre. */
+export const BEAM = 0.33 * BALL_R;
+/** Longueur du trait de visée pour `n` % de force : elle grandit régulièrement, la même pour toutes les balles, et reste toujours en deçà de la distance parcourue sur l'herbe. */
+export const beamReach = (n: number) => BALL_R + (n < 100 ? 1.45 * n : 145 + 1.1 * (n - 100));
+/** Du geste (points d'écran) au pourcentage : le même pour tout le monde. Un point vaut 0,3 % au départ et 0,75 % à 100 % ; plus de Force se tire plus loin, sans rendre le doigt nerveux. */
+export const pull = (l: number) => l * (0.3 + 0.0011 * l);
+/** L'inverse : la course du doigt pour un pourcentage. */
+export const travel = (n: number) => (Math.sqrt(0.09 + 0.0044 * n) - 0.3) / 0.0022;
 /** Énergie ressentie d'un tir, de 0 à 1 : sa vraie vitesse de départ, donc la Force de la balle autant que le geste. Règle le son, l'onde, les éclats et la vibration. */
 export const energy = (P: Params, s: { dx: number; dy: number; mods?: number }) => Math.min(1, 0.12 + (0.88 * P.vmax * Math.hypot(s.dx, s.dy) * ((s.mods ?? 0) & 1 ? 1.25 : 1)) / 1000 / 1900);
 const SHOCK = ['wall', 'stone', 'mover', 'rubber', 'candy', 'spring', 'hit'], CALM = matchMedia('(prefers-reduced-motion: reduce)');
@@ -97,9 +101,9 @@ export class Game {
   private frameBox = [0, 0];
   /** Ce que la caméra doit suivre, puis la vue de cette image. */
   private film(dt: number) {
-    const c = this.cam!, m = this.m, p = this.play; let to: { x: number; y: number; speed: number } | null = null;
+    const c = this.cam!, m = this.m, p = this.play; let to: Parameters<Camera['step']>[1] = null;
     if (m && performance.now() - this.wake > 1500) {
-      if (p && !this.still) { const g = this.gh[p.s], roll = p.view < p.r.at ? g : this.gh.reduce((a, q) => (q.tr && q.seen && q.v > a.v ? q : a), g), k = Math.min(1, roll.v / 900) * 95; to = { x: roll.x + Math.cos(roll.a) * k, y: roll.y + Math.sin(roll.a) * k, speed: roll.v }; }
+      if (p && !this.still) { const g = this.gh[p.s], roll = p.view < p.r.at ? g : this.gh.reduce((a, q) => (q.tr && q.seen && q.v > a.v ? q : a), g), k = Math.min(1, roll.v / 900) * 95; to = { x: roll.x + Math.cos(roll.a) * k, y: roll.y + Math.sin(roll.a) * k, speed: roll.v, keep: [roll.x, roll.y] }; }
       else {
         const i = m.turn && m.turn.i >= 0 ? m.turn.i : Math.max(0, p?.s ?? this.me), b = m.balls[i] as Ball | undefined;
         if (b && b.fin !== null) to = { x: this.gh[i].x, y: this.gh[i].y, speed: 0 };
@@ -190,7 +194,7 @@ export class Game {
   private share() {
     const m = this.m!, a = this.aim, o = this.sentAim, t = performance.now(); if (!m.turn || !this.crowd()) return;
     if (!a?.ok) { if (o.on) { o.on = false; net.aim(this.me, null); } return; }
-    const x = Math.round(a.dx * a.p * 1000) / 1000, y = Math.round(a.dy * a.p * 1000) / 1000, k = this.shotFor().mods; if (t - o.t < 125 || (o.on && x === o.x && y === o.y && k === o.m && t - o.t < 1500)) return;
+    const x = Math.round(a.dx * a.p * 1e5) / 1e5, y = Math.round(a.dy * a.p * 1e5) / 1e5, k = this.shotFor().mods; if (t - o.t < 125 || (o.on && x === o.x && y === o.y && k === o.m && t - o.t < 1500)) return;
     Object.assign(o, { t, x, y, m: k, on: true }); net.aim(this.me, [x, y, k]);
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
@@ -208,7 +212,8 @@ export class Game {
   /** Balle posée sur l'eau : le dernier endroit sec, où elle revient si elle coule. */
   private home(b: { x: number; y: number; land?: [number, number] }) { return b.land && surfaceAt(this.c, b.x, b.y) === 'water' ? { h: b.land } : {}; }
   /** Course du doigt pour la pleine puissance, à partir de cette hauteur d'écran : jamais plus que la place disponible. */
-  span(y: number) { const h = this.v.h; return Math.max(96, Math.min(215, this.v.w * 0.52, h * 0.34, h - y - 14)); }
+  /** Course du doigt (zone neutre comprise) jusqu'à la force maximale. Un geste commencé tout en bas de l'écran se resserre un peu, jamais au point de devenir brusque. */
+  span(y: number) { const m = this.m!, f = forceOf((m.slots[this.me] ?? m.slots[0]).P.vmax), L = Math.min(this.v.w * 0.66, travel(f)); return 18 + L * Math.max(0.5, Math.min(1, (this.v.h - y - 32) / L)); }
   /** Refus visible : la ligne du joueur en cours secoue la tête. */
   private nope() { const e = document.querySelector<HTMLElement>('#turn'); e?.classList.remove('no'); void e?.offsetWidth; e?.classList.add('no'); }
   /** Ma balle attend-elle encore d'être posée ? Elle n'apparaît qu'au toucher ; elle reste ensuite déplaçable jusqu'au tir. */
@@ -255,11 +260,11 @@ export class Game {
     const a = this.aim; if (!a || a.id !== e.pointerId) return;
     // La visée est exactement sous le doigt : aucun lissage, aucun retard.
     const x = a.x - e.clientX, y = a.y - e.clientY, l = Math.hypot(x, y), was = Math.round(a.p * 10);
-    a.X = e.clientX; a.Y = e.clientY; a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), top = this.m!.slots[this.me].P.vmax, t = u === 1 ? 1 : speedOf(pull(u) * forceOf(top)) / top;
-    a.p = Math.max(0.004, t); a.dx = x / l; a.dy = y / l;
+    a.X = e.clientX; a.Y = e.clientY; a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), P = this.m!.slots[this.me].P, top = P.vmax, f = forceOf(top), t = u === 1 ? 1 : speedOf(pull(u * travel(f))) / top, open = spread(P, a.p) > 0;
+    a.p = Math.max(speedOf(1) / top, t); a.dx = x / l; a.dy = y / l; if (open !== spread(P, a.p) > 0) buzz(9); // le doigt sent passer sa Précision
     if (Math.round(a.p * 10) !== was) { sfx('aim', a.p); buzz(a.p === 1 ? 14 : 4); }
   }
-  private shotFor(): Shot { const a = this.aim!; let dx = Math.trunc(a.dx * a.p * 1000), dy = Math.trunc(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= POWERS[this.m!.slots[this.me].powers[k]].mod; return { tick: Math.floor(this.tick()), dx, dy, mods }; }
+  private shotFor(): Shot { const a = this.aim!; let dx = grain(a.dx * a.p * 1000), dy = grain(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= POWERS[this.m!.slots[this.me].powers[k]].mod; return { tick: Math.floor(this.tick()), dx, dy, mods }; }
   private up(e: PointerEvent) {
     this.fingers.delete(e.pointerId);
     if (this.drop === e.pointerId) { this.drop = null; if (this.canPlace()) this.sharePlace(true); return; }
@@ -482,16 +487,18 @@ export class Game {
     g.strokeStyle = '#5b4a3a'; g.lineCap = 'round'; g.beginPath(); g.moveTo(-3, 8); g.lineTo(-3, -8); g.stroke(); g.fillStyle = '#e8412f'; g.beginPath(); g.moveTo(-3, -8.5); g.lineTo(7, -4.5); g.lineTo(-3, -0.5); g.closePath(); g.fill(); g.restore();
   }
   /**
-   * Trait de visée : une ligne fine et droite, blanc translucide, qui s'efface vers son bout. Sa longueur suit le geste et aucun obstacle ne la coupe.
-   * Le voile qui l'entoure s'ouvre avec la vraie dispersion : trois tirs sur quatre partent dedans. Seuls repères calculés : la balle poussée, et la suite de la course avec Prisme.
+   * Trait de visée : une bande crème bien visible, opaque contre la balle, qui s'efface vers son bout. Sa longueur suit le pourcentage et aucun obstacle ne la coupe.
+   * Jusqu'à la Précision du joueur, ses bords sont parallèles. Au-delà, elle s'ouvre en éventail et se réchauffe : ses bords sont les limites réelles du tir.
    */
   private drawAim(g: CanvasRenderingContext2D, i: number, a: Aim, s: Shot) {
-    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, reach = beamReach(a.p * P.vmax), open = Math.sin(spread(P, a.p)) / 2, d0 = BALL_R + 1;
+    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, n = forceOf(a.p * P.vmax), reach = beamReach(n), open = Math.tan(spread(P, a.p)), d0 = BALL_R + 0.5;
     const at = (d: number, w: number): [number, number] => [b.x + a.dx * d - a.dy * w, b.y + a.dy * d + a.dx * w], line = mine ? '#fff' : TEAM[m.slots[i].team];
-    const tint = mine ? 'rgba(255,255,255,' : `rgba(${[1, 3, 5].map((k) => Math.round((parseInt(line.slice(k, k + 2), 16) + 255) / 2)).join()},`, ramp = (c: string, o: number) => { const q = g.createLinearGradient(...at(d0, 0), ...at(reach, 0)); for (const [u, k] of [[0, 1], [0.45, 0.8], [0.8, 0.3], [1, 0]]) q.addColorStop(u, c + (o * k).toFixed(3) + ')'); return q; };
-    g.save(); g.globalAlpha = 1; g.lineCap = 'butt'; g.lineJoin = 'round'; g.setLineDash([]);
-    const h = (d: number) => 1 + d * open; g.beginPath(); g.moveTo(...at(d0, h(d0))); g.lineTo(...at(reach, h(reach))); g.lineTo(...at(reach, -h(reach))); g.lineTo(...at(d0, -h(d0))); g.closePath(); g.fillStyle = ramp(tint, 0.17); g.fill();
-    g.beginPath(); g.moveTo(...at(d0, 0)); g.lineTo(...at(reach, 0)); g.strokeStyle = ramp('rgba(10,35,50,', 0.26); g.lineWidth = 3.2; g.stroke(); g.strokeStyle = ramp(tint, 0.9); g.lineWidth = 1.9; g.stroke(); g.lineCap = 'round';
+    // Teinte : crème pour moi, couleur d'équipe éclaircie pour les autres ; elle chauffe avec l'écart entre la force et la Précision.
+    const base = mine ? [255, 249, 232] : [1, 3, 5].map((k) => (parseInt(line.slice(k, k + 2), 16) + 255) / 2), heat = Math.min(1, open / 0.075), mix = (k: number) => base.map((v, q) => Math.round(v + ([226, 142, 104][q] - v) * k)).join();
+    const ramp = (o: number, dark = false) => { const q = g.createLinearGradient(...at(d0, 0), ...at(reach, 0)); for (const [u, k] of [[0, 1], [0.3, 0.9], [0.62, 0.6], [0.85, 0.24], [1, 0]]) q.addColorStop(u, `rgba(${dark ? '24,38,34' : mix(heat * Math.min(1, u * 1.5) * 0.85)},${(o * k * (1 - 0.35 * heat * u)).toFixed(3)})`); return q; };
+    const band = (e: number) => { const h = (d: number) => BEAM + e + d * open; g.beginPath(); g.moveTo(...at(d0, h(d0))); g.lineTo(...at(reach, h(reach))); g.lineTo(...at(reach, -h(reach))); g.lineTo(...at(d0, -h(d0))); g.closePath(); };
+    g.save(); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; g.setLineDash([]);
+    band(0.4); g.strokeStyle = ramp(0.34, true); g.lineWidth = 0.9; g.stroke(); band(0); g.fillStyle = ramp(0.95); g.fill();
     // Repères : seulement s'ils peuvent servir, et recalculés seulement quand la visée change.
     const near = this.field(i).some(([, x, y]) => { const u = (x - b.x) * a.dx + (y - b.y) * a.dy; return u > 0 && u < reach + 40 && Math.abs((y - b.y) * a.dx - (x - b.x) * a.dy) < 60; });
     if (near || s.mods & 32) {
@@ -504,7 +511,7 @@ export class Game {
       if (o && q && Math.hypot(p[k1 * 2] - b.x, p[k1 * 2 + 1] - b.y) < reach) { const z = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[z * 2] - q[1], ey = o.path[z * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = 10 + Math.max(16, Math.min(40, l * 1.2)), U = q[1] + (ex / l) * L, V = q[2] + (ey / l) * L, f = g.createLinearGradient(q[1], q[2], U, V); f.addColorStop(0.25, 'rgba(255,255,255,.8)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = 1; g.strokeStyle = f; g.lineWidth = 1.7; g.beginPath(); g.moveTo(q[1] + (ex / l) * 10, q[2] + (ey / l) * 10); g.lineTo(U, V); g.stroke(); }
     }
     g.restore();
-    if (mine) this.percent(g, b.x, b.y, a.dx, a.dy, forceOf(a.p * P.vmax)); // la force des autres reste leur secret
+    if (mine) this.percent(g, b.x, b.y, a.dx, a.dy, n); // la force des autres reste leur secret
   }
   /** Force du tir, en tout petit de l'autre côté du trait : sous la balle, ou au-dessus si le tir part vers le bas ou si la place manque. */
   private percent(g: CanvasRenderingContext2D, bx: number, by: number, dx: number, dy: number, p: number) {
@@ -516,11 +523,11 @@ export class Game {
     const m = this.m!, tick = this.tick(), t = m.turn; if (this.me >= 0) this.share();
     if (this.aim?.ok) this.drawAim(g, this.me, this.aim, this.shotFor()); else if (this.aim) { if (!this.aim.far) return; const b = m.balls[this.me]; this.percent(g, b.x, b.y, 0, -1, 0); }
     else if (this.far && t?.i === this.far.s && this.still && m.phase === 'play' && performance.now() - this.far.t < 4000) {
-      const f = this.far, k = Math.min(1, dt * 13); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; const p = Math.hypot(f.x, f.y); if (p > 0.02) { this.drawAim(g, f.s, { dx: f.x / p, dy: f.y / p, p: Math.min(1, p) }, { tick: Math.floor(tick), dx: Math.trunc(f.x * 1000), dy: Math.trunc(f.y * 1000), mods: f.mods }); }
+      const f = this.far, k = Math.min(1, dt * 13); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; const p = Math.hypot(f.x, f.y); if (p > 0.002) { this.drawAim(g, f.s, { dx: f.x / p, dy: f.y / p, p: Math.min(1, p) }, { tick: Math.floor(tick), dx: Math.trunc(f.x * 1000), dy: Math.trunc(f.y * 1000), mods: f.mods }); }
     } else if (this.bot && t?.i === this.bot.s && !this.gh[this.bot.s].sit && this.still && m.phase === 'play') {
       const q = this.bot, h = q.shot, end = h.tick - 10, l = Math.hypot(h.dx, h.dy) || 1; if (tick < q.from) { /* il regarde le terrain */ } else if (tick < h.tick + 2 * HZ) {
         // Trois mains différentes : l'une vise d'un trait, l'autre balaie large, la dernière s'arrête, se ravise, puis corrige.
-        const u = Math.min(1, (tick - q.from) / Math.max(30, end - q.from)), e = Math.abs(h.dx * 7 + h.dy * 13), kind = e % 3, step = kind === 2 ? (u < 0.4 ? u * 1.25 : u < 0.58 ? 0.5 : 0.5 + (u - 0.58) * 1.19) : kind ? u : Math.min(1, u * 1.35), w = (1 - step) ** 2, ang = Math.atan2(h.dy, h.dx) + q.side * ([0.3, 0.75, 0.5][kind] * w + 0.045 * Math.sin(u * 11 + (e % 7)) * (1 - step)), p = Math.max(0.03, (l / 1000) * Math.min(1, step * [2.2, 1.5, 1.9][kind]) * (1 + (0.08 + 0.02 * (e % 6)) * Math.sin(u * 8) * (1 - step))), P = Math.min(1, p), dx = Math.cos(ang), dy = Math.sin(ang); this.drawAim(g, q.s, { dx, dy, p: P }, u >= 1 ? { ...h, tick: Math.max(h.tick, Math.floor(tick)) } : { tick: Math.floor(tick), dx: Math.trunc(dx * P * 1000), dy: Math.trunc(dy * P * 1000), mods: h.mods });
+        const u = Math.min(1, (tick - q.from) / Math.max(30, end - q.from)), e = Math.trunc(Math.abs(h.dx * 7 + h.dy * 13)), kind = e % 3, step = kind === 2 ? (u < 0.4 ? u * 1.25 : u < 0.58 ? 0.5 : 0.5 + (u - 0.58) * 1.19) : kind ? u : Math.min(1, u * 1.35), w = (1 - step) ** 2, ang = Math.atan2(h.dy, h.dx) + q.side * ([0.3, 0.75, 0.5][kind] * w + 0.045 * Math.sin(u * 11 + (e % 7)) * (1 - step)), p = Math.max(0.03, (l / 1000) * Math.min(1, step * [2.2, 1.5, 1.9][kind]) * (1 + (0.08 + 0.02 * (e % 6)) * Math.sin(u * 8) * (1 - step))), P = Math.min(1, p), dx = Math.cos(ang), dy = Math.sin(ang); this.drawAim(g, q.s, { dx, dy, p: P }, u >= 1 ? { ...h, tick: Math.max(h.tick, Math.floor(tick)) } : { tick: Math.floor(tick), dx: Math.trunc(dx * P * 1000), dy: Math.trunc(dy * P * 1000), mods: h.mods });
       }
     }
   }

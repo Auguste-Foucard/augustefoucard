@@ -52,7 +52,10 @@ test('Force et Précision changent réellement le tir', () => {
   const len = (P: typeof base) => { const p = simulate(long, 180, 580, { tick: 0, dx: 0, dy: -1000, mods: 0 }, P, { record: true }).path; let d = 0; for (let i = 2; i < p.length; i += 2) d += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return d; };
   assert.ok(len(top) > 1.6 * len(base), 'le double de Force porte bien plus loin'); assert.equal(statVal('pow', 0), 60); assert.equal(statVal('pre', 0), 30); assert.equal(statVal('pow', 20), 120); assert.equal(statVal('pre', 20), 100);
   const deg = (P: typeof base, p: number) => (spread(P, p) * 180) / Math.PI; console.log('zone de tir ±°, 60/30 :', [0.2, 0.5, 1].map((p) => deg(base, p).toFixed(1)).join(' '), '; 120/100 :', [0.2, 0.5, 1].map((p) => deg(top, p).toFixed(1)).join(' '));
-  assert.ok(deg(base, 1) > 5 * deg(top, 1)); assert.ok(deg(base, 0.2) < 1.2, 'un petit tir reste sûr pour un débutant'); for (let q = 30; q < 130; q++) assert.ok(params({ pow: 60, pre: q + 1 }).dev! < params({ pow: 60, pre: q }).dev!);
+  // La Précision est un seuil : exact jusqu'à elle, puis de plus en plus ouvert, sans marche. La Force ne change que le maximum.
+  for (const [pow, pre] of [[60, 30], [108, 74], [100, 100], [150, 130]]) { const P = params({ pow, pre }), a = (n: number) => (spread(P, speedOf(n) / P.vmax) * 180) / Math.PI; assert.ok(Math.abs(P.vmax - speedOf(pow)) < 1e-9); console.log(`${pow}/${pre}`, [10, 30, 50, 74, 75, 85, 100, pow].filter((n) => n <= pow).map((n) => `${n} % ±${a(n).toFixed(2)}°`).join('  '));
+    for (let n = 1; n <= pow; n += 0.5) { if (n <= pre - 0.01) assert.equal(a(n), 0, `${pow}/${pre} à ${n} %`); else if (n > pre + 0.5) assert.ok(a(n) > a(n - 0.5)); assert.ok(a(n) - a(n - 0.5) < 0.35, 'jamais de marche'); }
+    const Q = params({ pow, pre: Math.min(130, pre + 16) }), R = params({ pow: Math.min(150, pow + 20), pre }); assert.equal(Q.vmax, P.vmax); assert.equal(R.sure, P.sure); for (const n of [30, pre, pow]) { const go = (Z: typeof P) => simulate(long, 180, 580, { tick: 0, dx: 0, dy: (-1000 * speedOf(n)) / Z.vmax, mods: 0 }, Z); assert.ok(Math.abs(go(P).y - go(R).y) < 0.01 && Math.abs(go(P).y - go(Q).y) < 0.01, 'même pourcentage, même tir'); } }
   assert.ok(top.aim > base.aim);
 });
 

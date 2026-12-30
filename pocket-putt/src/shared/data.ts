@@ -1,13 +1,15 @@
 /** Données de jeu : caractéristiques, balles, pouvoirs. Ajouter une ligne suffit pour ajouter du contenu. */
 import type { Params } from './physics.ts';
+import { speedOf } from './physics.ts';
+export { forceOf, speedOf } from './physics.ts';
 
 /** Les deux caractéristiques du jeu. Une valeur = entraînement du joueur + bonus de sa balle. */
 export const STATS = ['pow', 'pre'] as const;
 export type Stat = (typeof STATS)[number];
 export type StatLevels = Record<Stat, number>;
 export const STAT_INFO: Record<Stat, { name: string; desc: string; /** valeur au départ, et à la fin de l'entraînement */ base: number; max: number }> = {
-  pow: { name: 'Force', desc: 'Des tirs plus puissants : plus loin, avec plus de rebonds.', base: 60, max: 120 },
-  pre: { name: 'Précision', desc: 'La zone de tir se resserre : la balle part où tu vises.', base: 30, max: 100 },
+  pow: { name: 'Force', desc: 'Le pourcentage maximal de tes tirs.', base: 60, max: 120 },
+  pre: { name: 'Précision', desc: 'Jusqu’à ce pourcentage, la balle part exactement où tu vises.', base: 30, max: 100 },
 };
 /** Nombre d'améliorations par caractéristique. */
 export const MAX_STAT = 20;
@@ -25,18 +27,10 @@ export const TRAITS: Record<Trait, { name: string; desc: string }> = {
   sable: { name: 'Tout-terrain', desc: 'Sable, boue et neige la freinent beaucoup moins.' },
   trou: { name: 'Aimantée', desc: 'Le trou accepte une balle 12 % plus rapide.' },
 };
-/**
- * Vitesse de départ (u/s) d'un tir à `n` % de force. La courbe est progressive : 10 % effleure la balle, 30 % se dose sans crainte, 60 % couvre une bonne distance,
- * et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
- * C'est la seule conversion du jeu : la physique reçoit une vitesse et ne l'amplifie plus.
- */
-export const speedOf = (n: number) => n * (6 + 0.095 * n - 0.0003 * n * n);
-/** L'inverse : le pourcentage qui correspond à une vitesse. */
-export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; } return hi; }
 /** Traduit Force et Précision en grandeurs physiques. Joueurs et adversaires virtuels passent tous par ici. */
 export function params(v: StatLevels, special?: Trait): Params {
-  const f = Math.max(0, Math.min(CAP.pow, v.pow)), q = Math.max(0, Math.min(CAP.pre, v.pre)), u = (140 - q) / 110;
-  return { vmax: speedOf(f), dev: ((0.25 + 5.75 * u * u) * Math.PI) / 180, aim: q / 3.5, capture: special === 'trou' ? 431 : 385, brake: 1, bounce: special === 'bande' ? 0.1 : 0.044, resist: special === 'sable' ? 0.55 : 0.856, grip: special === 'ice' ? 1.7 : 1 };
+  const f = Math.max(0, Math.min(CAP.pow, v.pow)), q = Math.max(0, Math.min(CAP.pre, v.pre));
+  return { vmax: speedOf(f), sure: q, aim: q / 3.5, capture: special === 'trou' ? 431 : 385, brake: 1, bounce: special === 'bande' ? 0.1 : 0.044, resist: special === 'sable' ? 0.55 : 0.856, grip: special === 'ice' ? 1.7 : 1 };
 }
 /** Valeurs identiques pour tous : défi du jour, matchs classés entre vrais joueurs, option « Identiques ». */
 export const STD: StatLevels = { pow: 90, pre: 70 };

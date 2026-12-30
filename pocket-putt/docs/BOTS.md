@@ -5,6 +5,8 @@ Code : `src/shared/ai.ts` (intelligence), `level()` et `rival()` dans `src/serve
 ## Aucune triche
 Un bot passe par le même simulateur, les mêmes tirs et les mêmes règles que les joueurs. Il a ses propres améliorations, sa balle et son niveau de balle, dans les mêmes limites qu'un joueur (Force 150 et Précision 130 au plus, bonus de la balle compris). La dispersion est tirée par le serveur au moment du tir, de la même façon pour tous (un test le vérifie). Il ne connaît pas la sienne d'avance.
 
+La Précision est un seuil (`spread`, `fan` dans `src/shared/physics.ts`) : jusqu'à ce pourcentage de force, le tir part exactement où il est visé, au-delà il dévie de plus en plus. Un bot subit la même règle, en plus de sa propre main (`hand` dans `ai.ts`), qui garde une part d'erreur à tout classement.
+
 ## Classement
 Uniquement des nombres, sans grade. Tout le monde commence à 1 000. Le calcul est un Elo : `K × (résultat − chances de gagner)`, avec K = 64 les 30 premières rencontres, 56 jusqu'à 100, puis 48. Il a lieu une seule fois, à la fin de la rencontre complète. Abandonner compte comme une défaite.
 

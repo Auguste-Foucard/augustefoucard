@@ -7,7 +7,7 @@
  */
 import { baseId, course, COURSES, TARGETS } from './courses.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
-import { BALL_R, compile, HZ, segDist2, simulate, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { BALL_R, compile, HZ, segDist2, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk, teesOf } from './tee.ts';
 import { CLOSE, distAt, nav, think, type BotCfg, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
@@ -152,9 +152,9 @@ export class Runner {
     if (b.fin !== null) return 'Tu as déjà terminé.';
     if (this.turns && m.turn!.i !== i) return 'Ce n’est pas ton tour.';
     if (b.place) { if (!at) return 'Place d’abord ta balle.'; at = [Math.round(at[0]), Math.round(at[1])]; if (!Number.isFinite(at[0] + at[1]) || !teeOk(this.course, at[0], at[1], this.taken(i))) return 'Reste dans la zone de départ.'; }
-    dx = Math.trunc(dx); dy = Math.trunc(dy);
+    dx = grain(dx); dy = grain(dy);
     const l = dx * dx + dy * dy, nt = this.tick(now);
-    if (!Number.isFinite(l) || !Number.isFinite(claim) || l > 1e6 || l < 100) return 'Tir invalide.';
+    if (!Number.isFinite(l) || !Number.isFinite(claim) || l > 1e6 || l < 1) return 'Tir invalide.';
     const tick = Math.max(b.rest, Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim))));
     if (b.rest > nt + EARLY) return 'La balle roule encore.';
     if (b.place) { this.put(i, ...at!); if (!this.turns) m.s0 = tick; } // tirer confirme la position choisie
@@ -182,7 +182,7 @@ export class Runner {
    */
   private scatter(s: Shot, P: Params): Shot {
     const l = Math.sqrt(s.dx * s.dx + s.dy * s.dy), a = (this.rnd() + this.rnd() - 1) * spread(P, Math.min(1, l / 1000)); if (!a) return s;
-    const c = Math.cos(a), n = Math.sin(a); return { ...s, dx: Math.trunc(s.dx * c - s.dy * n), dy: Math.trunc(s.dx * n + s.dy * c) };
+    const c = Math.cos(a), n = Math.sin(a); return { ...s, dx: grain(s.dx * c - s.dy * n), dy: grain(s.dx * n + s.dy * c) };
   }
   private launch(i: number, aimed: Shot) {
     const shot = this.scatter(aimed, this.m.slots[i].P), m = this.m, b = m.balls[i]; b.prev = [b.x, b.y]; b.shots++; delete b.idle; delete b.out; delete b.rep;

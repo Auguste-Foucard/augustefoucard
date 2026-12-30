@@ -280,7 +280,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   }
   cands.sort((a, b) => a.s - b.s);
   // Son classement fixe sa précision totale : mieux équipé, il doit moins à sa main, et inversement. Deux bots de même classement se valent donc.
-  const gear = 0.26 * spread(v.P, 0.7) / 0.63, na = Math.sqrt(Math.max((0.35 * sk.ang) ** 2, sk.ang ** 2 - gear ** 2)) * st.noise, np = sk.pow * st.noise, close = Math.min(1, 0.35 + cur / 260);
+  const hand = (p: number) => { const g = 0.41 * spread(v.P, p); return Math.sqrt(Math.max((0.35 * sk.ang) ** 2, sk.ang ** 2 - g ** 2)) * st.noise; }, np = sk.pow * st.noise, close = Math.min(1, 0.35 + cur / 260);
   // 5. Anticipation : d'où il arriverait, quel serait son meilleur tir suivant ? Une approche bien placée vaut mieux qu'une approche proche.
   const picked: Cand[] = [], keep = Math.min(12, Math.max(1, Math.round(2 + sk.robust * (v.brief ? 0.4 : 1))));
   // Parmi les tirs qui rentrent, il garde d'abord ceux dont les voisins rentrent aussi, pas les plus violents.
@@ -322,7 +322,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
     let bs = INF;
     for (const c of picked) {
       let s = c.s;
-      for (let i = 0; i < rob; i++) { s += evalAt(c.a + gauss(rnd) * na * close + (rnd() + rnd() - 1) * spread(v.P, c.p), c.p * (1 + gauss(rnd) * np), c.w, c.mods) + (c.mods ? oilCost : 0); if (i % 3 === 2) yield; }
+      for (let i = 0; i < rob; i++) { s += evalAt(c.a + gauss(rnd) * hand(c.p) * close + (rnd() + rnd() - 1) * spread(v.P, c.p), c.p * (1 + gauss(rnd) * np), c.w, c.mods) + (c.mods ? oilCost : 0); if (i % 3 === 2) yield; }
       s /= rob + 1;
       if (s < bs) { bs = s; best = c; sure = s; }
     }
@@ -333,7 +333,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
     const need = v.cfg.profile === 4 ? 0.35 : 0.8, s0 = evalAt(best.a, best.p, best.w, 0); let b = s0 - need;
     for (const m of [MODS.boost, MODS.protect, MODS.bounce, MODS.assist, MODS.shield, ...(v.others?.length ? [MODS.ghost, MODS.heavy, MODS.kill] : [])]) if (v.mods & m) { const s = evalAt(best.a, best.p, best.w, m); if (s < b) { mods = m; b = s; } }
     // Incoulable : il essaie son tir avec sa propre dispersion ; s'il finit trop souvent à l'eau, il s'assure.
-    if (!mods && v.mods & MODS.float) { let w = 0; for (let i = 0; i < 9; i++) if (run(best.a + gauss(rnd) * na * close + (rnd() + rnd() - 1) * spread(v.P, best.p), best.p * (1 + gauss(rnd) * np), best.w, 0).water) w++; if (w >= 3 - Math.min(1, wet)) mods = MODS.float; }
+    if (!mods && v.mods & MODS.float) { let w = 0; for (let i = 0; i < 9; i++) if (run(best.a + gauss(rnd) * hand(best.p) * close + (rnd() + rnd() - 1) * spread(v.P, best.p), best.p * (1 + gauss(rnd) * np), best.w, 0).water) w++; if (w >= 3 - Math.min(1, wet)) mods = MODS.float; }
     // Répulsion : bien placé près du trou, ou entouré d'adversaires à repousser.
     if (!mods && v.mods & MODS.repel && !v.last) { const r = run(best.a, best.p, best.w, MODS.repel), foe = (v.others ?? []).filter((o) => o.foe); if (foe.length && !r.holed && !r.water && (table(r) < -0.35 || (distAt(n, r.x, r.y) < 170 && foe.some((o) => distAt(n, o.x, o.y) < 420)))) mods = MODS.repel; }
     yield;
@@ -341,7 +341,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   // 8. Erreur de lecture et de dosage, selon le niveau. Les tirs très courts sont plus faciles. La dispersion, elle, s'ajoute au moment du tir, comme pour tout le monde.
   // Vraie faute : angle mal lu ou force mal dosée, assez pour manquer un tir facile. De plus en plus rare, jamais impossible.
   const miss = rnd() < sk.blunder * st.noise, side = rnd() < 0.5 ? -1 : 1, angle = rnd() < 0.6, ea = miss && angle ? side * (0.05 + 0.06 * rnd()) : 0, ep = miss && !angle ? side * (0.16 + 0.16 * rnd()) : 0;
-  return { aim: v.from + look, shot: mk(best.a + gauss(rnd) * na * close + ea, best.p * (1 + gauss(rnd) * np + ep), best.w, mods), expected: sure };
+  return { aim: v.from + look, shot: mk(best.a + gauss(rnd) * hand(best.p) * close + ea, best.p * (1 + gauss(rnd) * np + ep), best.w, mods), expected: sure };
 }
 /** Point le plus lointain visible en suivant le chemin du trou. */
 function waypoint(cc: Compiled, n: Nav, x0: number, y0: number): [number, number] {

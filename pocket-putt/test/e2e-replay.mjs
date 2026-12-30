@@ -9,4 +9,4 @@ const seen = new Set(); for (let i = 0; i < 400 && (await A.state(() => !!__ppl.
 log('états vus', seen.size); assert.ok(await A.state(() => !__ppl.game.m && !document.body.classList.contains('film') && !document.body.classList.contains('playing'))); assert.equal(await A.state(() => window.__desync ?? 0), 0); await A.page.waitForSelector('.li.film');
 // Sortie par la croix au milieu d'un tir, puis la lecture suivante repart de zéro.
 await A.page.locator('.li.film').first().tap(); await A.wait(() => __ppl.game.m?.film); await sleep(600); await A.a('pause'); await A.wait(() => !__ppl.game.m); await A.page.waitForSelector('.li.film'); await sleep(2500); assert.ok(await A.state(() => !__ppl.game.m)); await A.shot('replay-retour');
-assert.deepEqual(A.errors, []); log('replays ok'); await b.close();
+assert.deepEqual([...new Set(A.errors)].slice(0, 3), []); log('replays ok'); await b.close();

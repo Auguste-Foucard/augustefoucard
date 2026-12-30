@@ -5,7 +5,7 @@ await A.state(() => __ppl.net.ask('create', { mode: 'duel', course: 'radeau' }))
 assert.equal(await A.state(() => __ppl.game.m.courses[0]), 'radeau'); const info = (p) => p.state(() => { const G = __ppl.game; return { me: G.me, i: G.m.turn?.i, can: G.canShoot() || G.canPlace(), end: G.m.phase !== 'play', balls: G.m.balls.map((q) => ({ x: q.x, y: q.y, out: !!q.out, place: !!q.place, shots: q.shots })) }; });
 let kill = null; for (let n = 0; n < 400 && !kill; n++) {
   for (const [p, q] of [[A, B], [B, A]]) { let s = await info(p); if (s.end || !s.can) continue; const o = 1 - s.me; if (s.balls[o].out || s.balls[o].place) { await p.nudge(); continue; }
-    await p.myTurn(); s = await info(p); const m = s.balls[s.me], t = s.balls[o], dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy), before = t.shots; await p.drag((dx / d) * 620, (dy / d) * 620); await sleep(250);
+    await p.myTurn(); s = await info(p); const m = s.balls[s.me], t = s.balls[o], dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy), before = t.shots; await p.drag((dx / d) * 760, (dy / d) * 760); await sleep(250);
     const hit = await p.wait((k) => __ppl.game.m.balls[k].place, o, 2500).then(() => true, () => false); if (!hit) continue; for (let k = 0; k < 40 && !(await q.state(() => !!__ppl.game.elim)); k++) await sleep(50); await sleep(180); await Promise.all([p.shot('80-elimination'), q.shot('81-elimine')]); kill = { p, q, before }; break; }
   await sleep(80);
 }

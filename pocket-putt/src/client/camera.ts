@@ -22,12 +22,14 @@ export class Camera {
     let left = 190, px = x, py = y; for (let i = best + 1; i < l.length; i++) { const d = Math.hypot(l[i][0] - px, l[i][1] - py); if (d >= left) return [px + ((l[i][0] - px) * left) / d, py + ((l[i][1] - py) * left) / d]; left -= d; [px, py] = l[i]; } return [px, py];
   }
   /** Avance d'une image vers ce qu'il faut montrer. `speed` : vitesse de la balle suivie, 0 à l'arrêt. */
-  step(dt: number, to: { x: number; y: number; speed: number } | null) {
+  step(dt: number, to: { x: number; y: number; speed: number; /** balle à garder à l'écran quoi qu'il arrive */ keep?: V } | null) {
     const [a, b, c, d] = this.box; let X = (a + c) / 2, Y = (b + d) / 2, S = this.all, k = 3.6;
     if (this.hand) { ({ x: X, y: Y, s: S } = this.hand); k = 24; } else if (!this.wide && to) { X = to.x; Y = to.y; S = this.near * (1 - 0.2 * Math.min(1, to.speed / 1100)); if (to.speed > 30) k = 7; }
     // Le bord du terrain reste au bord de l'écran ; s'il est plus étroit, il est centré.
     const hold = (q: number, lo: number, hi: number, half: number) => (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, q))); X = hold(X, a, c, this.w / 2 / S); Y = hold(Y, b, d, this.fh / 2 / S);
     const e = 1 - Math.exp(-dt * k); this.s *= (S / this.s) ** (1 - Math.exp(-dt * (this.hand ? 24 : 3.2))); this.x += (X - this.x) * e; this.y += (Y - this.y) * e;
+    // Une balle très rapide, ou une image en retard : la vue ne la perd jamais.
+    if (to?.keep && !this.hand && !this.wide) { const [u, v] = to.keep, p = Math.max(0, this.w / 2 / this.s - 26), q = Math.max(0, this.fh / 2 / this.s - 26); this.x = Math.max(u - p, Math.min(u + p, this.x)); this.y = Math.max(v - q, Math.min(v + q, this.y)); }
   }
   /** Saut immédiat, sans mouvement. */ snap(x: number, y: number) { this.x = x; this.y = y; this.s = this.near; }
   view(): View { const s = this.s; return { s, ox: this.w / 2 - s * this.x, oy: this.top + this.fh / 2 - s * this.y, w: this.w, h: this.h }; }

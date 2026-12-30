@@ -43,11 +43,23 @@ export const PAD_R = 17; const FLY = 400, KEEP = 0.55;
 export const flight = (p: { a: readonly number[]; b: readonly number[] }) => { const dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1]; return Math.max(48, Math.round((Math.sqrt(dx * dx + dy * dy) / FLY) * HZ)); };
 
 /** Caractéristiques effectives d'une balle pendant une manche. */
-export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** demi-angle de la zone de tir à pleine puissance (rad) ; absent = tir exact */ dev?: number }
-/** Demi-angle de la zone de tir pour une puissance p (0 à 1) : un petit tir reste sûr, même avec peu de précision. */
-export const spread = (P: Params, p: number) => (P.dev ?? 0) * (0.1 + 0.9 * p * Math.sqrt(p));
+export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** Précision : pourcentage de force jusqu'auquel la balle part exactement où l'on vise ; absent = tir toujours exact */ sure?: number }
+/**
+ * Vitesse de départ (u/s) d'un tir à `n` % de force. Sur l'herbe, la distance suit à peu près la puissance 1,7 du pourcentage : 10 % effleure la balle, 30 % se dose sans crainte,
+ * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
+ * C'est la seule conversion du jeu : la physique reçoit une vitesse et ne l'amplifie plus.
+ */
+export const speedOf = (n: number) => n * (4.2 + 0.13 * n - 0.00047 * n * n);
+/** L'inverse : le pourcentage qui correspond à une vitesse. */
+export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; } return hi; }
+/** Demi-angle maximal (rad) `e` points de force au-dessus de la Précision : nul au seuil, puis de plus en plus ouvert, sans marche. */
+export const fan = (e: number) => (e <= 0 ? 0 : (Math.min(14, e * (0.04 + 0.004 * e)) * Math.PI) / 180);
+/** Demi-angle de la zone de tir pour une puissance p (0 à 1). Jusqu'à sa Précision, un joueur tire exactement où il vise ; la vitesse, elle, n'en dépend jamais. */
+export const spread = (P: Params, p: number) => (P.sure === undefined ? 0 : fan(forceOf(p * P.vmax) - P.sure));
+/** Composante d'un tir : au 1/64, valeur exacte en binaire. Un tout petit tir garde ainsi sa direction, identique partout. */
+export const grain = (v: number) => Math.trunc(v * 64) / 64;
 export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16, oil: 64, repel: 128, float: 256, kill: 512, ghost: 1024, heavy: 2048 } as const;
-/** dx, dy : entiers, norme ≤ 1000 (= pleine puissance). */
+/** dx, dy : multiples de 1/64, norme ≤ 1000 (= pleine puissance). */
 export interface Shot { tick: number; dx: number; dy: number; mods: number; anchor?: number }
 export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'spring' | 'leap' | 'land' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'tape' | 'splash' | 'boost' | 'portal' | 'lip' | 'hole' | 'anchor' | 'hit' | 'float' | 'wave' | 'repel' | 'kill';
 export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: number; /** balle concernée, si ce n'est pas celle du tireur */ b?: number }
