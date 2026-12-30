@@ -1,6 +1,6 @@
 {
   "slug": "golf-7m2x9qk4vt8r",
-  "fn": "https://aqcwslnryspkjydlrxqg.supabase.co/functions/v1/pocket-putt?forceFunctionRegion=eu-west-3",
-  "rt": "wss://aqcwslnryspkjydlrxqg.supabase.co/realtime/v1/websocket",
-  "key": "sb_publishable_xyF0LEV4GC5jZ0AL1Z9s3w_o6X4wal5"
+  "fn": "https://wmfakjxnmgqanniiajjq.supabase.co/functions/v1/pocket-putt?forceFunctionRegion=eu-west-3",
+  "rt": "wss://wmfakjxnmgqanniiajjq.supabase.co/realtime/v1/websocket",
+  "key": "sb_publishable_zN7C5WmcbAEGNomaC7sXKQ_RH2JDLUL"
 }
