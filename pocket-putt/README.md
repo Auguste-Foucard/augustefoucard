@@ -65,4 +65,4 @@ Le serveur fait autorité : le client n'envoie que la direction et la force du t
 
 ## Pas encore fait
 
-Clubs, éditeur de parcours, notifications hors du jeu. 80 parcours et 8 de Noël, sur les 100 imaginés.
+Clubs, éditeur de parcours, notifications hors du jeu. 115 parcours et 8 de Noël. 26 des plus simples ne sortent plus au hasard : ils restent à l'entraînement et entre amis.

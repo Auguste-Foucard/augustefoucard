@@ -30,7 +30,7 @@ export function rolling(s: string, v: number) {
 let lastHit = 0;
 export function sfx(k: string, p = 0.5, far = 1) {
   if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, v = far;
-  if (['wall', 'stone', 'rubber', 'candy', 'mover'].includes(k)) { if (t - lastHit < 0.025) return; lastHit = t; }
+  if (['wall', 'stone', 'rubber', 'candy', 'spring', 'mover'].includes(k)) { if (t - lastHit < 0.025) return; lastHit = t; }
   switch (k) {
     // Le putter : un claquement sec, un corps grave et un souffle, chacun d'autant plus présent que la balle part vite.
     case 'shot': tone('ball', 640 + 420 * p, t, { v: (0.2 + 0.3 * p) * v, d: 0.05 + 0.02 * p, type: 'triangle', to: 280 }); noise('ball', t, { v: (0.1 + 0.45 * p) * v, d: 0.028 + 0.02 * p, f: 3000 }); tone('ball', 120 + 50 * p, t, { v: (0.08 + 0.62 * p) * v, d: 0.08 + 0.13 * p, to: 46 }); if (p > 0.3) noise('ball', t + 0.015, { v: 0.3 * (p - 0.2) * v, d: 0.12 + 0.24 * p, f: 700, q: 0.8, to: 1800 + 2200 * p }); break;
@@ -40,6 +40,9 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'wall': tone('field', 360 + 140 * p, t, { v: (0.05 + 0.42 * p) * v, d: 0.05 + 0.05 * p, type: 'triangle', to: 200 }); tone('field', 910 + 160 * p, t, { v: 0.12 * p * v, d: 0.03 }); noise('field', t, { v: 0.22 * p * v, d: 0.025, f: 2100 }); if (p > 0.45) tone('field', 110, t, { v: 0.4 * (p - 0.3) * v, d: 0.11, to: 58 }); break;
     case 'stone': tone('field', 720, t, { v: (0.06 + 0.2 * p) * v, d: 0.05, type: 'square', to: 420 }); noise('field', t, { v: 0.25 * p * v, d: 0.04, f: 3600 }); break;
     case 'rubber': tone('field', 190, t, { v: 0.4 * v, d: 0.24, to: 520 }); break;
+    case 'spring': tone('field', 520 + 260 * p, t, { v: 0.3 * v, d: 0.16, type: 'triangle', to: 1040 + 500 * p }); tone('field', 1560 + 520 * p, t + 0.02, { v: 0.13 * v, d: 0.22 }); noise('field', t, { v: 0.2 * v, d: 0.03, f: 2600 }); break;
+    case 'leap': tone('ball', 180, t, { v: 0.4 * v, d: 0.09, type: 'triangle', to: 420 }); tone('ball', 420, t + 0.05, { v: 0.2 * v, d: 0.45, to: 1250 }); noise('ball', t, { v: 0.3 * v, d: 0.4, f: 700, q: 1.4, to: 3600 }); break;
+    case 'land': tone('ball', 150, t, { v: 0.5 * v, d: 0.13, to: 60 }); noise('field', t, { v: 0.22 * v, d: 0.09, f: 900 }); break;
     case 'mover': tone('field', 150, t, { v: 0.4 * v, d: 0.12, type: 'triangle', to: 90 }); break;
     case 'candy': tone('field', 1180, t, { v: (0.1 + 0.25 * p) * v, d: 0.13, type: 'triangle', to: 900 }); tone('field', 2360, t, { v: 0.06 * v, d: 0.09 }); break;
     case 'snow': noise('field', t, { v: 0.34 * v, d: 0.22, f: 900, q: 0.7, to: 380 }); break;

@@ -6,8 +6,9 @@
  *    Même nombre de tirs : manche nulle, aucun point. À égalité après deux manches, la troisième et dernière est un tie-break : un tir chacun sur la cible.
  */
 import { baseId, course, COURSES, TARGETS } from './courses.ts';
-import { BALL_R, compile, HZ, simulate, spread, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
-import { teeClamp, teeOk } from './tee.ts';
+import { inPoly } from './course.ts';
+import { BALL_R, compile, HZ, segDist2, simulate, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { teeClamp, teeOk, teesOf } from './tee.ts';
 import { CLOSE, distAt, nav, think, type BotCfg, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
 
@@ -59,8 +60,17 @@ export const ROUNDS = 2;
 
 /** Tirage pendant un événement : `mix` = [part des classiques décorés, part des parcours exclusifs], le reste est inchangé. */
 export interface EventPool { id: string; courses: string[]; mix: [number, number]; only: boolean }
-export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null): string[] {
-  const out: string[] = first ? [first] : [], seen = () => out.map(baseId), any = (l: string[]) => { const free = l.filter((id) => !seen().includes(id)); return free[Math.floor(rnd() * free.length)]; }, classic = COURSES.map((c) => c.id);
+/** Place offerte par un parcours : gazon libre, et longueur de sa zone de départ. Calculée une fois. */
+const ROOM = new Map<string, boolean>();
+/** Assez vaste pour six balles : personne ne bouche le passage et chacun a sa place au départ. */
+export function vaste(id: string): boolean {
+  let v = ROOM.get(id); if (v !== undefined) return v; const c = course(id), cc = compile(c); let n = 0;
+  for (let y = 10; y < 600; y += 20) for (let x = 10; x < 360; x += 20) if (inPoly(c.outline, x, y) && surfaceAt(c, x, y) !== 'water' && cc.caps.every((s) => segDist2(x, y, s) > (s.r + 22) ** 2)) n++;
+  v = n >= 180 && teesOf(c).reduce((a, t) => a + t[2] * t[3], 0) >= 6200; ROOM.set(id, v); return v;
+}
+/** `crowd` : nombre de balles. À partir de cinq, seuls les terrains vastes sont tirés. */
+export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null, crowd = 2): string[] {
+  const out: string[] = first ? [first] : [], seen = () => out.map(baseId), any = (l: string[]) => { const free = l.filter((id) => !seen().includes(id)); return free[Math.floor(rnd() * free.length)]; }, classic = COURSES.filter((c) => !c.rest && (crowd < 5 || vaste(c.id))).map((c) => c.id);
   while (out.length < n) {
     const r = rnd();
     if (ev && (ev.only || r < ev.mix[1])) out.push(any(ev.courses)); else out.push(any(classic) + (ev && r < ev.mix[0] + ev.mix[1] ? '~' + ev.id : ''));

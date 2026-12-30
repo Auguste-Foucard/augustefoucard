@@ -25,10 +25,18 @@ export const TRAITS: Record<Trait, { name: string; desc: string }> = {
   sable: { name: 'Tout-terrain', desc: 'Sable, boue et neige la freinent beaucoup moins.' },
   trou: { name: 'Aimantée', desc: 'Le trou accepte une balle 12 % plus rapide.' },
 };
+/**
+ * Vitesse de départ (u/s) d'un tir à `n` % de force. La courbe est progressive : 10 % effleure la balle, 30 % se dose sans crainte, 60 % couvre une bonne distance,
+ * et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
+ * C'est la seule conversion du jeu : la physique reçoit une vitesse et ne l'amplifie plus.
+ */
+export const speedOf = (n: number) => n * (6 + 0.095 * n - 0.0003 * n * n);
+/** L'inverse : le pourcentage qui correspond à une vitesse. */
+export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; } return hi; }
 /** Traduit Force et Précision en grandeurs physiques. Joueurs et adversaires virtuels passent tous par ici. */
 export function params(v: StatLevels, special?: Trait): Params {
   const f = Math.max(0, Math.min(CAP.pow, v.pow)), q = Math.max(0, Math.min(CAP.pre, v.pre)), u = (140 - q) / 110;
-  return { vmax: 24 + 15.7 * f, dev: ((0.25 + 5.75 * u * u) * Math.PI) / 180, aim: q / 3.5, capture: special === 'trou' ? 431 : 385, brake: 1, bounce: special === 'bande' ? 0.1 : 0.044, resist: special === 'sable' ? 0.55 : 0.856, grip: special === 'ice' ? 1.7 : 1 };
+  return { vmax: speedOf(f), dev: ((0.25 + 5.75 * u * u) * Math.PI) / 180, aim: q / 3.5, capture: special === 'trou' ? 431 : 385, brake: 1, bounce: special === 'bande' ? 0.1 : 0.044, resist: special === 'sable' ? 0.55 : 0.856, grip: special === 'ice' ? 1.7 : 1 };
 }
 /** Valeurs identiques pour tous : défi du jour, matchs classés entre vrais joueurs, option « Identiques ». */
 export const STD: StatLevels = { pow: 90, pre: 70 };

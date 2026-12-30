@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { think } from '../src/shared/ai.ts'; import { course } from '../src/shared/courses.ts';
+import { think } from '../src/shared/ai.ts'; import { forceOf } from '../src/shared/data.ts'; import { course } from '../src/shared/courses.ts';
 export const { chromium, webkit, devices } = createRequire('/')('playwright');
 export const URL0 = process.env.URL ?? 'http://localhost:8787/essai-local-0000/';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,7 +17,7 @@ export async function player(browser, name, o = {}) {
   p.drag = async (dx, dy, hold) => {
     await p.seat();
     // Le geste part toujours du milieu de l'écran, jamais de la balle.
-    const g = await p.state(() => { const G = __ppl.game, pl = G.canPlace(), x = innerWidth / 2, y = innerHeight / 2; return { x, y, max: G.span(y), dead: pl ? 18 : 12 }; }), { x, y, max, dead } = g, u = (Math.sqrt(0.1024 + (2.72 * Math.hypot(dx, dy)) / 1000) - 0.32) / 1.36, L = dead + u * (max - dead), l = Math.hypot(dx, dy) || 1, ex = x - (dx / l) * L, ey = y - (dy / l) * L;
+    const g = await p.state(() => { const G = __ppl.game, pl = G.canPlace(), x = innerWidth / 2, y = innerHeight / 2; return { x, y, max: G.span(y), dead: pl ? 18 : 12, vmax: G.m.slots[G.me].P.vmax }; }), { x, y, max, dead, vmax } = g, u = Math.min(1, (Math.sqrt(0.1024 + (2.72 * forceOf((vmax * Math.hypot(dx, dy)) / 1000)) / forceOf(vmax)) - 0.32) / 1.36), L = dead + u * (max - dead), l = Math.hypot(dx, dy) || 1, ex = x - (dx / l) * L, ey = y - (dy / l) * L;
     if (!p.cdp && !o.desktop) p.cdp = await ctx.newCDPSession(page); const T = async (t, X, Y) => o.desktop ? (t === 'touchStart' ? (await page.mouse.move(X, Y), page.mouse.down()) : t === 'touchEnd' ? page.mouse.up() : page.mouse.move(X, Y)) : p.cdp.send('Input.dispatchTouchEvent', { type: t, touchPoints: t === 'touchEnd' ? [] : [{ x: X, y: Y }] });
     await T('touchStart', x, y); await T('touchMove', (x + ex) / 2, (y + ey) / 2); await T('touchMove', ex, ey); if (hold) await hold(); await T('touchEnd', ex, ey);
   };

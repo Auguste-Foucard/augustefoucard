@@ -8,6 +8,7 @@ export const teesOf = (c: Course): Zone[] => [c.tee ?? [c.start[0] - 60, c.start
 /** Un endroit où une balle tient : ni dans un mur, ni sur un portail, ni dans l'eau. */
 export function teeFree(c: Course, x: number, y: number): boolean {
   for (const s of compile(c).caps) if (segDist2(x, y, s) < (s.r + BALL_R + 0.6) ** 2) return false;
+  for (const p of c.pads ?? []) if ((x - p.a[0]) ** 2 + (y - p.a[1]) ** 2 < ((p.r ?? 17) + BALL_R) ** 2) return false;
   for (const p of c.portals ?? []) for (const q of [p.a, p.b]) if ((x - q[0]) ** 2 + (y - q[1]) ** 2 < ((p.r ?? 13) + BALL_R) ** 2) return false;
   return surfaceAt(c, x, y) !== 'water';
 }

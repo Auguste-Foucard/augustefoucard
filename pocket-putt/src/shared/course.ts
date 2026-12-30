@@ -2,7 +2,8 @@
 export const W = 360;
 export const H = 600;
 export type V = [number, number];
-export type Mat = 'wood' | 'rubber' | 'stone' | 'candy';
+/** `rail` : paroi lisse qui guide la balle au lieu de la renvoyer, pour les murs courbes. `spring` : bumper qui relance même une balle lente. */
+export type Mat = 'wood' | 'rubber' | 'stone' | 'candy' | 'rail' | 'spring';
 export type Surface = 'grass' | 'sand' | 'ice' | 'mud' | 'snow' | 'tape' | 'water';
 export type Theme = 'jardin' | 'plage' | 'foret' | 'desert' | 'montagne' | 'neige' | 'iles' | 'chateau' | 'volcan' | 'usine';
 export type Shape = { rect: [number, number, number, number] } | { circle: [number, number, number] } | { poly: V[] };
@@ -20,6 +21,8 @@ export type Solid = { p: V[]; m?: Mat; look?: SolidLook };
 export type Bar = { a: V; b: V; r?: number; m?: Mat };
 export type Bump = { x: number; y: number; r: number; m?: Mat; look?: BumpLook };
 export type Portal = { a: V; b: V; r?: number; twoWay?: boolean; /** oriente la sortie */ out?: V };
+/** Catapulte : la balle qui passe sur la plaque `a` s'envole par-dessus tout et retombe toujours en `b`, en gardant une partie de son élan. */
+export type Pad = { a: V; b: V; r?: number };
 export type Mover = { look?: MoverLook } & (
   | { k: 'slide'; a: V; b: V; r: number; move: V; period: number; phase?: number }
   | { k: 'spin'; c: V; len: number; r: number; arms: number; period: number; phase?: number }
@@ -32,7 +35,7 @@ export interface Course {
   outline: V[]; edge?: Mat;
   start: V; hole: V; /** zone de départ [x, y, largeur, hauteur], où le centre de la balle peut être posé (voir tee.ts) */ tee?: [number, number, number, number]; /** second trou et seconde zone de départ, au choix du joueur */ hole2?: V; tee2?: [number, number, number, number]; /** départage : pas de trou, une cible dont voici le centre */ target?: V;
   grounds?: Ground[]; forces?: Force[]; solids?: Solid[]; bars?: Bar[]; bumps?: Bump[];
-  portals?: Portal[]; movers?: Mover[];
+  portals?: Portal[]; movers?: Mover[]; pads?: Pad[]; /** gardé, mais plus tiré au sort */ rest?: boolean;
   /** Couleurs et décor propres à ce parcours (complètent celles du thème). */
   pal?: Record<string, string | string[]>;
   /** Décor d'événement posé autour d'un parcours classique : visuel seulement. */
@@ -65,6 +68,7 @@ export function mirror(c: Course): Course {
     grounds: c.grounds?.map(sh), forces: c.forces?.map((f) => ({ ...sh(f), dir: d(f.dir) })),
     solids: c.solids?.map((s) => ({ ...s, p: s.p.map(v) })), bars: c.bars?.map((b) => ({ ...b, a: v(b.a), b: v(b.b) })),
     bumps: c.bumps?.map((b) => ({ ...b, x: W - b.x })),
+    pads: c.pads?.map((p) => ({ ...p, a: v(p.a), b: v(p.b) })),
     portals: c.portals?.map((p) => ({ ...p, a: v(p.a), b: v(p.b), out: p.out && d(p.out) })),
     movers: c.movers?.map((m) => m.k === 'spin' ? { ...m, c: v(m.c), period: -m.period, phase: -(m.phase ?? 0) + (m.arms % 2 ? 0.5 : 0) }
       : m.k === 'slide' ? { ...m, a: v(m.a), b: v(m.b), move: d(m.move) } : { ...m, a: v(m.a), b: v(m.b) }),

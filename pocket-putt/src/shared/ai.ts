@@ -39,7 +39,7 @@ export function nav(c: Course): Nav {
     for (let i = 0; i < cost.length; i++) if (cost[i]) { const q = (((i % NX) + 0.5) * C - p[0]) ** 2 + ((Math.floor(i / NX) + 0.5) * C - p[1]) ** 2; if (q < bd) { bd = q; best = i; } }
     return best;
   };
-  const links = [...(c.portals ?? []).flatMap((p) => [[near(p.a), near(p.b), 30], ...(p.twoWay ? [[near(p.b), near(p.a), 30]] : [])])];
+  const links = [...(c.pads ?? []).map((p) => [near(p.a), near(p.b), 20]), ...(c.portals ?? []).flatMap((p) => [[near(p.a), near(p.b), 30], ...(p.twoWay ? [[near(p.b), near(p.a), 30]] : [])])];
   d[near(c.hole)] = 0; if (c.hole2) d[near(c.hole2)] = 0;
   for (;;) {
     let u = -1, m = INF;

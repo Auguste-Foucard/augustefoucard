@@ -3,28 +3,12 @@ import assert from 'node:assert/strict';
 import { COURSES, course } from '../src/shared/courses.ts';
 import { compile, simulate, spread, HZ, HOLE_R, segDist2, surfaceAt, sinT } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
-import { params, POWERS, STANDARD, statsOf, statVal } from '../src/shared/data.ts';
+import { forceOf, params, POWERS, speedOf, STANDARD, statsOf, statVal } from '../src/shared/data.ts';
 import { nav, distAt, think, skillOf } from '../src/shared/ai.ts';
 import { inPoly } from '../src/shared/course.ts';
 
-const rng = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-/** Dispersion au départ du tir, comme le fait le serveur. */
-const scatter = (s: { tick: number; dx: number; dy: number; mods: number }, P: typeof STANDARD, r: () => number) => { const a = (r() + r() - 1) * spread(P, Math.hypot(s.dx, s.dy) / 1000), c = Math.cos(a), n = Math.sin(a); return { ...s, dx: Math.trunc(s.dx * c - s.dy * n), dy: Math.trunc(s.dx * n + s.dy * c) }; };
-/** Caractéristiques des vrais adversaires virtuels de ce niveau. */
-const own = (r: number, k: number) => { const q = RIVALS.map((x) => ({ x, d: Math.abs(x.r - r) })).sort((a, b) => a.d - b.d)[k].x; return params(statsOf(q.up, q.ball, q.blvl)); };
-export function play(id: string, rating: number, seed: number, profile = 0) {
-  const c = course(id), cc = compile(c), r = rng(seed), P = own(rating, profile);
-  let x = c.start[0], y = c.start[1], from = 0, shots = 0, water = 0, wet = 0;
-  while (from < c.limit * HZ && shots < 40) {
-    const g = think({ c, x, y, from, P, wet, cfg: { diff: 1, profile, r: rating }, mods: 0, behind: false }, r);
-    let s = g.next(); while (!s.done) s = g.next();
-    const res = simulate(cc, x, y, scatter(s.value.shot, P, r), P);
-    shots++; wet = res.water ? wet + 1 : 0; if (res.water) water++;
-    x = res.x; y = res.y; from = res.end;
-    if (res.holed) return { t: from / HZ, shots, water };
-  }
-  return { t: Infinity, shots, water };
-}
+import { own, play, rng, scatter } from './partie.ts';
+import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { availableParallelism } from 'node:os';
 
 test('sinT est précis', () => { for (let i = -50; i < 50; i++) assert.ok(Math.abs(sinT(i / 37) - Math.sin((i / 37) * 2 * Math.PI)) < 1e-6); });
 
@@ -80,19 +64,21 @@ test('un trou : lente elle tombe, trop rapide elle passe', () => {
 });
 
 const GRADES: [string, number][] = [1000, 1200, 1400, 1600, 1800, 2050, 2350].map((r) => [String(r), r]);
-test('les bots finissent tous les parcours, et chaque niveau fait mieux que le précédent', () => {
-  const avg: number[] = [], hio: number[] = [];
-  for (const [name, r] of GRADES) {
-    let tot = 0, one = 0, line = ''; const N = process.env.N ? +process.env.N : 8;
-    for (const c of COURSES) {
-      let sh = 0, dnf = 0;
-      for (let i = 0; i < N; i++) { const p = play(c.id, r, i * 31 + r, i % 5); if (p.t === Infinity) dnf++; sh += p.shots; if (p.shots === 1) one++; }
-      tot += sh / N; line += ` ${c.id}:${(sh / N).toFixed(1)}${dnf ? '!' + dnf : ''}`;
-      if (r >= 1200) assert.ok(dnf <= (r < 1500 ? 1 : 0), c.id + ' non terminé en ' + name); // une mauvaise série reste possible à petit classement
-    }
-    avg.push(tot / COURSES.length); hio.push(one); console.log(name, avg.at(-1)!.toFixed(2) + ' tirs,', one + ' trous en un,', line);
-  }
-  // 336 parties par niveau : l'erreur type d'un écart est d'environ 0,06 tir. Deux niveaux voisins peuvent donc se toucher, pas deux niveaux espacés.
+test('dosage : le même tir à force égale avec toutes les balles, doux au début, puissant à la fin', () => {
+  const c = { ...course('pre'), id: 'piste', outline: [[10, 10], [350, 10], [350, 590], [10, 590]] as [number, number][], bars: [], bumps: [], solids: [], grounds: [], forces: [], hole: [30, 30] as [number, number] }, cc = compile(c), at = (n: number, pow: number) => { const P = params({ pow, pre: 130 }); return 570 - simulate(cc, 180, 570, { tick: 0, dx: 0, dy: -Math.round((1000 * speedOf(n)) / P.vmax), mods: 0 }, P).y; };
+  for (const n of [10, 20, 30, 45, 60]) { const l = [60, 90, 120, 150].map((p) => at(n, p)); assert.ok(Math.max(...l) - Math.min(...l) < 3, `${n} % : ${l}`); }
+  assert.ok(at(10, 150) > 15 && at(10, 150) < 40); assert.ok(at(30, 150) > 110 && at(30, 150) < 180); assert.ok(at(60, 150) > 340 && at(60, 150) < 460);
+  for (let n = 1; n < 150; n++) { assert.ok(speedOf(n + 1) > speedOf(n)); assert.ok(Math.abs(forceOf(speedOf(n)) - n) < 0.01); } assert.ok(speedOf(150) > 1.5 * speedOf(100));
+});
+test('les bots finissent tous les parcours, et chaque niveau fait mieux que le précédent', async () => {
+  const avg: number[] = [], hio: number[] = [], res: [string, number, number, number][][] = [], todo = GRADES.map(([, r], k) => ({ r, k }));
+  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => { for (let q = todo.shift(); q; q = todo.shift()) res[q.k] = JSON.parse((await promisify(execFile)(process.execPath, [new URL('partie.ts', import.meta.url).pathname, String(q.r)], { maxBuffer: 1e7 })).stdout); }));
+  GRADES.forEach(([name, r], k) => {
+    avg.push(res[k].reduce((a, x) => a + x[1], 0) / res[k].length); hio.push(res[k].reduce((a, x) => a + x[3], 0));
+    console.log(name, avg.at(-1)!.toFixed(2) + ' tirs,', hio.at(-1) + ' trous en un,', res[k].map(([id, s, d]) => `${id}:${s.toFixed(1)}${d ? '!' + d : ''}`).join(' '));
+    if (r >= 1200) for (const [id, , dnf] of res[k]) assert.ok(dnf <= (r < 1500 ? 1 : 0), id + ' non terminé en ' + name); // une mauvaise série reste possible à petit classement
+  });
+  // Huit parties par parcours et par niveau : l'erreur type d'un écart est d'environ 0,04 tir. Deux niveaux voisins peuvent donc se toucher, pas deux niveaux espacés.
   for (let d = 1; d < avg.length; d++) { assert.ok(avg[d] < avg[d - 1] + 0.1, avg.join(' ')); if (d > 1) assert.ok(avg[d] < avg[d - 2], avg.join(' ')); }
   assert.ok(hio[6] > hio[3] && hio[3] > hio[0]);
 });

@@ -9,7 +9,7 @@ import { surfaceAt } from './physics.ts';
 import { distAt, nav } from './ai.ts';
 import { BALL, type Ball } from './data.ts';
 import type { EventPool, Match } from './match.ts';
-import { AVATARS, grant, VICTORIES, type Gains, type Profile } from './progress.ts';
+import { ACH, AVATARS, grant, setAch, VICTORIES, type Gains, type Profile } from './progress.ts';
 import { NOEL } from './events/noel2026.ts';
 
 export interface Reward { ball?: string; avatar?: string; title?: string; victory?: string; coins?: number; gems?: number }
@@ -26,6 +26,7 @@ export const EV_AVATARS: Record<string, [string, string]> = {};
 export function register(e: EventDef) {
   EVENTS.set(e.id, e); e.courses.forEach(addCourse); addDecorated(e.id, e.deco);
   for (const b of e.balls) BALL.set(b.id, { ...b, st: {}, skin: true });
+  if (e.balls.length) ACH['col_' + e.id] = setAch(e.name, `Réunis les ${e.balls.length} balles de l’événement`, e.balls.map((b) => b.id), 1000, 25);
   Object.assign(VICTORIES, e.victories); Object.assign(EV_AVATARS, e.avatars);
 }
 register(NOEL);
