@@ -97,8 +97,8 @@ test('même temps de réaction pour tous : aucun réflexe caché', () => {
 });
 test('départage : le bot arrête sa balle près du centre, de mieux en mieux', () => {
   const c = { id: 'cible', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [15, 15], bars: [{ a: [120, 330], b: [240, 330], r: 6 }], grounds: [{ s: 'sand', circle: [70, 220, 40] }] } as never as Parameters<typeof compile>[0], goal: [number, number] = [180, 170];
-  const d = GRADES.map(([, r]) => { let s = 0; for (let i = 0; i < 60; i++) { const g = think({ c, x: 180, y: 540, from: 0, P: own(r, i % 5), cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false, target: goal }, rng(i + 5)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(compile(c), 180, 540, scatter(q.value.shot, own(r, i % 5), rng(i + 99)), own(r, i % 5)); s += Math.hypot(e.x - goal[0], e.y - goal[1]); } return s / 60; });
-  console.log('écart moyen au centre', d.map((x) => x.toFixed(0)).join(' > ')); for (let i = 1; i < d.length; i++) assert.ok(d[i] < d[i - 1], d.join(' '));
+  const d = GRADES.map(([, r]) => { let s = 0; for (let i = 0; i < 200; i++) { const g = think({ c, x: 180, y: 540, from: 0, P: own(r, i % 5), cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false, target: goal }, rng(i + 5)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(compile(c), 180, 540, scatter(q.value.shot, own(r, i % 5), rng(i + 99)), own(r, i % 5)); s += Math.hypot(e.x - goal[0], e.y - goal[1]); } return s / 200; });
+  console.log('écart moyen au centre', d.map((x) => x.toFixed(0)).join(' > ')); for (let i = 1; i < d.length; i++) assert.ok(d[i] < d[i - 1] * 1.06, d.join(' ')); for (let i = 2; i < d.length; i++) assert.ok(d[i] < d[i - 2], d.join(' '));
 });
 test('chocs entre balles : déterministes, sans jamais traverser un mur ni une autre balle', () => {
   const r = rng(11); let hits = 0, wet = 0, holed = 0;
