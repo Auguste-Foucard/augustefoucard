@@ -4,13 +4,15 @@
  */
 import { course } from './courses.ts';
 import type { Course } from './course.ts';
-import { compile, MODS, simulate, type Params, type SimResult } from './physics.ts';
-import { aside, type Match, type Seg, type Slot } from './match.ts';
+import { compile, forceOf, MODS, simulate, surfaceAt, type Params, type SimResult } from './physics.ts';
+import { aside, type Match, type RoundRes, type Seg, type Slot } from './match.ts';
+
+import type { Coup, Faits } from './titres.ts';
 
 /** Un tir : manche, joueur, balle, tir, puis les autres balles et l'endroit sec d'où venait une balle à l'eau. */
 export type Take = [round: number, s: number, x: number, y: number, tick: number, dx: number, dy: number, mods: number, o: NonNullable<Seg['o']>, h?: [number, number]];
-export type FilmSlot = Pick<Slot, 'uid' | 'name' | 'avatar' | 'ph' | 'ball' | 'lvl' | 'team' | 'P' | 'powers' | 'pres'> & { bot?: 1 };
-export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; takes: Take[]; /** match de tournoi */ tour?: string; leg?: number; /** beau coup : ce qui le distingue */ tag?: string; /** beau coup : parcours de la rencontre et manche, pour retrouver le même décor */ look?: [string[], number] }
+export type FilmSlot = Pick<Slot, 'uid' | 'name' | 'avatar' | 'ph' | 'ball' | 'lvl' | 'team' | 'P' | 'powers' | 'pres' | 'title'> & { bot?: 1 };
+export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; /** résultat complet de chaque manche */ rs?: RoundRes[]; takes: Take[]; /** match de tournoi */ tour?: string; leg?: number; /** beau coup : ce qui le distingue */ tag?: string; /** beau coup : parcours de la rencontre et manche, pour retrouver le même décor */ look?: [string[], number] }
 /** Ce que montre la liste, sans les tirs. */
 export interface FilmCard { id: string; kind: 0 | 1; ts: number; mode: Match['mode']; course: string; tag?: string; win: boolean; score: string; vs: string; shots: number }
 
@@ -32,20 +34,38 @@ export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(cours
 /** Le film se rejoue-t-il encore à l'identique ? */
 export const valid = (f: Film) => f.courses.every((id, i) => sigOf(id) === f.sig[i]);
 
-const slot = (s: Slot): FilmSlot => ({ uid: s.uid, name: s.name, avatar: s.avatar, ...(s.ph ? { ph: s.ph } : {}), ball: s.ball, lvl: s.lvl, team: s.team, P: s.P, powers: s.powers, ...(s.pres ? { pres: s.pres } : {}), ...(s.uid ? {} : { bot: 1 as const }) });
-export const filmOf = (m: Match, me: number, now: number): Film => ({ mode: m.mode, kind: m.kind, ts: now, me, slots: m.slots.map(slot), courses: m.courses, sig: m.courses.map(sigOf), wins: m.wins, winner: m.winner, res: m.results.map((r) => r.win), takes: m.film ?? [], ...(m.tour ? { tour: m.tour, leg: m.leg } : {}) });
+const slot = (s: Slot): FilmSlot => ({ uid: s.uid, name: s.name, avatar: s.avatar, ...(s.ph ? { ph: s.ph } : {}), ball: s.ball, lvl: s.lvl, team: s.team, P: s.P, powers: s.powers, ...(s.pres ? { pres: s.pres } : {}), ...(s.title ? { title: s.title } : {}), ...(s.uid ? {} : { bot: 1 as const }) });
+export const filmOf = (m: Match, me: number, now: number): Film => ({ mode: m.mode, kind: m.kind, ts: now, me, slots: m.slots.map(slot), courses: m.courses, sig: m.courses.map(sigOf), wins: m.wins, winner: m.winner, res: m.results.map((r) => r.win), rs: m.results, takes: m.film ?? [], ...(m.tour ? { tour: m.tour, leg: m.leg } : {}) });
 export const rerun = (f: Pick<Film, 'slots' | 'courses'>, t: Take, record = false): SimResult => simulate(compile(course(f.courses[t[0]])), t[2], t[3], segOf(t).shot, f.slots[t[1]].P, { record, others: aside(f.slots, segOf(t)), t: f.slots[t[1]].team, home: t[9] });
+
+/** Résultats des tirs déjà recalculés : replays, beaux coups et titres secrets regardent les mêmes. */
+const seen = new WeakMap<Take, SimResult>();
+const once = (f: Pick<Film, 'slots' | 'courses'>, t: Take) => { let r = seen.get(t); if (!r) seen.set(t, (r = rerun(f, t))); return r; };
+/** Ce qui est arrivé au joueur `i` dans une rencontre terminée : de quoi reconnaître un exploit, ou un beau raté. `gap` : adversaire le mieux classé moins lui ; `elo` : son classement après. */
+export function facts(f: Film, i: number, o: { win: boolean; used: number; gap: number; elo: number; now: number; title: string }): Faits {
+  const me = f.slots[i], foe = (k: number) => f.slots[k].team !== me.team, shots: Coup[] = [], n = new Map<number, number>(); let victim = 0, gifted = 0;
+  for (const t of f.takes) {
+    const c = course(f.courses[t[0]]), s = t[1], r = once(f, t); if (s !== i) { const q = r.others.find((x) => x.k === i); if (q && foe(s)) { if (q.killed || q.water) victim++; if (q.holed) gifted++; } continue; }
+    const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); if (c.target) continue; const h = [c.hole, ...(c.hole2 ? [c.hole2] : [])], to = (x: number, y: number) => Math.min(...h.map((q) => Math.hypot(q[0] - x, q[1] - y))), on = r.holed || r.water ? '' : surfaceAt(c, r.x, r.y), l = (g: (x: SimResult['others'][number]) => boolean) => r.others.filter(g).length;
+    shots.push({ p: forceOf((Math.hypot(t[5], t[6]) / 1000) * me.P.vmax), n: k, bounces: r.bounces, wet: r.water, holed: r.holed, lip: r.events.some((e) => e.k === 'lip' && e.b === undefined), d0: to(t[2], t[3]), d1: r.holed ? 0 : to(r.x, r.y), far: Math.hypot(r.x - t[2], r.y - t[3]), sand: on === 'sand', ice: on === 'ice', portal: r.events.some((e) => e.k === 'portal' && e.b === undefined),
+      hit: l((x) => x.hit && foe(x.k)), sunk: l((x) => x.water && foe(x.k)), kill: l((x) => !!x.killed && foe(x.k)), gift: l((x) => x.holed && foe(x.k)), oops: l((x) => (x.water || !!x.killed) && !foe(x.k)), help: l((x) => x.holed && !foe(x.k)) });
+  }
+  const R = f.rs ?? [], rs = R.filter((r) => !r.tie), tb = R.find((r) => r.tie && !r.dec), foes = f.slots.filter((s) => s.team !== me.team), card = rs.flatMap((r) => r.order.filter((q) => q.s === i).map((q) => ({ shots: q.shots, holed: q.t !== null }))), z = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: 'numeric', day: 'numeric', month: 'numeric', year: 'numeric', hourCycle: 'h23' }).formatToParts(o.now).map((p) => [p.type, Number(p.value)]));
+  const far = tb && tb.teams[me.team] >= 0 && tb.teams[me.team] < 5e3 ? Math.min(...tb.teams.filter((d, t) => t !== me.team && d >= 0)) : NaN;
+  return { shots, win: o.win, mode: f.mode, real: foes.some((s) => s.uid), mine: f.wins[me.team], theirs: Math.max(...f.wins.filter((_, t) => t !== me.team)), rounds: rs.map((r) => (r.win < 0 ? 0 : r.win === me.team ? 1 : -1)), card, hio: card.filter((q) => q.holed && q.shots === 1).length, used: o.used, gap: o.gap, elo: o.elo,
+    tie: Number.isFinite(far) && far < 5e3 ? tb!.teams[me.team] - far : null, foeIn: rs.some((r) => r.order.some((q) => foe(q.s) && q.t !== null)), victim, gifted, twin: foes.some((s) => s.title === o.title && o.title !== 'Apprenti'), clone: foes.some((s) => s.ball === me.ball && s.ball !== 'atlas'), hour: z.hour, day: z.day, month: z.month, wday: new Date(Date.UTC(z.year, z.month - 1, z.day)).getUTCDay() };
+}
 
 /** Les plus beaux coups d'un joueur dans une rencontre : trou en un, longue distance, rebonds, élimination. */
 export function highlights(f: Film, i: number): { score: number; film: Film }[] {
   const out: { score: number; film: Film }[] = [], n = new Map<number, number>();
   for (const t of f.takes) {
     if (t[1] !== i) continue; const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); const c = course(f.courses[t[0]]); if (c.target) continue;
-    const r = rerun(f, t), kills = r.others.filter((o) => o.killed && f.slots[o.k].team !== f.slots[i].team).length, wet = r.others.filter((o) => o.water && f.slots[o.k].team !== f.slots[i].team).length, far = Math.hypot(t[2] - c.hole[0], t[3] - c.hole[1]);
+    const r = once(f, t), kills = r.others.filter((o) => o.killed && f.slots[o.k].team !== f.slots[i].team).length, wet = r.others.filter((o) => o.water && f.slots[o.k].team !== f.slots[i].team).length, far = Math.hypot(t[2] - c.hole[0], t[3] - c.hole[1]);
     if (!r.holed && !kills && !wet) continue;
     const score = Math.round((r.holed ? 10 + (k === 1 ? 45 : 0) + Math.min(6, r.bounces) * 7 + far / 14 : 0) + kills * 38 + wet * 34 + (c.size && r.holed ? 6 : 0)); if (score < 36) continue;
     const tag = r.holed && k === 1 ? 'Trou en un' : kills ? 'Élimination' : wet ? 'À l’eau !' : r.bounces > 2 ? `${r.bounces} rebonds` : far > 260 ? 'De très loin' : 'Beau coup';
-    out.push({ score, film: { ...f, me: i, takes: [[0, ...t.slice(1)] as Take], courses: [f.courses[t[0]]], look: [f.courses, t[0]], sig: [f.sig[t[0]]], res: [], wins: f.wins.map(() => 0), winner: -1, tag } });
+    out.push({ score, film: { ...f, me: i, takes: [[0, ...t.slice(1)] as Take], courses: [f.courses[t[0]]], look: [f.courses, t[0]], sig: [f.sig[t[0]]], res: [], rs: [], wins: f.wins.map(() => 0), winner: -1, tag } });
   }
   return out.sort((a, b) => b.score - a.score);
 }

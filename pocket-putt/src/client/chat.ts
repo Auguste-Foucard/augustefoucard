@@ -2,6 +2,7 @@
  * Messagerie privée. Le panneau vit à part du reste de l'interface : il n'est jamais reconstruit pendant qu'on écrit,
  * et suit exactement la partie visible de l'écran quand le clavier de l'iPhone s'ouvre. En partie, il laisse le tableau de marque et le chronomètre visibles.
  */
+import { status } from './titre.ts';
 import { net } from './net.ts';
 import { icon } from './icons.ts';
 import { face } from './photo.ts';
@@ -64,9 +65,9 @@ async function send() {
 function note(t: string) { list.insertAdjacentHTML('beforeend', `<p class="err" role="alert">${esc(t)}</p>`); list.scrollTop = 1e7; }
 const day = (t: number) => { const d = new Date(t), n = new Date(net.now()), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 864e5); return k <= 0 ? 'Aujourd’hui' : k === 1 ? 'Hier' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); };
 function draw(body: boolean) {
-  const f = H.friends().find((x) => x.uid === uid), n = unread(), ST: Any = { free: 'Disponible', play: 'En partie', room: 'Dans un salon', off: 'Hors ligne' }, x = `<button data-a="dmclose" aria-label="Fermer">${icon('close')}</button>`; box.classList.toggle('conv', !!f);
-  const h = f ? `<button data-a="dm" aria-label="Toutes les conversations">${icon('back')}${n ? `<span class="dot">${n}</span>` : ''}</button>${face(f, '', 'sm')}<div class="grow"><b>${esc(f.name)}</b><small class="stx ${f.st}"><i class="st ${f.st}"></i>${ST[f.st]}</small></div>${x}` : `<h2 class="grow">Messages</h2>${x}`, e = box.querySelector('header')!; if (e.innerHTML !== h) e.innerHTML = h;
+  const f = H.friends().find((x) => x.uid === uid), n = unread(), x = `<button data-a="dmclose" aria-label="Fermer">${icon('close')}</button>`; box.classList.toggle('conv', !!f);
+  const h = f ? `<button data-a="dm" aria-label="Toutes les conversations">${icon('back')}${n ? `<span class="dot">${n}</span>` : ''}</button>${face(f, '', 'sm')}<div class="grow"><b>${esc(f.name)}</b>${status(f)}</div>${x}` : `<h2 class="grow">Messages</h2>${x}`, e = box.querySelector('header')!; if (e.innerHTML !== h) e.innerHTML = h;
   if (!body) return; const top = list.scrollTop;
-  if (!f) { const a = [...H.friends()].sort((p, q) => (q.un ?? 0) - (p.un ?? 0) || (q.lm ?? 0) - (p.lm ?? 0)); list.innerHTML = a.length ? a.map((q) => `<button class="li" data-a="dm:${q.uid}">${face(q)}<div class="grow"><b>${esc(q.name)}</b><small class="stx ${q.st}"><i class="st ${q.st}"></i>${ST[q.st]}</small></div>${q.un ? `<span class="dot">${q.un}</span>` : ''}</button>`).join('') : '<p class="mute c">Ajoute un ami pour lui écrire.</p>'; list.scrollTop = top; return; }
+  if (!f) { const a = [...H.friends()].sort((p, q) => (q.un ?? 0) - (p.un ?? 0) || (q.lm ?? 0) - (p.lm ?? 0)); list.innerHTML = a.length ? a.map((q) => `<button class="li" data-a="dm:${q.uid}">${face(q)}<div class="grow"><b>${esc(q.name)}</b>${status(q)}</div>${q.un ? `<span class="dot">${q.un}</span>` : ''}</button>`).join('') : '<p class="mute c">Ajoute un ami pour lui écrire.</p>'; list.scrollTop = top; return; }
   let d = ''; list.innerHTML = l.length ? l.map((m, i) => { const k = day(m.ts), s = k === d ? '' : `<p class="day">${(d = k)}</p>`, me = m.a === H.me(), p = l[i + 1], end = !p || p.a !== m.a || p.ts - m.ts > 3e5; return `${s}<div class="mg${me ? ' me' : ''}${m.st ? ' ' + m.st : ''}${end ? ' end' : ''}"><span>${esc(m.txt)}</span>${m.st === 'fail' ? '<small>Non envoyé</small>' : end ? `<small class="num">${new Date(m.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>` : ''}</div>`; }).join('') : busy ? '' : `<p class="mute c">Écris le premier message à ${esc(f.name)}.</p>`; list.scrollTop = top;
 }

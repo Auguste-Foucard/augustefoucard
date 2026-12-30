@@ -3,6 +3,7 @@
  * Les dates font foi côté serveur. Un nouvel événement peut être envoyé au serveur (voir README) sans reconstruire le jeu,
  * tant qu'il réutilise les surfaces, habillages et animations déjà connus du moteur.
  */
+import { earn } from './titres.ts';
 import { addCourse, addDecorated, baseId, COURSES, course } from './courses.ts';
 import { inPoly, type Course } from './course.ts';
 import { surfaceAt } from './physics.ts';
@@ -51,13 +52,13 @@ export function matchPoints(e: EventDef, m: Match, i: number): number {
 }
 export const tourPoints = (place: number, diff: number) => Math.round((place === 1 ? 40 : place === 2 ? 22 : place <= 4 ? 12 : 5) * (0.5 + 0.15 * diff));
 export function rewardLabel(r: Reward): string[] {
-  const o: string[] = []; if (r.ball) o.push('Balle « ' + BALL.get(r.ball)!.name + ' »'); if (r.avatar) o.push('Avatar'); if (r.title) o.push('Titre « ' + r.title + ' »'); if (r.victory) o.push('Victoire « ' + VICTORIES[r.victory].name + ' »');
+  const o: string[] = []; if (r.ball) o.push('Balle « ' + BALL.get(r.ball)!.name + ' »'); if (r.avatar) o.push('Avatar'); if (r.title) o.push('Titre secret'); if (r.victory) o.push('Victoire « ' + VICTORIES[r.victory].name + ' »');
   if (r.coins) o.push(r.coins + ' pièces'); if (r.gems) o.push(r.gems + ' diamants'); return o;
 }
 function give(p: Profile, g: Gains, r: Reward) {
   const add = (l: string[], v?: string) => { if (v && !l.includes(v)) l.push(v); };
   if (r.ball && !p.balls[r.ball]) p.balls[r.ball] = { lvl: 1 };
-  add(p.avatars, r.avatar); add(p.titles, r.title); add(p.victories, r.victory); grant(p, g, { coins: r.coins, gems: r.gems }); g.unlocks.push(...rewardLabel({ ...r, coins: 0, gems: 0 }));
+  add(p.avatars, r.avatar); if (r.title) earn(p, r.title); add(p.victories, r.victory); grant(p, g, { coins: r.coins, gems: r.gems }); g.unlocks.push(...rewardLabel({ ...r, coins: 0, gems: 0 }));
 }
 /** Ajoute des points et de l'avancée. Tout ce qui est gagné est donné aussitôt : rien ne se perd si l'événement se termine. */
 export function advance(e: EventDef, p: Profile, g: Gains, pts: number, k: Partial<Record<EvKey, number>>) {

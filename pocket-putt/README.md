@@ -61,7 +61,9 @@ Les tests e2e visent le serveur local ; `URL`, `CODE` et `ADMIN` permettent d'en
 - Classement mondial : RPC `ladder` et `find` de `league.ts`, calculés sur tous les comptes, sans les bots.
 - Tournoi : `tourMaps` tire les parcours une fois par tour du tableau (`Tour.maps`), `inTour` dit si un joueur est encore en course.
 - Décors : `src/client/skins.ts` choisit l'environnement d'une manche (mêmes murs, même physique), `biomes.ts` le dessine (matières, décor, eau, ambiance). Le serveur n'en sait rien.
-- Vue des grands terrains : `src/client/camera.ts`.
+- Un parcours est toujours visible en entier : `layout()` dans `src/client/game.ts`. Les grands sont resserrés au format de l'écran par `serrer()` (`src/shared/course.ts`).
+- Titres (purement cosmétiques) et conditions secrètes : `src/shared/titres.ts` ; faits d'une rencontre : `facts()` dans `src/shared/film.ts`.
+- Commandes des replays : `src/client/replay.ts`, horloge du terrain : `src/client/clock.ts`.
 - Replays : `src/shared/film.ts` note les tirs, pas l'image. Un film se rejoue avec le même moteur et n'est plus proposé si la physique ou le terrain a changé. Table `films`, dix rencontres et dix beaux coups par joueur.
 - `src/shared` : règles communes au serveur et au client (physique déterministe à 120 Hz, parcours, bots, progression, événements)
 - `docs/BOTS.md` : niveaux des bots, règles d’équité et mesures

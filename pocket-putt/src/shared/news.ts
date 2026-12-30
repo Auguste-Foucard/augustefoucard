@@ -6,6 +6,10 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.3', date: '2026-12-30', title: 'Des titres à collectionner',
+    feat: [['podium', 'Plus de cent nouveaux titres, souvent ridicules. Certains tombent des coffres ou des niveaux, d’autres récompensent un exploit… ou un raté mémorable. À toi de les découvrir : tu peux équiper un titre dès qu’il se révèle.'], ['crown', 'Ton titre s’affiche sous ton pseudo : profil, classement, salon, présentation des joueurs et fin de partie. Les plus rares scintillent.'], ['friends', 'Dans le profil d’un ami, revois ses trois dernières parties : tirs, atouts, effets et résultat de chaque manche. Pause, x2 et x4.']],
+    play: [['flag', 'Tous les parcours tiennent en entier à l’écran. Plus de zoom ni de vue qui suit la balle ; les 22 plus grands ont été resserrés.'], ['clock', 'La liste d’amis indique la vraie dernière connexion de chacun.'], ['friends', '« Ton apparence » va à l’essentiel : ta photo, ton titre et ta collection.']],
+    fix: [['check', 'Un pseudo long ne déborde plus dans le profil.'], ['clock', 'Les replays enregistrés sur les 22 grands parcours ne sont plus proposés : leur tracé a changé.']] },
   { v: '5.2', date: '2026-12-30', title: 'Huit nouveaux décors',
     feat: [['flag', 'Tes parcours voyagent : jardin japonais, terres volcaniques, lagon tropical, forêt d’automne, ruines antiques, golf nocturne, forêt enchantée et îles célestes. Le décor change d’une manche à l’autre. Les murs et la physique, eux, ne bougent pas.']],
     play: [['spark', 'L’eau prend du relief : dégradé vers le large, petites vagues le long des berges, reflets, et une vraie gerbe quand une balle y tombe.'], ['spark', 'Les terrains vivent un peu : pétales, feuilles, lucioles, braises ou nuages, toujours discrets.'], ['cup', 'En tournoi, tout le monde joue les mêmes parcours au même tour. Ils changent au tour suivant.'], ['cup', 'Tu peux regarder le match d’un autre joueur du tournoi, avec l’œil posé sur le tableau.']],

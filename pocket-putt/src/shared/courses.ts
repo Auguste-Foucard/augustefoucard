@@ -1,4 +1,4 @@
-import { mirror, type Course, type V } from './course.ts';
+import { mirror, serrer, type Course, type V } from './course.ts';
 import { TERRAINS } from './terrains.ts';
 import { TERRAINS2 } from './terrains2.ts';
 import { TERRAINS3 } from './terrains3.ts';
@@ -155,7 +155,7 @@ export const CLASSICS: Course[] = [
 
 /** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
 /** Tous les parcours, y compris les parcours retirés (`old`) : leurs records et l'historique gardent leur nom. */
-export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7];
+export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7].map(serrer);
 /** Ceux que l'on joue. */
 export const COURSES = EVERY.filter((c) => !c.old);
 const byId = new Map<string, Course>();

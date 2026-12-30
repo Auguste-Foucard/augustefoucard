@@ -52,7 +52,7 @@ export function openLoot(type: number, items: Item[], last: ((from: number) => v
     slot.innerHTML = `<div class="pit" style="--c:${n ? c : GOLD};--k:${it.rar + 1};--d:0s"><i class="ry"></i><i class="hl"></i><i class="rg"></i>${it.rar > 1 ? '<i class="rg b"></i>' : ''}${Array.from({ length: 8 + 5 * it.rar }, (_, i) => { const a = i * 2.4, r = 90 + (i % 5) * 16 + 14 * it.rar; return `<u style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px"></u>`; }).join('')}<div class="it">${it.art}</div></div><div class="tx">${it.info}${end0 ? end : ''}</div>`;
     sfx('set', Math.min(1, n / 4)); later(n || slow ? 300 : 380, () => { sfx(it.snd); buzz(12 + 10 * it.rar); }); count(slot); if (end0) { e.classList.add('open'); hint.textContent = ''; } else hint.textContent = 'Touche pour continuer'; busy = true; later(260, () => { busy = false; }); // un double toucher ne saute rien
   };
-  e.addEventListener('click', (q) => { if (e.classList.contains('open')) return; q.stopPropagation(); next(); }); later(1300, () => { if (n < 0) next(); });
+  e.addEventListener('click', (q) => { if (e.classList.contains('open') || (q.target as HTMLElement).closest('[data-a]')) return; q.stopPropagation(); next(); }); later(1300, () => { if (n < 0) next(); });
 }
 /** Les gains se posent l'un après l'autre et se comptent. */
 function count(root: HTMLElement) {
