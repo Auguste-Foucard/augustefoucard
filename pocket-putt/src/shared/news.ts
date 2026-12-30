@@ -6,8 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
-  { v: '3.9', date: '2026-12-30', title: 'Ça glisse mieux',
-    play: [['duel', 'La balle glisse davantage : elle garde son élan plus longtemps et s’arrête en douceur. Un même pourcentage l’envoie toujours à la même distance en ligne droite.'], ['more', 'Les flèches au sol poussent nettement plus fort.'], ['target', 'Les murs ralentissent moins la balle, et elle file le long des parois.'], ['flag', 'Le Trébuchet : la deuxième catapulte est mieux placée, l’envol ne se rate plus de peu.'], ['clock', 'Les replays enregistrés avant cette version ne sont plus proposés : la balle n’y roulerait plus pareil.']] },
+  { v: '3.9', date: '2026-12-30', title: 'Ça glisse, et ça brille',
+    play: [['duel', 'La balle glisse davantage : elle garde son élan plus longtemps et s’arrête en douceur. En ligne droite, un même pourcentage l’envoie toujours à la même distance.'], ['more', 'Les flèches au sol poussent nettement plus fort.'], ['target', 'Les murs ralentissent moins la balle, et elle file le long des parois.'], ['chest', 'Quand tu gagnes un coffre de cuivre ou mieux, il tombe du ciel, rebondit et s’illumine. Plus il est précieux, plus l’effet est grand.'], ['spark', 'Ouverture des coffres : la lumière s’échappe à chaque secousse, les pièces jaillissent, puis tes gains se comptent un par un.'], ['flag', 'Le Trébuchet : la deuxième catapulte est mieux placée, l’envol ne se rate plus de peu.'], ['clock', 'Les replays enregistrés avant cette version ne sont plus proposés : la balle n’y roulerait plus pareil.']] },
   { v: '3.8', date: '2026-12-30', title: 'Un trait encore un peu plus fin',
     play: [['target', 'Jusqu’à ta Précision, le trait de visée est encore légèrement plus fin.']] },
   { v: '3.7', date: '2026-12-30', title: 'Un trait un peu plus fin',

@@ -83,6 +83,13 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'chest': noise('ui', t, { v: 0.2, d: 0.4, f: 600, to: 4000 }); [659, 831, 988, 1319].forEach((f, i) => tone('ui', f, t + 0.25 + i * 0.07, { v: 0.2, d: 0.5 })); break;
     // Coffres : un roulement qui monte, puis un accord d'autant plus riche que la balle est rare.
     case 'unbox': noise('ui', t, { v: 0.16, d: 0.85, f: 260, q: 1.2, to: 3200 }); for (let i = 0; i < 9; i++) tone('ui', 150 + i * (18 + 22 * p), t + 0.12 + 0.72 * (1 - (1 - i / 9) ** 1.6), { v: 0.1 + 0.012 * i, d: 0.07, type: 'triangle' }); break;
+    // Coffre gagné en fin de match : il siffle en tombant, cogne, puis une montée de notes d'autant plus longue qu'il est précieux.
+    case 'fall': noise('ui', t, { v: 0.12, d: 0.36, f: 3200, q: 2, to: 500 }); tone('ui', 1250, t, { v: 0.05, d: 0.36, to: 300 }); break;
+    case 'drop': { const n = Math.round(p * 5); tone('ui', 130, t, { v: 0.5, d: 0.26, type: 'triangle', to: 46 }); noise('ui', t, { v: 0.32, d: 0.1, f: 520 }); noise('ui', t + 0.05, { v: 0.05 + 0.03 * n, d: 0.5 + 0.12 * n, f: 2400, q: 0.6, to: 7800 }); [523, 659, 784, 1047, 1319, 1568].slice(0, 2 + n).forEach((f, i) => { tone('ui', f, t + 0.12 + i * 0.07, { v: 0.17, d: 0.4 + 0.08 * n, type: 'triangle' }); tone('ui', f * 2, t + 0.12 + i * 0.07, { v: 0.05, d: 0.5 }); }); break; }
+    // Pièces qui jaillissent du coffre, puis chaque gain qui se pose.
+    case 'spill': { const n = 7 + Math.round(p * 9); for (let i = 0; i < n; i++) tone('ui', 1500 + 260 * ((i * 5) % 7), t + 0.05 + 0.6 * (i / n) ** 1.3, { v: 0.055, d: 0.1 }); break; }
+    case 'tick': tone('ui', 880 * 2 ** ((p * 12) / 12), t, { v: 0.12, d: 0.12, type: 'triangle' }); tone('ui', 1760 * 2 ** ((p * 12) / 12), t, { v: 0.05, d: 0.18 }); break;
+    case 'thud': tone('ui', 120 - 20 * p, t, { v: 0.5, d: 0.24, type: 'triangle', to: 42 }); noise('ui', t, { v: 0.3, d: 0.09, f: 480 }); break;
     case 'lid': noise('ui', t, { v: 0.2, d: 0.3, f: 500, q: 0.8, to: 5200 }); [784, 1175].forEach((f, i) => tone('ui', f, t + 0.04 + i * 0.05, { v: 0.12, d: 0.35, type: 'triangle' })); break;
     // L'aura monte : la durée et la tension suivent la rareté.
     // Une secousse du coffre : la note monte à chaque rareté franchie.
