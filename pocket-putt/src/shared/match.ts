@@ -8,7 +8,7 @@
 import { baseId, course, COURSES, TARGETS } from './courses.ts';
 import { lengthOf } from './pars.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
-import { dazed, BALL_R, compile, HZ, segDist2, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { dazed, BALL_R, compile, HZ, segDist2, seized, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk, teesOf } from './tee.ts';
 import { CLOSE, distAt, nav, think, type BotCfg, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
@@ -51,7 +51,7 @@ export interface Match {
   /** tirs déjà joués, pour le replay : gardé par le serveur, jamais envoyé aux joueurs */ film?: import('./film.ts').Take[];
   id: string; room: string; mode: Mode; kind: 'friendly' | 'ranked' | 'training' | 'daily' | 'tour'; std: boolean; /** nombre de manches normales avant le départage */ bo: number;
   slots: Slot[]; courses: string[]; round: number; phase: 'count' | 'play' | 'between' | 'done'; t0: number; until: number;
-  balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** match de Ligue 2v2 */ lig?: boolean; /** tour du tableau : tous ses matchs ont les mêmes parcours et le même décor */ leg?: number; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** leurs portraits */ crowd?: Record<string, unknown>[]; /** conversation de la partie, ajoutée par le serveur à l'envoi */ talk?: Talk[]; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide le renvoie au départ */ mort?: boolean;
+  balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** match de Ligue 2v2 */ lig?: boolean; /** tour du tableau : tous ses matchs ont les mêmes parcours et le même décor */ leg?: number; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** leurs portraits */ crowd?: Record<string, unknown>[]; /** conversation de la partie, ajoutée par le serveur à l'envoi */ talk?: Talk[]; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide et prendre sa place le renvoie au départ */ mort?: boolean;
   /** entraînement et défi : tick du premier tir, d'où part le chrono */ s0?: number; /** 4 = même nombre de tirs pour tous ; avant = partie commencée avec d'anciennes règles */ v?: number; turn?: Turn; first?: number; /** équipes au tie-break */ tb?: number[]; /** manches de suite où personne n'a joué */ idle?: number; tie?: RoundRes; /** rang final de chaque équipe, 0 = première */ place?: number[]; /** joueurs prêts avant la fin de la présentation */ go?: string[];
 }
 export const COUNTDOWN = 600, BETWEEN = 4200, EARLY = 8, RELAY_AFTER = 15000;
@@ -212,13 +212,14 @@ export class Runner {
     const back: number[] = [];
     // Coulée en repartant de l'eau, elle revient au dernier endroit sec ; si la place est prise, dans la zone de départ.
     if (r.water && b.seg!.h && r.others.some((q) => !q.water && !q.holed && !q.killed && (q.x - b.x) ** 2 + (q.y - b.y) ** 2 < 4 * BALL_R * BALL_R)) { b.out = b.place = true; back.push(i); }
+    for (const q of r.others) { const o = m.balls[q.k]; o.x = q.x; o.y = q.y; }
     for (const q of r.others) {
-      const o = m.balls[q.k]; o.x = q.x; o.y = q.y; if (q.holed) o.fin = q.at; if (q.holed || q.water || q.killed) { delete o.rep; delete o.anc; }
+      const o = m.balls[q.k]; if (q.holed) o.fin = q.at; if (q.holed || q.water || q.killed) { delete o.rep; delete o.anc; }
       if (q.killed) { o.out = o.place = true; back.push(q.k); continue; } // Assassin : retour à la zone de départ, sans toucher à son nombre de tirs
       if (!q.water) continue; // poussée mais toujours sur le terrain : elle jouera de sa nouvelle position
-      // Éliminée : tombée dans l'eau ou dans le vide, la balle adverse recommence de la zone de départ. Les tirs déjà joués restent comptés.
-      if (m.mort && !o.inv && m.slots[q.k].team !== m.slots[i].team) { o.out = o.place = true; back.push(q.k); }
-      // Sinon (équipier, balle invincible, ou mode Mort coupé), elle revient où elle était ; si la place est prise, elle rejouera de l'endroit de son tir précédent.
+      // Tombée dans l'eau ou dans le vide, elle revient où elle était. Éliminée seulement si un adversaire a pris sa place : elle recommence de la zone de départ, ses tirs restent comptés.
+      if (m.mort && !o.inv && seized(r, q, i, (k) => m.slots[k].team !== m.slots[q.k].team)) { o.out = o.place = true; back.push(q.k); }
+      // Place prise par un équipier, balle invincible ou mode Mort coupé : elle rejouera de l'endroit de son tir précédent.
       else if (m.balls.some((z, k) => k !== q.k && !z.out && z.fin === null && (z.x - q.x) ** 2 + (z.y - q.y) ** 2 < 4 * BALL_R * BALL_R)) { o.out = true; [o.x, o.y] = o.prev ?? this.course.start; }
     }
     for (const k of back) [m.balls[k].x, m.balls[k].y] = teeClamp(this.course, ...this.course.start, this.taken(k)); // là où il y a de la place

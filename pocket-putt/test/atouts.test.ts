@@ -27,7 +27,7 @@ test('Répulsion : l’onde pousse les adversaires, épargne l’équipier, et l
 });
 test('Répulsion : le champ laisse le trou accessible et peut pousser à l’eau', () => {
   const c = compile(base), o = [{ k: 1, x: 84, y: 60, P, t: 1, rep: true }]; let ok = 0; for (let v = 200; v < 1000; v += 20) if (simulate(c, 60, 300, { tick: 0, dx: 0, dy: -v, mods: 0 }, P, { others: o, t: 0 }).holed) ok++; assert.ok(ok >= 2, `trou atteint ${ok} fois`);
-  const g = setup('duel', [slot(0, ['repulsion']), slot(1, [])], 'essai-lac'); g.put(0, 180, 420); g.put(1, 180, 375); g.shoot(0, 0, -30, [0]); assert.ok(g.m.balls[1].out && g.m.balls[1].place, 'poussé dans l’eau : retour au départ');
+  const g = setup('duel', [slot(0, ['repulsion']), slot(1, [])], 'essai-lac'); g.put(0, 180, 420); g.put(1, 180, 375); g.shoot(0, 0, -30, [0]); assert.ok(!g.m.balls[1].out && !g.m.balls[1].place); assert.deepEqual([g.m.balls[1].x, g.m.balls[1].y], [180, 375], 'poussé dans l’eau : il revient à sa place');
 });
 test('Incoulable : flotte, repart de l’eau, puis l’effet disparaît', () => {
   const g = setup('duel', [slot(0, ['incoulable']), slot(1, [])], 'essai-lac'), b = g.m.balls[0]; g.put(0, 180, 420); g.put(1, 60, 540);

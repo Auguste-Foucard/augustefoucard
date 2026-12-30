@@ -1,7 +1,7 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, sizeOf, W, type Course } from '../shared/course.ts';
-import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, seized, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { drawBubble, drawField, drawMoor, drawRam, drawAegis, drawDizzy, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { BALL, POWERS, QUICK, type PowerId, RARITIES } from '../shared/data.ts';
@@ -321,6 +321,7 @@ export class Game {
     const now = this.tick(), l = q.sit!; while (l.length && now >= l[0][2]) { const [x, y] = l.shift()!; if (q.seen) { q.ox += q.x - x; q.oy += q.y - y; sfx('click', 0.5, 0.5); } else { q.ox = q.oy = 0; q.pop = clk.now(); this.scene.burst(x, y, 8, ['#ffffff', TEAM[this.m!.slots[i].team]], 60, 1.8, 0.35); sfx('drop'); } q.x = x; q.y = y; q.seen = true; (q as Ghost & { base?: number[] }).base = [x, y]; }
     if (!l.length) delete q.sit;
   }
+  private ousted(r: SimResult, i: number, s: number) { const m = this.m!, q = r.others.find((o) => o.k === i); return !!q && seized(r, q, s, (k) => m.slots[k].team !== m.slots[i].team); }
   private advance(q: Ghost, i: number, dt: number) {
     if (q.sit) this.seat(q, i); if (q.sit) { const b = (q as Ghost & { base?: number[] }).base, s = !!q.seen; if (!s || !b) return { x: q.x, y: q.y, vis: false }; }
     const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y; if (q.sit) [x, y] = (q as Ghost & { base?: number[] }).base as [number, number]; const there = b.place ? !!(b as Ball).set : true; let vis = b.fin === null && there && (!b.out || mine);
@@ -329,8 +330,8 @@ export class Game {
       x = jump ? bx : ax + (bx - ax) * u; y = jump ? by : ay + (by - ay) * u; vis = true;
       if (p.view >= t.at) { if (t.holed) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; }
         else if (t.killed) { vis = false; if (!q.puff) { q.puff = true; this.wraiths.push({ x, y, t: clk.now() }); sfx('kill'); buzz(60); this.scene.burst(x, y, 26, ['#8b45e6', '#d6beff', '#1c0a33'], 150, 3, 0.9); if (i === this.me) this.flash('Éliminé !'); } }
-        else if (t.water && i !== p.s && m.mort && m.slots[i].team !== m.slots[p.s].team) {
-          // Poussée dans l'eau ou dans le vide : éliminée, elle repartira de sa zone de départ.
+        else if (t.water && i !== p.s && m.mort && !b.inv && this.ousted(p.r, i, p.s)) {
+          // Poussée dans l'eau ou dans le vide, et sa place est prise par un adversaire : éliminée, elle repartira de la zone de départ.
           vis = false; if (!q.puff) { q.puff = true; this.elim = { x, y, t: clk.now(), c: TEAM[m.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); }
         } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
       if (q.touch) { [x, y] = q.touch; q.touch = undefined; }

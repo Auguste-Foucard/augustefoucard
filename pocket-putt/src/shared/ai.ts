@@ -5,7 +5,7 @@
 import { BOT_ELO } from './data.ts';
 import { teeClamp, teeSpots } from './tee.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
-import { BALL_R, compile, drag, FRICTION, HZ, MODS, segDist2, simulate, spread, surfaceAt, type Compiled, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { BALL_R, compile, drag, FRICTION, HZ, MODS, segDist2, seized, simulate, spread, surfaceAt, type Compiled, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 
 /** Un adversaire est à portée du trou : au premier rentré, il faut tenter sa chance. */
 export const CLOSE = 150;
@@ -127,7 +127,7 @@ export interface BotView {
   /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean })[];
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
   /** sa balle est à poser : zone de départ, et balles déjà présentes */ place?: { taken: [number, number][] };
-  /** mode Mort : une balle adverse poussée dans l'eau repart de la zone de départ */ mort?: boolean;
+  /** mode Mort : une balle adverse poussée dans l'eau repart de la zone de départ si sa place est prise */ mort?: boolean;
   /** son dernier essai de la manche : une balle est déjà rentrée, il faut rentrer la sienne maintenant */ last?: boolean;
   /** en équipe : un équipier a déjà rentré sa balle, et ces adversaires (`k`) peuvent encore répondre. Rentrer la sienne n'apporte plus rien, il faut les gêner. */
   guard?: number[];
@@ -208,7 +208,9 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   /** Effet du tir sur les autres balles : écarter un adversaire du trou est utile, l'y pousser ne l'est pas. Un partenaire, c'est l'inverse. */
   const atk = sees ? 0.2 + 0.5 * Math.min(1, (lv - 1220) / 500) + (v.squad ? 0.35 * Math.max(0, Math.min(1, (lv - 1720) / 500)) : 0) : 0;
   const dStart = v.others?.length ? distAt(n, v.c.start[0], v.c.start[1]) : 0;
-  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (v.mort && o.foe ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
+  /** Un adversaire coulé revient à sa place, sauf si l'un des nôtres s'y est arrêté. */
+  const ousted = (r: SimResult, q: SimResult['others'][number]) => { const t = (k: number) => v.others!.find((z) => z.k === k)?.t; return !!v.mort && seized(r, q, -1, (k) => k === -1 || t(k) !== t(q.k)); };
+  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (o.foe && ousted(r, q) ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk; };
   /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
   const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) / 20;
   // Défendre l'avance : pousser les adversaires qui peuvent encore répondre (dans l'eau si possible, jamais dans le trou), ou poser sa balle entre eux et le trou. Un débutant n'y pense pas.
@@ -216,7 +218,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
   const hinder = (r: SimResult) => {
     let s = 3 + (r.water ? 0.3 : 0);
     for (const o of foes) {
-      const q = r.others.find((z) => z.k === o.k), x = q?.x ?? o.x, y = q?.y ?? o.y; if (q?.holed) { s += 4; continue; } if (q?.water) { s -= v.mort ? 2 : 0; continue; }
+      const q = r.others.find((z) => z.k === o.k), x = q?.x ?? o.x, y = q?.y ?? o.y; if (q?.holed) { s += 4; continue; } if (q?.water && ousted(r, q)) { s -= 2; continue; }
       const d = distAt(n, x, y); s -= Math.min(2, d / 260); if (d > 420 || r.holed || r.water || !clear(cc, x, y, tx, ty)) continue;
       if (segDist2(r.x, r.y, { ax: x, ay: y, bx: tx, by: ty }) < (2 * BALL_R) ** 2 && Math.hypot(r.x - x, r.y - y) > 2 * BALL_R) s -= 0.9;
     }
@@ -244,7 +246,7 @@ export function* think(v: BotView, rnd: Rng): Generator<void, Plan> {
     }
   }
   // 2 bis. Jeu de billard en équipe : à partir d'un bon niveau, il vise exprès les autres balles, pour chasser un adversaire bien placé ou pousser un équipier vers le trou.
-  // Seul, il le fait aussi quand un adversaire est posé devant l'eau : le pousser l'élimine, et sa place est souvent la bonne.
+  // Seul, il le fait aussi quand un adversaire est posé devant l'eau : le pousser en prenant sa place l'élimine.
   const wetPast = (x: number, y: number, ux: number, uy: number, reach: number) => { for (let d = 14; d < reach; d += 9) { const X = x + ux * d, Y = y + uy * d; if (!inPoly(v.c.outline, X, Y)) return false; if (surfaceAt(v.c, X, Y) === 'water') return true; } return false; };
   const push = (o: { x: number; y: number }, x = v.x, y = v.y) => { const l = Math.hypot(o.x - x, o.y - y) || 1; return l < 420 && wetPast(o.x, o.y, (o.x - x) / l, (o.y - y) / l, 130); };
   const hunt = !!v.mort && lv >= 1450;
