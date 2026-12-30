@@ -500,8 +500,8 @@ export class League extends DurableObject<Env> {
   /** Parcours d'un tour du tableau : tirés une fois, joués par tout le monde, et jamais déjà vus dans ce tournoi. */
   tourMaps(t: Tour, st: number, now: number): string[] {
     t.maps ??= []; if (t.maps[st]) return t.maps[st];
-    const ev = t.ev ? EVENTS.get(t.ev) : null, pool = ev ? { id: ev.id, courses: ev.courses.map((c) => c.id), mix: ev.mix, only: true } : poolAt(now, false), seen = new Set(t.maps.flat().filter(Boolean)); let l: string[] = [];
-    for (let k = 0; k < 30; k++) { l = pickCourses(ROUNDS, null, Math.random, pool); if (!l.some((x) => seen.has(x))) break; }
+    const ev = t.ev ? EVENTS.get(t.ev) : null, pool = ev ? { id: ev.id, courses: ev.courses.map((c) => c.id), mix: ev.mix, only: true } : poolAt(now, false), seen = new Set(t.maps.flat().filter(Boolean).map(baseId)); let l: string[] = [];
+    for (let k = 0; k < 30; k++) { l = pickCourses(ROUNDS, null, Math.random, pool); if (!l.some((x) => seen.has(baseId(x)))) break; }
     return (t.maps[st] = l);
   }
   /** Encore en course dans ce tournoi : pas battu, même s'il attend le tour suivant. */
