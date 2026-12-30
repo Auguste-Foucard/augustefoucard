@@ -138,7 +138,7 @@ export function statsOf(up: StatLevels, ball: string, lvl: number): StatLevels {
 }
 export const playerParams = (up: StatLevels, ball: string, lvl: number): Params => params(statsOf(up, ball, lvl), ballOf(ball).special);
 
-export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier' | 'repulsion' | 'incoulable' | 'assassin' | 'fantome' | 'belier' | 'echange';
+export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier' | 'repulsion' | 'incoulable' | 'assassin' | 'fantome' | 'belier' | 'echange' | 'invincible' | 'confusion';
 /**
  * Atouts : des cartes à trouver dans les coffres, en nombre limité. Chaque utilisation en match en dépense une.
  * rar : plus une carte change vraiment un tir, plus elle est rare (Huile gagne le plus de trous en un, Bouclier ne sert que sur les terrains à obstacles mobiles).
@@ -161,6 +161,8 @@ export const POWERS: Record<PowerId, { name: string; desc: string; uses: number;
   fantome: { name: 'Fantôme', desc: 'Prochain tir : ta balle traverse toutes les autres balles, et même un champ de Répulsion.', uses: 1, when: 'next', mod: 1024, rar: 1, lvl: 6, color: '#6f86a8', vs: true },
   belier: { name: 'Bélier', desc: 'Prochain tir : ta balle pèse trois fois plus lourd. Elle propulse les autres sans presque dévier.', uses: 1, when: 'next', mod: 2048, rar: 1, lvl: 4, color: '#a5532a', vs: true },
   echange: { name: 'Échange', desc: 'À ton tour : ta balle et celle de l’adversaire le plus proche échangent leur place.', uses: 1, when: 'now', mod: 0, rar: 3, lvl: 18, color: '#c23a9a', vs: true },
+  invincible: { name: 'Invincible', desc: 'À ton tour : jusqu’à la fin de la manche, plus rien ne t’élimine. Ni Assassin, ni une poussée. Et l’eau ne te coûte plus de pénalité.', uses: 1, when: 'now', mod: 0, rar: 3, lvl: 16, color: '#d9950f', vs: true },
+  confusion: { name: 'Confusion', desc: 'À ton tour : le prochain tir de chaque adversaire part de travers. Même un pro perd en précision.', uses: 1, when: 'now', mod: 0, rar: 2, lvl: 12, color: '#8a35d6', vs: true },
 };
 /** Réserve de cartes, de Commune à Légendaire : maximum gardé, cartes trouvées d'un coup dans un coffre, et réserve offerte pour chaque carte possédée avant que les cartes soient comptées. */
 export const CARD_CAP = [20, 12, 6, 3], CARD_PACK = [4, 3, 2, 1], CARD_GIFT = [12, 8, 4, 2];

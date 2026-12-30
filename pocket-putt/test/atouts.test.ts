@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { addCourse } from '../src/shared/courses.ts'; import type { Course } from '../src/shared/course.ts';
 import { newMatch, playOut, Runner, type Mode, type Slot } from '../src/shared/match.ts';
-import { BALL_R, compile, FIELD_R, HZ, MODS, simulate, type SimResult } from '../src/shared/physics.ts';
+import { BALL_R, compile, dazed, spread, FIELD_R, HZ, MODS, simulate, type SimResult } from '../src/shared/physics.ts';
 import { params, POWERS, STANDARD, statsOf, type PowerId } from '../src/shared/data.ts';
 
 const P = STANDARD, base: Course = { id: 'essai', name: 'Essai', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[20, 20], [340, 20], [340, 580], [20, 580]], start: [180, 520], hole: [60, 60], tee: [100, 490, 160, 70] };
@@ -47,6 +47,20 @@ test('Fantôme traverse, Bélier propulse, Échange permute', () => {
   const n = hit(0), f = hit(MODS.ghost), h = hit(MODS.heavy); assert.ok(!f.others[0].hit && f.y < 400); assert.ok(h.others[0].y < n.others[0].y - 40 && h.y < n.y - 40, JSON.stringify([n.y, h.y, n.others[0].y, h.others[0].y]));
   for (let v = 100; v < 500; v += 7) { const r = simulate(c, 180, 500, { tick: 0, dx: 0, dy: -v, mods: MODS.ghost }, P, { t: 0, others: [{ k: 1, x: 180, y: 400, P, t: 1 }] }); assert.ok(Math.hypot(r.x - r.others[0].x, r.y - r.others[0].y) > 2 * BALL_R - 0.6, `jamais deux balles l’une sur l’autre (${v})`); }
   const g = setup('duel', [slot(0, ['echange']), slot(1, [])]); g.put(0, 180, 500); g.put(1, 80, 90); g.turn(0); assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), null); assert.deepEqual([g.m.balls[0].x, g.m.balls[0].y, g.m.balls[1].x, g.m.balls[1].y], [80, 90, 180, 500]); assert.equal(g.m.turn!.i, 0, 'il joue ensuite'); assert.equal(g.out.at(-1)!.t, 'swap');
+});
+test('Invincible : ni Assassin, ni poussée, ni pénalité d’eau, jusqu’à la fin de la manche', () => {
+  const g = setup('duel', [slot(0, ['invincible']), slot(1, ['assassin'])], 'essai-lac'), b = g.m.balls, cast = (i: number) => g.r.power(i, 0, 0, g.at(g.m.turn!.at)); g.put(0, 180, 420); g.put(1, 180, 480);
+  g.turn(1); assert.ok(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), 'seulement à son tour'); g.turn(0); assert.equal(cast(0), null); assert.equal(b[0].inv, 1); assert.equal(b[0].uses[0], 0); assert.equal(g.out.at(-1)!.t, 'cast'); assert.equal(g.m.turn!.i, 0, 'il joue ensuite');
+  g.shoot(1, 0, -140, [0]); assert.ok(!b[0].out && !b[0].place, 'Assassin rebondit'); assert.ok(b[0].y < 420, 'mais le choc compte'); assert.equal(b[1].seg!.o![0][3], 2);
+  g.put(0, 180, 380); b[0].inv = 1; g.put(1, 180, 440); g.shoot(1, 0, -520); assert.ok(!b[0].place, 'poussée à l’eau : elle revient, sans repasser par le départ'); assert.deepEqual([b[0].x, b[0].y], [180, 380]);
+  g.put(1, 60, 540); g.shoot(0, 0, -300); assert.equal(b[0].pen, 0); assert.deepEqual([b[0].x, b[0].y], [180, 380]); delete b[0].inv; g.shoot(0, 0, -300); assert.equal(b[0].pen, 1, 'sans la carte, l’eau pénalise');
+  b[0].inv = 1; g.r.startRound(1e6, 1); assert.equal(g.m.balls[0].inv, undefined, 'la manche suivante repart de zéro');
+});
+test('Confusion : le prochain tir de chaque adversaire s’ouvre, même tout doux, puis tout redevient normal', () => {
+  const pro = params({ pow: 150, pre: 130 }); assert.equal(spread(pro, 0.2), 0); assert.ok(spread(dazed(pro), 0.2) > 0.06 && spread(dazed(pro), 0.2) < 0.12); assert.ok(spread(dazed(pro), 1) > spread(pro, 1)); assert.equal(dazed(pro).vmax, pro.vmax);
+  const g = setup('duo', [slot(0, ['confusion']), slot(0, []), slot(1, []), slot(1, [])]), b = g.m.balls; g.put(0, 60, 540); g.put(1, 120, 540); g.put(2, 180, 480); g.put(3, 300, 300); g.turn(0); assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), null); assert.deepEqual(b.map((x) => x.daze), [undefined, undefined, 1, 1]);
+  b[0].uses[0] = 1; assert.ok(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), 'pas deux fois sur les mêmes'); assert.equal(b[0].uses[0], 1);
+  (g.r as unknown as { rnd: () => number }).rnd = () => 0.9; g.shoot(2, 0, -200); assert.ok(b[2].seg!.shot.dx !== 0, 'dévié'); assert.equal(b[2].daze, undefined); assert.equal(b[3].daze, 1); g.shoot(2, 0, -200); assert.equal(b[2].seg!.shot.dx, 0, 'le tir suivant est exact');
 });
 test('En solitaire et au tie-break, ces atouts ne se dépensent pas pour rien', () => {
   const g = setup('duel', [slot(0, ['assassin']), slot(1, [])], 'essai-cible'); g.put(0, 180, 480); g.put(1, 60, 300); g.m.tb = [0, 1]; g.m.balls[0].shots = 0; g.shoot(0, 0, -200, [0]); assert.equal(g.m.balls[0].uses[0], 1);

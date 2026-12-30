@@ -45,7 +45,7 @@ export const PAD_R = 17; const FLY = 400, KEEP = 0.55;
 export const flight = (p: { a: readonly number[]; b: readonly number[] }) => { const dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1]; return Math.max(48, Math.round((Math.sqrt(dx * dx + dy * dy) / FLY) * HZ)); };
 
 /** Caractéristiques effectives d'une balle pendant une manche. */
-export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** Précision : pourcentage de force jusqu'auquel la balle part exactement où l'on vise ; absent = tir toujours exact */ sure?: number }
+export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** Précision : pourcentage de force jusqu'auquel la balle part exactement où l'on vise ; absent = tir toujours exact */ sure?: number; /** Confusion : demi-angle ajouté à tous les tirs (rad) */ wob?: number }
 /**
  * Vitesse de départ (u/s) d'un tir à `n` % de force. Sur l'herbe, la distance suit à peu près la puissance 1,7 du pourcentage : 10 % effleure la balle, 30 % se dose sans crainte,
  * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
@@ -57,7 +57,9 @@ export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 
 /** Demi-angle maximal (rad) `e` points de force au-dessus de la Précision : nul au seuil, puis de plus en plus ouvert, sans marche. */
 export const fan = (e: number) => (e <= 0 ? 0 : (Math.min(14, e * (0.04 + 0.004 * e)) * Math.PI) / 180);
 /** Demi-angle de la zone de tir pour une puissance p (0 à 1). Jusqu'à sa Précision, un joueur tire exactement où il vise ; la vitesse, elle, n'en dépend jamais. */
-export const spread = (P: Params, p: number) => (P.sure === undefined ? 0 : fan(forceOf(p * P.vmax) - P.sure));
+export const spread = (P: Params, p: number) => (P.sure === undefined ? 0 : fan(forceOf(p * P.vmax) - P.sure) + (P.wob ?? 0));
+/** Sous Confusion : la Précision fond, et même le tir le plus doux n'est plus exact. La vitesse de la balle, elle, ne change pas. */
+export const dazed = (P: Params): Params => ({ ...P, sure: (P.sure ?? 0) * 0.55, wob: 0.075 });
 /** Composante d'un tir : au 1/64, valeur exacte en binaire. Un tout petit tir garde ainsi sa direction, identique partout. */
 export const grain = (v: number) => Math.trunc(v * 64) / 64;
 export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16, oil: 64, repel: 128, float: 256, kill: 512, ghost: 1024, heavy: 2048 } as const;
@@ -177,7 +179,7 @@ export function surfaceAt(c: Course, x: number, y: number): Surface {
 
 export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[]; /** équipe du tireur */ t?: number; /** où revient sa balle si elle coule, quand elle part de l'eau */ home?: readonly [number, number] }
 /** Une autre balle immobile. `k` l'identifie (numéro du joueur), `P` sont les caractéristiques de son propriétaire. */
-export interface Other { k: number; x: number; y: number; P: Params; /** équipe */ t?: number; /** son champ de Répulsion est actif */ rep?: boolean }
+export interface Other { k: number; x: number; y: number; P: Params; /** équipe */ t?: number; /** son champ de Répulsion est actif */ rep?: boolean; /** Invincible : Assassin ne peut rien contre elle */ inv?: boolean }
 export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; /** poussée dans l'eau ou dans le vide ; x et y sont alors l'endroit qu'elle occupait */ water: boolean; /** éliminée par Assassin */ killed?: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
 /** Choc entre deux balles de même masse. */
 export const HIT_E = 0.95;
@@ -188,7 +190,7 @@ interface Body {
   mods: number; cap: number; anchor: number; lock: number; strong: boolean; onBoost: boolean; lip: boolean; last: Surface; ghost: number;
   /** zones à flèches : ticks passés dedans, dernier point franchi et depuis quand, sortie forcée, ne touche plus les autres balles ; `inn` : ticks depuis l'entrée */ inn: number; flow: number; rx: number; ry: number; rt: number; esc: boolean; thru: boolean;
   /** catapulte : ticks de vol restants, plaque utilisée ; `kicks` : touches de bumper */ air: number; pad: number; kicks: number;
-  /** équipe ; champ de Répulsion ; ticks passés dans un champ adverse ; Assassin : éliminée, ou déjà servi ; partie de l'eau : 1 doit rejoindre la terre, 2 flotte */ t?: number; rep: boolean; fld: number; killed: boolean; wade: number; /** inverse de la masse, pour les chocs */ im: number;
+  /** équipe ; champ de Répulsion ; ticks passés dans un champ adverse ; Assassin : éliminée, ou déjà servi ; partie de l'eau : 1 doit rejoindre la terre, 2 flotte */ t?: number; rep: boolean; inv: boolean; fld: number; killed: boolean; wade: number; /** inverse de la masse, pour les chocs */ im: number;
   miss2: number; bounces: number; hits: number; path: number[];
 }
 type Ev = ((b: Body, k: EvKind, t: number, x: number, y: number, v: number) => void) | null;
@@ -199,7 +201,7 @@ function ghosts(movers: Mover[], x: number, y: number, tick: number): number {
 }
 const body = (k: number, x: number, y: number, P: Params, mods: number, c: Course): Body => ({
   k, P, x, y, vx: 0, vy: 0, px: x, py: y, ox: x, oy: y, on: false, dead: false, holed: false, water: false, hit: false, at: 0,
-  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
+  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, inv: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
 });
 
 /** Calcule un tir complet, du départ jusqu'à l'arrêt de toutes les balles touchées. */
@@ -210,7 +212,7 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
   me.vx = shot.dx * vm; me.vy = shot.dy * vm; me.on = true; if (shot.anchor !== undefined) me.anchor = shot.anchor;
   if (!(mods & MODS.shield)) me.ghost = ghosts(all, sx, sy, shot.tick);
   me.t = o.t; if (me.wade) me.wade = 1; if (mods & MODS.ghost) me.thru = true; if (mods & MODS.heavy) me.im = 0.3;
-  const bodies = [me]; if (o.others) for (const q of o.others) { const b = body(q.k, q.x, q.y, q.P, 0, c); b.t = q.t; if (q.rep) { b.rep = true; b.im = 0; } bodies.push(b); }
+  const bodies = [me]; if (o.others) for (const q of o.others) { const b = body(q.k, q.x, q.y, q.P, 0, c); b.t = q.t; if (q.inv) b.inv = true; if (q.rep) { b.rep = true; b.im = 0; } bodies.push(b); }
   const many = bodies.length > 1; if (rec) for (const b of bodies) { b.path.push(b.x, b.y); }
   let end = -1, stopped = true;
   for (let n = 0; ; n++) {
@@ -265,7 +267,8 @@ function collide(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: E
     const d = Math.sqrt(nx * nx + ny * ny); if (d === 0) continue; nx /= d; ny /= d;
     const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (vn >= 0 || !(a.im + b.im)) continue;
     // Assassin : le premier adversaire touché disparaît, la balle poursuit sa route.
-    if (a.mods & MODS.kill && a.t !== b.t) { a.mods &= ~MODS.kill; b.killed = b.hit = b.dead = true; b.on = false; b.at = tick; b.vx = b.vy = 0; a.hits++; ev?.(b, 'kill', tick, b.x, b.y, -vn); continue; }
+    if (a.mods & MODS.kill && a.t !== b.t && b.inv) a.mods &= ~MODS.kill; // invincible : un simple choc
+    else if (a.mods & MODS.kill && a.t !== b.t) { a.mods &= ~MODS.kill; b.killed = b.hit = b.dead = true; b.on = false; b.at = tick; b.vx = b.vy = 0; a.hits++; ev?.(b, 'kill', tick, b.x, b.y, -vn); continue; }
     const J = ((1 + HIT_E) / (a.im + b.im)) * vn;
     a.vx -= J * a.im * nx; a.vy -= J * a.im * ny; b.vx += J * b.im * nx; b.vy += J * b.im * ny; a.hits++; b.hits++; a.hit = b.hit = true;
     for (const q of [a, b]) if (!q.on && q.im) { q.on = true; q.lock = 12; q.last = surfaceAt(c, q.x, q.y); q.ghost = ghosts(movers, q.x, q.y, tick); woke = true; }

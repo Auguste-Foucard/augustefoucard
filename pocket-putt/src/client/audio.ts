@@ -61,6 +61,8 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'wave': tone('ball', 90, t, { v: 0.55 * v, d: 0.5, to: 38 }); noise('ball', t, { v: 0.4 * v, d: 0.45, f: 300, q: 0.7, to: 2600 }); tone('ball', 392, t, { v: 0.16 * v, d: 0.5, type: 'triangle', to: 784 }); break;
     case 'repel': tone('ball', 210, t, { v: 0.26 * v, d: 0.3, type: 'triangle', to: 420 }); tone('ball', 640, t, { v: 0.12 * v, d: 0.26, to: 320 }); break;
     case 'kill': noise('ball', t, { v: 0.5 * v, d: 0.6, f: 2400, q: 0.9, to: 140 }); tone('ball', 330, t, { v: 0.24 * v, d: 0.7, type: 'sawtooth', to: 62 }); tone('ball', 622, t + 0.1, { v: 0.12 * v, d: 0.7, to: 311 }); tone('ball', 659, t + 0.14, { v: 0.1 * v, d: 0.7, to: 330 }); break;
+    case 'invincible': [523, 784, 1047, 1568].forEach((f, i) => { tone('ball', f, t + i * 0.06, { v: 0.17 * v, d: 0.5, type: 'triangle' }); tone('ball', f * 2, t + i * 0.06, { v: 0.06 * v, d: 0.6 }); }); noise('ball', t, { v: 0.12 * v, d: 0.6, f: 3000, to: 8000 }); break;
+    case 'confusion': for (let i = 0; i < 6; i++) tone('ball', 520 - 45 * i, t + i * 0.09, { v: 0.15 * v, d: 0.16, to: (520 - 45 * i) * (i % 2 ? 0.72 : 1.35) }); noise('ball', t, { v: 0.14 * v, d: 0.7, f: 1800, q: 2, to: 260 }); break;
     case 'swap': tone('ball', 330, t, { v: 0.2 * v, d: 0.24, to: 990 }); tone('ball', 990, t + 0.1, { v: 0.18 * v, d: 0.26, to: 330 }); tone('ball', 1320, t + 0.3, { v: 0.12 * v, d: 0.2 }); break;
     case 'power': tone('ball', 520, t, { v: 0.2, d: 0.18, to: 1040 }); break;
     case 'click': tone('ui', 620, t, { v: 0.16, d: 0.05, type: 'triangle', to: 420 }); break;

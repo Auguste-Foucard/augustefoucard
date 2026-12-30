@@ -7,7 +7,7 @@
  */
 import { baseId, course, COURSES, TARGETS } from './courses.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
-import { BALL_R, compile, HZ, segDist2, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { dazed, BALL_R, compile, HZ, segDist2, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk, teesOf } from './tee.ts';
 import { CLOSE, distAt, nav, think, type BotCfg, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
@@ -30,12 +30,15 @@ export interface Slot {
   /** a quitté volontairement */ left?: boolean;
 }
 /** Un tir et la position des autres balles à cet instant : de quoi le rejouer à l'identique. */
-export interface Seg { x: number; y: number; shot: Shot; o?: [number, number, number, 1?][]; /** partie de l'eau : où elle revient si elle coule */ h?: [number, number] }
-/** Les autres balles d'un tir, prêtes pour le simulateur : le quatrième nombre d'une position signale un champ de Répulsion. */
-export const aside = (slots: readonly { P: Params; team: number }[], g: Seg): Other[] => (g.o ?? []).map(([k, x, y, r]) => ({ k, x, y, P: slots[k].P, t: slots[k].team, ...(r ? { rep: true } : {}) }));
+export interface Seg { x: number; y: number; shot: Shot; o?: [number, number, number, number?][]; /** partie de l'eau : où elle revient si elle coule */ h?: [number, number] }
+/** Les autres balles d'un tir, prêtes pour le simulateur : le quatrième nombre d'une position signale un champ de Répulsion (1), une balle invincible (2), ou les deux (3). */
+export const marks = (b: Pick<BallState, 'rep' | 'inv'>) => (b.rep ? 1 : 0) + (b.inv ? 2 : 0);
+/** Réglages de visée d'un joueur : les siens, ou ceux d'un joueur sous Confusion. */
+export const aimP = (P: Params, b?: Pick<BallState, 'daze'>): Params => (b?.daze ? dazed(P) : P);
+export const aside = (slots: readonly { P: Params; team: number }[], g: Seg): Other[] => (g.o ?? []).map(([k, x, y, r]) => ({ k, x, y, P: slots[k].P, t: slots[k].team, ...(r && r & 1 ? { rep: true } : {}), ...(r && r & 2 ? { inv: true } : {}) }));
 /** Message de la partie, lu par ses joueurs et ses spectateurs. `team` : équipe du joueur, absente pour un spectateur. */
 export interface Talk { id: number; uid: string; name: string; team?: number; ts: number; txt: string }
-export interface BallState { x: number; y: number; rest: number; shots: number; pen: number; fin: number | null; uses: number[]; /** cartes restantes en réserve, d'une manche à l'autre */ left?: number[]; /** tirs de suite tombés à l'eau du même endroit */ wetn?: number; /** champ de Répulsion actif, jusqu'à son prochain tir */ rep?: 1; /** dernier endroit au sec, quand elle flotte */ land?: [number, number]; prev: [number, number] | null; seg: Seg | null; bounces: number; used: number; /** à poser dans la zone de départ avant de tirer */ place?: boolean; /** pas sur le terrain : au départ, ou après une élimination */ out?: boolean; /** tours passés sans jouer */ idle?: number; /** tie-break : distance au centre de l'endroit où elle est tombée à l'eau */ wet?: number }
+export interface BallState { x: number; y: number; rest: number; shots: number; pen: number; fin: number | null; uses: number[]; /** cartes restantes en réserve, d'une manche à l'autre */ left?: number[]; /** tirs de suite tombés à l'eau du même endroit */ wetn?: number; /** champ de Répulsion actif, jusqu'à son prochain tir */ rep?: 1; /** Invincible, jusqu'à la fin de la manche */ inv?: 1; /** sous Confusion : son prochain tir part de travers */ daze?: 1; /** dernier endroit au sec, quand elle flotte */ land?: [number, number]; prev: [number, number] | null; seg: Seg | null; bounces: number; used: number; /** à poser dans la zone de départ avant de tirer */ place?: boolean; /** pas sur le terrain : au départ, ou après une élimination */ out?: boolean; /** tours passés sans jouer */ idle?: number; /** tie-break : distance au centre de l'endroit où elle est tombée à l'eau */ wet?: number }
 export interface Rank { s: number; t: number | null; pts: number; shots: number; pen: number; /** départage : distance au centre */ d?: number }
 /** Un atout utilisé : une carte de moins, pour la manche et pour la réserve. */ const spend = (b: BallState, k: number) => { b.uses[k]--; b.used++; if (b.left) b.left[k]--; };
 /** Distances de tie-break sans mesure possible. */ export const NOT_PLAYED = 1e4, IN_WATER = 9e3;
@@ -185,17 +188,17 @@ export class Runner {
     const c = Math.cos(a), n = Math.sin(a); return { ...s, dx: grain(s.dx * c - s.dy * n), dy: grain(s.dx * n + s.dy * c) };
   }
   private launch(i: number, aimed: Shot) {
-    const shot = this.scatter(aimed, this.m.slots[i].P), m = this.m, b = m.balls[i]; b.prev = [b.x, b.y]; b.shots++; delete b.idle; delete b.out; delete b.rep;
+    const m = this.m, b = m.balls[i], shot = this.scatter(aimed, aimP(m.slots[i].P, b)); delete b.daze; b.prev = [b.x, b.y]; b.shots++; delete b.idle; delete b.out; delete b.rep;
     if (surfaceAt(this.course, b.x, b.y) !== 'water') b.land = [b.x, b.y];
     if (this.turns) for (const o of m.balls) o.seg = null;
     // Au départage, chacun a sa chance : les balles ne se touchent pas.
-    b.seg = { x: b.x, y: b.y, shot, ...(b.land && (b.land[0] !== b.x || b.land[1] !== b.y) ? { h: b.land } : {}), ...(this.turns && !m.tb ? { o: m.balls.flatMap((q, k): [number, number, number, 1?][] => (k !== i && !q.out && q.fin === null ? [q.rep ? [k, q.x, q.y, 1] : [k, q.x, q.y]] : [])) } : {}) };
+    b.seg = { x: b.x, y: b.y, shot, ...(b.land && (b.land[0] !== b.x || b.land[1] !== b.y) ? { h: b.land } : {}), ...(this.turns && !m.tb ? { o: m.balls.flatMap((q, k): [number, number, number, number?][] => (k !== i && !q.out && q.fin === null ? [marks(q) ? [k, q.x, q.y, marks(q)] : [k, q.x, q.y]] : [])) } : {}) };
     const g = b.seg; (m.film ??= []).push([m.round, i, g.x, g.y, shot.tick, shot.dx, shot.dy, shot.mods, g.o ?? [], ...(g.h ? [g.h] : [])] as never);
     const r = this.apply(i); if (this.turns) this.chat(i, r);
   }
   private apply(i: number): SimResult {
     const m = this.m, b = m.balls[i], r = this.replay(i);
-    b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; b.bounces += r.bounces; if (r.water) b.pen++; const wet = r.water ? (b.wetn ?? 0) + 1 : 0; if (wet) b.wetn = wet; else delete b.wetn;
+    b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; b.bounces += r.bounces; if (r.water && !b.inv) b.pen++; const wet = r.water ? (b.wetn ?? 0) + 1 : 0; if (wet) b.wetn = wet; else delete b.wetn;
     if (m.tb) { const e = r.water ? this.replay(i, true).events.find((q) => q.k === 'splash') : null, [cx, cy] = this.course.target!; if (e) b.wet = Math.sqrt((e.x - cx) ** 2 + (e.y - cy) ** 2); else delete b.wet; }
     if (b.seg!.shot.mods & MODS.repel && !r.holed && !r.water) b.rep = 1; else delete b.rep;
     const back: number[] = [];
@@ -206,8 +209,8 @@ export class Runner {
       if (q.killed) { o.out = o.place = true; back.push(q.k); continue; } // Assassin : retour à la zone de départ, sans toucher à son nombre de tirs
       if (!q.water) continue; // poussée mais toujours sur le terrain : elle jouera de sa nouvelle position
       // Éliminée : tombée dans l'eau ou dans le vide, la balle adverse recommence de la zone de départ. Les tirs déjà joués restent comptés.
-      if (m.mort && m.slots[q.k].team !== m.slots[i].team) { o.out = o.place = true; back.push(q.k); }
-      // Sinon (équipier, ou mode Mort coupé), elle revient où elle était ; si la place est prise, elle rejouera de l'endroit de son tir précédent.
+      if (m.mort && !o.inv && m.slots[q.k].team !== m.slots[i].team) { o.out = o.place = true; back.push(q.k); }
+      // Sinon (équipier, balle invincible, ou mode Mort coupé), elle revient où elle était ; si la place est prise, elle rejouera de l'endroit de son tir précédent.
       else if (m.balls.some((z, k) => k !== q.k && !z.out && z.fin === null && (z.x - q.x) ** 2 + (z.y - q.y) ** 2 < 4 * BALL_R * BALL_R)) { o.out = true; [o.x, o.y] = o.prev ?? this.course.start; }
     }
     for (const k of back) [m.balls[k].x, m.balls[k].y] = teeClamp(this.course, ...this.course.start, this.taken(k)); // là où il y a de la place
@@ -221,8 +224,8 @@ export class Runner {
       const at = Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim))), before = b.seg && this.replay(i);
       if (!b.seg || !before || !Number.isFinite(at) || at <= b.seg.shot.tick || at >= before.at || b.seg.shot.anchor !== undefined) return 'La balle est déjà arrêtée.';
       spend(b, slot);
-      if (before.water) b.pen--;
-      for (const [k, x, y, f] of b.seg.o ?? []) { const o = m.balls[k]; o.x = x; o.y = y; o.fin = null; delete o.out; delete o.place; if (f) o.rep = 1; }
+      if (before.water && !b.inv) b.pen--;
+      for (const [k, x, y, f] of b.seg.o ?? []) { const o = m.balls[k]; o.x = x; o.y = y; o.fin = null; delete o.out; delete o.place; if (f && f & 1) o.rep = 1; }
       b.bounces -= before.bounces; b.x = b.seg.x; b.y = b.seg.y; b.seg.shot = { ...b.seg.shot, anchor: at };
       this.apply(i); return null;
     }
@@ -232,6 +235,12 @@ export class Runner {
         const k = this.nearest(i); if (m.tb || b.fin !== null || b.place || b.out || b.rest > nt + EARLY) return 'Tire d’abord une fois.'; if (k < 0) return 'Aucun adversaire sur le terrain.';
         const o = m.balls[k]; spend(b, slot); [b.x, b.y, o.x, o.y] = [o.x, o.y, b.x, b.y]; [b.land, o.land] = [o.land, b.land]; for (const q of m.balls) q.seg = null; delete b.wetn; delete o.wetn;
         this.forget(); this.emit({ t: 'swap', s: i, o: k, balls: m.balls }); return null;
+      }
+      if (id === 'invincible' || id === 'confusion') {
+        const foes = m.balls.filter((o, k) => m.slots[k].team !== m.slots[i].team && o.fin === null && !o.daze);
+        if (m.tb || b.fin !== null || b.rest > nt + EARLY) return 'Pas maintenant.'; if (id === 'invincible' ? b.inv : !foes.length) return id === 'invincible' ? 'Tu es déjà invincible.' : 'Ils sont déjà tous sous Confusion.';
+        spend(b, slot); if (id === 'invincible') b.inv = 1; else for (const o of foes) o.daze = 1;
+        this.emit({ t: 'cast', s: i, id, balls: m.balls }); return null;
       }
       if (b.fin !== null || !b.prev || b.place || b.rest > nt + EARLY || (b.x === b.prev[0] && b.y === b.prev[1])) return 'Aucun tir à annuler.';
       spend(b, slot); [b.x, b.y] = b.prev; b.seg = null; if (this.turns) delete b.out; else { b.prev = null; b.rest = nt + HZ; }
@@ -278,9 +287,11 @@ export class Runner {
         // Échange : seulement si l'adversaire le plus proche est nettement mieux placé, et pas à tous les coups.
         const e = s.bot && !b.place && !b.out && !m.tb ? s.powers.findIndex((p, k) => p === 'echange' && b.uses[k] > 0) : -1, near = e >= 0 ? this.nearest(i) : -1;
         if (near >= 0 && this.tick(now) >= b.rest && this.rnd() < 0.7) { const n = nav(this.course), o = m.balls[near]; if (distAt(n, b.x, b.y) - distAt(n, o.x, o.y) > 190) this.power(i, e, this.tick(now), now); }
-        const others = m.tb ? [] : m.balls.flatMap((q, k) => (k !== i && !q.out && q.fin === null ? [{ k, x: q.x, y: q.y, P: m.slots[k].P, t: m.slots[k].team, ...(q.rep ? { rep: true } : {}), foe: m.slots[k].team !== s.team }] : []));
+        // Invincible et Confusion : dès qu'ils peuvent servir, mais pas à tous les coups.
+        if (s.bot && this.turns && !m.tb && this.tick(now) >= b.rest) for (const [id, p] of [['confusion', 0.4], ['invincible', 0.3]] as const) { const k = s.powers.indexOf(id); if (k >= 0 && b.uses[k] > 0 && this.rnd() < p) this.power(i, k, this.tick(now), now); }
+        const others = m.tb ? [] : m.balls.flatMap((q, k) => (k !== i && !q.out && q.fin === null ? [{ k, x: q.x, y: q.y, P: m.slots[k].P, t: m.slots[k].team, ...(q.rep ? { rep: true } : {}), ...(q.inv ? { inv: true } : {}), foe: m.slots[k].team !== s.team }] : []));
         const cap = this.cap(), guard = this.turns && !m.tb && m.balls.some((o, k) => k !== i && o.fin !== null && m.slots[k].team === s.team) ? m.balls.flatMap((o, k) => (m.slots[k].team !== s.team && o.fin === null && !o.out && o.shots < cap ? [k] : [])) : [];
-        g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: s.P, ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.rk }, last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd);
+        g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: aimP(s.P, b), ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.rk }, last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd);
         this.brains.set(i, g);
       }
       while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); if (m.balls[i].place) { const [x, y] = r.value.at ?? teeClamp(this.course, ...this.course.start, this.taken(i)); this.put(i, x, y); this.emit({ t: 'placed', s: i, x, y, turn: m.turn, sit: r.value.sit }); } if (m.turn) r.value.shot.tick = Math.min(r.value.shot.tick, Math.max(m.turn.end - 1, this.tick(now))); /* même temps de jeu que les joueurs */ this.plans.set(i, r.value.shot); if (this.turns) this.emit({ t: 'aim', s: i, shot: r.value.shot, from: r.value.aim }); break; } }
@@ -308,7 +319,7 @@ export class Runner {
       const t = m.turn;
       if (t && t.i >= 0 && !this.isBot(t.i) && nt >= t.end + NET.late) {
         // Temps écoulé : le tour est passé et compte comme un tir, sinon attendre serait un avantage.
-        const b = m.balls[t.i], s = t.i; b.shots++; delete b.rep; b.idle = (b.idle ?? 0) + 1; this.pass(s, nt + 12); this.emit({ t: 'skip', s, balls: m.balls, turn: m.turn });
+        const b = m.balls[t.i], s = t.i; b.shots++; delete b.rep; delete b.daze; b.idle = (b.idle ?? 0) + 1; this.pass(s, nt + 12); this.emit({ t: 'skip', s, balls: m.balls, turn: m.turn });
       }
       if (t ? m.turn!.i < 0 && nt >= m.turn!.at + NET.grace - PAUSE : nt >= this.limit + NET.grace || m.balls.every((b) => b.fin !== null && b.fin + NET.grace <= nt)) { if (m.tb) this.endTie(now); else this.endRound(now); }
     } else if (m.phase === 'between' && now >= m.until) {

@@ -22,13 +22,39 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)'), GOLD = '#ffd76a';
 const KNOCK = [0.5, 0.66, 0.84, 0.94, 1.06, 1.16], HOLD = [0.18, 0.28, 0.5, 0.65, 0.8, 0.9], REV = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5], ROLL = 0.65;
 /** Le coffre touche le sol, puis la première secousse. */
 const LAND = 0.2, FIRST = 0.32;
-let run = 0, flip: (() => void) | null = null;
-/** La carte d'atout trouvée avec la balle : couleur, dessin et texte. */
-export interface Found { rar: number; art: string; info: string }
-/** Montre la carte d'atout du coffre, s'il en reste une à voir. */
-export function flipCard() { const f = flip; flip = null; f?.(); return !!f; }
-export function closeChest() { run++; flip = null; document.querySelector('#unbox')?.remove(); }
-export function openChest(l: ChestLoot, info: string, card: Found | null = null) {
+let run = 0;
+/** Ce qui sort du coffre avant la balle : pièces, cartes, titre. */
+export interface Item { rar: number; art: string; info: string; /** son à l'apparition */ snd: string }
+export function closeChest() { run++; document.querySelector('#unbox')?.remove(); }
+/**
+ * Ouverture complète, toujours dans le même ordre : du moins au plus important. Le coffre tombe, s'ouvre, et chaque toucher en sort une chose.
+ * `last` : la balle, s'il y en a une ; `end` : le bas du dernier écran quand il n'y en a pas.
+ */
+export function openLoot(type: number, items: Item[], last: ((from: number) => void) | null, end: string) {
+  closeChest(); const me = run, box = CHEST_TINT[type] ?? GOLD, total = items.length + (last ? 1 : 0), e = document.createElement('div'), slow = calm.matches; let n = -1, busy = false; e.id = 'unbox'; e.className = 'loot'; e.style.setProperty('--c', box); e.style.setProperty('--n', String(type));
+  const coins = Array.from({ length: [10, 16, 22, 28, 36, 44][type] ?? 10 }, (_, i) => `<u class="cn" style="--x:${Math.round((Math.random() - 0.5) * 340)}px;--h:${Math.round(-130 - Math.random() * 190)}px;--w:${(Math.random() * 0.22).toFixed(2)}s"><s${i % 6 === 5 ? ' class="gm"' : ''}></s></u>`).join('');
+  e.innerHTML = `<div class="cbx"><i class="gw"></i><i class="cx shut"></i><i class="cx lid"></i><i class="lt"></i><i class="cx cas"></i>${coins}<em class="num"></em></div><div class="itm"></div><div class="skip">Touche pour ouvrir</div>`; document.body.append(e);
+  const chest = e.querySelector<HTMLElement>('.cbx')!, slot = e.querySelector<HTMLElement>('.itm')!, left = chest.querySelector('em')!, hint = e.querySelector('.skip')!, later = (ms: number, f: () => void) => setTimeout(() => { if (me === run && e.isConnected) f(); }, slow ? 0 : ms); left.textContent = String(total);
+  sfx('fall'); later(200, () => { sfx('thud', type / 5); buzz(20); }); for (const [i, ms] of [620, 860, 1080].entries()) later(ms, () => { if (n < 0) { sfx('knock', (i + type) / 8); buzz(10 + 6 * i); } });
+  const next = () => {
+    if (busy || me !== run) return; n++; const it = items[n];
+    if (!it) { if (last && n === items.length) { const r = chest.getBoundingClientRect(); last(r.top + r.height / 2); } return; }
+    if (!n) { e.classList.add('go'); sfx('lid'); sfx('spill', type / 5); buzz(30); }
+    const c = RARITIES[it.rar].color, end0 = n === items.length - 1 && !last; e.style.setProperty('--c', n ? c : box); left.textContent = String(total - n - 1); left.classList.toggle('z', n === total - 1); chest.classList.remove('hop'); void chest.offsetWidth; chest.classList.add('hop');
+    slot.innerHTML = `<div class="pit" style="--c:${n ? c : GOLD};--k:${it.rar + 1};--d:0s"><i class="ry"></i><i class="hl"></i><i class="rg"></i>${it.rar > 1 ? '<i class="rg b"></i>' : ''}${Array.from({ length: 8 + 5 * it.rar }, (_, i) => { const a = i * 2.4, r = 90 + (i % 5) * 16 + 14 * it.rar; return `<u style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px"></u>`; }).join('')}<div class="it">${it.art}</div></div><div class="tx">${it.info}${end0 ? end : ''}</div>`;
+    sfx('set', Math.min(1, n / 4)); later(n || slow ? 300 : 380, () => { sfx(it.snd); buzz(12 + 10 * it.rar); }); count(slot); if (end0) { e.classList.add('open'); hint.textContent = ''; } else hint.textContent = 'Touche pour continuer'; busy = true; later(260, () => { busy = false; }); // un double toucher ne saute rien
+  };
+  e.addEventListener('click', (q) => { if (e.classList.contains('open')) return; q.stopPropagation(); next(); }); later(1300, () => { if (n < 0) next(); });
+}
+/** Les gains se posent l'un après l'autre et se comptent. */
+function count(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('.gain span').forEach((s, i) => {
+    s.style.setProperty('--i', String(i)); const x = s.lastChild, n = Number(x?.textContent?.replace('+', '')); if (calm.matches || !x || !(n > 0)) return; const at = performance.now() + 220 + i * 160; x.textContent = '+0';
+    const go = (now: number) => { if (!s.isConnected) return; const q = Math.min(1, Math.max(0, (now - at) / 420)); x.textContent = '+' + Math.round(n * (1 - (1 - q) ** 2)); if (q < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); setTimeout(() => { if (s.isConnected) { sfx('tick', Math.min(1, i / 3)); buzz(8); } }, 220 + i * 160);
+  });
+}
+/** La balle. `from` : hauteur du coffre déjà à l'écran ; il se referme, remonte, et tremble une dernière fois. */
+export function openChest(l: ChestLoot, info: string, from = -1) {
   closeChest(); const me = run, b = BALL.get(l.ball)!, R = l.rar, el = R === ANCIENT ? ELEMENT[l.ball] ?? '' : '', bought = l.type < 0, fresh = l.isNew, box = CHEST_TINT[l.type] ?? GOLD;
   const TINT = { nuit: '#7a1fd0', glace: '#2a9be8', feu: '#ff4a0a', '': R === LEGEND ? GOLD : R === MYTHIC ? '#8a2bff' : R === ANCIENT ? b.c2 : RARITIES[R].color }[el], colors = { nuit: ['#7a1fd0', '#c77bff', '#2a0a4a', '#ffffff'], glace: ['#8fe6ff', '#ffffff', '#2a9be8', '#d6f6ff'], feu: ['#ff4a0a', '#ffb02e', '#ffe27a', '#e8330a'], '': [['#ffffff'], ['#4fe08a', '#3aa8ff', '#ffffff'], ['#a24dff', '#d9a6ff', '#ffffff'], [GOLD, '#fff1b8', '#ff9d1f'], ['#8a2bff', '#c77bff', GOLD, '#ff9df5'], [b.c2, '#ffffff', GOLD]][R] ?? ['#ffffff'] }[el];
   // instants clés, en secondes : couvercle, silhouette, aura, apparition, démonstration, résultat
@@ -37,20 +63,11 @@ export function openChest(l: ChestLoot, info: string, card: Found | null = null)
   const cv = e.querySelector('canvas')!, g = cv.getContext('2d')!, w = e.clientWidth, h = e.clientHeight, d = Math.min(2, devicePixelRatio || 1), cx = w / 2, rnd = Math.random; cv.width = w * d; cv.height = h * d;
   const n = [10, 26, 54, 60, 90, 110][R] >> (fresh ? 0 : 1), bits = Array.from({ length: n }, (_, i) => ({ a: rnd() * 6.283, v: 90 + rnd() * [120, 220, 420, 400, 600, 640][R], r: 5 + rnd() * (R >= MYTHIC ? 14 : 9), c: colors[i % colors.length], s: 0.5 + rnd() * (R >= LEGEND ? 1.1 : 0.7), z: rnd() }));
   // les pièces et les diamants du coffre : plus il vaut cher, plus il en sort
-  const spill = bought ? [] : Array.from({ length: [9, 16, 22, 28, 36, 46][l.type] ?? 9 }, (_, i) => ({ vx: (rnd() - 0.5) * Math.min(w, 460) * 1.25, vy: -h * (0.46 + rnd() * 0.48), r: 7 + rnd() * 5, w: 7 + rnd() * 9, p: rnd() * 6, d: rnd() * 0.22, gem: l.gems > 0 && i % 6 === 5 }));
+  const spill = bought || from >= 0 ? [] : Array.from({ length: [9, 16, 22, 28, 36, 46][l.type] ?? 9 }, (_, i) => ({ vx: (rnd() - 0.5) * Math.min(w, 460) * 1.25, vy: -h * (0.46 + rnd() * 0.48), r: 7 + rnd() * 5, w: 7 + rnd() * 9, p: rnd() * 6, d: rnd() * 0.22, gem: l.gems > 0 && i % 6 === 5 }));
   let jolt = 0, landed = false, last = 0; const shake = (n: number) => { if (!calm.matches) jolt = Math.max(jolt, n); };
-  let t0 = performance.now(), step = 0, open = false, two = false, glowing = box, cy = h * 0.38, size = Math.min(w * 0.24, h * 0.13, 104);
+  let t0 = performance.now(), step = 0, open = false, glowing = box, cy = h * 0.38, size = Math.min(w * 0.24, h * 0.13, 104);
   const fit = () => { const top = (e.querySelector('.inf') as HTMLElement).offsetTop; cy = Math.max(70, (top + 24) / 2); size = Math.min(size, Math.max(34, (top - 60) / 3.1)); };
-  const tint = (c: string) => { glowing = c; e.style.setProperty('--c', c); }, done = () => { if (open) return; open = true; step = 5; tint(TINT); e.classList.add('open'); fit(); count(); };
-  /** Les gains se posent l'un après l'autre et se comptent. */
-  const count = () => e.querySelectorAll<HTMLElement>('.inf .gain span').forEach((s, i) => {
-    s.style.setProperty('--i', String(i)); const x = s.lastChild, n = Number(x?.textContent?.replace('+', '')); if (calm.matches || !x || !(n > 0)) return; const at = performance.now() + 220 + i * 160; x.textContent = '+0';
-    const go = (now: number) => { if (!s.isConnected) return; const q = Math.min(1, Math.max(0, (now - at) / 420)); x.textContent = '+' + Math.round(n * (1 - (1 - q) ** 2)); if (q < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); setTimeout(() => { if (s.isConnected) { sfx('tick', Math.min(1, i / 3)); buzz(8); } }, 220 + i * 160);
-  });
-  if (card) flip = () => {
-    two = true; tint(RARITIES[card.rar].color); e.querySelector('.inf')!.innerHTML = card.info; const q = document.createElement('div'); q.className = 'pc'; q.innerHTML = card.art; e.append(q);
-    const top = (e.querySelector('.inf') as HTMLElement).offsetTop, k = Math.min(1.25, (top - 40) / 190); cy = Math.max(60, top / 2); size = Math.min(90, 80 * k); q.style.top = cy + 'px'; q.style.setProperty('--k', String(k)); sfx('loot' + Math.max(1, card.rar)); buzz(20);
-  };
+  const tint = (c: string) => { glowing = c; e.style.setProperty('--c', c); }, done = () => { if (open) return; open = true; step = 5; tint(TINT); e.classList.add('open'); fit(); count(e); };
   fit(); for (const q of e.querySelectorAll<HTMLElement>('.nb,.rn')) q.style.top = Math.max(18, cy - size * 2.15) + 'px';
   // silhouette : le contour exact de la balle, en noir
   const ink = document.createElement('canvas'), iz = Math.ceil(size * 1.1 * d); ink.width = ink.height = iz * 2; { const q = ink.getContext('2d')!; drawBall(q, b, iz, iz, size * d, 0, -1); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#05060d'; q.fillRect(0, 0, iz * 2, iz * 2); }
@@ -58,11 +75,11 @@ export function openChest(l: ChestLoot, info: string, card: Found | null = null)
   /** Franchit les étapes dans l'ordre, chacune avec son son et son geste. */
   const reach = (t: number) => {
     if (step < 1) { step = 1; buzz(10); if (!bought) sfx('unbox', fresh ? 0.25 : 0); }
-    if (!bought && !landed && t >= LAND) { landed = true; if (t < BOOM) { sfx('thud', l.type / 5); buzz(18); shake(5 + l.type); } }
+    if (!bought && !landed && t >= LAND) { landed = true; if (t < BOOM && from < 0) { sfx('thud', l.type / 5); buzz(18); shake(5 + l.type); } }
     // chaque secousse monte d'une couleur
     if (!bought) while (knocks <= R && t >= FIRST + ((LID - FIRST - 0.04) * knocks) / (R + 1) && t < BOOM) { tint(RARITIES[knocks].color); sfx('knock', knocks / 5); buzz(8 + 4 * knocks); shake(2.5 + 1.6 * knocks); knocks++; }
     if (fresh) while (struck < beats.length && t >= AURA + HOLD[R] * beats[struck]) { if (t < BOOM) { sfx(l.ball === 'forge' ? 'anvil' : 'set', struck / beats.length); buzz(25); } struck++; }
-    if (t >= GO && !away) { away = true; sfx('shot', 0.35); } if (t >= FALL && !holed) { holed = true; if (t < END - 0.2) { sfx('hole'); finishSound(b.id); buzz(30); } } if (step < 2 && t >= LID) { step = 2; if (t < BOOM) { sfx('lid'); if (!bought) { sfx('spill', l.type / 5); shake(6 + l.type); } } }
+    if (t >= GO && !away) { away = true; sfx('shot', 0.35); } if (t >= FALL && !holed) { holed = true; if (t < END - 0.2) { sfx('hole'); finishSound(b.id); buzz(30); } } if (step < 2 && t >= LID) { step = 2; if (t < BOOM) { sfx('lid'); if (!bought) { if (from < 0) sfx('spill', l.type / 5); shake(6 + l.type); } } }
     if (step < 3 && t >= AURA) { step = 3; tint(TINT); if (fresh && t < BOOM) { e.classList.add('au'); if (R > 0) sfx('charge', R + HOLD[R] / 10); } } if (step < 4 && t >= BOOM) { step = 4; tint(TINT); e.classList.add('bm'); if (fresh) shake([2, 4, 7, 10, 14, 15][R]); sfx('loot' + (fresh ? R : Math.min(1, R))); buzz(!fresh ? 10 : R >= MYTHIC ? 60 : R >= EPIC ? 30 : 15); } if (t >= END) done();
   };
   if (calm.matches) { t0 -= END * 1000; step = 4; sfx('loot' + R); done(); }
@@ -73,7 +90,7 @@ export function openChest(l: ChestLoot, info: string, card: Found | null = null)
     const o = ease((t - LID) / 0.3), out = cl((t - OUT) / 0.45), z = Math.min(w * 0.56, 250) / CW, away = cl((t - (fresh ? BOOM - 0.15 : AURA)) / 0.25); if (away >= 1) return; const x = cx, y = cy + out * out * (3 - 2 * out) * size * (fresh ? 2.3 : 1.2), k = t < LID ? Math.exp(-7 * Math.max(0, (((t - FIRST) / (LID - FIRST - 0.04)) * (R + 1)) % 1)) * (t > FIRST ? 0.5 + 0.12 * knocks : 0) : 0, sh = Math.sin(t * 46) * 0.12 * k; g.globalAlpha = 1 - away;
     if (!o) {
       // chute, écrasement, puis un petit rebond avant la première secousse
-      const f = Math.min(1, t / LAND), dy = -(1 - f * f) * (y + CH * z), s = t < LAND ? 0 : 0.24 * Math.exp(-16 * (t - LAND)) * Math.cos((t - LAND) * 34), base = y + CH * z * 0.42;
+      const f = Math.min(1, t / LAND), dy = from < 0 ? -(1 - f * f) * (y + CH * z) : (1 - f) * (1 - f) * (from - y), s = t < LAND ? 0 : 0.24 * Math.exp(-16 * (t - LAND)) * Math.cos((t - LAND) * 34), base = y + CH * z * 0.42;
       if (t >= LAND) { const u = (t - LAND) / 0.45; if (u < 1) { for (let i = 0; i < 10; i++) { const a = i < 5 ? 3.14 : 0, r = CW * z * (0.4 + (0.18 + 0.09 * (i % 5)) * ease(u)); spot('#ffffff', x + Math.cos(a) * r, base - (i % 3) * 14 * u, 16 + 26 * u, 0.34 * (1 - u)); } } }
       spot(glowing, x, y + dy, CW * z * (0.55 + 0.12 * knocks), 0.35 + 0.65 * k); g.globalAlpha = 1; g.save(); g.translate(x, base + dy); g.scale(1 + s, 1 - s); part(0, 0, y - base - 16 * k, z * (1 + 0.1 * k), sh); g.restore();
       // la lumière fuit par la fente du couvercle, un peu plus à chaque secousse
@@ -102,18 +119,18 @@ export function openChest(l: ChestLoot, info: string, card: Found | null = null)
     // secousse d'écran : l'image grossit d'autant, pour ne jamais montrer son bord
     const dt = Math.min(0.05, (now - last) / 1000); last = now; jolt *= Math.exp(-9 * dt); if (jolt > 0.2) { const z = 1 + (2.4 * jolt) / Math.min(w, h); g.translate(w / 2 + Math.sin(now * 0.071) * jolt, h / 2 + Math.cos(now * 0.093) * jolt); g.scale(z, z); g.translate(-w / 2, -h / 2); }
     // l'arrière-plan s'assombrit, puis le décor de la rareté — ou celui de la balle, pour une ancestrale — se met en place
-    if (best && !two && t > OUT) {
+    if (best && t > OUT) {
       g.globalAlpha = [0, 0, 0, 0.7, 0.82, 0.88][R] * ease((t - OUT) / 0.45) * (open ? 0.75 : 1); g.fillStyle = '#04030f'; g.fillRect(0, 0, w, h);
       if (t > AURA) { const k = cl((t - AURA) / HOLD[R]), q = { g, w, h, cx, cy, s: size, k, t, v: cl((t - AURA) / 0.2) * (t < GO ? 1 : 1 - 0.55 * cl((t - GO) / 0.3)) * (open ? 0.7 : 1) }; g.save(); (R === ANCIENT ? SCENES[l.ball] ?? vortex : R === MYTHIC ? vortex : treasure)(q); g.restore(); }
     }
     if (t < BOOM + 0.15) { if (!best || t < AURA) spot(glowing, cx, cy + 20, 130 + 60 * cl(t / (LID || 1)), 0.5); if (t < BOOM) { over(); if (t >= AURA) aura(fresh ? cl((t - AURA) / HOLD[R]) : 1, t); if (l.type > 0 && t > LAND && t < AURA) rays((0.1 + 0.05 * l.type) * cl((t - LAND) * 6), t * 2, 1.5 + 0.12 * l.type); if (!bought) chest(t); } }
-    if (t > LID && t < LID + 2 && !two) pour(t);
+    if (t > LID && t < LID + 2) pour(t);
     const rise = ease((t - OUT) / (fresh ? 0.5 : 0.3)), y = cy + (1 - rise) * size * (bought ? 0.4 : fresh ? 0.1 : 0.5) + (u > 0 ? Math.sin(t * 2) * 3 : 0), z = Math.max(1, size * (0.25 + 0.75 * rise));
     if (u < 0 && t > OUT) { if (fresh) { const s = z * 1.1, j = t > AURA ? (R >= EPIC ? 2.4 : 1) * cl((t - AURA) / HOLD[R]) : 0; g.globalAlpha = 1; g.drawImage(ink, cx - s + (rnd() - 0.5) * j, y - s + (rnd() - 0.5) * j, s * 2, s * 2); } else drawBall(g, b, cx, y, z, 0, -1); }
     if (u >= 0) {
-      if (!two && R >= 1 && (!best || R === LEGEND)) rays([0, 0.14, 0.26, 0.4, 0.3, 0.3][R] * cl(u * 3), t, 1.5 + R * 0.3); else if (two) rays(0.35, t, 2.2);
-      if (!two && fresh && u < 1.6) blast(u, t); else if (!two && u < 0.6) { spot('#ffffff', cx, cy, size * 2.2, 0.7 * (1 - u / 0.6)); sparks(u); }
-      over(); g.globalAlpha = 1; if (!two && t >= GO && t < END && !open) { stage(t); } else if (!two) { const p = ease(u / 0.3), pop = 1 + 0.16 * Math.sin(Math.min(1, u / 0.35) * Math.PI); if (fresh && u < SHOW) { // la couleur gagne la silhouette de bas en haut, derrière une ligne de lumière
+      if (R >= 1 && (!best || R === LEGEND)) rays([0, 0.14, 0.26, 0.4, 0.3, 0.3][R] * cl(u * 3), t, 1.5 + R * 0.3);
+      if (fresh && u < 1.6) blast(u, t); else if (u < 0.6) { spot('#ffffff', cx, cy, size * 2.2, 0.7 * (1 - u / 0.6)); sparks(u); }
+      over(); g.globalAlpha = 1; if (t >= GO && t < END && !open) { stage(t); } else { const p = ease(u / 0.3), pop = 1 + 0.16 * Math.sin(Math.min(1, u / 0.35) * Math.PI); if (fresh && u < SHOW) { // la couleur gagne la silhouette de bas en haut, derrière une ligne de lumière
           const k = u / SHOW, s = size * 1.1 * pop, line = y + s - 2 * s * k; g.drawImage(ink, cx - s, y - s, s * 2, s * 2); g.save(); g.beginPath(); g.rect(0, line, w, h); g.clip(); drawBall(g, b, cx, y, size * pop, 0, t); g.restore(); add(); g.globalAlpha = 1; const half = Math.sqrt(Math.max(0, s * s - (line - y) ** 2)); g.save(); g.translate(cx, line); g.scale(1, 0.12); spot('#ffffff', 0, 0, half * 1.5 + 8, 1); spot(TINT, 0, 0, half * 2 + 12, 1); g.restore(); over();
         } else if (best) { const v = back(cl((t - END) / 0.28)), z = size * (t < END ? 1 : Math.max(0.05, v)); const spin = t < END + 0.9 && b.img !== undefined && !calm.matches; if (spin) drawSpin(g, b, cx, y, z, t * 2.4, true); if (!spin || t > END + 0.6) { g.save(); g.globalAlpha = spin ? cl((t - END - 0.6) / 0.3) : 1; drawBall(g, b, cx, y, z, 0.07 * Math.sin(t * 1.6), spin ? -1 : t); g.restore(); } } else drawBall(g, b, cx, y, size * (fresh ? 1 : 0.9 + 0.1 * p), 0, t); }
       g.globalAlpha = 1; if (t < GO || open) for (let i = 0; i < 1 + R; i++) { const v = (t * 0.5 + i * 0.29) % 1, a = i * 2.4 + Math.floor(t * 0.5 + i * 0.29) * 1.7; glint(g, cx + Math.cos(a) * size * 1.5, cy + Math.sin(a) * size * 1.35, 9 * Math.sin(v * Math.PI), R >= LEGEND && !el ? GOLD : '#fff', Math.sin(v * Math.PI)); }
@@ -145,4 +162,4 @@ export function openChest(l: ChestLoot, info: string, card: Found | null = null)
   requestAnimationFrame(frame);
 }
 /** Même révélation pour une balle achetée, sans le coffre. */
-export const showBall = (id: string, info: string) => openChest({ type: -1, coins: 0, gems: 0, ball: id, rar: BALL.get(id)!.rar, isNew: true, shards: 0, left: 0 }, info);
+export const showBall = (id: string, info: string) => openChest({ type: -1, coins: 0, gems: 0, cards: [], ball: id, rar: BALL.get(id)!.rar, isNew: true, shards: 0, left: 0 }, info);

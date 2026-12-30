@@ -3,10 +3,10 @@ import { course } from '../shared/courses.ts';
 import { H, sizeOf, W, type Course } from '../shared/course.ts';
 import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { Camera } from './camera.ts';
-import { drawBubble, drawField, drawRam, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
+import { drawBubble, drawField, drawRam, drawAegis, drawDizzy, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
 import { inTee, teeClamp, teesOf } from '../shared/tee.ts';
 import { BALL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
-import { aside, IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
+import { aimP, aside, marks, IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
 import { drawFinish, idle, lasts } from './finish.ts';
@@ -165,6 +165,12 @@ export class Game {
     if (bad) { p.bad = true; (window as any).__desync = ((window as any).__desync ?? 0) + 1; console.warn('désynchronisation', q); }
   }
   onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.path = newPath(); if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
+  /** Invincible ou Confusion : la carte agit tout de suite, sur les balles posées. */
+  onCast(q: any) {
+    const m = this.m; if (!m) return; m.balls = q.balls; this.pvKey = ''; const gold = q.id === 'invincible', c = gold ? ['#ffd54a', '#ffffff', '#ffa91f'] : ['#b06bff', '#ffffff', '#6a1fc0'];
+    m.balls.forEach((b, k) => { if (gold ? k !== q.s : !b.daze) return; if (!b.out && !b.place) { this.scene.burst(b.x, b.y, 22, c, 140, 2.6, 0.7); this.rings.push({ x: b.x, y: b.y, t: performance.now(), p: 1 }); } });
+    sfx(q.id); const hit = !gold && !!m.balls[this.me]?.daze; if (gold ? q.s === this.me : hit) { this.flash(gold ? 'Invincible !' : 'Confusion !'); buzz(hit ? 60 : 30); } this.drawHud();
+  }
   /** Échange : les deux balles se croisent d'un bond. */
   onSwap(q: any) {
     const m = this.m; if (!m) return; m.balls = q.balls; this.play = null; this.sent = false; this.aim = null; this.pvKey = '';
@@ -208,7 +214,7 @@ export class Game {
   canShoot() { return this.mine(); }
   private taken(s = this.me) { return this.field(s).map(([, x, y]): [number, number] => [x, y]); }
   /** Autres balles sur le terrain. Au départage, elles ne se touchent pas. */
-  private field(s = this.me): [number, number, number, 1?][] { const m = this.m!; return m.turn && !m.tb ? m.balls.flatMap((b, k): [number, number, number, 1?][] => (k !== s && !b.out && b.fin === null ? [b.rep ? [k, b.x, b.y, 1] : [k, b.x, b.y]] : [])) : []; }
+  private field(s = this.me): [number, number, number, number?][] { const m = this.m!; return m.turn && !m.tb ? m.balls.flatMap((b, k): [number, number, number, number?][] => (k !== s && !b.out && b.fin === null ? [marks(b) ? [k, b.x, b.y, marks(b)] : [k, b.x, b.y]] : [])) : []; }
   /** Balle posée sur l'eau : le dernier endroit sec, où elle revient si elle coule. */
   private home(b: { x: number; y: number; land?: [number, number] }) { return b.land && surfaceAt(this.c, b.x, b.y) === 'water' ? { h: b.land } : {}; }
   /** Course du doigt pour la pleine puissance, à partir de cette hauteur d'écran : jamais plus que la place disponible. */
@@ -260,7 +266,7 @@ export class Game {
     const a = this.aim; if (!a || a.id !== e.pointerId) return;
     // La visée est exactement sous le doigt : aucun lissage, aucun retard.
     const x = a.x - e.clientX, y = a.y - e.clientY, l = Math.hypot(x, y), was = Math.round(a.p * 10);
-    a.X = e.clientX; a.Y = e.clientY; a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), P = this.m!.slots[this.me].P, top = P.vmax, f = forceOf(top), t = u === 1 ? 1 : speedOf(pull(u * travel(f))) / top, open = spread(P, a.p) > 0;
+    a.X = e.clientX; a.Y = e.clientY; a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), P = aimP(this.m!.slots[this.me].P, this.m!.balls[this.me]), top = P.vmax, f = forceOf(top), t = u === 1 ? 1 : speedOf(pull(u * travel(f))) / top, open = spread(P, a.p) > 0;
     a.p = Math.max(speedOf(1) / top, t); a.dx = x / l; a.dy = y / l; if (open !== spread(P, a.p) > 0) buzz(9); // le doigt sent passer sa Précision
     if (Math.round(a.p * 10) !== was) { sfx('aim', a.p); buzz(a.p === 1 ? 14 : 4); }
   }
@@ -461,7 +467,7 @@ export class Game {
   private mods(i: number): number { const p = this.play; if (p && !this.still) return p.s === i ? p.seg.shot.mods : 0; if (this.m!.turn && this.m!.turn.i !== i) return 0; return i === this.me ? [...this.armed].reduce((a, k) => a | (POWERS[this.m!.slots[i].powers[k]]?.mod ?? 0), 0) : this.far?.s === i ? this.far.mods : this.bot?.s === i ? this.bot.shot.mods : 0; }
   private oily(i: number) { return !!(this.mods(i) & MODS.oil); }
   /** Le champ de Répulsion de cette balle est-il levé, à l'instant affiché ? */
-  private fielded(i: number): boolean { const p = this.play, m = this.m!; if (m.balls[i].fin !== null && this.still) return false; if (!p || this.still) return !!m.balls[i].rep; return p.s === i ? !!(p.seg.shot.mods & MODS.repel) && !p.r.holed && !p.r.water && p.view >= p.r.at : !!p.seg.o?.find((o) => o[0] === i)?.[3]; }
+  private fielded(i: number): boolean { const p = this.play, m = this.m!; if (m.balls[i].fin !== null && this.still) return false; if (!p || this.still) return !!m.balls[i].rep; return p.s === i ? !!(p.seg.shot.mods & MODS.repel) && !p.r.holed && !p.r.water && p.view >= p.r.at : !!((p.seg.o?.find((o) => o[0] === i)?.[3] ?? 0) & 1); }
   /** Sous les balles : champs, ondes sur l'eau, ombre d'Assassin. */
   private powers(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[], time: number, dt: number) {
     for (const o of items) {
@@ -476,7 +482,7 @@ export class Game {
   private struck(i: number) { const p = this.play; return !!p && !this.still && p.s === i && p.r.events.some((e) => e.k === 'kill' && e.t <= p.view); }
   /** Par-dessus les balles : bulle, voile, pointes, spectres. */
   private above(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[], time: number) {
-    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); }
+    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
     this.wraiths = this.wraiths.filter((w) => { const u = (performance.now() - w.t) / 1250; if (u >= 1) return false; drawWraith(g, w.x, w.y, u); return true; });
     if (this.cam) this.beacon(g, time);
   }
@@ -491,7 +497,7 @@ export class Game {
    * Jusqu'à la Précision du joueur, ses bords sont parallèles. Au-delà, elle s'ouvre en éventail et se réchauffe : ses bords sont les limites réelles du tir.
    */
   private drawAim(g: CanvasRenderingContext2D, i: number, a: Aim, s: Shot) {
-    const m = this.m!, b = m.balls[i], P = m.slots[i].P, mine = i === this.me, n = forceOf(a.p * P.vmax), reach = beamReach(n), open = Math.tan(spread(P, a.p)), d0 = BALL_R + 0.5;
+    const m = this.m!, b = m.balls[i], P = aimP(m.slots[i].P, b), mine = i === this.me, n = forceOf(a.p * P.vmax), reach = beamReach(n), open = Math.tan(spread(P, a.p)), d0 = BALL_R + 0.5;
     const at = (d: number, w: number): [number, number] => [b.x + a.dx * d - a.dy * w, b.y + a.dy * d + a.dx * w], line = mine ? '#fff' : TEAM[m.slots[i].team];
     // Teinte : crème pour moi, couleur d'équipe éclaircie pour les autres ; elle chauffe avec l'écart entre la force et la Précision.
     const base = mine ? [255, 249, 232] : [1, 3, 5].map((k) => (parseInt(line.slice(k, k + 2), 16) + 255) / 2), heat = Math.min(1, open / 0.075), mix = (k: number) => base.map((v, q) => Math.round(v + ([226, 142, 104][q] - v) * k)).join();

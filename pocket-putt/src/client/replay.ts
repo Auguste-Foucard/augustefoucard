@@ -26,7 +26,7 @@ export class Replay {
     const m = this.m, seg = segOf(t), s = t[1], b = m.balls[s] as Match['balls'][number] & { set?: boolean };
     // Positions exactes au moment du tir : la balle qui joue, puis toutes celles qui étaient sur le terrain.
     const at = (i: number, x: number, y: number) => { const q = m.balls[i]; q.x = x; q.y = y; delete q.place; delete q.out; const o = this.g.gh[i]; o.tr = null; o.x = x; o.y = y; };
-    m.balls.forEach((q, i) => { q.seg = null; if (q.fin !== null) return; const o = seg.o?.find((z) => z[0] === i); if (o) { at(i, o[1], o[2]); if (o[3]) q.rep = 1; else delete q.rep; } else if (i !== s && !m.tb) { q.out = q.place = true; } });
+    m.balls.forEach((q, i) => { q.seg = null; if (q.fin !== null) return; const o = seg.o?.find((z) => z[0] === i); if (o) { at(i, o[1], o[2]); const f = o[3] ?? 0; if (f & 1) q.rep = 1; else delete q.rep; if (f & 2) q.inv = 1; else delete q.inv; } else if (i !== s && !m.tb) { q.out = q.place = true; } });
     at(s, seg.x, seg.y); delete b.rep; this.g.play = null; m.turn = { i: s, at: seg.shot.tick, end: 1e9 }; const lead = fresh ? OPEN : LEAD; m.t0 = net.now() - (seg.shot.tick * 1000) / HZ + lead * 1000; this.g.preview(s, seg.shot); this.g.drawHud();
     this.timer = window.setTimeout(() => this.shoot(), lead * 1000);
   }
