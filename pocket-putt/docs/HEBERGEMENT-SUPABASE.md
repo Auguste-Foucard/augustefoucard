@@ -5,7 +5,7 @@ Solution en service tant que le jeton Cloudflare du site n'est pas utilisable. M
 | Élément | Où | Coût |
 |---|---|---|
 | Page du jeu | `public/<slug>/`, publiée par l'aperçu de branche Cloudflare Pages | 0 € |
-| Serveur | fonction `pocket-putt` du projet Supabase « Pocket Putt League - NE PAS SUPPRIMER » (Paris), réservé au jeu | 0 € |
+| Serveur | fonction `pocket-putt` du projet Supabase du propriétaire du site (Irlande, eu-west-1), réservé au jeu | 0 € |
 | Sauvegardes | schéma privé `ppl` du même projet, invisible des clés publiques | 0 € |
 | Temps réel | Supabase Realtime, un canal aléatoire de 128 bits par connexion | 0 € |
 
