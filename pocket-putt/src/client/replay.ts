@@ -26,14 +26,14 @@ export class Replay {
     const m = this.m, seg = segOf(t), s = t[1], b = m.balls[s] as Match['balls'][number] & { set?: boolean };
     // Positions exactes au moment du tir : la balle qui joue, puis toutes celles qui étaient sur le terrain.
     const at = (i: number, x: number, y: number) => { const q = m.balls[i]; q.x = x; q.y = y; delete q.place; delete q.out; const o = this.g.gh[i]; o.tr = null; o.x = x; o.y = y; };
-    m.balls.forEach((q, i) => { q.seg = null; if (q.fin !== null) return; const o = seg.o?.find((z) => z[0] === i); if (o) { at(i, o[1], o[2]); const f = o[3] ?? 0; if (f & 1) q.rep = 1; else delete q.rep; if (f & 2) q.inv = 1; else delete q.inv; } else if (i !== s && !m.tb) { q.out = q.place = true; } });
-    at(s, seg.x, seg.y); delete b.rep; this.g.play = null; m.turn = { i: s, at: seg.shot.tick, end: 1e9 }; const lead = fresh ? OPEN : LEAD; m.t0 = net.now() - (seg.shot.tick * 1000) / HZ + lead * 1000; this.g.preview(s, seg.shot); this.g.drawHud();
+    m.balls.forEach((q, i) => { q.seg = null; if (q.fin !== null) return; const o = seg.o?.find((z) => z[0] === i); if (o) { at(i, o[1], o[2]); const f = o[3] ?? 0; if (f & 1) q.rep = 1; else delete q.rep; if (f & 2) q.inv = 1; else delete q.inv; if (f & 4) q.anc = 1; else delete q.anc; } else if (i !== s && !m.tb) { q.out = q.place = true; } });
+    at(s, seg.x, seg.y); delete b.rep; delete b.anc; this.g.play = null; m.turn = { i: s, at: seg.shot.tick, end: 1e9 }; const lead = fresh ? OPEN : LEAD; m.t0 = net.now() - (seg.shot.tick * 1000) / HZ + lead * 1000; this.g.preview(s, seg.shot); this.g.drawHud();
     this.timer = window.setTimeout(() => this.shoot(), lead * 1000);
   }
   private shoot() {
     if (!this.on) return; const f = this.f, t = f.takes[this.k], m = this.m, s = t[1], seg = segOf(t), r = rerun(f, t), c = course(f.courses[t[0]]), balls = m.balls.map((q) => ({ ...q })), b = balls[s];
-    b.shots++; b.seg = seg; b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; if (seg.shot.mods & 128 && !r.holed && !r.water) b.rep = 1;
-    for (const q of r.others) { const o = balls[q.k]; o.x = q.x; o.y = q.y; if (q.holed) o.fin = q.at; if (q.killed || q.water) { delete o.rep; if (q.killed) { o.out = o.place = true; [o.x, o.y] = teeClamp(c, ...c.start); } } }
+    b.shots++; b.seg = seg; b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; if (seg.shot.mods & 128 && !r.holed && !r.water) b.rep = 1; if (seg.shot.anchor !== undefined && !r.holed && !r.water) b.anc = 1;
+    for (const q of r.others) { const o = balls[q.k]; o.x = q.x; o.y = q.y; if (q.holed) o.fin = q.at; if (q.killed || q.water) { delete o.rep; delete o.anc; if (q.killed) { o.out = o.place = true; [o.x, o.y] = teeClamp(c, ...c.start); } } }
     this.g.onShot({ s, seg, balls, turn: m.turn }); this.m = this.g.m!;
     const end = ((r.end - seg.shot.tick) / HZ + (r.holed || r.others.some((o) => o.holed) ? HOLE : REST)) * 1000; this.timer = window.setTimeout(() => (this.on ? this.next() : 0), end);
   }

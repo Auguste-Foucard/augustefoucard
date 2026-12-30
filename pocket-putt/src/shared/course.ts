@@ -38,7 +38,7 @@ export interface Course {
   /** grand terrain : chemin principal, que la caméra regarde devant la balle */ guide?: V[];
   start: V; hole: V; /** zone de départ [x, y, largeur, hauteur], où le centre de la balle peut être posé (voir tee.ts) */ tee?: [number, number, number, number]; /** second trou et seconde zone de départ, au choix du joueur */ hole2?: V; tee2?: [number, number, number, number]; /** départage : pas de trou, une cible dont voici le centre */ target?: V;
   grounds?: Ground[]; forces?: Force[]; solids?: Solid[]; bars?: Bar[]; bumps?: Bump[];
-  portals?: Portal[]; movers?: Mover[]; pads?: Pad[]; /** gardé, mais plus tiré au sort */ rest?: boolean;
+  portals?: Portal[]; movers?: Mover[]; pads?: Pad[]; /** gardé, mais plus tiré au sort */ rest?: boolean; /** retiré du jeu : plus jouable, seuls son nom et ses records restent */ old?: boolean;
   /** Murs en brique rouge : visuel seulement. */
   brick?: boolean;
   /** Couleurs et décor propres à ce parcours (complètent celles du thème). */

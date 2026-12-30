@@ -146,7 +146,7 @@ export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme
  * lvl : niveau à partir duquel un adversaire virtuel peut avoir la carte. C'était aussi le niveau de déblocage avant les cartes.
  */
 export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; lvl: number; color: string; /** n'a de sens que face à d'autres balles */ vs?: true }> = {
-  ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : freine très fort jusqu’à l’arrêt.', uses: 1, when: 'fly', mod: 0, rar: 1, lvl: 1, color: '#1f8a9c' },
+  ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : elle s’arrête net et devient immobile. Plus personne ne peut la déplacer jusqu’à ton prochain tir. Assassin peut encore l’éliminer.', uses: 1, when: 'fly', mod: 0, rar: 1, lvl: 1, color: '#1f8a9c' },
   prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, rar: 2, lvl: 1, color: '#a1479f' },
   protection: { name: 'Protection', desc: 'Prochain tir : le sable, la boue et la neige se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, lvl: 5, color: '#b98a34' },
   impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, rar: 1, lvl: 3, color: '#e0561f' },

@@ -179,7 +179,7 @@ export function surfaceAt(c: Course, x: number, y: number): Surface {
 
 export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[]; /** équipe du tireur */ t?: number; /** où revient sa balle si elle coule, quand elle part de l'eau */ home?: readonly [number, number] }
 /** Une autre balle immobile. `k` l'identifie (numéro du joueur), `P` sont les caractéristiques de son propriétaire. */
-export interface Other { k: number; x: number; y: number; P: Params; /** équipe */ t?: number; /** son champ de Répulsion est actif */ rep?: boolean; /** Invincible : Assassin ne peut rien contre elle */ inv?: boolean }
+export interface Other { k: number; x: number; y: number; P: Params; /** équipe */ t?: number; /** son champ de Répulsion est actif */ rep?: boolean; /** Invincible : Assassin ne peut rien contre elle */ inv?: boolean; /** Ancrée : aucun choc ne la déplace */ anc?: boolean }
 export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; /** poussée dans l'eau ou dans le vide ; x et y sont alors l'endroit qu'elle occupait */ water: boolean; /** éliminée par Assassin */ killed?: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
 /** Choc entre deux balles de même masse. */
 export const HIT_E = 0.95;
@@ -190,7 +190,7 @@ interface Body {
   mods: number; cap: number; anchor: number; lock: number; strong: boolean; onBoost: boolean; lip: boolean; last: Surface; ghost: number;
   /** zones à flèches : ticks passés dedans, dernier point franchi et depuis quand, sortie forcée, ne touche plus les autres balles ; `inn` : ticks depuis l'entrée */ inn: number; flow: number; rx: number; ry: number; rt: number; esc: boolean; thru: boolean;
   /** catapulte : ticks de vol restants, plaque utilisée ; `kicks` : touches de bumper */ air: number; pad: number; kicks: number;
-  /** équipe ; champ de Répulsion ; ticks passés dans un champ adverse ; Assassin : éliminée, ou déjà servi ; partie de l'eau : 1 doit rejoindre la terre, 2 flotte */ t?: number; rep: boolean; inv: boolean; fld: number; killed: boolean; wade: number; /** inverse de la masse, pour les chocs */ im: number;
+  /** équipe ; champ de Répulsion ; ticks passés dans un champ adverse ; Assassin : éliminée, ou déjà servi ; partie de l'eau : 1 doit rejoindre la terre, 2 flotte */ t?: number; rep: boolean; inv: boolean; /** ancrée jusqu'à son prochain tir */ anc: boolean; fld: number; killed: boolean; wade: number; /** inverse de la masse, pour les chocs */ im: number;
   miss2: number; bounces: number; hits: number; path: number[];
 }
 type Ev = ((b: Body, k: EvKind, t: number, x: number, y: number, v: number) => void) | null;
@@ -201,7 +201,7 @@ function ghosts(movers: Mover[], x: number, y: number, tick: number): number {
 }
 const body = (k: number, x: number, y: number, P: Params, mods: number, c: Course): Body => ({
   k, P, x, y, vx: 0, vy: 0, px: x, py: y, ox: x, oy: y, on: false, dead: false, holed: false, water: false, hit: false, at: 0,
-  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, inv: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
+  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, inv: false, anc: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
 });
 
 /** Calcule un tir complet, du départ jusqu'à l'arrêt de toutes les balles touchées. */
@@ -212,7 +212,7 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
   me.vx = shot.dx * vm; me.vy = shot.dy * vm; me.on = true; if (shot.anchor !== undefined) me.anchor = shot.anchor;
   if (!(mods & MODS.shield)) me.ghost = ghosts(all, sx, sy, shot.tick);
   me.t = o.t; if (me.wade) me.wade = 1; if (mods & MODS.ghost) me.thru = true; if (mods & MODS.heavy) me.im = 0.3;
-  const bodies = [me]; if (o.others) for (const q of o.others) { const b = body(q.k, q.x, q.y, q.P, 0, c); b.t = q.t; if (q.inv) b.inv = true; if (q.rep) { b.rep = true; b.im = 0; } bodies.push(b); }
+  const bodies = [me]; if (o.others) for (const q of o.others) { const b = body(q.k, q.x, q.y, q.P, 0, c); b.t = q.t; if (q.inv) b.inv = true; if (q.rep) { b.rep = true; b.im = 0; } if (q.anc) { b.anc = true; b.im = 0; } bodies.push(b); }
   const many = bodies.length > 1; if (rec) for (const b of bodies) { b.path.push(b.x, b.y); }
   let end = -1, stopped = true;
   for (let n = 0; ; n++) {
@@ -248,6 +248,7 @@ function burst(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: Ev)
   const me = bodies[0], wave = !!(me.mods & MODS.repel), ghost = !!(me.mods & MODS.ghost); let woke = false; me.mods &= ~(MODS.repel | MODS.ghost); if (ghost) me.thru = false;
   for (const b of bodies) if (b !== me && !b.dead && !b.air) {
     const dx = b.x - me.x, dy = b.y - me.y, d = Math.sqrt(dx * dx + dy * dy), over = ghost && d < 2 * BALL_R, push = wave && b.t !== me.t && d < WAVE_R && b.im > 0; if (!over && !push) continue;
+    if (b.anc) { const nx = d ? dx / d : 0, ny = d ? dy / d : 1; me.vx -= nx * 70; me.vy -= ny * 70; me.on = true; me.lock = 12; woke = true; continue; } // une balle ancrée ne cède pas sa place
     const v = push ? 150 + 270 * (1 - d / WAVE_R) : 70, nx = d ? dx / d : 0, ny = d ? dy / d : 1; b.vx += nx * v; b.vy += ny * v; b.hit = true;
     if (!b.on) { b.on = true; b.lock = 12; b.last = surfaceAt(c, b.x, b.y); b.ghost = ghosts(movers, b.x, b.y, tick); } woke = true;
   }

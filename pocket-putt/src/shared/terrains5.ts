@@ -1,5 +1,5 @@
 import type { Course, Ground, V } from './course.ts';
-import { arc, bloc, boing, cour, curve, eau, flux, murs, oval, pont, rond, saut, tube, turbo, vortex } from './terrains4.ts';
+import { arc, bloc, boing, cour, curve, eau, flux, murs, oval, pont, rond, tube, turbo, vortex } from './terrains4.ts';
 
 /**
  * Grands terrains : cinq à six tirs en moyenne. La caméra suit la balle, le terrain dépasse l'écran.
@@ -28,11 +28,11 @@ export const TERRAINS5: Course[] = [
     bars: [], solids: [bloc([[228, 1056], [228, 262], ...arc(243, 262, 15, 180, 360).slice(1), [258, 1056]]), bloc([[462, 24], [462, 820], ...arc(477, 820, 15, 180, 0).slice(1), [492, 24]])],
     forces: [turbo([40, 760, 172, 60], UP, 700), turbo([40, 480, 172, 60], UP, 700), turbo([274, 330, 172, 60], DOWN, 700), turbo([274, 600, 172, 60], DOWN, 600), turbo([508, 700, 172, 60], UP, 420)],
     bumps: [boing(126, 360, 18), boing(320, 480, 16), boing(402, 740, 16)], grounds: [{ s: 'sand', rect: [508, 300, 172, 200] }] },
-  { id: 'g-archipel', name: 'Les Mille Ponts', theme: 'iles', diff: 4, limit: 150, size: [720, 1080], edge: rail, tip: 'De pont en pont, c’est sûr. Tout droit au-dessus de l’eau, c’est l’affaire de la catapulte ou d’Incoulable.',
+  { id: 'g-archipel', name: 'Les Mille Ponts', theme: 'iles', diff: 4, limit: 150, size: [720, 1080], edge: rail, tip: 'De pont en pont, c’est sûr. Tout droit au-dessus de l’eau, c’est l’affaire d’Incoulable.',
     outline: rond(24, 24, 696, 1056, 60), tee: [300, 930, 120, 50], start: [360, 960], hole: [360, 145], guide: [[360, 960], [160, 800], [160, 540], [160, 260], [360, 145]],
     grounds: [eau({ rect: [0, 0, 720, 1080] }), pont(100, 610, 120, 130), pont(500, 610, 120, 130), pont(230, 480, 90, 110), pont(400, 480, 90, 110), pont(500, 340, 120, 130), pont(100, 320, 120, 150), pont(220, 150, 100, 110), pont(400, 150, 100, 110), pont(180, 830, 120, 110), pont(420, 830, 120, 110),
       rond2(360, 935, 112), rond2(160, 800, 134), rond2(560, 800, 134), rond2(160, 535, 126), rond2(560, 535, 126), rond2(360, 535, 96), rond2(560, 270, 124), rond2(160, 240, 124), rond2(360, 160, 122)],
-    pads: [saut([160, 752], [360, 535], 20)], bumps: [boing(560, 800, 18), boing(560, 270, 17)] },
+    bumps: [boing(560, 800, 18), boing(560, 270, 17)] },
   { id: 'g-serpent', name: 'Le Grand Serpent', theme: 'foret', diff: 3, limit: 150, size: [720, 1080], edge: rail, tip: 'Les virages te portent si tu les prends de l’extérieur. Un tir trop sage s’arrête au milieu.',
     outline: tube(SERPENT, 78), tee: [66, 960, 88, 70], start: [110, 1005], hole: [600, 108], guide: SERPENT.filter((_, i) => i % 4 === 0 || i === SERPENT.length - 1),
     forces: [...flux(SERPENT.slice(7, 19), 34, 170), ...flux(SERPENT.slice(28, 40), 34, 170), ...flux(SERPENT.slice(48, 58), 34, 150)], bumps: [boing(560, 660, 15), boing(170, 330, 15)] },
@@ -52,7 +52,7 @@ export const TERRAINS5: Course[] = [
   { id: 'g-canyon', name: 'Le Grand Canyon', theme: 'montagne', diff: 4, limit: 150, size: [660, 1080], edge: 'stone', tip: 'Les corniches sont étroites : une onde de Répulsion y vaut de l’or. Le vent pousse toujours vers le large.',
     outline: [[24, 80], [80, 24], [580, 24], [636, 80], [636, 330], [560, 400], [560, 520], [636, 600], [636, 1000], [580, 1056], [80, 1056], [24, 1000], [24, 760], [100, 690], [100, 560], [24, 480]], tee: [420, 960, 150, 50], start: [500, 985], hole: [130, 120], guide: [[500, 985], [560, 720], [330, 620], [160, 620], [130, 420], [330, 320], [540, 240], [330, 110], [130, 120]],
     grounds: [eau({ poly: [[24, 800], [430, 800], [470, 760], [470, 700], [200, 700], [100, 700], [24, 760]] }), eau({ poly: [[240, 540], [560, 540], [560, 400], [240, 400]] }), eau({ poly: [[24, 200], [420, 200], [420, 250], [24, 250]] })],
-    solids: [bloc([[230, 880], [330, 860], [350, 930], [250, 950]], 'stone')], bumps: [boing(400, 325, 17)], forces: [cour([110, 400, 120, 150], UP, 120), cour([430, 180, 150, 90], UP, 110)], pads: [saut([300, 620], [330, 330], 20)] },
+    solids: [bloc([[230, 880], [330, 860], [350, 930], [250, 950]], 'stone')], bumps: [boing(400, 325, 17)], forces: [cour([110, 400, 120, 150], UP, 120), cour([430, 180, 150, 90], UP, 110)] },
   { id: 'g-caldeira', name: 'La Caldeira', theme: 'volcan', diff: 4, limit: 150, size: [780, 960], edge: rail, tip: 'L’anneau tourne autour du cratère. Quitte-le au bon moment, ou laisse-toi porter pour un tour.',
     outline: [...arc(390, 390, 366, -180, 0), [756, 830], ...arc(650, 830, 106, 0, 90), ...arc(130, 830, 106, 90, 180)], tee: [80, 820, 130, 60], start: [140, 860], hole: [390, 390], guide: [[140, 860], [390, 850], [640, 760], [690, 390], [390, 90], [90, 390], [230, 400], [390, 390]],
     grounds: [eau({ poly: [...arc(390, 390, 205, 200, 520, 205, 26), ...arc(390, 390, 118, 520, 200, 118, 22)] })],

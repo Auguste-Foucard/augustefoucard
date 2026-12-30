@@ -52,6 +52,12 @@ export function drawAegis(g: G, x: number, y: number, r: number, t: number, k: n
   for (let i = 0; i < 2; i++) { const a = t * 1.7 + i * Math.PI; g.strokeStyle = '#8a5200'; g.lineWidth = 3.4; g.beginPath(); g.arc(0, 0, R, a, a + 2.2); g.stroke(); g.strokeStyle = '#ffd54a'; g.lineWidth = 2; g.stroke(); }
   g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { const a = -t * 1.1 + i * 1.571, z = 2.6 * (0.6 + 0.4 * Math.sin(t * 5 + i * 2)), X = Math.cos(a) * (R + 2), Y = Math.sin(a) * (R + 2); g.beginPath(); g.moveTo(X, Y - z); g.lineTo(X + z * 0.3, Y - z * 0.3); g.lineTo(X + z, Y); g.lineTo(X + z * 0.3, Y + z * 0.3); g.lineTo(X, Y + z); g.lineTo(X - z * 0.3, Y + z * 0.3); g.lineTo(X - z, Y); g.lineTo(X - z * 0.3, Y - z * 0.3); g.fill(); } g.restore();
 }
+/** Ancrage : un anneau d'acier vissé au sol par quatre crochets. Il ne bouge pas, comme la balle. */
+export function drawMoor(g: G, x: number, y: number, r: number, t: number, k: number) {
+  const R = r + 3.6; g.save(); g.translate(x, y); g.globalAlpha = k; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const [c, w] of [['#0d3a46', 4.4], ['#5fd6e6', 2.1]] as const) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, u = Math.cos(a), v = Math.sin(a), e = R + 6; g.beginPath(); g.moveTo(u * R, v * R); g.lineTo(u * e, v * e); g.moveTo(u * (e - 2.6) - v * 2.8, v * (e - 2.6) + u * 2.8); g.lineTo(u * e, v * e); g.lineTo(u * (e - 2.6) + v * 2.8, v * (e - 2.6) - u * 2.8); g.stroke(); } }
+  g.globalAlpha = k * (0.35 + 0.25 * Math.sin(t * 2)); g.strokeStyle = '#d8fbff'; g.lineWidth = 0.9; g.beginPath(); g.arc(0, 0, R, -2.4, -1); g.stroke(); g.restore();
+}
 /** Confusion : une spirale violette qui vacille, et trois étoiles qui tournent au-dessus de la balle. */
 export function drawDizzy(g: G, x: number, y: number, r: number, t: number, k: number) {
   g.save(); g.translate(x, y); g.lineCap = 'round'; g.lineJoin = 'round'; g.globalAlpha = 0.75 * k; g.strokeStyle = '#a24dff'; g.lineWidth = 1.7; g.beginPath(); for (let i = 0; i <= 34; i++) { const a = i * 0.33 - t * 3.2, q = r + 1.5 + i * 0.24 + 0.8 * Math.sin(t * 6 + i); if (i) g.lineTo(Math.cos(a) * q, Math.sin(a) * q); else g.moveTo(Math.cos(a) * q, Math.sin(a) * q); } g.stroke();

@@ -196,7 +196,7 @@ test('coffres : pièces, deux cartes, souvent une balle, garanties tenues', () =
     }
     assert.equal(pr.openChest(p, 0, Math.random), null); assert.ok(balls / N >= c.ball - 0.02, `${c.name} : ${balls / N}`); assert.ok(Object.keys(p.balls).length >= (type === 5 ? 32 : type > 2 ? 42 : 38), 'la collection se complète ' + Object.keys(p.balls).length); console.log(c.name, 'balle', (100 * balls / N).toFixed(0) + ' %, titres trouvés', titles); return n.map((x) => (100 * x) / balls);
   });
-  console.log('raretés par coffre :', freq.map((f) => f.map((x) => x.toFixed(1)).join('/')).join(' ')); assert.ok(freq[0].every((x) => x > 0) && freq[4][4] > freq[1][4] && freq[1][4] > freq[0][4]);
+  console.log('raretés par coffre :', freq.map((f) => f.map((x) => x.toFixed(1)).join('/')).join(' ')); assert.ok(freq[0].slice(0, 4).every((x) => x > 0) && freq[5][4] > freq[1][4] && freq[4][3] > freq[1][3]);
   const p = pr.freshProfile(); p.gems = 29; assert.ok(pr.buy(p, 'ball', 'comete')); p.gems = 30; assert.equal(pr.buy(p, 'ball', 'comete'), null); assert.equal(p.gems, 0); assert.ok(p.balls.comete); assert.ok(pr.buy(p, 'ball', 'comete')); assert.ok(pr.buy(p, 'ball', 'atlas')); p.shards = 10; p.coins = 180; assert.equal(pr.upgradeBall(p, 'comete'), null); assert.deepEqual([p.shards, p.coins, p.balls.comete.lvl], [0, 0, 2]);
 });
 test('titres : très rares, et plus rares encore dans les beaux coffres', () => {
@@ -212,7 +212,7 @@ test('six coffres : tables complètes, de plus en plus généreuses, tirage conf
   const p = pr.hydrate({ v: 2, chests: [0, 2, 1] } as never); assert.deepEqual(p.chests, [0, 4, 1], 'un coffre royal reste royal'); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).chests, [0, 4, 1]); assert.deepEqual(pr.hydrate({ v: 3, chests: [2] } as never).chests, [4]);
 });
 test('chances des coffres : le bois suit la table demandée, et chaque tirage la respecte', () => {
-  assert.deepEqual([...pr.CHESTS[0].w], [55, 30, 12, 2.5, 0.45, 0.05]); for (let i = 1; i < 6; i++) assert.ok(pr.CHESTS[i].w[5] > pr.CHESTS[i - 1].w[5] && pr.CHESTS[i].w[5] <= 1.2, 'une ancestrale reste exceptionnelle');
+  assert.deepEqual([...pr.CHESTS[0].w], [70, 25.4, 4, 0.5, 0.08, 0.02]); for (let i = 1; i < 6; i++) assert.ok(pr.CHESTS[i].w[5] > pr.CHESTS[i - 1].w[5] && pr.CHESTS[i].w[5] <= 1.2, 'une ancestrale reste exceptionnelle');
   const n = [0, 0, 0, 0, 0, 0], N = 200000; for (let i = 0; i < N; i++) { const p = { ...pr.freshProfile(), pity: [0, 0] as [number, number], titles: pr.allTitles() }; p.chests = [0]; n[pr.openChest(p, 0, Math.random)!.rar]++; }
   n.forEach((x, i) => { const w = pr.CHESTS[0].w[i] / 100, e = 5 * Math.sqrt((w * (1 - w)) / N) + 1e-9; assert.ok(Math.abs(x / N - w) < e, `${i} : ${x / N}`); });
 });
@@ -235,16 +235,29 @@ test('anciennes cartes converties en éclats, balles et niveaux conservés', () 
   assert.equal(p.ball, 'comete'); assert.equal(p.balls.comete.lvl, 3); assert.equal(p.balls.coquille.lvl, 2); assert.equal(p.balls.eclipse.lvl, 1); assert.ok(p.balls.xneige); for (const o of Object.values(p.balls)) assert.ok(!o.cards);
   assert.equal(p.shards, 7 * 2 + 4 * 5 + 9 + 40 + 12 + 15, 'cartes, plus la balle en double et son niveau'); assert.equal(p.coins, 100 + 180); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))), p, 'converti une seule fois');
 });
-test('Elo : K = 64 au départ, un exploit rapporte beaucoup, une contre-performance coûte cher', () => {
-  const k = pr.kFactor(0), win = (d: number) => pr.eloDelta(1000, 1000 + d, 1, k), lose = (d: number) => pr.eloDelta(1000, 1000 + d, 0, k); assert.equal(k, 64); assert.equal(pr.freshRow().rating, 1000);
-  assert.deepEqual([-200, 0, 200, 300].map(win), [15, 32, 49, 54]); assert.deepEqual([-200, 0, 200].map(lose), [-49, -32, -15]); for (const d of [-300, -50, 0, 120]) assert.equal(win(d) + pr.eloDelta(1000 + d, 1000, 0, k), 0, 'ce que l’un gagne, l’autre le perd');
-  assert.ok(pr.kFactor(500) >= 48); const r = pr.freshRow(); pr.applyRow(r, 49, true); pr.applyRow(r, -32, false); assert.deepEqual([r.rating, r.peak, r.w, r.l], [1017, 1049, 1, 1], 'le record reste');
+test('classement unique : 30, 60 et 80 points à égalité, jusqu’à 120 pour un exploit, pertes en miroir', () => {
+  const win = (k: string, d: number) => pr.eloDelta(k, 1000, 1000 + d, true), lose = (k: string, d: number) => pr.eloDelta(k, 1000, 1000 + d, false);
+  assert.deepEqual(['duel', 'duo', 'trio'].map((k) => win(k, 0)), [30, 60, 80]); assert.equal(pr.freshRow().rating, 1000);
+  for (const k of ['duel', 'duo', 'trio']) {
+    let last = 0; for (let d = -1500; d <= 1500; d += 10) { const w = win(k, d); assert.ok(w >= last && w <= 120, `${k} ${d} : ${w}`); last = w; assert.equal(w + pr.eloDelta(k, 1000 + d, 1000, false), 0, 'ce que l’un gagne, l’autre le perd'); }
+    assert.ok(win(k, 450) >= 75 && win(k, 450) <= 105 && win(k, 1000) > 115); assert.ok(win(k, -400) <= 12 && win(k, -400) >= 0); assert.ok(lose(k, 400) >= -12, 'perdre contre bien plus fort coûte peu'); assert.ok(lose(k, -400) <= -75, 'perdre contre bien plus faible coûte cher');
+    // Personne ne gagne de points en moyenne : gains × chances = pertes × risques.
+    for (const d of [0, 100, 300, 700]) { const e = pr.expected(1000, 1000 + d); assert.ok(Math.abs(e * pr.stake(k, e) - (1 - e) * pr.stake(k, 1 - e)) < 1e-9); }
+  }
+  assert.equal(pr.damping(0, true), 1); assert.ok(pr.damping(1, true) < 0.7 && pr.damping(2, false) === 1 && pr.damping(3, false) < 0.7 && pr.damping(30, true) === 0.05);
+  const r = pr.freshRow(); pr.applyRow(r, 49, true); pr.applyRow(r, -32, false); assert.deepEqual([r.rating, r.peak, r.w, r.l], [1017, 1049, 1, 1], 'le record reste');
+  assert.equal(pr.teamElo([1000, 3000]), 2000); assert.ok(pr.upset(1000, 1400) && !pr.upset(1000, 1200));
+});
+test('tournoi : le prix final grandit avec le prestige, balle rare ou mieux', () => {
+  assert.deepEqual([[8, 1400], [8, 1700], [16, 1700], [16, 1900]].map(([n, r]) => pr.tourTier(n, r)), [0, 1, 2, 3]); const T = pr.TOUR_PRIZE; for (let i = 1; i < T.length; i++) assert.ok(T[i].coins > T[i - 1].coins && T[i].gems > T[i - 1].gems && T[i].chest >= T[i - 1].chest && T[i].w[4] + T[i].w[5] > T[i - 1].w[4] + T[i - 1].w[5]);
+  for (const t of T) { assert.ok(Math.abs(t.w.reduce((a, b) => a + b) - 100) < 1e-9 && t.chest >= 3); const p = pr.freshProfile(), n = Object.keys(p.balls).length, b = pr.prizeBall(p, t.w, Math.random); assert.ok(b.rar >= 1 && b.isNew && Object.keys(p.balls).length === n + 1); }
 });
 test('emblèmes : un palier par seuil, sans nom', () => {
   assert.deepEqual([999, 1000, 1199, 1200, 1400, 1600, 1800, 2000, 2299, 2300, 3000].map(pr.tierOf), [0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 7]); assert.deepEqual(pr.rankOf(1300), { i: 2, next: 100, at: 1400, pct: 0.5 }); assert.equal(pr.rankOf(2500).next, 0);
 });
 test('adversaires proches du classement, avec des écarts des deux côtés', () => {
-  const l = Array.from({ length: 4000 }, () => pr.spreadElo(Math.random)), avg = l.reduce((a, b) => a + b, 0) / l.length; assert.ok(Math.abs(avg) < 8, String(avg)); assert.ok(l.every((x) => Math.abs(x) <= 260)); assert.ok(l.filter((x) => Math.abs(x) <= 80).length > 2200); assert.ok(l.some((x) => x > 200) && l.some((x) => x < -200));
+  const N = 20000, l = Array.from({ length: N }, () => pr.spreadElo(Math.random)), part = (f: (x: number) => boolean) => l.filter(f).length / N;
+  assert.ok(Math.abs(part((x) => Math.abs(x) <= 100) - 0.6) < 0.02, '60 % équilibrées'); assert.ok(Math.abs(part((x) => x >= 150) - 0.2) < 0.02 && Math.abs(part((x) => x <= -150) - 0.2) < 0.02, '20 % plus fort, 20 % plus faible'); assert.ok(l.some((x) => x > 1000) && l.every((x) => Math.abs(x) <= 1200));
   assert.ok(RIVALS[0].r < 810 && RIVALS.at(-1)!.r > 2390); for (let r = 800; r <= 2400; r += 20) assert.ok(RIVALS.some((q) => Math.abs(q.r - r) <= 20), 'personne vers ' + r);
   const third = RIVALS.length / 3, mean = (f: (q: (typeof RIVALS)[number]) => number, i: number) => RIVALS.slice(i * third, (i + 1) * third).reduce((a, q) => a + f(q), 0) / third; for (const f of [(q: any) => q.up.pow, (q: any) => q.up.pre, (q: any) => q.lvl]) assert.ok(mean(f, 0) < mean(f, 1) && mean(f, 1) < mean(f, 2), 'force, précision et expérience suivent le classement');
 });
@@ -285,6 +298,14 @@ test('migration Elo : duos et tournois existants sont repris, rien n’est perdu
   assert.deepEqual([g('a', 'bots'), g('a', 'tour'), g('a', 'botduo'), g('b', 'botduo'), g('c', 'botduo')], [[1234, 1300, 9, 4], [1060, 1090, 2, 3], [1100, 1200, 6, 3], [1100, 1150, 5, 2], [1040, 1200, 1, 1]]); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM duos').get()!.n, 2);
 });
 
+test('migration du classement unique : le 1v1 sert de base, rien n’est perdu', async () => {
+  const { DatabaseSync } = await import('node:sqlite'), { MIGRATIONS } = await import('../src/server/db.ts'), db = new DatabaseSync(':memory:'), n = MIGRATIONS.length - 1; for (const m of MIGRATIONS.slice(0, n)) db.exec(m);
+  db.exec("INSERT INTO ladders VALUES('a','bots',1,1234,1300,9,4,1,3),('a','trio',1,1500,1550,3,1,2,5),('a','duel',1,1180,1200,1,2,-1,1),('b','bots',1,1000,1000,0,0,0,0),('b','botduo',1,1120,1160,2,1,1,2),('c','bots',1,1000,1000,0,0,0,0),('d','bots',1,900,1000,1,4,-2,1),('d','trio',1,1400,1400,4,0,4,4); INSERT INTO pairs VALUES('ab','a','b',1050,1060,3,2,1,1); INSERT INTO duos VALUES('ab','a','b',1100,1150,5,2,1,2)"); db.exec(MIGRATIONS[n]);
+  const g = (u: string) => { const r = db.prepare("SELECT rating,peak,w,x,best FROM ladders WHERE uid=? AND l='global'").get(u) as Record<string, number>; return [r.rating, r.peak, r.w, r.x, r.best]; };
+  assert.deepEqual(g('a'), [1234, 1550, 13, 7, 5]); assert.deepEqual(g('b'), [1120, 1160, 2, 1, 2], 'jamais joué en 1v1 : son autre classement'); assert.deepEqual(g('c'), [1000, 1000, 0, 0, 0]); assert.deepEqual(g('d'), [900, 1400, 5, 4, 4]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ladders').get()!.n, 12, 'les anciennes lignes restent'); assert.deepEqual({ ...db.prepare('SELECT w,x FROM duos').get() }, { w: 8, x: 4 });
+});
+
 test('atouts : cartes trouvées dans les coffres, sans rien retirer aux anciens joueurs', () => {
   for (const type of [0, 1, 2]) for (let k = 0; k < 300; k++) {
     const p = pr.freshProfile(); let n = 0; assert.deepEqual(p.cards, ['ancrage', 'prisme']);
@@ -317,9 +338,4 @@ test('équipes adverses : imprévisibles, plus redoutables en montant, sans êtr
     for (const [lv, l] of [[1000, low], [2000, high]] as const) { const mine = pr.teamElo(Array(n).fill(lv)), e = l.reduce((a, x) => a + pr.expected(mine, pr.teamElo(x)), 0) / l.length; assert.ok(e > 0.37 && e < 0.53, `${n} joueurs à ${lv} : ${e}`); assert.ok(l.reduce((a, x) => a + top(x) - Math.min(...x), 0) / l.length > 200, 'de vrais écarts dans l’équipe'); }
   }
   const spread = (n: number) => { const l = draw(1500, n); return l.reduce((a, x) => a + Math.max(...x) - Math.min(...x), 0) / l.length; }; assert.ok(spread(3) > spread(2), 'le 3v3 est le plus imprévisible');
-});
-test('points en équipe : jusqu’à 120 en 2v2 et 150 en 3v3, pertes en miroir', () => {
-  const win = (k: string, d: number) => pr.eloDelta(1000, 1000 + d, 1, pr.TEAM_K[k]), lose = (k: string, d: number) => pr.eloDelta(1000, 1000 + d, 0, pr.TEAM_K[k]);
-  for (const [k, max] of [['duo', 120], ['trio', 150]] as const) { assert.equal(win(k, 1500), max); assert.equal(win(k, 0), max / 2); assert.ok(win(k, -400) < max * 0.1); assert.ok(lose(k, -400) < -max * 0.9); assert.ok(lose(k, 400) > -max * 0.1); assert.ok(win(k, 0) > 32, 'plus qu’en 1v1'); }
-  assert.equal(pr.teamElo([1000, 2000]), 1500); assert.ok(pr.upset(1000, 1400) && !pr.upset(1000, 1200));
 });

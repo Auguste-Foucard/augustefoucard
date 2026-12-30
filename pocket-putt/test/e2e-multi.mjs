@@ -13,9 +13,9 @@ const give = async (p, ball, up) => { const id = await p.state(() => __ppl.S.me.
 const spy = (p) => p.state(() => {
   const G = __ppl.game, L = (window.__fin = []), hole = G.hole.bind(G); let cur = null;
   G.hole = (e, i, late) => { const n = G.fins.length; hole(e, i, late); if (G.fins.length > n) { const s = e.b ?? i, f = G.fins.at(-1); L.push({ m: G.m.id, r: G.m.round, s, id: f.id, seed: f.s, x: f.x, y: f.y, late: late ?? 0, from: performance.now(), last: 0, n: 0, f, over: false }); } };
-  const tick = () => { for (const o of L) if (G.fins.includes(o.f)) { o.last = performance.now(); o.n++; if (document.querySelector('.board')) o.over = true; } requestAnimationFrame(tick); }; tick();
+  const tick = () => { for (const o of L) if (G.fins.includes(o.f)) { o.last = performance.now(); o.n++; if (document.querySelector('.board')) o.over = true; } else o.gone ??= performance.now(); requestAnimationFrame(tick); }; tick();
 });
-const fins = (p) => p.state(() => __fin.map(({ f, ...o }) => ({ ...o, ms: Math.round(o.last - o.from) })));
+const fins = (p) => p.state(() => __fin.map(({ f, ...o }) => ({ ...o, ms: Math.round((o.gone ?? o.last) - o.from) /* image où elle a disparu : une machine lente n'affiche que quelques images par seconde */ })));
 const balles = (p) => p.state(() => __ppl.game.m.slots.map((s) => [s.name, s.ball, s.lvl ?? 1, JSON.stringify(Object.entries(s.P).sort())])), pos = (p) => p.state(() => __ppl.game.m.balls.map((q) => [q.x, q.y, q.shots, q.fin, !!q.out])), ecran = (p) => p.state(() => { const G = __ppl.game; return G.gh.map((g, i) => [Math.round(g.x + g.ox), Math.round(g.y + g.oy), !!g.sunk, !!G.m.balls[i].place]); });
 try {
   for (let i = 0; i <= H; i++) await give(P[i], i === H ? VISE : IDS[i], { pow: i * 2, pre: 12 - i * 2 }); await Promise.all(P.map(async (p) => { await p.page.reload(); await p.wait(() => !!__ppl.S.me && __ppl.net.up); }));

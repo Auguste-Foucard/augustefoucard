@@ -96,7 +96,7 @@ function drawTitle(p: Profile, type: number, rnd: () => number): ChestLoot['titl
 }
 export const AVATARS = ['balle', 'soleil', 'vague', 'feuille', 'montagne', 'flamme', 'flocon', 'couronne', 'engrenage', 'etoile', 'lune', 'cactus'];
 const LEVEL_AVATAR: Record<number, string> = { 7: 'montagne', 14: 'cactus', 22: 'flamme', 30: 'flocon', 45: 'engrenage', 60: 'lune' };
-export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number; /** nouveau rang de prestige */ pres?: number }
+export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number; /** nouveau rang de prestige */ pres?: number; /** balle gagnée en tournoi */ ball?: { id: string; rar: number; isNew: boolean; shards: number } }
 export const noGains = (): Gains => ({ xp: 0, coins: 0, gems: 0, chests: [], levels: [], unlocks: [], ach: [] });
 export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; gems?: number; chest?: number }) {
   if (o.coins) { p.coins += o.coins; g.coins += o.coins; }
@@ -120,12 +120,12 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
  * `ball` : chance d'y trouver une balle ; `w` : chances (%) de sa rareté, de Commune à Ancestrale.
  */
 export const CHESTS = [
-  { name: 'Coffre en bois', coins: [40, 90], w: [55, 30, 12, 2.5, 0.45, 0.05], gems: [0.35, 1, 2], ball: 0.5 },
-  { name: 'Coffre de cuivre', coins: [120, 220], w: [40, 36, 18.5, 4.7, 0.7, 0.1], gems: [0.7, 2, 4], ball: 0.65 },
-  { name: 'Coffre d’émeraude', coins: [180, 300], w: [28, 38, 26, 6.9, 0.95, 0.15], gems: [0.85, 3, 5], ball: 0.8 },
-  { name: 'Coffre d’améthyste', coins: [240, 400], w: [14, 38, 36, 10.3, 1.4, 0.3], gems: [1, 3, 7], ball: 0.9 },
-  { name: 'Coffre royal', coins: [350, 600], w: [0, 34, 46, 16.8, 2.6, 0.6], gems: [1, 5, 10], ball: 1 },
-  { name: 'Coffre d’obsidienne', coins: [600, 1000], w: [0, 0, 62, 32, 4.8, 1.2], gems: [1, 10, 18], ball: 1 },
+  { name: 'Coffre en bois', coins: [40, 90], w: [70, 25.4, 4, 0.5, 0.08, 0.02], gems: [0.35, 1, 2], ball: 0.5 },
+  { name: 'Coffre de cuivre', coins: [120, 220], w: [54, 37.2, 7.5, 1.1, 0.15, 0.05], gems: [0.7, 2, 4], ball: 0.65 },
+  { name: 'Coffre d’émeraude', coins: [180, 300], w: [40, 46.9, 11, 1.8, 0.22, 0.08], gems: [0.85, 3, 5], ball: 0.8 },
+  { name: 'Coffre d’améthyste', coins: [240, 400], w: [22, 58.6, 16, 3, 0.3, 0.1], gems: [1, 3, 7], ball: 0.9 },
+  { name: 'Coffre royal', coins: [350, 600], w: [0, 72.2, 22, 5, 0.6, 0.2], gems: [1, 5, 10], ball: 1 },
+  { name: 'Coffre d’obsidienne', coins: [600, 1000], w: [0, 56, 33, 9, 1.5, 0.5], gems: [1, 10, 18], ball: 1 },
 ];
 /** Cartes d'atout par coffre. */
 export const CARDS = 2;
@@ -134,7 +134,7 @@ export const NO_BALL = 2;
 /** 3v3 classé : nombre de victoires pour un butin d'équipe (un coffre de cuivre). */
 export const CREW = 3;
 /** Garantie progressive : au plus tard au 12e coffre sans balle épique ou mieux, puis au 60e sans légendaire ou mieux. */
-export const PITY = [12, 60] as const;
+export const PITY = [20, 80] as const;
 /** Coffre d'une victoire, tiré au sort par le serveur : chances (%) de chaque catégorie. */
 export const CHEST_DROP = [44, 29, 15, 7.5, 3.5, 1];
 export const dropChest = (rnd: () => number) => { let q = rnd() * 100, i = 0; while (i < CHEST_DROP.length - 1 && (q -= CHEST_DROP[i]) > 0) i++; return i; };
@@ -147,6 +147,21 @@ function drawCard(p: Profile, not: PowerId | undefined, rnd: () => number): Ches
   const id = pool[k][0], r = POWERS[id].rar, had = p.stock[id] ?? 0, isNew = !p.cards.includes(id), n = Math.max(0, Math.min(CARD_PACK[r], CARD_CAP[r] - had)), shards = Math.round((RARITIES[r].dup * (CARD_PACK[r] - n)) / CARD_PACK[r]);
   if (isNew) p.cards.push(id); p.stock[id] = had + n; p.shards += shards; return { id, isNew, n, have: had + n, shards };
 }
+/** Donne une balle de cette rareté. Une balle qui manque à la collection a trois fois plus de chances de sortir ; en double, elle se change en éclats. */
+function takeBall(p: Profile, rar: number, rnd: () => number) {
+  const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
+  if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; return { id: b.id, rar, isNew, shards };
+}
+/** Victoire finale d'un tournoi, en plus des points gagnés à chaque match. `w` : chances (%) de rareté de la balle, de Commune à Ancestrale. */
+export const TOUR_PRIZE = [
+  { chest: 3, coins: 300, gems: 6, w: [0, 84, 14, 1.8, 0.15, 0.05] },
+  { chest: 4, coins: 400, gems: 9, w: [0, 77, 19, 3.5, 0.4, 0.1] },
+  { chest: 4, coins: 550, gems: 13, w: [0, 68, 25, 6, 0.8, 0.2] },
+  { chest: 5, coins: 800, gems: 20, w: [0, 50, 37, 11, 1.5, 0.5] },
+];
+/** Prestige d'un tournoi, de 0 à 3 : il monte avec le nombre d'engagés et leur niveau moyen. */
+export const tourTier = (size: number, avg: number) => (size >= 16 ? 1 : 0) + (avg >= 1600 ? 1 : 0) + (avg >= 1850 ? 1 : 0);
+export function prizeBall(p: Profile, w: number[], rnd: () => number) { let q = rnd() * 100, rar = 0; while (rar < w.length - 1 && (q -= w[rar]) >= 0) rar++; return takeBall(p, rar, rnd); }
 export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot | null {
   const type = p.chests[i], c = CHESTS[type]; if (!c) return null; p.chests.splice(i, 1);
   const r = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1)), coins = r(c.coins[0], c.coins[1]), gems = rnd() < c.gems[0] ? r(c.gems[1], c.gems[2]) : 0;
@@ -155,10 +170,8 @@ export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot |
   if (!floor && p.nob < NO_BALL && rnd() >= c.ball) { p.nob++; p.pity = [p.pity[0] + 1, p.pity[1] + 1]; return { type, coins, gems, ball: '', rar: 0, isNew: false, shards: 0, left: PITY[0] - p.pity[0], cards, ...(title ? { title } : {}) }; }
   let q = rnd() * 100, rar = 0; while (rar < c.w.length - 1 && (q -= c.w[rar]) > 0) rar++;
   const sure = rar < floor; p.nob = 0; rar = Math.max(rar, floor);
-  // À rareté égale, une balle qui manque à la collection a trois fois plus de chances de sortir.
-  const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
-  p.pity = [rar >= EPIC ? 0 : p.pity[0] + 1, rar >= LEGEND ? 0 : p.pity[1] + 1]; if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards;
-  return { type, coins, gems, ball: b.id, rar, isNew, shards, ...(sure ? { sure } : {}), left: PITY[0] - p.pity[0], cards, ...(title ? { title } : {}) };
+  const { id, isNew, shards } = takeBall(p, rar, rnd); p.pity = [rar >= EPIC ? 0 : p.pity[0] + 1, rar >= LEGEND ? 0 : p.pity[1] + 1];
+  return { type, coins, gems, ball: id, rar, isNew, shards, ...(sure ? { sure } : {}), left: PITY[0] - p.pity[0], cards, ...(title ? { title } : {}) };
 }
 export function upgradeStat(p: Profile, s: Stat): string | null {
   if (!STATS.includes(s)) return 'Caractéristique inconnue.';
@@ -241,19 +254,17 @@ export const ACH: Record<string, Achievement> = {
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, gems: a.gems, xp: 25 }); } }
 
 // ------------------------------------------------------------ prestige
-/** Exploits de compétition. Avec le record Elo, ils ouvrent les rangs de prestige. */
+/** Exploits de compétition. Avec le record de points, ils ouvrent les rangs de prestige. */
 export const FEATS: [name: string, ok: (t: Profile['tot']) => boolean][] = [['10 victoires', (t) => t.wins >= 10], ['5 victoires d’affilée', (t) => t.best >= 5], ['5 trous en un', (t) => t.hio >= 5], ['50 victoires', (t) => t.wins >= 50], ['Un tournoi gagné', (t) => t.tourWins >= 1], ['10 victoires d’affilée', (t) => t.best >= 10], ['25 trous en un', (t) => t.hio >= 25], ['250 victoires', (t) => t.wins >= 250], ['10 tournois gagnés', (t) => t.tourWins >= 10]];
-/** Ce qu'il faut pour chaque rang : un record Elo, tous classements confondus, et un nombre d'exploits. */
+/** Ce qu'il faut pour chaque rang : un record de points et un nombre d'exploits. */
 export const PRESTIGE = [{ elo: 1200, feats: 1 }, { elo: 1400, feats: 2 }, { elo: 1600, feats: 3 }, { elo: 1800, feats: 4 }, { elo: 2000, feats: 5 }, { elo: 2300, feats: 6 }];
 export const featsOf = (p: Profile) => FEATS.filter(([, ok]) => ok(p.tot)).length;
 /** Met à jour le rang à partir du meilleur record : il monte, il ne redescend jamais. Rend le nouveau rang s'il vient de monter. */
 export function checkPrestige(p: Profile, peak: number): number { const f = featsOf(p); let n = 0; while (n < PRESTIGE.length && peak >= PRESTIGE[n].elo && f >= PRESTIGE[n].feats) n++; if (n <= (p.pres ?? 0)) return 0; p.pres = n; return n; }
 
 // ------------------------------------------------------------ classement
-/** Six classements Elo indépendants (1v1 et 2v2, contre les bots ou entre vrais joueurs), plus la partie à quatre et les tournois. */
-export type Ladder = 'bots' | 'botduo' | 'duel' | 'duo' | 'trio' | 'ffa' | 'tour';
-export const LADDERS: Record<Ladder, string> = { bots: '1v1, joueurs virtuels', botduo: '2v2, joueurs virtuels', duel: '1v1, vrais joueurs', duo: '2v2, vrais joueurs', trio: '3v3 classé', ffa: 'À quatre, vrais joueurs', tour: 'Tournois' };
-export const ladderName = (l: string) => LADDERS[l as Ladder] ?? (l === 'duos' ? 'Duos, joueurs virtuels' : l);
+/** Un seul classement pour tous les modes de compétition (1v1, 2v2, 3v3, tournois). Les anciens classements séparés restent en base, sans être lus (voir db.ts). */
+export const LADDER = 'global';
 /** `peak` est le record de toujours : il ne redescend jamais, même d'une saison à l'autre. */
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }
 export const START_ELO = 1000, MIN_ELO = 100;
@@ -263,15 +274,25 @@ export const TIERS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2300];
 export function tierOf(rating: number) { let i = TIERS.length - 1; while (i > 0 && rating < TIERS[i]) i--; return i; }
 /** Palier actuel, points restants avant le suivant et avancée (0 à 1). */
 export function rankOf(rating: number) { const i = tierOf(rating), lo = TIERS[i], hi = TIERS[i + 1]; return hi === undefined ? { i, next: 0, at: 0, pct: 1 } : { i, next: hi - rating, at: hi, pct: (rating - lo) / (hi - lo) }; }
-/** Elo : K = 64 pendant les 30 premières rencontres, puis 56 et 48, pour que le classement reste vivant sans s'affoler. */
-export const kFactor = (games: number) => (games < 30 ? 64 : games < 100 ? 56 : 48);
 /** Chances de gagner selon l'écart de classement : 50 % à égalité, 76 % avec 200 points d'avance. */
 export const expected = (mine: number, theirs: number) => 1 / (1 + Math.pow(10, (theirs - mine) / 400));
-export const eloDelta = (mine: number, theirs: number, score: number, k: number) => Math.round(k * (score - expected(mine, theirs)));
-/** Écart de niveau d'un adversaire virtuel : proche le plus souvent, parfois nettement plus fort ou plus faible, jamais biaisé d'un côté. */
-export function spreadElo(rnd: () => number): number { const u = rnd(), v = rnd(), m = u < 0.6 ? 80 * v : u < 0.88 ? 80 + 80 * v : 160 + 100 * v; return Math.round(rnd() < 0.5 ? -m : m); }
-/** 2v2 et 3v3 : enjeu maximal d'une rencontre. Le calcul reste un Elo, donc gains et pertes se répondent et rien n'est donné. */
-export const TEAM_K: Record<string, number> = { duo: 120, trio: 150 };
+/** Enjeu d'une rencontre à égalité : le double de ce qu'on y gagne ou perd (30, 60 et 80 points). `pow` : vitesse à laquelle l'écart de niveau change cet enjeu. */
+export const STAKE: Record<string, { k: number; pow: number }> = { duel: { k: 60, pow: 3 }, duo: { k: 120, pow: 1 }, trio: { k: 160, pow: 1 } };
+/**
+ * Points qui passent du perdant au gagnant, quand le gagnant avait `p` chances de l'emporter. C'est un Elo, `K × (1 − p)`, dont K dépend de l'écart de niveau :
+ * il rejoint 100 dans tous les modes quand un camp est nettement favori, puis 120 pour un véritable exploit.
+ * K est le même vu des deux camps : en moyenne, chacun gagne autant qu'il perd, donc le classement ne monte pas tout seul avec le temps.
+ */
+export function stake(mode: string, p: number): number { const { k, pow } = STAKE[mode] ?? STAKE.duel, gap = Math.abs(2 * p - 1); return (k + (100 - k) * gap ** pow + 20 * gap ** 12) * (1 - p); }
+/** Variation pour un camp de force `mine` contre `theirs`. `damp` la réduit entre joueurs qui se retrouvent sans cesse. */
+export function eloDelta(mode: string, mine: number, theirs: number, won: boolean, damp = 1): number { const d = Math.round(stake(mode, won ? expected(mine, theirs) : expected(theirs, mine)) * damp); return won ? d : -d; }
+/** Part des points encore en jeu entre deux vrais joueurs qui se sont déjà affrontés `again` fois en 24 heures. Entre amis, elle baisse dès la première revanche. */
+export const damping = (again: number, friends: boolean) => Math.max(0.05, 0.6 ** Math.max(0, again - (friends ? 0 : 2)));
+/**
+ * Écart de niveau d'un adversaire en 1v1 : 60 % de rencontres équilibrées, 20 % contre nettement plus fort, 20 % contre nettement plus faible.
+ * Une fois sur cinq, l'écart est énorme.
+ */
+export function spreadElo(rnd: () => number): number { const u = rnd(), v = rnd(); if (u < 0.6) return Math.round((2 * v - 1) * 100); const d = rnd() < 0.2 ? 500 + 700 * v : 150 + 350 * v; return Math.round(u < 0.8 ? d : -d); }
 /** Force d'une équipe : la moyenne de ses joueurs. Mesuré avec le moteur du jeu : 1 000 + 2 000 fait à peu près jeu égal avec 1 500 + 1 500 (docs/BOTS.md). */
 export const teamElo = (l: number[]) => l.reduce((a, r) => a + r, 0) / l.length;
 /** Victoire exceptionnelle : l'équipe battue avait au moins six chances sur sept de gagner. */
@@ -282,14 +303,14 @@ export const FOE_MIN = 800, FOE_MAX = 3000;
  * Il vient d'autant plus souvent que le classement `lv` est haut, et plus souvent en 3v3 ; ses partenaires sont alors plutôt plus faibles que d'habitude.
  */
 export function teamDraw(lv: number, n: number, rnd: () => number): number[] {
-  const trio = n > 2, climb = Math.max(0, Math.min(1, (lv - 900) / 1500)), p = (trio ? 0.2 : 0.14) + (trio ? 0.35 : 0.3) * climb, star = rnd() < p, twin = star && trio && rnd() < 0.1 + 0.25 * climb;
-  const team = (rnd() + rnd() - 1) * (trio ? 330 : 280) - 45, own = trio ? 420 : 330, l = Array.from({ length: n }, () => lv + team + (rnd() + rnd() - 1) * own - (star ? rnd() * 320 : 0));
+  const trio = n > 2, climb = Math.max(0, Math.min(1, (lv - 900) / 1500)), p = (trio ? 0.24 : 0.2) + (trio ? 0.35 : 0.3) * climb, star = rnd() < p, twin = star && trio && rnd() < 0.1 + 0.25 * climb;
+  const team = (rnd() + rnd() - 1) * (trio ? 480 : 430) - 45, own = trio ? 640 : 560, l = Array.from({ length: n }, () => lv + team + (rnd() + rnd() - 1) * own - (star ? rnd() * 320 : 0));
   if (star) for (let k = 0; k < (twin ? 2 : 1); k++) l[k] = lv + 450 + (FOE_MAX - 450 - Math.min(lv, 2400)) * rnd() ** (2.4 - 1.2 * climb);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   return l.map((r) => Math.round(Math.max(FOE_MIN, Math.min(FOE_MAX, r))));
 }
-/** Un équipier virtuel : autour du niveau de l'équipe, avec un vrai écart possible en 3v3. */
-export const mateDraw = (lv: number, trio: boolean, rnd: () => number) => Math.round(Math.max(FOE_MIN, Math.min(FOE_MAX, lv + (rnd() + rnd() - 0.9) * (trio ? 380 : 150))));
+/** Un équipier virtuel, tout aussi imprévisible : souvent à quelques centaines de points, parfois un champion, parfois un débutant. */
+export const mateDraw = (lv: number, rnd: () => number) => { const u = rnd(), v = rnd(); return Math.round(Math.max(FOE_MIN, Math.min(FOE_MAX, u < 0.18 ? lv + 400 + (FOE_MAX - 400 - Math.min(lv, 2500)) * v * v : u < 0.36 ? lv - 300 - 900 * v * v : lv + (v + rnd() - 1) * 420))); };
 export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(MIN_ELO, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
 
 export const SEASON_MS = 28 * 864e5, SEASON_0 = Date.UTC(2026, 11, 27, 23);

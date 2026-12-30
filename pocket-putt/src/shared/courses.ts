@@ -153,11 +153,14 @@ export const CLASSICS: Course[] = [
 ];
 
 /** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
-export const COURSES: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6];
+/** Tous les parcours, y compris les parcours retirés (`old`) : leurs records et l'historique gardent leur nom. */
+export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6];
+/** Ceux que l'on joue. */
+export const COURSES = EVERY.filter((c) => !c.old);
 const byId = new Map<string, Course>();
 /** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
-COURSES.forEach(addCourse);
+EVERY.forEach(addCourse);
 /** Terrains de départage : pas de trou (rangé hors du terrain), une cible. Ils ne font pas partie des parcours. */
 const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, ...o });
 [cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
@@ -169,7 +172,7 @@ const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], ta
   cible('cible6', 'chateau', [214, 200], { edge: 'stone', bars: [{ a: [90, 390], b: [270, 350], r: 6, m: 'stone' }] })].forEach((c) => byId.set(c.id, c));
 export const TARGETS = ['cible1', 'cible2', 'cible3', 'cible4', 'cible5', 'cible6'];
 /** Variante décorée d'un parcours classique : même géométrie, même physique, seul l'habillage change. */
-export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of COURSES) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
+export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of EVERY) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
 /** Identifiant d'origine, sans variante miroir ni décor. */
 export const baseId = (id: string) => id.split('~')[0];
 export const hasCourse = (id: string) => byId.has(id);

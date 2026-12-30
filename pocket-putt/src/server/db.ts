@@ -25,6 +25,11 @@ export const MIGRATIONS = [
    CREATE TABLE dmr(uid TEXT, f TEXT, id INTEGER, PRIMARY KEY(uid,f));`,
   // Replays : les tirs des dernières rencontres (kind 0) et les plus beaux coups (kind 1) de chaque joueur.
   `CREATE TABLE films(id TEXT PRIMARY KEY, uid TEXT, kind INTEGER, score INTEGER, ts INTEGER, data TEXT); CREATE INDEX fm_u ON films(uid,kind,ts);`,
+  // Un seul classement. Il part du meilleur des deux classements 1v1 déjà joués (à défaut, du meilleur autre) ; le record, les victoires et les défaites réunissent tous les modes.
+  // Les anciennes lignes et la table `pairs` restent en base, sans être lues. `duos` ne sert plus qu'au bilan commun de deux amis.
+  `INSERT OR IGNORE INTO ladders(uid,l,season,rating,peak,w,x,streak,best) SELECT t.uid,'global',MAX(t.season),(SELECT q.rating FROM ladders q WHERE q.uid=t.uid AND q.l<>'global' ORDER BY (q.w+q.x>0) DESC,(q.l IN ('bots','duel')) DESC,q.rating DESC LIMIT 1),MAX(t.peak),SUM(t.w),SUM(t.x),0,MAX(t.best) FROM ladders t WHERE t.l<>'global' GROUP BY t.uid;
+   INSERT OR IGNORE INTO duos(k,a,b,rating,peak,w,x,streak,best) SELECT k,a,b,1000,1000,0,0,0,0 FROM pairs WHERE w+x>0;
+   UPDATE duos SET w=w+COALESCE((SELECT p.w FROM pairs p WHERE p.k=duos.k),0), x=x+COALESCE((SELECT p.x FROM pairs p WHERE p.k=duos.k),0);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

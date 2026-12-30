@@ -3,7 +3,7 @@ import { course } from '../shared/courses.ts';
 import { H, sizeOf, W, type Course } from '../shared/course.ts';
 import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { Camera } from './camera.ts';
-import { drawBubble, drawField, drawRam, drawAegis, drawDizzy, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
+import { drawBubble, drawField, drawMoor, drawRam, drawAegis, drawDizzy, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
 import { inTee, teeClamp, teesOf } from '../shared/tee.ts';
 import { BALL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { aimP, aside, marks, IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
@@ -468,6 +468,8 @@ export class Game {
   private oily(i: number) { return !!(this.mods(i) & MODS.oil); }
   /** Le champ de Répulsion de cette balle est-il levé, à l'instant affiché ? */
   private fielded(i: number): boolean { const p = this.play, m = this.m!; if (m.balls[i].fin !== null && this.still) return false; if (!p || this.still) return !!m.balls[i].rep; return p.s === i ? !!(p.seg.shot.mods & MODS.repel) && !p.r.holed && !p.r.water && p.view >= p.r.at : !!((p.seg.o?.find((o) => o[0] === i)?.[3] ?? 0) & 1); }
+  /** Cette balle est-elle ancrée, à l'instant affiché ? */
+  private moored(i: number): boolean { const p = this.play, b = this.m!.balls[i]; if (b.fin !== null && this.still) return false; if (!p || this.still) return !!b.anc; return p.s === i ? p.seg.shot.anchor !== undefined && !p.r.holed && !p.r.water && p.view >= p.r.at : !!((p.seg.o?.find((o) => o[0] === i)?.[3] ?? 0) & 4); }
   /** Sous les balles : champs, ondes sur l'eau, ombre d'Assassin. */
   private powers(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[], time: number, dt: number) {
     for (const o of items) {
@@ -482,7 +484,7 @@ export class Game {
   private struck(i: number) { const p = this.play; return !!p && !this.still && p.s === i && p.r.events.some((e) => e.k === 'kill' && e.t <= p.view); }
   /** Par-dessus les balles : bulle, voile, pointes, spectres. */
   private above(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[], time: number) {
-    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
+    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (this.moored(o.i)) drawMoor(g, o.x, o.y, BALL_R, time, 1); if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
     this.wraiths = this.wraiths.filter((w) => { const u = (performance.now() - w.t) / 1250; if (u >= 1) return false; drawWraith(g, w.x, w.y, u); return true; });
     if (this.cam) this.beacon(g, time);
   }

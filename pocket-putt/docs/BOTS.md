@@ -1,6 +1,6 @@
 # Les bots
 
-Code : `src/shared/ai.ts` (intelligence), `level()` et `rival()` dans `src/server/league.ts` (choix des adversaires), `rateBots()` et `rank()` (calcul en fin de rencontre), `src/shared/progress.ts` (formules Elo, paliers d'emblème), `src/client/emblem.ts` (emblèmes).
+Code : `src/shared/ai.ts` (intelligence), `level()` et `rival()` dans `src/server/league.ts` (choix des adversaires), `settle()` (calcul en fin de rencontre), `src/shared/progress.ts` (formules Elo, paliers d'emblème), `src/client/emblem.ts` (emblèmes).
 
 ## Aucune triche
 Un bot passe par le même simulateur, les mêmes tirs et les mêmes règles que les joueurs. Il a ses propres améliorations, sa balle et son niveau de balle, dans les mêmes limites qu'un joueur (Force 150 et Précision 130 au plus, bonus de la balle compris). La dispersion est tirée par le serveur au moment du tir, de la même façon pour tous (un test le vérifie). Il ne connaît pas la sienne d'avance.
@@ -8,28 +8,23 @@ Un bot passe par le même simulateur, les mêmes tirs et les mêmes règles que 
 La Précision est un seuil (`spread`, `fan` dans `src/shared/physics.ts`) : jusqu'à ce pourcentage de force, le tir part exactement où il est visé, au-delà il dévie de plus en plus. Un bot subit la même règle, en plus de sa propre main (`hand` dans `ai.ts`), qui garde une part d'erreur à tout classement.
 
 ## Classement
-Uniquement des nombres, sans grade. Tout le monde commence à 1 000. Le calcul est un Elo : `K × (résultat − chances de gagner)`, avec K = 64 les 30 premières rencontres, 56 jusqu'à 100, puis 48. Il a lieu une seule fois, à la fin de la rencontre complète. Abandonner compte comme une défaite.
+Un seul classement (`LADDER`, une ligne par joueur) pour le 1v1, le 2v2, le 3v3 et chaque match de tournoi. Uniquement des nombres, sans grade. Tout le monde commence à 1 000. Parties privées, « À quatre » entre amis et entraînement ne changent rien. Abandonner compte comme une défaite.
 
-Avec K = 64 : battre un joueur à −200 / égal / +200 / +300 rapporte 15 / 32 / 49 / 54 ; perdre contre un joueur à −200 / égal / +200 coûte 49 / 32 / 15.
+Calcul (`stake`, `eloDelta`) : un Elo entre les moyennes des deux camps, `K × (1 − chances du vainqueur)`. K vaut 60, 120 ou 160 selon le mode à égalité, rejoint 100 quand l'écart grandit, puis 120 pour un exploit. K est identique vu des deux camps : ce que l'un gagne, l'autre le perd, et l'espérance est nulle. Le classement ne monte donc pas tout seul, tant que les bots valent vraiment leurs points (mesures plus bas).
 
-**En équipe (`botduo`, `duo`, `trio`)** l'enjeu est plus fort et constant (`TEAM_K`) : 120 en 2v2, 150 en 3v3, avec la même formule Elo entre les moyennes des deux équipes. Gains et pertes se répondent, rien n'est offert :
-
-| Équipe adverse | −400 | −200 | égale | +200 | +400 | +800 |
+| Adversaires | −400 | −200 | égaux | +200 | +400 | +800 |
 |---|---|---|---|---|---|---|
-| 2v2, victoire / défaite | +11 / −109 | +29 / −91 | +60 / −60 | +91 / −29 | +109 / −11 | +119 / −1 |
-| 3v3, victoire / défaite | +14 / −136 | +36 / −114 | +75 / −75 | +114 / −36 | +136 / −14 | +149 / −1 |
+| 1v1, victoire / défaite | +8 / −76 | +16 / −50 | +30 / −30 | +50 / −16 | +76 / −8 | +112 / −1 |
+| 2v2, victoire / défaite | +10 / −96 | +26 / −83 | +60 / −60 | +83 / −26 | +96 / −10 | +115 / −1 |
+| 3v3, victoire / défaite | +10 / −102 | +31 / −98 | +80 / −80 | +98 / −31 | +102 / −10 | +116 / −1 |
+
+Contre les échanges de victoires (`damping`) : entre amis face à face, les points baissent de 40 % à chaque nouvelle rencontre en 24 heures ; entre autres joueurs, à partir de la troisième.
+
+Anciens classements (`bots`, `botduo`, `duel`, `duo`, `trio`, `ffa`, `tour`) : gardés en base sans être lus. La migration part du meilleur 1v1 joué, garde le meilleur record et additionne victoires et défaites. `duos` ne garde que le bilan commun de deux amis.
 
 « Victoire exceptionnelle ! » s'affiche quand l'équipe battue avait au moins six chances sur sept de gagner (`upset`), soit environ 311 points de plus en moyenne. La moyenne est le bon calcul : joué par le moteur (120 rencontres par ligne, ± 9), 1 000 + 2 000 gagne 59 % contre 1 500 + 1 500 et 38 % contre 1 700 + 1 700 ; 1 000 + 1 500 + 2 300 gagne 46 % contre trois joueurs à 1 600.
 
-| Classement | Adversaires | Mis à jour par |
-|---|---|---|
-| `bots` | 1v1, joueurs virtuels | Jouer |
-| `botduo` | 2v2, joueurs virtuels (par joueur, moyenne d'équipe) | 2v2 avec un ami |
-| `trio` | 3v3 : vrais joueurs ou joueurs virtuels, un seul classement par joueur | 3v3 classé |
-| `duel`, `duo`, `ffa` | vrais joueurs uniquement | Vrais joueurs |
-| `tour` | tournois | chaque match de tournoi |
-
-Les tables `duos` et `pairs` gardent en plus le classement de chaque équipe. Parties privées et entraînement ne changent rien. `peak` est le record de toujours. La saison distribue des récompenses selon l'emblème, sans remise à zéro.
+`peak` est le record de toujours. La saison distribue des récompenses selon l'emblème, sans remise à zéro.
 
 Emblèmes : l'apparence change à 1 000, 1 200, 1 400, 1 600, 1 800, 2 000 et 2 300 (`TIERS`), avec une pierre brute en dessous de 1 000. Les effets ne tournent que là où l'emblème est mis en avant, jamais pendant une partie, et s'arrêtent si l'appareil demande moins d'animations.
 
@@ -57,15 +52,29 @@ Victoires du bot classé 200 points plus haut (l'Elo théorique prévoit 74 à 7
 |---|---|---|---|---|---|---|---|
 | Victoires (± 5) | 72 % | 76 % | 71 % | 56 % | 75 % | 64 % | 69 % |
 
+Grands écarts (60 rencontres chacun, `node scripts/mesures.mjs loin`), victoires du mieux classé :
+
+| Rencontre | Victoires | Théorie Elo |
+|---|---|---|
+| 1 000 / 1 500 | 77 % (± 11) | 95 % |
+| 1 000 / 2 000 | 97 % (± 5) | 100 % |
+| 1 500 / 2 000 | 83 % (± 9) | 95 % |
+| 1 500 / 2 500 | 97 % (± 5) | 100 % |
+| 2 000 / 2 500 | 70 % (± 12) | 94 % |
+| 2 000 / 3 000 | 78 % (± 10) | 100 % |
+| 2 500 / 3 000 | 67 % (± 12) | 92 % |
+
+Le mieux classé l'emporte toujours nettement, et l'écart se lit bien jusqu'à 2 000. Au-delà, trois manches ne suffisent plus à départager deux excellents joueurs : la théorie reste trop optimiste, et c'est voulu, un champion doit rester battable.
+
 Points faibles connus : 1 500 et 1 700 sont presque du même niveau, et l'écart se tasse au-dessus de 1 900, où la plupart des trous se font en un coup (76 % à 2 150).
 
 ## Qui affronte-t-on ?
-- **1v1 :** un adversaire virtuel est choisi autour du classement du joueur, avec un écart tiré au sort (`spreadElo`) : 60 % à moins de 80 points, 28 % entre 80 et 160, 12 % entre 160 et 260, autant vers le haut que vers le bas. Ceux qu'on vient de rencontrer sont évités.
-- **2v2 et 3v3 (`teamDraw`) :** chaque adversaire a son propre niveau, tiré autour de la moyenne de l'équipe, souvent à plusieurs centaines de points de ses partenaires. Parfois un champion s'invite, de +450 points jusqu'à 3 000 : environ une partie sur huit à 1 000 points et 29 % à 2 000 en 2v2, 19 % et 39 % en 3v3, où ils sont parfois deux. En moyenne, l'équipe du joueur garde 44 à 47 % de chances théoriques. Les équipiers virtuels varient aussi (`mateDraw`), surtout en 3v3.
-- **2v2 :** le niveau de départ est la moyenne des classements 2v2 des deux amis.
-- **3v3 :** la moyenne des classements 3v3 de l'équipe. Une autre équipe de vrais joueurs est cherchée pendant 6 s (`TRIO_WAIT`), puis des joueurs virtuels complètent. Trois victoires donnent un coffre d'équipe (`CREW`).
-- **Tournoi :** le meilleur des deux classements, habituel ou tournoi.
-- **Vrais joueurs :** les plus proches de la file, avec une tolérance qui s'élargit avec l'attente.
+- **Recherche (`matchmake`) :** de vrais joueurs d'abord, de n'importe quel niveau, puis des adversaires virtuels.
+- **1v1 (`spreadElo`) :** 60 % à moins de 100 points, 20 % de 150 à 1 200 points au-dessus, 20 % autant au-dessous. Ceux qu'on vient de rencontrer sont évités.
+- **2v2 et 3v3 (`teamDraw`, `mateDraw`) :** chaque joueur virtuel, adversaire ou équipier, a son propre niveau, souvent à plusieurs centaines de points des autres. Des champions s'invitent jusqu'à 3 000. Part des rencontres avec un adversaire à +450 ou plus, et chances théoriques moyennes du joueur : 2v2 à 1000 : 28 %, 47 % ; 3v3 à 1000 : 39 %, 49 % ; 2v2 à 2000 : 47 %, 43 % ; 3v3 à 2000 : 58 %, 45 %.
+- **Niveau d'une équipe :** la moyenne des classements.
+- **Attente (`WAIT`) :** 6 s en 3v3 ; 2,5 s en 1v1 et 3,5 s en 2v2, seulement si un autre joueur est disponible. Trois victoires en 3v3 donnent un coffre d'équipe (`CREW`).
+- **Tournoi :** tirage au sort parmi tous les joueurs virtuels, de 800 à 3 000. Le prix du vainqueur suit le prestige (`tourTier`, `TOUR_PRIZE`).
 - **Entraînement :** seul endroit où l'on choisit le niveau.
 
 ## Départage

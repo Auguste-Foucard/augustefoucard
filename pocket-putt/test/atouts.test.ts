@@ -71,3 +71,13 @@ test('Des parties entières se jouent avec tous les atouts aux mains des bots', 
     const m = newMatch({ id: 'x' + k, room: 'r', mode: 'duo', kind: 'friendly', std: true, bo: 2, slots: S, courses: ['archipel', 'essai-lac'], mort: true }); let used = 0; const g = playOut(m, rnd); while (!g.next().done); for (const b of m.balls) used += b.used; n += used; assert.equal(m.phase, 'done'); assert.ok(m.winner >= 0); }
   console.log('atouts dépensés en dernière manche :', n);
 });
+test('Ancrage : immobile jusqu’à son prochain tir, mais Assassin l’élimine toujours', () => {
+  const c = compile(base), hit = (anc: boolean, mods = 0) => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -500, mods }, P, { t: 0, others: [{ k: 1, x: 180, y: 420, P, t: 1, ...(anc ? { anc: true } : {}) }] }), at = (r: SimResult) => [r.others[0].x, r.others[0].y];
+  assert.ok(hit(false).others[0].y < 410, 'sans ancre, elle part'); assert.ok(hit(true).y > 420, 'la balle qui tape rebondit'); for (const m of [0, MODS.heavy, MODS.repel, MODS.boost, MODS.ghost]) assert.deepEqual(at(hit(true, m)), [180, 420], 'atout ' + m); assert.ok(hit(true, MODS.kill).others[0].killed);
+  for (let v = 100; v < 500; v += 7) { const r = simulate(c, 180, 500, { tick: 0, dx: 0, dy: -v, mods: MODS.ghost }, P, { t: 0, others: [{ k: 1, x: 180, y: 400, P, t: 1, anc: true }] }); assert.ok(at(r).join() === '180,400' && Math.hypot(r.x - 180, r.y - 400) > 2 * BALL_R - 0.6, `fantôme arrêté dessus (${v})`); }
+  const g = setup('duel', [slot(0, ['ancrage']), slot(1, ['assassin', 'echange'])]), b = g.m.balls; g.put(0, 180, 500); g.put(1, 60, 540); const t = g.m.turn!.at;
+  g.shoot(0, 0, -600); assert.equal(b[0].anc, undefined); assert.equal(g.r.power(0, 0, t + 30, g.at(t + 30)), null); assert.equal(b[0].anc, 1); const p = [b[0].x, b[0].y];
+  g.put(1, p[0], p[1] + 70); g.turn(1); assert.match(g.r.power(1, 1, 0, g.at(g.m.turn!.at)) ?? '', /Aucun/, 'Échange ne la déplace pas'); g.shoot(1, 0, -900); assert.deepEqual([b[0].x, b[0].y], p); assert.equal(b[0].anc, 1);
+  g.put(1, p[0], p[1] + 70); g.shoot(1, 0, -500, [0]); assert.ok(b[0].out && b[0].place && !b[0].anc, 'éliminée par Assassin');
+  g.put(0, 180, 300); b[0].anc = 1; g.shoot(0, 0, -50); assert.equal(b[0].anc, undefined, 'libre dès son tir suivant');
+});
