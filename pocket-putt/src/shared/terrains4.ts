@@ -98,7 +98,7 @@ export const TERRAINS4: Course[] = [
   { id: 'trebuchet', name: 'Le Trébuchet', theme: 'chateau', diff: 3, limit: 90, tip: 'Deux envols à la suite. Garde de l’élan au premier atterrissage pour rouler jusqu’au second.',
     outline: rond(24, 24, 336, 576, 44), edge: rail, tee: [46, 494, 130, 60], start: [104, 528], hole: [112, 72],
     grounds: [eau({ rect: [0, 0, 360, 600] }), { s: 'grass', poly: rond(20, 400, 214, 580, 40) }, { s: 'grass', poly: rond(196, 210, 346, 410, 44) }, { s: 'grass', poly: rond(20, 16, 250, 170, 44) }],
-    pads: [saut([170, 424], [240, 366], 26), saut([286, 236], [190, 128], 28)],
+    pads: [saut([170, 424], [240, 366], 26), saut([306, 234], [190, 128], 28)],
     bars: [...murs([[26, 404], [138, 404]], 'rail', 5), ...murs([[206, 440], [206, 520]], 'rail', 5), ...murs(arc(300, 370, 38, 0, 90), 'rail', 5)], forces: flux(curve([[256, 352], [292, 316], [288, 256]]), 24, 110) },
   { id: 'tremplin', name: 'Le Tremplin', theme: 'montagne', diff: 3, limit: 85, edge: rail, tip: 'Le détour par la droite est sûr. Le tremplin, lui, saute la falaise d’un seul coup.',
     outline: rond(24, 24, 336, 576, 56), tee: [70, 498, 160, 54], start: [130, 528], hole: [110, 90],

@@ -19,5 +19,5 @@ test('un replay rejoue chaque tir à l’identique, et se périme si le terrain 
   assert.equal(sigOf('lac'), sigOf('lac')); assert.notEqual(sigOf('lac'), sigOf('maree')); console.log(takes, 'tirs,', best, 'beaux coups, film le plus lourd', size, 'octets'); assert.ok(size < 20000);
 });
 test('l’empreinte du moteur ne bouge qu’avec le moteur : les replays déjà enregistrés restent visibles', () => {
-  assert.equal(sigOf('cascade').split('.')[0], 'xso2s7', 'le moteur a changé : les replays existants seraient masqués. Si c’est voulu, mettre cette valeur à jour.');
+  assert.equal(sigOf('cascade').split('.')[0], '23cwyc', 'le moteur a changé : les replays existants seraient masqués. Si c’est voulu, mettre cette valeur à jour.');
 });

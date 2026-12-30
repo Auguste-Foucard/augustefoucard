@@ -43,7 +43,7 @@ export const pull = (l: number) => l * (0.3 + 0.0011 * l);
 /** L'inverse : la course du doigt pour un pourcentage. */
 export const travel = (n: number) => (Math.sqrt(0.09 + 0.0044 * n) - 0.3) / 0.0022;
 /** Énergie ressentie d'un tir, de 0 à 1 : sa vraie vitesse de départ, donc la Force de la balle autant que le geste. Règle le son, l'onde, les éclats et la vibration. */
-export const energy = (P: Params, s: { dx: number; dy: number; mods?: number }) => Math.min(1, 0.12 + (0.88 * P.vmax * Math.hypot(s.dx, s.dy) * ((s.mods ?? 0) & 1 ? 1.25 : 1)) / 1000 / 1900);
+export const energy = (P: Params, s: { dx: number; dy: number; mods?: number }) => Math.min(1, 0.12 + (0.88 * P.vmax * Math.hypot(s.dx, s.dy) * ((s.mods ?? 0) & 1 ? 1.25 : 1)) / 1000 / 1570);
 const SHOCK = ['wall', 'stone', 'mover', 'rubber', 'candy', 'spring', 'hit'], CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const STOPS = ['wall', 'stone', 'rubber', 'candy', 'mover', 'hit', 'portal', 'lip'];
 const $ = (s: string) => document.querySelector(s) as HTMLElement;

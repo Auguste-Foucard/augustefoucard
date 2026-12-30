@@ -22,20 +22,22 @@ const CELL = 30;
 const VCAP = 3200;
 
 /**
- * Freinage : `a` constant, `k` proportionnel à la vitesse. Sur la pelouse, c'est surtout `k` qui compte : la balle part d'un coup sec, perd vite son excès d'élan,
- * puis roule longtemps et s'éteint en douceur.
+ * Freinage : `a` constant, `k` proportionnel à la vitesse. Sur la pelouse, c'est surtout `k` qui compte : la balle glisse, garde son élan et s'éteint en douceur.
+ * `speedOf` est calée sur ces valeurs : si elles changent, il faut la recaler pour garder les mêmes distances.
  * `tape` (scotch) retient presque tout, mais un tir y reste toujours possible : la balle avance d'une cinquantaine d'unités au moins.
  */
 export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number }> = {
-  grass: { a: 30, k: 1.36 }, sand: { a: 330, k: 4.6 }, ice: { a: 12, k: 0.27 }, mud: { a: 105, k: 3 }, snow: { a: 200, k: 3.4 }, tape: { a: 500, k: 8 },
+  grass: { a: 21, k: 1.12 }, sand: { a: 330, k: 4.6 }, ice: { a: 9, k: 0.22 }, mud: { a: 105, k: 3 }, snow: { a: 200, k: 3.4 }, tape: { a: 500, k: 8 },
 };
 /** Sur l'eau : une balle qui flotte ralentit vite ; repartie de l'eau, elle roule comme sur la pelouse jusqu'à la terre ferme. */
 const AFLOAT = { a: 110, k: 2.3 };
 /** Répulsion : portée de l'onde, puis du champ qui reste autour de la balle. */
 export const WAVE_R = 88, FIELD_R = 50;
 /** Rebond : gain sur une touche légère, perte par unité de vitesse d'impact. */
-export const SOFT = 0.045, HARD = 0.00013;
-export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62, candy: 0.93, rail: 0.3, spring: 1 };
+export const SOFT = 0.045, HARD = 0.0001;
+/** Part de vitesse gardée le long d'un mur : la balle y glisse au lieu d'accrocher. */
+const SKIM = 0.992;
+export const BOUNCE = { wood: 0.86, rubber: 1.14, stone: 0.7, candy: 0.93, rail: 0.3, spring: 1 };
 /** Bumper : vitesse minimale rendue à la première touche, puis ce qu'elle perd à chaque suivante. La série s'éteint donc toujours. */
 const KICK = 430, FADE = 26;
 /** Catapulte : rayon de la plaque, vitesse horizontale du vol (u/s) et part d'élan gardée à l'arrivée. */
@@ -49,7 +51,7 @@ export interface Params { vmax: number; brake: number; bounce: number; resist: n
  * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
  * C'est la seule conversion du jeu : la physique reçoit une vitesse et ne l'amplifie plus.
  */
-export const speedOf = (n: number) => n * (4.2 + 0.13 * n - 0.00047 * n * n);
+export const speedOf = (n: number) => n * (3.562 + 0.10462 * n - 0.0003745 * n * n);
 /** L'inverse : le pourcentage qui correspond à une vitesse. */
 export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; } return hi; }
 /** Demi-angle maximal (rad) `e` points de force au-dessus de la Précision : nul au seuil, puis de plus en plus ouvert, sans marche. */
@@ -146,7 +148,9 @@ export function pulseOn(p: [number, number] | undefined, tick: number): boolean 
 export function flowAt(c: Course, x: number, y: number): Force | null { if (c.forces) for (const f of flowsAt(compile(c), x, y)) if (inShape(f, x, y)) return f; return null; }
 const flowsAt = (cc: Compiled, x: number, y: number) => cc.flows[(y < 0 ? 0 : y >= cc.h ? cc.gy - 1 : Math.floor(y / CELL)) * cc.gx + (x < 0 ? 0 : x >= cc.w ? cc.gx - 1 : Math.floor(x / CELL))];
 /** Vitesse d'entraînement d'un courant (u/s), dans le sens des flèches : il y amène toute balle lente. */
-const drift = (f: Force) => (f.k === 'belt' ? 60 + f.f : 125);
+const drift = (f: Force) => (f.k === 'belt' ? 80 + 1.35 * f.f : 175);
+/** Puissance des flèches : multiplie la poussée écrite dans chaque terrain. */
+const GUST = 1.45;
 /** Un courant prend la balle progressivement : pleine force au bout de ces quelques ticks (1/12 s), jamais d'à-coup à l'entrée. */
 const EASE = 10;
 const E = 6;
@@ -295,13 +299,13 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     if (b.rt > 132 || b.flow > 720) b.esc = true; if (b.flow > 1200) b.thru = true;
     if (b.esc) { // coincée contre un obstacle : elle le contourne jusqu'à la sortie la plus proche
       const d = exits(cc), EX = cc.w / E, EY = cc.h / E, i = Math.floor(x / E), j = Math.floor(y / E), n0 = d[j * EX + i] ?? 1e9; let best = 1e9, tx = zone.dir[0], ty = zone.dir[1];
-      for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const X = i + p, Y = j + q; if (X < 0 || Y < 0 || X >= EX || Y >= EY || (!p && !q) || (n0 < 1e9 && (p * p > 1 || q * q > 1))) continue; const gx = (X + 0.5) * E - x, gy = (Y + 0.5) * E - y, l = Math.sqrt(gx * gx + gy * gy), w = d[Y * EX + X] + l / E; if (w < best) { best = w; tx = gx / l; ty = gy / l; } }
+      for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const X = i + p, Y = j + q; if (X < 0 || Y < 0 || X >= EX || Y >= EY || (!p && !q && n0 > 0) || (n0 < 1e9 && (p * p > 1 || q * q > 1))) continue; const gx = (X + 0.5) * E - x, gy = (Y + 0.5) * E - y, l = Math.sqrt(gx * gx + gy * gy), w = d[Y * EX + X] + l / E; if (w < best) { best = w; tx = gx / l; ty = gy / l; } }
       vx += (tx * 90 - vx) * 0.2; vy += (ty * 90 - vy) * 0.2;
     } else {
       const fr = wet ? AFLOAT : FRICTION[surf as Exclude<Surface, 'water'>], ease = Math.min(1, b.inn / EASE), lat = 1.6 * Math.max(0, Math.min(1, (400 - v0) / 240)); // une balle vive traverse et dévie ; lente, elle s'aligne sur le courant
       for (const f of flowsAt(cc, x, y)) if (inShape(f, x, y)) {
-        const [dx, dy] = f.dir, al = vx * dx + vy * dy; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f : 0;
-        if (al < 0) g += 60; else if (al < drift(f)) g += fr.a + fr.k * v0 + 170;
+        const [dx, dy] = f.dir, al = vx * dx + vy * dy; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f * GUST : 0;
+        if (al < 0) g += 80; else if (al < drift(f)) g += fr.a + fr.k * v0 + 240;
         fx += (dx * g - (vx - al * dx) * lat) * ease; fy += (dy * g - (vy - al * dy) * lat) * ease; if (f.k === 'boost') boost = true;
       }
     }
@@ -352,10 +356,10 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       // Un choc violent rend un peu moins d'énergie qu'une touche légère.
       if (s.e === BOUNCE.rail) { vx -= (1 + s.e) * vn * nx; vy -= (1 + s.e) * vn * ny; if (vn < -90) { b.bounces++; ev?.(b, s.k, tick, x, y, -vn); } continue; } // paroi lisse : elle guide sans freiner
       if (s.k === 'spring') { const k = Math.max(-vn * 1.02, KICK - FADE * b.kicks); b.kicks++; vx += (k - vn) * nx; vy += (k - vn) * ny; b.bounces++; ev?.(b, 'spring', tick, x, y, k); continue; }
-      let e = s.e >= 1 ? s.e : Math.min(0.96, s.e + P.bounce + SOFT - HARD * -vn);
+      let e = s.e >= 1 ? s.e : Math.min(0.97, s.e + P.bounce + SOFT - HARD * -vn);
       if (b.strong && vn < -30) { e = 1.25; b.strong = false; }
       vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
-      if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * 0.975 + tvn * nx; vy = (vy - tvn * ny) * 0.975 + tvn * ny; }
+      if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * SKIM + tvn * nx; vy = (vy - tvn * ny) * SKIM + tvn * ny; }
       if (vn < -12) { b.bounces++; ev?.(b, s.k, tick, x, y, -vn); }
     }
     for (let j = 0; j < movers.length; j++) {
@@ -393,7 +397,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     } else b.lip = false;
   }
   if (c.pads) { let on = -1; for (let j = 0; j < c.pads.length; j++) { const p = c.pads[j], R = p.r ?? PAD_R, dx = x - p.a[0], dy = y - p.a[1]; if (dx * dx + dy * dy < R * R) on = j; }
-    if (on < 0) b.pad = -1; else if (b.pad !== on) { const p = c.pads[on], dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1], l = Math.sqrt(dx * dx + dy * dy), v = Math.max(150, Math.min(520, Math.sqrt(vx * vx + vy * vy) * KEEP)); b.pad = on; b.air = flight(p); b.x = p.a[0]; b.y = p.a[1]; b.vx = (dx / l) * v; b.vy = (dy / l) * v; ev?.(b, 'leap', tick, x, y, b.air); return; } }
+    if (on < 0) b.pad = -1; else if (b.pad !== on) { const p = c.pads[on], dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1], l = Math.sqrt(dx * dx + dy * dy), v = Math.max(125, Math.min(440, Math.sqrt(vx * vx + vy * vy) * KEEP)); b.pad = on; b.air = flight(p); b.x = p.a[0]; b.y = p.a[1]; b.vx = (dx / l) * v; b.vy = (dy / l) * v; ev?.(b, 'leap', tick, x, y, b.air); return; } }
   if (b.lock > 0) b.lock--;
   else if (c.portals) for (const p of c.portals) {
     const r = (p.r ?? 13) - 1;
@@ -403,7 +407,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     ev?.(b, 'portal', tick, x, y, 0);
     const to = from === 1 ? p.b : p.a;
     x = to[0]; y = to[1]; b.lock = 50; b.px = x; b.py = y;
-    if (p.out && from === 1) { const v = Math.max(140, Math.sqrt(vx * vx + vy * vy)); vx = p.out[0] * v; vy = p.out[1] * v; }
+    if (p.out && from === 1) { const v = Math.max(117, Math.sqrt(vx * vx + vy * vy)); vx = p.out[0] * v; vy = p.out[1] * v; }
     ev?.(b, 'portal', tick, x, y, 0);
     break;
   }
