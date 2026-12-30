@@ -145,27 +145,30 @@ export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme
  * when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt.
  * lvl : niveau à partir duquel un adversaire virtuel peut avoir la carte. C'était aussi le niveau de déblocage avant les cartes.
  */
-export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; lvl: number; color: string; /** n'a de sens que face à d'autres balles */ vs?: true }> = {
-  ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : elle s’arrête net et devient immobile. Plus personne ne peut la déplacer jusqu’à ton prochain tir. Assassin peut encore l’éliminer.', uses: 1, when: 'fly', mod: 0, rar: 1, lvl: 1, color: '#1f8a9c' },
-  prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, rar: 2, lvl: 1, color: '#a1479f' },
-  protection: { name: 'Protection', desc: 'Prochain tir : le sable, la boue et la neige se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, lvl: 5, color: '#b98a34' },
-  impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, rar: 1, lvl: 3, color: '#e0561f' },
-  huile: { name: 'Huile', desc: 'Prochain tir : scotch, sable, boue, glace et flèches ne changent plus rien à ta balle.', uses: 1, when: 'next', mod: 64, rar: 3, lvl: 7, color: '#d99a12' },
-  rebond: { name: 'Rebond renforcé', desc: 'Prochain tir : le premier rebond renvoie la balle plus vite qu’elle n’arrive.', uses: 1, when: 'next', mod: 4, rar: 0, lvl: 12, color: '#d63a72' },
-  assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, rar: 2, lvl: 8, color: '#2f9a4e' },
-  retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, rar: 1, lvl: 16, color: '#5458c4' },
-  bouclier: { name: 'Bouclier', desc: 'Prochain tir : la balle traverse les obstacles mobiles.', uses: 1, when: 'next', mod: 16, rar: 0, lvl: 20, color: '#7a36c9' },
-  repulsion: { name: 'Répulsion', desc: 'Prochain tir : à l’arrêt, une onde repousse les adversaires proches. Un champ protège ensuite ta balle jusqu’à ton tour suivant.', uses: 1, when: 'next', mod: 128, rar: 2, lvl: 9, color: '#2f7fe0', vs: true },
-  incoulable: { name: 'Incoulable', desc: 'Prochain tir : ta balle flotte au lieu de couler. Le tir d’après part de l’eau pour rejoindre la terre ferme.', uses: 1, when: 'next', mod: 256, rar: 2, lvl: 10, color: '#17a3b8' },
-  assassin: { name: 'Assassin', desc: 'Prochain tir : le premier adversaire touché retourne dans la zone de départ. Ses tirs restent comptés.', uses: 1, when: 'next', mod: 512, rar: 3, lvl: 14, color: '#4b2a86', vs: true },
-  fantome: { name: 'Fantôme', desc: 'Prochain tir : ta balle traverse toutes les autres balles, et même un champ de Répulsion.', uses: 1, when: 'next', mod: 1024, rar: 1, lvl: 6, color: '#6f86a8', vs: true },
-  belier: { name: 'Bélier', desc: 'Prochain tir : ta balle pèse trois fois plus lourd. Elle propulse les autres sans presque dévier.', uses: 1, when: 'next', mod: 2048, rar: 1, lvl: 4, color: '#a5532a', vs: true },
-  echange: { name: 'Échange', desc: 'À ton tour : ta balle et celle de l’adversaire le plus proche échangent leur place.', uses: 1, when: 'now', mod: 0, rar: 3, lvl: 18, color: '#c23a9a', vs: true },
-  invincible: { name: 'Invincible', desc: 'À ton tour : jusqu’à la fin de la manche, plus rien ne t’élimine. Ni Assassin, ni une poussée. Et l’eau ne te coûte plus de pénalité.', uses: 1, when: 'now', mod: 0, rar: 3, lvl: 16, color: '#d9950f', vs: true },
-  confusion: { name: 'Confusion', desc: 'À ton tour : le prochain tir de chaque adversaire part de travers. Même un pro perd en précision.', uses: 1, when: 'now', mod: 0, rar: 2, lvl: 12, color: '#8a35d6', vs: true },
+export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; /** prix d'une utilisation, en pièces */ price: number; lvl: number; color: string; /** n'a de sens que face à d'autres balles */ vs?: true }> = {
+  ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : elle s’arrête net et devient immobile. Plus personne ne peut la déplacer jusqu’à ton prochain tir. Assassin peut encore l’éliminer.', uses: 1, when: 'fly', mod: 0, rar: 2, price: 800, lvl: 1, color: '#1f8a9c' },
+  prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 1, when: 'next', mod: 32, rar: 4, price: 2000, lvl: 1, color: '#a1479f' },
+  protection: { name: 'Protection', desc: 'Prochain tir : le sable, la boue et la neige se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, price: 100, lvl: 5, color: '#b98a34' },
+  impulsion: { name: 'Impulsion', desc: 'Prochain tir : +25 % de vitesse maximale.', uses: 1, when: 'next', mod: 1, rar: 1, price: 400, lvl: 3, color: '#e0561f' },
+  huile: { name: 'Huile', desc: 'Prochain tir : scotch, sable, boue, glace et flèches ne changent plus rien à ta balle.', uses: 1, when: 'next', mod: 64, rar: 2, price: 700, lvl: 7, color: '#d99a12' },
+  rebond: { name: 'Rebond renforcé', desc: 'Prochain tir : le premier rebond renvoie la balle plus vite qu’elle n’arrive.', uses: 1, when: 'next', mod: 4, rar: 0, price: 120, lvl: 12, color: '#d63a72' },
+  assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, rar: 2, price: 700, lvl: 8, color: '#2f9a4e' },
+  retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, rar: 1, price: 400, lvl: 16, color: '#5458c4' },
+  bouclier: { name: 'Bouclier', desc: 'Prochain tir : la balle traverse les obstacles mobiles.', uses: 1, when: 'next', mod: 16, rar: 0, price: 120, lvl: 20, color: '#7a36c9' },
+  repulsion: { name: 'Répulsion', desc: 'Prochain tir : à l’arrêt, une onde repousse les adversaires proches. Un champ protège ensuite ta balle jusqu’à ton tour suivant.', uses: 1, when: 'next', mod: 128, rar: 2, price: 750, lvl: 9, color: '#2f7fe0', vs: true },
+  incoulable: { name: 'Incoulable', desc: 'Prochain tir : ta balle flotte au lieu de couler. Le tir d’après part de l’eau pour rejoindre la terre ferme.', uses: 1, when: 'next', mod: 256, rar: 2, price: 600, lvl: 10, color: '#17a3b8' },
+  assassin: { name: 'Assassin', desc: 'Prochain tir : le premier adversaire touché retourne dans la zone de départ. Ses tirs restent comptés.', uses: 1, when: 'next', mod: 512, rar: 3, price: 1500, lvl: 14, color: '#4b2a86', vs: true },
+  fantome: { name: 'Fantôme', desc: 'Prochain tir : ta balle traverse toutes les autres balles, et même un champ de Répulsion.', uses: 1, when: 'next', mod: 1024, rar: 1, price: 350, lvl: 6, color: '#6f86a8', vs: true },
+  belier: { name: 'Bélier', desc: 'Prochain tir : ta balle pèse trois fois plus lourd. Elle propulse les autres sans presque dévier.', uses: 1, when: 'next', mod: 2048, rar: 0, price: 180, lvl: 4, color: '#a5532a', vs: true },
+  echange: { name: 'Échange', desc: 'À ton tour : ta balle et celle de l’adversaire le plus proche échangent leur place.', uses: 1, when: 'now', mod: 0, rar: 3, price: 1000, lvl: 18, color: '#c23a9a', vs: true },
+  invincible: { name: 'Invincible', desc: 'À ton tour : jusqu’à la fin de la manche, plus rien ne t’élimine. Ni Assassin, ni une poussée. Et l’eau ne te coûte plus de pénalité.', uses: 1, when: 'now', mod: 0, rar: 3, price: 1300, lvl: 16, color: '#d9950f', vs: true },
+  confusion: { name: 'Confusion', desc: 'À ton tour : le prochain tir de chaque adversaire part de travers. Même un pro perd en précision.', uses: 1, when: 'now', mod: 0, rar: 3, price: 1200, lvl: 12, color: '#8a35d6', vs: true },
 };
-/** Réserve de cartes, de Commune à Légendaire : maximum gardé, cartes trouvées d'un coup dans un coffre, et réserve offerte pour chaque carte possédée avant que les cartes soient comptées. */
-export const CARD_CAP = [20, 12, 6, 3], CARD_PACK = [4, 3, 2, 1], CARD_GIFT = [12, 8, 4, 2];
+/** Réserve de cartes, de Commune à Mythique : maximum gardé (une réserve déjà plus grande n'est jamais rognée), et cartes trouvées d'un coup dans un coffre. */
+export const CARD_CAP = [20, 12, 6, 4, 3], CARD_PACK = [3, 2, 1, 1, 1];
+/** Cartes précieuses (Légendaire, Mythique) : une seule équipée à la fois, et une seule utilisation par partie, quel que soit le nombre de manches. */
+export const PRECIOUS = 3;
+export const precious = (id: PowerId) => POWERS[id].rar >= PRECIOUS;
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
 
 export const QUICK = ['Bien joué !', 'Beau rebond !', 'On peut le faire !', 'Attention !', 'Passe par la gauche', 'Passe par la droite', 'À toi de jouer', 'Oups…', 'Merci !', 'Encore une ?'];

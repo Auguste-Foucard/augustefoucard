@@ -5,7 +5,7 @@ import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, simu
 import { Camera } from './camera.ts';
 import { drawBubble, drawField, drawMoor, drawRam, drawAegis, drawDizzy, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
 import { inTee, teeClamp, teesOf } from '../shared/tee.ts';
-import { BALL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
+import { BALL, POWERS, QUICK, type PowerId, RARITIES } from '../shared/data.ts';
 import { aimP, aside, marks, IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
@@ -421,7 +421,7 @@ export class Game {
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(Math.round(10 + 20 * p)); }
     else if (e.k === 'float') s.burst(e.x, e.y, 14, ['#bfefff', '#ffffff', '#5cc8ee'], 80, 2.4, 0.6, 40); else if (e.k === 'wave') { this.waves.push({ x: e.x, y: e.y, t: performance.now() }); buzz(24); }
     else if (e.k === 'repel') { const p = this.play!, f = p.r.others.find((o) => o.k === i), at = [e.x, e.y]; void f; let best: { k: number; hits: Ripple[] } | null = null, d = 1e9; for (const z of this.shields) { const g = this.gh[z.k], q = Math.hypot(g.x - at[0], g.y - at[1]); if (q < d && z.k !== i) { d = q; best = z; } } if (best) { const g = this.gh[best.k]; best.hits.push({ x: at[0], y: at[1], a: Math.atan2(at[1] - g.y, at[0] - g.x), t: 0 }); if (best.hits.length > 5) best.hits.shift(); } }
-    else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') s.burst(e.x, e.y, 12, ['#7a4fd0', '#f09a2c'], 90, 2.4); else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
+    else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') { s.burst(e.x, e.y, 14, ['#7a4fd0', '#c9b3ff', '#ffffff'], 110, 2.4, 0.4); this.rings.push({ x: e.x, y: e.y, t: performance.now(), p: 0.55 }); if (e.v) this.gh[i].pop = performance.now() - 90; } else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
     else if (e.k === 'hole') this.hole(e, i);
     if (i === this.me && p > 0.4 && e.k !== 'hit' && SHOCK.includes(e.k)) buzz(Math.round(3 + 9 * p));
   }
@@ -577,7 +577,7 @@ export class Game {
     const say = [0, 1, 2].map((k) => { const r = k < 2 ? done[k < live ? k : 9] : tie; return r ? (r.win < 0 ? 'nul' : 'won') : k === now3 && !end ? 'cur' : ''; }), dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb ? 'Manche 3 sur 3, tie-break' : `Manche ${Math.min(3, now3 + 1)} sur 3`}">${say.map((c, k) => { const r = k < 2 ? done[k] : tie; return `<i class="${c}"${c === 'won' ? ` style="--w:${TEAM[r!.win]}"` : ''}></i>`; }).join('')}</span>` : '';
     $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
     $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
-    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null && (m.turn || !POWERS[p].vs) ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
+    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null && (m.turn || !POWERS[p].vs) ? '' : 'disabled'} style="--rc:${RARITIES[POWERS[p].rar].color}" aria-label="${POWERS[p].name}">${hex(p)}${mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
     if (!t) this.clockNow();
   }
   /** Compte à rebours des cinq dernières secondes de mon tour, même pendant la visée. Il s'arrête dès que le tir part. */

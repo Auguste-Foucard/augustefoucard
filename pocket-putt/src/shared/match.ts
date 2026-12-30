@@ -6,6 +6,7 @@
  *    Même nombre de tirs : manche nulle, aucun point. À égalité après deux manches, la troisième et dernière est un tie-break : un tir chacun sur la cible.
  */
 import { baseId, course, COURSES, TARGETS } from './courses.ts';
+import { lengthOf } from './pars.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
 import { dazed, BALL_R, compile, HZ, segDist2, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk, teesOf } from './tee.ts';
@@ -75,14 +76,18 @@ export function vaste(id: string): boolean {
   for (let y = 10; y < h; y += 20) for (let x = 10; x < w; x += 20) if (inPoly(c.outline, x, y) && surfaceAt(c, x, y) !== 'water' && cc.caps.every((s) => segDist2(x, y, s) > (s.r + 22) ** 2)) n++;
   v = n >= 180 && teesOf(c).reduce((a, t) => a + t[2] * t[3], 0) >= 6200; ROOM.set(id, v); return v;
 }
+/** Part (%) des parcours courts (1 à 2 tirs), intermédiaires (3 à 4), longs (5 à 7) et experts (8 à 10), selon le nombre de tirs mesuré dans pars.ts. */
+export const MIX = [25, 40, 25, 10];
+/** Sur deux manches, un seul long voyage. Pour garder les parts ci-dessus, la chance d'en tirer un tant qu'il n'y en a pas eu est relevée : q + (1 − q)q = 2 × 35 %. */
+const LONG = 1 - Math.sqrt(1 - (2 * (MIX[2] + MIX[3])) / 100);
 /** `crowd` : nombre de balles. À partir de cinq, seuls les terrains vastes sont tirés. */
 export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null, crowd = 2): string[] {
-  const out: string[] = first ? [first] : [], seen = () => out.map(baseId), any = (l: string[]) => { const free = l.filter((id) => !seen().includes(id)); return free[Math.floor(rnd() * free.length)]; }, classic = COURSES.filter((c) => !c.rest && !c.size && (crowd < 5 || vaste(c.id))).map((c) => c.id), big = COURSES.filter((c) => c.size && !c.rest).map((c) => c.id);
+  const out: string[] = first ? [first] : [], any = (l: string[]) => { const seen = out.map(baseId), free = l.filter((id) => !seen.includes(id)); return free[Math.floor(rnd() * free.length)]; };
+  const ranks: string[][] = [[], [], [], []]; for (const c of COURSES) if (!c.rest && (c.size || crowd < 5 || vaste(c.id))) ranks[lengthOf(c.id)].push(c.id);
   while (out.length < n) {
-    // Au plus un grand terrain par rencontre, presque une rencontre sur deux : la partie garde son rythme.
-    if (n >= 3 && out.length === 1 && !ev?.only && !course(out[0]).size && rnd() < 0.45) { out.push(any(big)); continue; }
-    const r = rnd();
-    if (ev && (ev.only || r < ev.mix[1])) out.push(any(ev.courses)); else out.push(any(classic) + (ev && r < ev.mix[0] + ev.mix[1] ? '~' + ev.id : ''));
+    const r = rnd(); if (ev && (ev.only || r < ev.mix[1])) { out.push(any(ev.courses)); continue; }
+    const once = out.some((id) => lengthOf(baseId(id)) > 1), q = rnd(), long = once ? 0 : n > 1 ? LONG : (MIX[2] + MIX[3]) / 100, k = q < long ? (q < (long * MIX[3]) / (MIX[2] + MIX[3]) ? 3 : 2) : (q - long) / (1 - long) < MIX[0] / (MIX[0] + MIX[1]) ? 0 : 1, id = any(ranks[k]);
+    out.push(id + (ev && r < ev.mix[0] + ev.mix[1] && !course(id).size ? '~' + ev.id : ''));
   }
   return out;
 }

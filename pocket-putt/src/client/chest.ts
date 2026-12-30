@@ -24,23 +24,31 @@ const KNOCK = [0.5, 0.66, 0.84, 0.94, 1.06, 1.16], HOLD = [0.18, 0.28, 0.5, 0.65
 const LAND = 0.2, FIRST = 0.32;
 let run = 0;
 /** Ce qui sort du coffre avant la balle : pièces, cartes, titre. */
-export interface Item { rar: number; art: string; info: string; /** son à l'apparition */ snd: string }
+export interface Item { rar: number; art: string; info: string; /** son à l'apparition */ snd: string; /** carte précieuse : la lumière monte avant la révélation */ wow?: boolean }
 export function closeChest() { run++; document.querySelector('#unbox')?.remove(); }
 /**
  * Ouverture complète, toujours dans le même ordre : du moins au plus important. Le coffre tombe, s'ouvre, et chaque toucher en sort une chose.
  * `last` : la balle, s'il y en a une ; `end` : le bas du dernier écran quand il n'y en a pas.
  */
 export function openLoot(type: number, items: Item[], last: ((from: number) => void) | null, end: string) {
-  closeChest(); const me = run, box = CHEST_TINT[type] ?? GOLD, total = items.length + (last ? 1 : 0), e = document.createElement('div'), slow = calm.matches; let n = -1, busy = false; e.id = 'unbox'; e.className = 'loot'; e.style.setProperty('--c', box); e.style.setProperty('--n', String(type));
+  closeChest(); const me = run, box = CHEST_TINT[type] ?? GOLD, total = items.length + (last ? 1 : 0), e = document.createElement('div'), slow = calm.matches; let n = -1, busy = false, wake: (() => void) | null = null; e.id = 'unbox'; e.className = 'loot'; e.style.setProperty('--c', box); e.style.setProperty('--n', String(type));
   const coins = Array.from({ length: [10, 16, 22, 28, 36, 44][type] ?? 10 }, (_, i) => `<u class="cn" style="--x:${Math.round((Math.random() - 0.5) * 340)}px;--h:${Math.round(-130 - Math.random() * 190)}px;--w:${(Math.random() * 0.22).toFixed(2)}s"><s${i % 6 === 5 ? ' class="gm"' : ''}></s></u>`).join('');
   e.innerHTML = `<div class="cbx"><i class="gw"></i><i class="cx shut"></i><i class="cx lid"></i><i class="lt"></i><i class="cx cas"></i>${coins}<em class="num"></em></div><div class="itm"></div><div class="skip">Touche pour ouvrir</div>`; document.body.append(e);
   const chest = e.querySelector<HTMLElement>('.cbx')!, slot = e.querySelector<HTMLElement>('.itm')!, left = chest.querySelector('em')!, hint = e.querySelector('.skip')!, later = (ms: number, f: () => void) => setTimeout(() => { if (me === run && e.isConnected) f(); }, slow ? 0 : ms); left.textContent = String(total);
   sfx('fall'); later(200, () => { sfx('thud', type / 5); buzz(20); }); for (const [i, ms] of [620, 860, 1080].entries()) later(ms, () => { if (n < 0) { sfx('knock', (i + type) / 8); buzz(10 + 6 * i); } });
   const next = () => {
-    if (busy || me !== run) return; n++; const it = items[n];
+    if (wake) return wake(); if (busy || me !== run) return; n++; const it = items[n];
     if (!it) { if (last && n === items.length) { const r = chest.getBoundingClientRect(); last(r.top + r.height / 2); } return; }
     if (!n) { e.classList.add('go'); sfx('lid'); sfx('spill', type / 5); buzz(30); }
     const c = RARITIES[it.rar].color, end0 = n === items.length - 1 && !last; e.style.setProperty('--c', n ? c : box); left.textContent = String(total - n - 1); left.classList.toggle('z', n === total - 1); chest.classList.remove('hop'); void chest.offsetWidth; chest.classList.add('hop');
+    if (it.wow && !slow) {
+      // l'écran s'assombrit, la carte tourne encore de dos et la lumière monte ; un toucher révèle tout de suite
+      const ms = it.rar > LEGEND ? 2100 : 1500; e.classList.add('wow'); e.style.setProperty('--wt', ms + 'ms'); slot.innerHTML = `<div class="pit" style="--c:${c}"><i class="wl"></i><i class="wr"></i><div class="wc"><span class="hex"><i></i></span></div></div>`; hint.textContent = ''; sfx('charge', it.rar + ms / 10000); buzz(20);
+      const go = () => { if (wake !== go) return; wake = null; e.classList.remove('wow'); const f = document.createElement('i'); f.className = 'wf'; f.style.setProperty('--c', c); f.addEventListener('animationend', () => f.remove()); e.append(f); show(it, c, end0); }; busy = true; later(300, () => { busy = false; wake = go; }); later(ms, go); return;
+    }
+    show(it, c, end0);
+  };
+  const show = (it: Item, c: string, end0: boolean) => {
     slot.innerHTML = `<div class="pit" style="--c:${n ? c : GOLD};--k:${it.rar + 1};--d:0s"><i class="ry"></i><i class="hl"></i><i class="rg"></i>${it.rar > 1 ? '<i class="rg b"></i>' : ''}${Array.from({ length: 8 + 5 * it.rar }, (_, i) => { const a = i * 2.4, r = 90 + (i % 5) * 16 + 14 * it.rar; return `<u style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px"></u>`; }).join('')}<div class="it">${it.art}</div></div><div class="tx">${it.info}${end0 ? end : ''}</div>`;
     sfx('set', Math.min(1, n / 4)); later(n || slow ? 300 : 380, () => { sfx(it.snd); buzz(12 + 10 * it.rar); }); count(slot); if (end0) { e.classList.add('open'); hint.textContent = ''; } else hint.textContent = 'Touche pour continuer'; busy = true; later(260, () => { busy = false; }); // un double toucher ne saute rien
   };

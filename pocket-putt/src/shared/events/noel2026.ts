@@ -103,7 +103,7 @@ const courses: Course[] = [
     movers: [
       { k: 'gate', a: [152, 433], b: [208, 433], r: 5, period: 3.2, open: 1.5, look: 'garland' }, { k: 'spin', c: [180, 262], len: 104, r: 5, arms: 2, period: 9, look: 'candy' }, { k: 'spin', c: [180, 262], len: 62, r: 6, arms: 1, period: -5, look: 'candy' },
     ],
-    portals: [{ a: [52, 478], b: [306, 128], out: [-1, 0] }],
+    portals: [{ a: [52, 478], b: [306, 128], twoWay: true }],
     bars: [{ a: [120, 126], b: [150, 134], r: 5, m: 'candy' }, { a: [240, 126], b: [210, 134], r: 5, m: 'candy' }],
     bumps: [{ x: 310, y: 330, r: 13, m: 'rubber', look: 'ornament' }, { x: 50, y: 330, r: 13, m: 'rubber', look: 'ornament' }],
   },

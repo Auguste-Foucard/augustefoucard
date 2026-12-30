@@ -33,11 +33,17 @@ export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number 
 const AFLOAT = { a: 110, k: 2.3 };
 /** Répulsion : portée de l'onde, puis du champ qui reste autour de la balle. */
 export const WAVE_R = 88, FIELD_R = 50;
+/**
+ * Élan : une balle rapide perd moins de vitesse en roulant. Sous GLIDE[0] (environ 40 % de force) le freinage est celui d'avant, les petits tirs gardent donc leur contrôle ;
+ * il baisse ensuite peu à peu, jusqu'à GLIDE[2] de moins au-dessus de GLIDE[1].
+ */
+const GLIDE = [300, 900, 0.2];
+export const drag = (k: number, v: number) => (v <= GLIDE[0] ? k : k * (1 - GLIDE[2] * Math.min(1, (v - GLIDE[0]) / (GLIDE[1] - GLIDE[0]))));
 /** Rebond : gain sur une touche légère, perte par unité de vitesse d'impact. */
-export const SOFT = 0.045, HARD = 0.0001;
+export const SOFT = 0.045, HARD = 0.00006;
 /** Part de vitesse gardée le long d'un mur : la balle y glisse au lieu d'accrocher. */
-const SKIM = 0.992;
-export const BOUNCE = { wood: 0.86, rubber: 1.14, stone: 0.7, candy: 0.93, rail: 0.3, spring: 1 };
+const SKIM = 0.997;
+export const BOUNCE = { wood: 0.88, rubber: 1.14, stone: 0.74, candy: 0.93, rail: 0.84, spring: 1 };
 /** Bumper : vitesse minimale rendue à la première touche, puis ce qu'elle perd à chaque suivante. La série s'éteint donc toujours. */
 const KICK = 430, FADE = 26;
 /** Catapulte : rayon de la plaque, vitesse horizontale du vol (u/s) et part d'élan gardée à l'arrivée. */
@@ -51,7 +57,7 @@ export interface Params { vmax: number; brake: number; bounce: number; resist: n
  * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
  * C'est la seule conversion du jeu : la physique reçoit une vitesse et ne l'amplifie plus.
  */
-export const speedOf = (n: number) => n * (3.562 + 0.10462 * n - 0.0003745 * n * n);
+export const speedOf = (n: number) => 1.09 * n * (3.562 + 0.10462 * n - 0.0003745 * n * n);
 /** L'inverse : le pourcentage qui correspond à une vitesse. */
 export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; } return hi; }
 /** Demi-angle maximal (rad) `e` points de force au-dessus de la Précision : nul au seuil, puis de plus en plus ouvert, sans marche. */
@@ -177,6 +183,8 @@ export function surfaceAt(c: Course, x: number, y: number): Surface {
   return 'grass';
 }
 
+/** Bouche de téléporteur sous ce point : 2·j + 1 pour l'entrée du j-ième, 2·j + 2 pour sa sortie, 0 s'il n'y en a pas. */
+function portalAt(c: Course, x: number, y: number): number { if (c.portals) for (let j = 0; j < c.portals.length; j++) { const p = c.portals[j], r = (p.r ?? 13) - 1; for (let e = 0; e < 2; e++) { const q = e ? p.b : p.a; if ((x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]) < r * r) return 2 * j + 1 + e; } } return 0; }
 export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[]; /** équipe du tireur */ t?: number; /** où revient sa balle si elle coule, quand elle part de l'eau */ home?: readonly [number, number] }
 /** Une autre balle immobile. `k` l'identifie (numéro du joueur), `P` sont les caractéristiques de son propriétaire. */
 export interface Other { k: number; x: number; y: number; P: Params; /** équipe */ t?: number; /** son champ de Répulsion est actif */ rep?: boolean; /** Invincible : Assassin ne peut rien contre elle */ inv?: boolean; /** Ancrée : aucun choc ne la déplace */ anc?: boolean }
@@ -187,7 +195,7 @@ export const HIT_E = 0.95;
 interface Body {
   k: number; P: Params; x: number; y: number; vx: number; vy: number; px: number; py: number; ox: number; oy: number;
   on: boolean; dead: boolean; holed: boolean; water: boolean; hit: boolean; at: number;
-  mods: number; cap: number; anchor: number; lock: number; strong: boolean; onBoost: boolean; lip: boolean; last: Surface; ghost: number;
+  mods: number; cap: number; anchor: number; /** bouche de téléporteur sous la balle, ou qu’elle vient de prendre */ gate: number; /** dernier mur touché : sa normale, et temps restant */ wx: number; wy: number; wt: number; strong: boolean; onBoost: boolean; lip: boolean; last: Surface; ghost: number;
   /** zones à flèches : ticks passés dedans, dernier point franchi et depuis quand, sortie forcée, ne touche plus les autres balles ; `inn` : ticks depuis l'entrée */ inn: number; flow: number; rx: number; ry: number; rt: number; esc: boolean; thru: boolean;
   /** catapulte : ticks de vol restants, plaque utilisée ; `kicks` : touches de bumper */ air: number; pad: number; kicks: number;
   /** équipe ; champ de Répulsion ; ticks passés dans un champ adverse ; Assassin : éliminée, ou déjà servi ; partie de l'eau : 1 doit rejoindre la terre, 2 flotte */ t?: number; rep: boolean; inv: boolean; /** ancrée jusqu'à son prochain tir */ anc: boolean; fld: number; killed: boolean; wade: number; /** inverse de la masse, pour les chocs */ im: number;
@@ -201,7 +209,7 @@ function ghosts(movers: Mover[], x: number, y: number, tick: number): number {
 }
 const body = (k: number, x: number, y: number, P: Params, mods: number, c: Course): Body => ({
   k, P, x, y, vx: 0, vy: 0, px: x, py: y, ox: x, oy: y, on: false, dead: false, holed: false, water: false, hit: false, at: 0,
-  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, inv: false, anc: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
+  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, gate: portalAt(c, x, y), wx: 0, wy: 0, wt: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, inv: false, anc: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
 });
 
 /** Calcule un tir complet, du départ jusqu'à l'arrêt de toutes les balles touchées. */
@@ -248,9 +256,9 @@ function burst(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: Ev)
   const me = bodies[0], wave = !!(me.mods & MODS.repel), ghost = !!(me.mods & MODS.ghost); let woke = false; me.mods &= ~(MODS.repel | MODS.ghost); if (ghost) me.thru = false;
   for (const b of bodies) if (b !== me && !b.dead && !b.air) {
     const dx = b.x - me.x, dy = b.y - me.y, d = Math.sqrt(dx * dx + dy * dy), over = ghost && d < 2 * BALL_R, push = wave && b.t !== me.t && d < WAVE_R && b.im > 0; if (!over && !push) continue;
-    if (b.anc) { const nx = d ? dx / d : 0, ny = d ? dy / d : 1; me.vx -= nx * 70; me.vy -= ny * 70; me.on = true; me.lock = 12; woke = true; continue; } // une balle ancrée ne cède pas sa place
+    if (b.anc) { const nx = d ? dx / d : 0, ny = d ? dy / d : 1; me.vx -= nx * 70; me.vy -= ny * 70; me.on = true; woke = true; continue; } // une balle ancrée ne cède pas sa place
     const v = push ? 150 + 270 * (1 - d / WAVE_R) : 70, nx = d ? dx / d : 0, ny = d ? dy / d : 1; b.vx += nx * v; b.vy += ny * v; b.hit = true;
-    if (!b.on) { b.on = true; b.lock = 12; b.last = surfaceAt(c, b.x, b.y); b.ghost = ghosts(movers, b.x, b.y, tick); } woke = true;
+    if (!b.on) { b.on = true; b.last = surfaceAt(c, b.x, b.y); b.ghost = ghosts(movers, b.x, b.y, tick); } woke = true;
   }
   if (wave) { me.rep = true; me.im = 0; ev?.(me, 'wave', tick, me.x, me.y, 0); } return woke;
 }
@@ -272,7 +280,7 @@ function collide(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: E
     else if (a.mods & MODS.kill && a.t !== b.t) { a.mods &= ~MODS.kill; b.killed = b.hit = b.dead = true; b.on = false; b.at = tick; b.vx = b.vy = 0; a.hits++; ev?.(b, 'kill', tick, b.x, b.y, -vn); continue; }
     const J = ((1 + HIT_E) / (a.im + b.im)) * vn;
     a.vx -= J * a.im * nx; a.vy -= J * a.im * ny; b.vx += J * b.im * nx; b.vy += J * b.im * ny; a.hits++; b.hits++; a.hit = b.hit = true;
-    for (const q of [a, b]) if (!q.on && q.im) { q.on = true; q.lock = 12; q.last = surfaceAt(c, q.x, q.y); q.ghost = ghosts(movers, q.x, q.y, tick); woke = true; }
+    for (const q of [a, b]) if (!q.on && q.im) { q.on = true; q.last = surfaceAt(c, q.x, q.y); q.ghost = ghosts(movers, q.x, q.y, tick); woke = true; }
     if (vn < -6) ev?.(a, 'hit', tick, a.x, a.y, -vn);
   }
   return woke;
@@ -290,6 +298,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   }
   // --- Forces et surfaces
   let fx = 0, fy = 0;
+  if (b.wt > 0) b.wt--;
   let surf: Surface = surfaceAt(c, x, y); const oil = !!(b.mods & MODS.oil);
   const wet = surf === 'water';
   if (wet) { if (!b.wade && !(b.mods & MODS.float)) { ev?.(b, 'splash', tick, x, y, 0); b.water = true; halt(b, x, y, tick, true); return; } if (b.last !== 'water') ev?.(b, 'float', tick, x, y, Math.sqrt(vx * vx + vy * vy)); } else b.wade = 0;
@@ -310,7 +319,10 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       for (const f of flowsAt(cc, x, y)) if (inShape(f, x, y)) {
         const [dx, dy] = f.dir, al = vx * dx + vy * dy; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f * GUST : 0;
         if (al < 0) g += 80; else if (al < drift(f)) g += fr.a + fr.k * v0 + 240;
-        fx += (dx * g - (vx - al * dx) * lat) * ease; fy += (dy * g - (vy - al * dy) * lat) * ease; if (f.k === 'boost') boost = true;
+        let ax = (dx * g - (vx - al * dx) * lat) * ease, ay = (dy * g - (vy - al * dy) * lat) * ease;
+        // Tout près d'un mur, il ne pousse plus dedans : la balle rebondit et file au lieu d'y rester plaquée. Un mur presque en face garde sa poussée, elle doit pouvoir le contourner.
+        if (b.wt > 0 && dx * b.wx + dy * b.wy > -0.85) { const q = ax * b.wx + ay * b.wy; if (q < 0) { ax -= q * b.wx; ay -= q * b.wy; } }
+        fx += ax; fy += ay; if (f.k === 'boost') boost = true;
       }
     }
   } else { b.inn = 0; b.esc = false; b.rt = 0; b.rx = x; b.ry = y; }
@@ -327,7 +339,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     } else if (surf === 'ice') { a *= P.grip; k *= P.grip; }
     if (sp < 230) a *= P.brake;
     if (tick >= b.anchor && !zone) { a += 900; k += 9; if (tick === b.anchor) ev?.(b, 'anchor', tick, x, y, sp); }
-    let ns = sp - (a + k * sp) * DT;
+    let ns = sp - (a + drag(k, sp) * sp) * DT;
     if (ns < 0) ns = 0;
     if (ns > VCAP) ns = VCAP;
     vx *= ns / sp; vy *= ns / sp; sp = ns;
@@ -355,10 +367,10 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       if (d2 >= R * R || d2 === 0) continue;
       const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
       x += nx * (R - d); y += ny * (R - d);
+      b.wx = nx; b.wy = ny; b.wt = 14;
       const vn = vx * nx + vy * ny;
       if (vn >= 0) continue;
       // Un choc violent rend un peu moins d'énergie qu'une touche légère.
-      if (s.e === BOUNCE.rail) { vx -= (1 + s.e) * vn * nx; vy -= (1 + s.e) * vn * ny; if (vn < -90) { b.bounces++; ev?.(b, s.k, tick, x, y, -vn); } continue; } // paroi lisse : elle guide sans freiner
       if (s.k === 'spring') { const k = Math.max(-vn * 1.02, KICK - FADE * b.kicks); b.kicks++; vx += (k - vn) * nx; vy += (k - vn) * ny; b.bounces++; ev?.(b, 'spring', tick, x, y, k); continue; }
       let e = s.e >= 1 ? s.e : Math.min(0.97, s.e + P.bounce + SOFT - HARD * -vn);
       if (b.strong && vn < -30) { e = 1.25; b.strong = false; }
@@ -402,18 +414,14 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   }
   if (c.pads) { let on = -1; for (let j = 0; j < c.pads.length; j++) { const p = c.pads[j], R = p.r ?? PAD_R, dx = x - p.a[0], dy = y - p.a[1]; if (dx * dx + dy * dy < R * R) on = j; }
     if (on < 0) b.pad = -1; else if (b.pad !== on) { const p = c.pads[on], dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1], l = Math.sqrt(dx * dx + dy * dy), v = Math.max(125, Math.min(440, Math.sqrt(vx * vx + vy * vy) * KEEP)); b.pad = on; b.air = flight(p); b.x = p.a[0]; b.y = p.a[1]; b.vx = (dx / l) * v; b.vy = (dy / l) * v; ev?.(b, 'leap', tick, x, y, b.air); return; } }
-  if (b.lock > 0) b.lock--;
-  else if (c.portals) for (const p of c.portals) {
-    const r = (p.r ?? 13) - 1;
-    const inside = (q: readonly number[]) => (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]) < r * r;
-    const from = inside(p.a) ? 1 : p.twoWay && inside(p.b) ? 2 : 0;
-    if (!from) continue;
-    ev?.(b, 'portal', tick, x, y, 0);
-    const to = from === 1 ? p.b : p.a;
-    x = to[0]; y = to[1]; b.lock = 50; b.px = x; b.py = y;
-    if (p.out && from === 1) { const v = Math.max(117, Math.sqrt(vx * vx + vy * vy)); vx = p.out[0] * v; vy = p.out[1] * v; }
-    ev?.(b, 'portal', tick, x, y, 0);
-    break;
+  if (c.portals) {
+    // Un téléporteur ne change que la place de la balle : vitesse, direction, élan et atouts sont intacts. Il ne la reprend qu'une fois qu'elle en est sortie.
+    const q = portalAt(c, x, y);
+    if (!q) b.gate = 0;
+    else if (b.gate !== q) {
+      const p = c.portals[(q - 1) >> 1], from = q & 1 ? p.a : p.b, to = q & 1 ? p.b : p.a;
+      if (q & 1 || p.twoWay) { ev?.(b, 'portal', tick, x, y, 0); x += to[0] - from[0]; y += to[1] - from[1]; b.px = x; b.py = y; b.gate = q & 1 ? q + 1 : q - 1; ev?.(b, 'portal', tick, x, y, 1); } else b.gate = q;
+    }
   }
   b.x = x; b.y = y; b.vx = vx; b.vy = vy;
   // Sécurité absolue : hors du terrain, la balle revient à son point de départ sans pénalité.

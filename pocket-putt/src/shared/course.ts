@@ -22,7 +22,7 @@ export type Solid = { p: V[]; m?: Mat; look?: SolidLook };
 /** Barrière : segment épais. */
 export type Bar = { a: V; b: V; r?: number; m?: Mat };
 export type Bump = { x: number; y: number; r: number; m?: Mat; look?: BumpLook };
-export type Portal = { a: V; b: V; r?: number; twoWay?: boolean; /** oriente la sortie */ out?: V };
+export type Portal = { a: V; b: V; r?: number; twoWay?: boolean; };
 /** Catapulte : la balle qui passe sur la plaque `a` s'envole par-dessus tout et retombe toujours en `b`, en gardant une partie de son élan. */
 export type Pad = { a: V; b: V; r?: number };
 export type Mover = { look?: MoverLook } & (
@@ -74,7 +74,7 @@ export function mirror(c: Course): Course {
     solids: c.solids?.map((s) => ({ ...s, p: s.p.map(v) })), bars: c.bars?.map((b) => ({ ...b, a: v(b.a), b: v(b.b) })),
     bumps: c.bumps?.map((b) => ({ ...b, x: W - b.x })),
     pads: c.pads?.map((p) => ({ ...p, a: v(p.a), b: v(p.b) })),
-    portals: c.portals?.map((p) => ({ ...p, a: v(p.a), b: v(p.b), out: p.out && d(p.out) })),
+    portals: c.portals?.map((p) => ({ ...p, a: v(p.a), b: v(p.b) })),
     movers: c.movers?.map((m) => m.k === 'spin' ? { ...m, c: v(m.c), period: -m.period, phase: -(m.phase ?? 0) + (m.arms % 2 ? 0.5 : 0) }
       : m.k === 'slide' ? { ...m, a: v(m.a), b: v(m.b), move: d(m.move) } : { ...m, a: v(m.a), b: v(m.b) }),
   };

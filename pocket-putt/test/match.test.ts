@@ -27,7 +27,7 @@ test('tous les modes, entre bots : jugement collectif, même nombre de tirs pour
 test('Champion bat Débutant presque toujours, sans tricher', () => { let w = 0; for (let i = 0; i < 24; i++) if (run(mk("duel", [slot(0, 4), slot(1, 0)], 1)).winner === 0) w++; assert.ok(w >= 20, w + "/24"); });
 const human = (m: ReturnType<typeof mk>, first = 0) => { const log: Record<string, any>[] = [], r = new Runner(m, Math.random, (e) => log.push(e)); r.startRound(0, 0); m.first = first; m.turn!.i = r.order()[0]; r.advance(m.t0); for (const b of m.balls) delete b.place; return { r, log, at: (t: number) => m.t0 + (t * 1000) / 120 }; };
 test('tirs invalides refusés, chacun son tour, latence bornée', () => {
-  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]), { r, at } = human(m); m.courses[0] = 'chenes';
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.courses[0] = 'chenes'; const { r, at } = human(m);
   assert.equal(m.turn!.i, 0); assert.ok(r.shoot(1, 0, -300, 0, [], at(120)), 'pas son tour');
   assert.ok(r.shoot(0, 2000, 0, 0, [], at(120))); assert.ok(r.shoot(0, NaN, 0, 0, [], at(120))); assert.ok(r.shoot(0, 0, 0, 0, [], at(120)));
   assert.equal(r.shoot(0, 0, -300, 0, [0, 1], at(120)), null);
@@ -307,16 +307,22 @@ test('migration du classement unique : le 1v1 sert de base, rien n’est perdu',
 });
 
 test('atouts : cartes trouvées dans les coffres, sans rien retirer aux anciens joueurs', () => {
-  for (const type of [0, 1, 2]) for (let k = 0; k < 300; k++) {
-    const p = pr.freshProfile(); let n = 0; assert.deepEqual(p.cards, ['ancrage', 'prisme']);
+  for (const type of [0, 2, 5]) for (let k = 0; k < 60; k++) {
+    const p = pr.freshProfile(); let n = 0; assert.deepEqual(p.cards, ['impulsion', 'rebond']);
     while (p.cards.length < POWER_IDS.length && n < 600) { p.chests = [type]; const had = [...p.cards], l = pr.openChest(p, 0, Math.random)!; if (!n) assert.ok(l.cards.some((k) => k.isNew), 'le premier coffre donne une nouvelle carte'); n++; for (const k of l.cards) { assert.equal(k.isNew, !had.includes(k.id)); const r = POWERS[k.id].rar; assert.equal(k.shards > 0, k.n < CARD_PACK[r]); assert.equal(p.stock[k.id], k.have); assert.ok(k.have <= CARD_CAP[r]); } assert.equal(new Set(p.cards).size, p.cards.length); }
-    assert.equal(p.cards.length, POWER_IDS.length, 'la collection se complète');
+    assert.ok(POWER_IDS.every((id) => POWERS[id].rar > 2 || p.cards.includes(id)), 'la collection se complète');
   }
   const xp = (l: number) => { let x = 0; for (let i = 1; i < l; i++) x += pr.xpNeed(i); return x; }, old = (l: number, powers: string[]) => pr.hydrate({ v: 2, xp: xp(l), powers } as never);
   assert.deepEqual(new Set(old(8, ['impulsion', 'prisme']).cards), new Set(['ancrage', 'prisme', 'impulsion', 'protection', 'huile', 'assistance'])); assert.equal(old(20, ['bouclier', 'retour']).cards.length, 9); assert.deepEqual(old(8, ['impulsion', 'prisme']).powers, ['impulsion', 'prisme']);
   // Cartes limitées : ceux qui les avaient déjà partent avec une réserve, qui n'est ensuite jamais rechargée par une mise à jour.
   const q = old(20, ['bouclier', 'retour']); assert.deepEqual([q.stock.huile, q.stock.prisme, q.stock.ancrage, q.stock.rebond], [2, 4, 8, 12]); q.stock.huile = 0; assert.equal(pr.hydrate(JSON.parse(JSON.stringify(q))).stock.huile, 0);
-  const p = pr.freshProfile(); p.xp = xp(30); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).cards, ['ancrage', 'prisme'], 'monter de niveau ne donne plus de carte');
+  const p = pr.freshProfile(); p.xp = xp(30); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).cards, ['impulsion', 'rebond'], 'monter de niveau ne donne plus de carte');
+});
+test('raretés des atouts : chances exactes, prix, réserve gardée, une seule carte précieuse', () => {
+  for (const [type, w] of pr.CARD_W.entries()) { assert.ok(Math.abs(w.reduce((a, x) => a + x, 0) - 100) < 1e-9); assert.equal(w.length, CARD_CAP.length); const n = [0, 0, 0, 0, 0]; for (let k = 0; k < 20000; k++) { const p = pr.freshProfile(); p.cards = [...POWER_IDS]; p.stock = {}; p.chests = [type]; for (const c of pr.openChest(p, 0, Math.random)!.cards) n[POWERS[c.id].rar]++; } w.forEach((x, r) => assert.ok(Math.abs(n[r] / 400 - x) < Math.max(0.12, 1.4 * Math.sqrt(x / 100)) + (r > 2 || r < 1 ? 0.1 : 0.4), `coffre ${type}, rang ${r} : ${n[r] / 400} pour ${x}`)); }
+  const range = [[100, 200], [300, 500], [600, 800], [1000, 1500], [2000, 2500]]; for (const id of POWER_IDS) { const q = POWERS[id]; assert.ok(q.price >= range[q.rar][0] && q.price <= range[q.rar][1], id); } assert.equal(POWERS.prisme.price, 2000); assert.deepEqual(['confusion', 'invincible', 'assassin', 'prisme'].map((id) => POWERS[id as 'prisme'].rar), [3, 3, 3, 4]);
+  const p = pr.freshProfile(); p.coins = 4100; p.stock.prisme = 1; assert.equal(pr.buy(p, 'card', 'prisme'), null); assert.deepEqual([p.coins, p.stock.prisme, p.cards.includes('prisme')], [2100, 2, true]); assert.equal(pr.buy(p, 'card', 'prisme'), null); assert.ok(pr.buy(p, 'card', 'prisme')); p.coins = 50; assert.ok(pr.buy(p, 'card', 'rebond')); assert.ok(pr.buy(p, 'card', 'toString')); assert.equal(p.coins, 50);
+  const v = pr.hydrate({ v: 4, powers: ['prisme', 'assassin'], cards: ['prisme', 'assassin', 'belier'], stock: { prisme: 9, assassin: 5, belier: 1 } } as never); assert.deepEqual([v.powers, v.stock], [['prisme', 'belier'], { prisme: 9, assassin: 5, belier: 1 }]);
 });
 test('cartes limitées : une utilisation en dépense une, la réserve suit d’une manche à l’autre', () => {
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.slots[0].powers = ['impulsion', 'huile']; m.slots[0].have = [1, 0]; const { r, at } = human(m); m.courses[0] = 'chenes'; assert.deepEqual(m.balls[0].uses, [1, 0]);

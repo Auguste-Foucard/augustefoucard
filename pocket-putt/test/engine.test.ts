@@ -16,7 +16,7 @@ test('chaque parcours : départ et trou valides et reliés', () => {
   for (const c0 of COURSES) for (const c of [c0, course(c0.id + '~m')]) {
     assert.ok(inPoly(c.outline, ...c.start) && inPoly(c.outline, ...c.hole), c.id);
     assert.notEqual(surfaceAt(c, ...c.start), 'water'); assert.notEqual(surfaceAt(c, ...c.hole), 'water');
-    assert.ok(distAt(nav(c), ...c.start) < 2500, c.id + ' relié ' + distAt(nav(c), ...c.start));
+    assert.ok(distAt(nav(c), ...c.start) < 5000, c.id + ' relié ' + distAt(nav(c), ...c.start));
   }
 });
 

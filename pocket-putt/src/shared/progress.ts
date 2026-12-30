@@ -1,6 +1,6 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CLASSICS, COURSES } from './courses.ts';
-import { BALLS, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_GIFT, CARD_PACK, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
+import { BALLS, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
@@ -24,10 +24,12 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
 export const freshProfile = (): Profile => ({
   v: 4, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
   balls: { atlas: { lvl: 1 } }, ball: 'atlas', avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
-  powers: ['ancrage', 'prisme'], cards: ['ancrage', 'prisme'], stock: { ancrage: 6, prisme: 4 }, nob: 9, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
+  powers: ['impulsion', 'rebond'], cards: ['impulsion', 'rebond'], stock: { impulsion: 5, rebond: 6 }, nob: 9, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], pres: 0, ev: {},
 });
+/** Réserve offerte pour chaque atout débloqué avant que les cartes soient comptées. */
+const OLD_GIFT: Partial<Record<PowerId, number>> = { ancrage: 8, prisme: 4, protection: 12, impulsion: 8, huile: 2, rebond: 12, assistance: 4, retour: 8, bouclier: 12 };
 /** Une mise à jour du jeu ajoute des champs mais ne retire jamais rien : les valeurs enregistrées priment toujours. */
 export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>; trail?: string; trails?: string[] }): Profile {
   const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
@@ -35,7 +37,9 @@ export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>
   // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
   if (!raw.cards) p.cards = POWER_IDS.slice(0, 9).filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
   // Les cartes ne sont plus illimitées : chaque carte déjà possédée devient une réserve de départ.
-  p.stock = { ...(raw.stock ?? Object.fromEntries(p.cards.map((id) => [id, CARD_GIFT[POWERS[id].rar]]))) };
+  p.stock = { ...(raw.stock ?? Object.fromEntries(p.cards.map((id) => [id, OLD_GIFT[id] ?? 1]))) };
+  // Une seule carte précieuse équipée : la seconde retourne dans la réserve, sans rien perdre.
+  if (p.powers.filter(precious).length > 1) { const k = p.powers.findIndex((id, i) => i > 0 && precious(id)), to = [...p.cards, ...POWER_IDS].find((id) => !precious(id) && !p.powers.includes(id) && (p.stock[id] ?? 0) > 0) ?? POWER_IDS.find((id) => !precious(id) && !p.powers.includes(id))!; p.powers = p.powers.map((id, i) => (i === k ? to : id)) as Profile['powers']; }
   // Les nouveaux titres de niveau sont donnés à ceux qui y sont déjà ; une ancienne animation de victoire gagnée à Noël devient un titre.
   p.titles = [...p.titles]; const lvl = levelOf(p.xp).lvl; for (const t of [...Object.keys(TITLES).filter((l) => Number(l) <= lvl).map((l) => TITLES[Number(l)]), ...p.victories.map((v) => ({ xneige: 'Bonhomme de neige', xlumieres: 'Guirlande humaine' })[v])]) if (t && !p.titles.includes(t)) p.titles.push(t);
   const q = (raw.v ?? 1) < 2 ? recast(p) : p; const r = (raw.v ?? 1) < 3 ? refund(q, raw.trails) : q; return (raw.v ?? 1) < 4 ? { ...r, v: 4, chests: r.chests.map((c) => (c === 2 ? 4 : c)) } : r; // six coffres : le royal change de place
@@ -139,12 +143,13 @@ export const PITY = [20, 80] as const;
 export const CHEST_DROP = [44, 29, 15, 7.5, 3.5, 1];
 export const dropChest = (rnd: () => number) => { let q = rnd() * 100, i = 0; while (i < CHEST_DROP.length - 1 && (q -= CHEST_DROP[i]) > 0) i++; return i; };
 export interface ChestLoot { type: number; coins: number; gems: number; /** balle trouvée, vide s'il n'y en a pas */ ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number; /** cartes d'atout, de la moins à la plus rare ; éclats pour celles qui dépassent la réserve maximale */ cards: { id: PowerId; isNew: boolean; n: number; have: number; shards: number }[]; /** titre trouvé en plus */ title?: { t: string; rar: number } }
-/** Chances relatives des cartes d'atout, de Commune à Légendaire. Une carte jamais trouvée sort plus souvent ; la première trouvée n'est jamais l'une des deux cartes de départ. */
-const CARD_W = [46, 30, 18, 6], START: PowerId[] = ['ancrage', 'prisme'];
-function drawCard(p: Profile, not: PowerId | undefined, rnd: () => number): ChestLoot['cards'][number] {
-  const pool = POWER_IDS.filter((id) => id !== not && (p.cards.length > START.length || !START.includes(id))).map((id) => [id, CARD_W[POWERS[id].rar] * (p.cards.includes(id) ? 1 : 2)] as const);
-  let q = rnd() * pool.reduce((a, x) => a + x[1], 0), k = 0; while (k < pool.length - 1 && (q -= pool[k][1]) > 0) k++;
-  const id = pool[k][0], r = POWERS[id].rar, had = p.stock[id] ?? 0, isNew = !p.cards.includes(id), n = Math.max(0, Math.min(CARD_PACK[r], CARD_CAP[r] - had)), shards = Math.round((RARITIES[r].dup * (CARD_PACK[r] - n)) / CARD_PACK[r]);
+/** Chances (%) de rareté d'une carte d'atout, de Commune à Mythique, pour chaque coffre. Affichées telles quelles aux joueurs. */
+export const CARD_W = [[70, 25, 4.5, 0.45, 0.05], [58, 33, 8, 0.9, 0.1], [46, 38, 14, 1.8, 0.2], [32, 42, 22, 3.6, 0.4], [18, 42, 32, 7, 1], [6, 36, 44, 12, 2]];
+/** Tire la rareté, puis une carte de cette rareté ; celle qu'on n'a jamais trouvée sort deux fois plus souvent que ses semblables. La première trouvée est toujours nouvelle. */
+function drawCard(p: Profile, type: number, not: PowerId | undefined, rnd: () => number): ChestLoot['cards'][number] {
+  const w = CARD_W[type] ?? CARD_W[0]; let q = rnd() * 100, r = 0; while (r < w.length - 1 && (q -= w[r]) >= 0) r++;
+  let pool: PowerId[] = []; for (; !pool.length; r--) pool = POWER_IDS.filter((id) => id !== not && POWERS[id].rar === r && (p.cards.length > 2 || !p.cards.includes(id))).flatMap((id) => (p.cards.includes(id) ? [id] : [id, id])); r++; // deux fois la même carte unique : la seconde descend d'un rang
+  const id = pool[Math.floor(rnd() * pool.length)], had = p.stock[id] ?? 0, isNew = !p.cards.includes(id), n = Math.max(0, Math.min(CARD_PACK[r], CARD_CAP[r] - had)), shards = Math.round((RARITIES[r].dup * (CARD_PACK[r] - n)) / CARD_PACK[r]);
   if (isNew) p.cards.push(id); p.stock[id] = had + n; p.shards += shards; return { id, isNew, n, have: had + n, shards };
 }
 /** Donne une balle de cette rareté. Une balle qui manque à la collection a trois fois plus de chances de sortir ; en double, elle se change en éclats. */
@@ -165,7 +170,7 @@ export function prizeBall(p: Profile, w: number[], rnd: () => number) { let q = 
 export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot | null {
   const type = p.chests[i], c = CHESTS[type]; if (!c) return null; p.chests.splice(i, 1);
   const r = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1)), coins = r(c.coins[0], c.coins[1]), gems = rnd() < c.gems[0] ? r(c.gems[1], c.gems[2]) : 0;
-  const a = drawCard(p, undefined, rnd), cards = [a, drawCard(p, a.id, rnd)].sort((x, y) => POWERS[x.id].rar - POWERS[y.id].rar), title = drawTitle(p, type, rnd); p.coins += coins; p.gems += gems;
+  const a = drawCard(p, type, undefined, rnd), cards = [a, drawCard(p, type, a.id, rnd)].sort((x, y) => POWERS[x.id].rar - POWERS[y.id].rar), title = drawTitle(p, type, rnd); p.coins += coins; p.gems += gems;
   const floor = p.pity[1] + 1 >= PITY[1] ? LEGEND : p.pity[0] + 1 >= PITY[0] ? EPIC : 0;
   if (!floor && p.nob < NO_BALL && rnd() >= c.ball) { p.nob++; p.pity = [p.pity[0] + 1, p.pity[1] + 1]; return { type, coins, gems, ball: '', rar: 0, isNew: false, shards: 0, left: PITY[0] - p.pity[0], cards, ...(title ? { title } : {}) }; }
   let q = rnd() * 100, rar = 0; while (rar < c.w.length - 1 && (q -= c.w[rar]) > 0) rar++;
@@ -189,6 +194,8 @@ export function upgradeBall(p: Profile, id: string): string | null {
 export const VICTORIES: Record<string, { name: string; kind: 'confetti' | 'snow' | 'lights' | 'gifts'; colors: string[] }> = { confettis: { name: 'Confettis', kind: 'confetti', colors: ['#e8473a', '#f6d23b', '#3fa9dc', '#5cb257', '#ffffff'] } };
 export const AVATAR_PRICE: Record<string, number> = { etoile: 30, couronne: 80 };
 export function buy(p: Profile, kind: string, id: string): string | null {
+  // Une carte achetée est une utilisation de plus dans la réserve, rien d'autre.
+  if (kind === 'card') { if (!Object.hasOwn(POWERS, id)) return 'Article inconnu.'; const k = id as PowerId, q = POWERS[k], n = p.stock[k] ?? 0; if (n >= CARD_CAP[q.rar]) return 'Ta réserve est pleine pour cette carte.'; if (p.coins < q.price) return 'Il te manque ' + (q.price - p.coins) + ' pièces.'; p.coins -= q.price; p.stock[k] = n + 1; if (!p.cards.includes(k)) p.cards.push(k); return null; }
   if (kind === 'ball') { const b = BALLS.find((x) => x.id === id), c = b && RARITIES[b.rar].gems; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
   const c = AVATAR_PRICE[id]; if (kind !== 'avatar' || !c) return 'Article inconnu.'; if (p.avatars.includes(id)) return 'Déjà possédé.';
   if (p.gems < c) return 'Pas assez de diamants.'; p.gems -= c; p.avatars.push(id); p.avatar = id; return null;

@@ -5,7 +5,7 @@
 import { BOT_ELO } from './data.ts';
 import { teeClamp, teeSpots } from './tee.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
-import { BALL_R, compile, FRICTION, HZ, MODS, segDist2, simulate, spread, surfaceAt, type Compiled, type Other, type Params, type Shot, type SimResult } from './physics.ts';
+import { BALL_R, compile, drag, FRICTION, HZ, MODS, segDist2, simulate, spread, surfaceAt, type Compiled, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 
 /** Un adversaire est à portée du trou : au premier rentré, il faut tenter sa chance. */
 export const CLOSE = 150;
@@ -159,10 +159,15 @@ export function clear(cc: Compiled, x0: number, y0: number, x1: number, y1: numb
   return true;
 }
 /** Vitesse initiale nécessaire pour parcourir d sur l'herbe. */
+const ROLL: number[] = [];
+/** Distance parcourue sur l'herbe par une balle lancée à cette vitesse, avec le vrai freinage de la physique (table par pas de 10 u/s). */
+function rollOf(v: number): number {
+  const { a, k } = FRICTION.grass; if (!ROLL.length) { let d = 0; ROLL.push(0); for (let u = 5; u < 3300; u += 10) ROLL.push((d += (u * 10) / (a + drag(k, u) * u))); }
+  const i = Math.min(ROLL.length - 2, Math.floor(v / 10)); return ROLL[i] + (ROLL[i + 1] - ROLL[i]) * (v / 10 - i);
+}
 function speedFor(d: number, P: Params): number {
-  const { a, k } = FRICTION.grass;
   let lo = 0, hi = P.vmax;
-  for (let i = 0; i < 14; i++) { const v = (lo + hi) / 2; if (v / k - (a / (k * k)) * Math.log(1 + (k * v) / a) < d) lo = v; else hi = v; }
+  for (let i = 0; i < 14; i++) { const v = (lo + hi) / 2; if (rollOf(v) < d) lo = v; else hi = v; }
   return hi;
 }
 interface Cand { a: number; p: number; w: number; s: number; mods: number; r: SimResult; /** score de recherche : une trajectoire qui frôle le trou mérite d'être affinée */ q: number }

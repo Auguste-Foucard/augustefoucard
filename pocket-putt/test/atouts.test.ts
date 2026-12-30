@@ -43,7 +43,7 @@ test('Assassin : le premier adversaire touché repart du départ, tirs gardés ;
   const c = compile(base), r = simulate(c, 60, 500, { tick: 0, dx: 0, dy: -700, mods: MODS.kill }, P, { t: 0, others: [{ k: 1, x: 60, y: 420, P, t: 1 }, { k: 2, x: 60, y: 340, P, t: 1 }] }); assert.deepEqual(r.others.map((o) => !!o.killed), [true, false], 'une seule élimination par tir');
 });
 test('Fantôme traverse, Bélier propulse, Échange permute', () => {
-  const c = compile(base), hit = (mods: number, x = 180): SimResult => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -500, mods }, P, { t: 0, others: [{ k: 1, x, y: 420, P, t: 1 }] });
+  const c = compile(base), hit = (mods: number, x = 180): SimResult => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -330, mods }, P, { t: 0, others: [{ k: 1, x, y: 420, P, t: 1 }] });
   const n = hit(0), f = hit(MODS.ghost), h = hit(MODS.heavy); assert.ok(!f.others[0].hit && f.y < 400); assert.ok(h.others[0].y < n.others[0].y - 40 && h.y < n.y - 40, JSON.stringify([n.y, h.y, n.others[0].y, h.others[0].y]));
   for (let v = 100; v < 500; v += 7) { const r = simulate(c, 180, 500, { tick: 0, dx: 0, dy: -v, mods: MODS.ghost }, P, { t: 0, others: [{ k: 1, x: 180, y: 400, P, t: 1 }] }); assert.ok(Math.hypot(r.x - r.others[0].x, r.y - r.others[0].y) > 2 * BALL_R - 0.6, `jamais deux balles l’une sur l’autre (${v})`); }
   const g = setup('duel', [slot(0, ['echange']), slot(1, [])]); g.put(0, 180, 500); g.put(1, 80, 90); g.turn(0); assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), null); assert.deepEqual([g.m.balls[0].x, g.m.balls[0].y, g.m.balls[1].x, g.m.balls[1].y], [80, 90, 180, 500]); assert.equal(g.m.turn!.i, 0, 'il joue ensuite'); assert.equal(g.out.at(-1)!.t, 'swap');
