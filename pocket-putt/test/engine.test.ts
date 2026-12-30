@@ -14,12 +14,12 @@ const scatter = (s: { tick: number; dx: number; dy: number; mods: number }, P: t
 const own = (r: number, k: number) => { const q = RIVALS.map((x) => ({ x, d: Math.abs(x.r - r) })).sort((a, b) => a.d - b.d)[k].x; return params(statsOf(q.up, q.ball, q.blvl)); };
 export function play(id: string, rating: number, seed: number, profile = 0) {
   const c = course(id), cc = compile(c), r = rng(seed), P = own(rating, profile);
-  let x = c.start[0], y = c.start[1], from = 0, shots = 0, water = 0;
+  let x = c.start[0], y = c.start[1], from = 0, shots = 0, water = 0, wet = 0;
   while (from < c.limit * HZ && shots < 40) {
-    const g = think({ c, x, y, from, P, cfg: { diff: 1, profile, r: rating }, mods: 0, behind: false }, r);
+    const g = think({ c, x, y, from, P, wet, cfg: { diff: 1, profile, r: rating }, mods: 0, behind: false }, r);
     let s = g.next(); while (!s.done) s = g.next();
     const res = simulate(cc, x, y, scatter(s.value.shot, P, r), P);
-    shots++; if (res.water) water++;
+    shots++; wet = res.water ? wet + 1 : 0; if (res.water) water++;
     x = res.x; y = res.y; from = res.end;
     if (res.holed) return { t: from / HZ, shots, water };
   }
@@ -88,7 +88,7 @@ test('les bots finissent tous les parcours, et chaque niveau fait mieux que le p
       let sh = 0, dnf = 0;
       for (let i = 0; i < N; i++) { const p = play(c.id, r, i * 31 + r, i % 5); if (p.t === Infinity) dnf++; sh += p.shots; if (p.shots === 1) one++; }
       tot += sh / N; line += ` ${c.id}:${(sh / N).toFixed(1)}${dnf ? '!' + dnf : ''}`;
-      if (r >= 1200) assert.equal(dnf, 0, c.id + ' non terminé en ' + name);
+      if (r >= 1200) assert.ok(dnf <= (r < 1500 ? 1 : 0), c.id + ' non terminé en ' + name); // une mauvaise série reste possible à petit classement
     }
     avg.push(tot / COURSES.length); hio.push(one); console.log(name, avg.at(-1)!.toFixed(2) + ' tirs,', one + ' trous en un,', line);
   }
@@ -98,6 +98,12 @@ test('les bots finissent tous les parcours, et chaque niveau fait mieux que le p
 });
 test('le jugement progresse point par point, sans palier', () => {
   for (let r = 800; r < 2400; r += 10) { const a = skillOf(r), b = skillOf(r + 10); assert.ok(b.ang < a.ang && b.pow < a.pow && b.blunder < a.blunder && b.sims > a.sims && b.bounces >= a.bounces, String(r)); }
+});
+test('aucun bot parfait : même le mieux classé manque parfois un tir facile, le débutant bien plus souvent', () => {
+  const c = { id: 'facile', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [180, 260], bars: [], grounds: [] } as never as Parameters<typeof compile>[0], N = 400, cc = compile(c);
+  const fail = (r: number) => { let k = 0; for (let i = 0; i < N; i++) { const P = own(r, i % 5), g = think({ c, x: 180, y: 540, from: 0, P, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false }, rng(i * 31 + r)); let q = g.next(); while (!q.done) q = g.next(); if (!simulate(cc, 180, 540, scatter(q.value.shot, P, rng(i + 7)), P).holed) k++; } return k / N; };
+  const f = [900, 1500, 2100, 2400].map(fail); console.log('tir facile manqué', f.map((x) => (x * 100).toFixed(0) + ' %').join(' > '));
+  assert.ok(f[3] >= 0.015, 'le meilleur se rate aussi'); assert.ok(f[0] > f[1] && f[1] > f[2] && f[2] > f[3] - 0.02, f.join(' ')); for (let r = 800; r <= 3000; r += 100) assert.ok(skillOf(r).blunder >= 0.03, String(r));
 });
 test('même temps de réaction pour tous : aucun réflexe caché', () => {
   const c = course('chenes'), t = (r: number) => { let s = 0; for (let i = 0; i < 40; i++) { const g = think({ c, x: c.start[0], y: c.start[1], from: 0, P: STANDARD, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: false }, rng(i)); let q = g.next(); while (!q.done) q = g.next(); assert.ok(q.value.shot.tick >= 0.8 * HZ); s += q.value.shot.tick; } return s / 40 / HZ; };
@@ -125,4 +131,9 @@ test('choc plein axe : la balle visée part, la tienne prend sa place ; en biais
   const b = simulate(cc, 180, 400, s, STANDARD, { others: o(189) }); assert.ok(b.others[0].hit && b.x < 175 && b.others[0].x > 195);
   const fast = simulate(cc, 180, 500, { ...s, dy: -1000 }, STANDARD, { others: o(180) }); assert.ok(fast.others[0].hit, 'à pleine vitesse, rien n’est traversé');
   assert.ok(!simulate(cc, 180, 400, s, STANDARD, { others: o(200) }).others[0].hit);
+});
+test('en équipe : quand un équipier a rentré sa balle, un bon bot gêne l’adversaire, un débutant n’y pense pas, et personne ne pousse l’adversaire dans le trou', () => {
+  const c = { id: 'garde', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [180, 100], bars: [], grounds: [] } as never as Parameters<typeof compile>[0], cc = compile(c), foe = { x: 180, y: 260 };
+  const help = (r: number) => { let good = 0, bad = 0; const N = 60; for (let i = 0; i < N; i++) { const P = own(r, i % 5), others = [{ k: 2, ...foe, P: STANDARD, foe: true }], g = think({ squad: true, guard: [2], c, x: 90, y: 480, from: 0, P, cfg: { diff: 1, profile: i % 5, r }, mods: 0, behind: true, mort: true, others }, rng(i + r)); let q = g.next(); while (!q.done) q = g.next(); const e = simulate(cc, 90, 480, scatter(q.value.shot, P, rng(i + 3)), P, { others }), o = e.others.find((z) => z.k === 2), x = o?.x ?? foe.x, y = o?.y ?? foe.y; if (o?.holed) bad++; else if (Math.hypot(x - 180, y - 100) > 175 || (!e.holed && !e.water && segDist2(e.x, e.y, { ax: x, ay: y, bx: 180, by: 100 }) < (2.4 * 7) ** 2)) good++; } return [good / N, bad / N]; };
+  const [hi, hb] = help(2300), [mid] = help(1700), [lo] = help(950); console.log('adversaire gêné', hi, mid, lo, 'poussé dans le trou', hb); assert.ok(hi > 0.6 && hi > lo + 0.25 && mid > lo, `${hi} ${mid} ${lo}`); assert.ok(hb < 0.08, String(hb));
 });

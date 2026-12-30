@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '2.8', date: '2026-12-29', title: 'Monte en grade',
+    feat: [['podium', 'Fin de partie : ton classement défile, la barre se remplit vers le prochain emblème et t’indique les points restants.'], ['spark', 'Un palier franchi transforme ton emblème, avec une animation de plus en plus spectaculaire.'], ['check', 'Une petite croix annule la recherche tant que la partie n’a pas commencé, sans aucune pénalité.'], ['friends', '2v2 et 3v3 imprévisibles : chaque adversaire a son propre niveau, et un champion jusqu’à 3 000 points peut surgir.'], ['cup', 'Jusqu’à 120 points gagnés en 2v2 et 150 en 3v3 contre une équipe bien plus forte. Perdre contre une équipe plus faible coûte cher.']],
+    play: [['podium', 'Joueurs virtuels rééquilibrés : chaque palier de classement se sent vraiment, surtout entre 1 500 et 2 100.'], ['target', 'Aucun joueur virtuel n’est parfait : même les mieux classés peuvent rater un tir facile.'], ['duel', 'En équipe, les bons joueurs virtuels protègent une balle déjà rentrée : ils bloquent ou repoussent vos réponses.'], ['flag', 'En 2v2 et 3v3, dès que chaque équipe a rentré une balle, la manche s’arrête à égalité et on passe à la suite.']] },
   { v: '2.7', date: '2026-12-29', title: 'Tes amis au bord du terrain',
     feat: [['friends', 'Quand tu observes un ami, ta tête apparaît au bord de son terrain, et tes messages s’affichent dans une bulle à côté.']] },
   { v: '2.6', date: '2026-12-29', title: 'À chacun sa balle',

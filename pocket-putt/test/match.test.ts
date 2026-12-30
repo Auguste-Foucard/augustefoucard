@@ -19,8 +19,8 @@ test('tous les modes, entre bots : jugement collectif, même nombre de tirs pour
   for (const [mode, k] of [['duel', 1], ['duo', 2], ['trio', 3]] as const) for (let n = 0; n < 4; n++) {
     const m = run(mk(mode, Array.from({ length: 2 * k }, (_, i) => slot(Math.floor(i / k), (i * 2 + n) % 5)), ROUNDS)); assert.equal(m.phase, 'done'); assert.ok(m.results.length >= 2);
     for (const r of m.results) {
-      const inn = r.order.filter((o) => o.t !== null), min = Math.min(...inn.map((o) => o.shots), MAX_SHOTS); for (const o of r.order) assert.ok(o.t !== null || o.shots >= min, 'chacun a eu ses essais');
-      const ins = (t: number) => inn.filter((o) => m.slots[o.s].team === t).length; if (r.win < 0) assert.ok(ins(0) === ins(1) && r.teams[0] === r.teams[1], 'manche nulle : mêmes tirs'); else assert.ok(ins(r.win) >= ins(1 - r.win), 'l’équipe qui rentre le plus de balles gagne'); for (const t of [0, 1]) assert.equal(r.teams[t], r.order.filter((o) => m.slots[o.s].team === t).reduce((a, o) => a + o.shots, 0));
+      const inn = r.order.filter((o) => o.t !== null), min = Math.min(...inn.map((o) => o.shots), MAX_SHOTS); for (const o of r.order) assert.ok(o.t !== null || o.shots >= min || (k > 1 && r.win < 0), 'chacun a eu ses essais, sauf manche arrêtée à égalité');
+      const ins = (t: number) => inn.filter((o) => m.slots[o.s].team === t).length; if (r.win < 0) assert.ok(k > 1 ? ins(0) > 0 && ins(1) > 0 : ins(0) === ins(1) && r.teams[0] === r.teams[1], 'manche nulle'); else if (k > 1) assert.ok(!(ins(0) && ins(1)), 'une balle rentrée de chaque côté : jamais de vainqueur'); if (r.win >= 0) assert.ok(ins(r.win) >= ins(1 - r.win), 'l’équipe qui rentre le plus de balles gagne'); for (const t of [0, 1]) assert.equal(r.teams[t], r.order.filter((o) => m.slots[o.s].team === t).reduce((a, o) => a + o.shots, 0));
     }
   }
 });
@@ -46,8 +46,8 @@ const fair = (mode: Mode, kind: 'friendly' | 'ranked' | 'tour', first: number, a
   const hit = (i: number, good: boolean) => { assert.equal(m.turn!.i, i, `${mode}/${kind} : au tour de ${i}`); delete m.balls[i].place; delete m.balls[i].out; Object.assign(m.balls[i], good ? { x: hx + 30, y: hy } : { x: 60 + 22 * i, y: 520 }); m.balls.forEach((b, k) => { if (k !== i && b.fin === null) Object.assign(b, { x: 60 + 22 * k, y: 520 }); }); assert.equal(r.shoot(i, good ? -120 : 0, good ? 0 : -11, t, [], at(t)), null); assert.equal(m.balls[i].fin !== null, good); played.push(i); t = m.turn!.at; };
   for (let k = 1; k < at2; k++) for (const i of order) hit(i, false);
   hit(order[0], true); assert.equal(m.phase, 'play', 'la manche continue');
-  for (const i of order.slice(1)) { assert.equal(m.winner, -1); assert.equal(m.results.length, 0, 'aucun vainqueur avant le dernier tir'); hit(i, reply === 'in'); }
-  assert.equal(m.turn!.i, -1, 'plus personne ne joue'); assert.ok(m.balls.every((b) => b.shots === at2), 'même nombre de tirs pour tous'); r.advance(at(m.turn!.at + 90)); return { m, r, at, order };
+  for (const i of order.slice(1)) { assert.equal(m.winner, -1); assert.equal(m.results.length, 0, 'aucun vainqueur avant le dernier tir'); hit(i, reply === 'in'); if (reply === 'in' && per > 1 && m.slots[i].team !== m.slots[order[0]].team) break; }
+  assert.equal(m.turn!.i, -1, 'plus personne ne joue'); const cut = reply === 'in' && per > 1; if (cut) assert.equal(played.length, (at2 - 1) * size + 2, 'l’adversaire répond : personne d’autre ne tire'); else assert.ok(m.balls.every((b) => b.shots === at2), 'même nombre de tirs pour tous'); r.advance(at(m.turn!.at + 90)); return { m, r, at, order };
 };
 for (const [mode, kinds] of [['duel', ['friendly', 'ranked', 'tour']], ['duo', ['friendly', 'ranked', 'tour']], ['trio', ['friendly', 'ranked']], ['ffa', ['friendly', 'ranked']]] as const) test(`équité ${mode} : l’adversaire rentre au 2e tir, je joue toujours le mien`, () => {
   for (const kind of kinds) for (const first of [0, 1]) for (const n of [1, 2, 3]) {
@@ -270,4 +270,25 @@ test('atouts : cartes trouvées dans les coffres, sans rien retirer aux anciens 
   const xp = (l: number) => { let x = 0; for (let i = 1; i < l; i++) x += pr.xpNeed(i); return x; }, old = (l: number, powers: string[]) => pr.hydrate({ v: 2, xp: xp(l), powers } as never);
   assert.deepEqual(new Set(old(8, ['impulsion', 'prisme']).cards), new Set(['ancrage', 'prisme', 'impulsion', 'protection', 'huile', 'assistance'])); assert.equal(old(20, ['bouclier', 'retour']).cards.length, 9); assert.deepEqual(old(8, ['impulsion', 'prisme']).powers, ['impulsion', 'prisme']);
   const p = pr.freshProfile(); p.xp = xp(30); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).cards, ['ancrage', 'prisme'], 'monter de niveau ne donne plus de carte');
+});
+test('2v2 et 3v3 : deux balles d’une équipe puis une réponse adverse, la manche s’arrête à égalité', () => {
+  for (const [mode, per] of [['duo', 2], ['trio', 3]] as [Mode, number][]) {
+    const m = mk(mode, Array.from({ length: 2 * per }, (_, i) => slot(Math.floor(i / per), 0, 'u' + i)), ROUNDS), { r, at } = human(m), [hx, hy] = (m.courses[0] = 'chenes', r.course.hole), o = r.order(); let t = 5;
+    for (const good of [true, false, true, true]) { const i = m.turn!.i; m.balls.forEach((b, k) => { delete b.place; delete b.out; if (b.fin === null) Object.assign(b, k === i && good ? { x: hx + 30, y: hy } : { x: 60 + 22 * k, y: 520 }); }); assert.equal(r.shoot(i, good ? -120 : 0, good ? 0 : -11, t, [], at(t)), null); t = m.turn!.at; }
+    assert.equal(m.turn!.i, -1); r.advance(at(t + 90)); assert.equal(m.results[0].win, -1); assert.deepEqual(m.wins, [0, 0]); assert.equal(m.balls[o[3]].shots, 1); r.advance(m.until); assert.equal(m.round, 1, 'manche suivante');
+  }
+});
+test('équipes adverses : imprévisibles, plus redoutables en montant, sans être injustes', () => {
+  const draw = (lv: number, n: number) => Array.from({ length: 6000 }, () => pr.teamDraw(lv, n, Math.random)), part = (l: number[][], f: (x: number[]) => boolean) => l.filter(f).length / l.length;
+  for (const n of [2, 3]) {
+    const low = draw(1000, n), high = draw(2000, n), top = (x: number[]) => Math.max(...x); for (const l of [low, high]) for (const x of l) { assert.equal(x.length, n); assert.ok(x.every((r) => r >= pr.FOE_MIN && r <= pr.FOE_MAX)); }
+    assert.ok(part(low, (x) => top(x) >= 2000) > 0.03 && part(low, (x) => top(x) >= 2700) > 0.002, 'un champion peut surgir dès 1 000 points'); assert.ok(part(high, (x) => top(x) >= 2500) > 1.4 * part(low, (x) => top(x) >= 1500), 'les redoutables sont plus fréquents en montant');
+    for (const [lv, l] of [[1000, low], [2000, high]] as const) { const mine = pr.teamElo(Array(n).fill(lv)), e = l.reduce((a, x) => a + pr.expected(mine, pr.teamElo(x)), 0) / l.length; assert.ok(e > 0.37 && e < 0.53, `${n} joueurs à ${lv} : ${e}`); assert.ok(l.reduce((a, x) => a + top(x) - Math.min(...x), 0) / l.length > 200, 'de vrais écarts dans l’équipe'); }
+  }
+  const spread = (n: number) => { const l = draw(1500, n); return l.reduce((a, x) => a + Math.max(...x) - Math.min(...x), 0) / l.length; }; assert.ok(spread(3) > spread(2), 'le 3v3 est le plus imprévisible');
+});
+test('points en équipe : jusqu’à 120 en 2v2 et 150 en 3v3, pertes en miroir', () => {
+  const win = (k: string, d: number) => pr.eloDelta(1000, 1000 + d, 1, pr.TEAM_K[k]), lose = (k: string, d: number) => pr.eloDelta(1000, 1000 + d, 0, pr.TEAM_K[k]);
+  for (const [k, max] of [['duo', 120], ['trio', 150]] as const) { assert.equal(win(k, 1500), max); assert.equal(win(k, 0), max / 2); assert.ok(win(k, -400) < max * 0.1); assert.ok(lose(k, -400) < -max * 0.9); assert.ok(lose(k, 400) > -max * 0.1); assert.ok(win(k, 0) > 32, 'plus qu’en 1v1'); }
+  assert.equal(pr.teamElo([1000, 2000]), 1500); assert.ok(pr.upset(1000, 1400) && !pr.upset(1000, 1200));
 });

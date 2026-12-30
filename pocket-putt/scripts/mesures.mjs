@@ -1,12 +1,12 @@
 /**
  * Mesure le niveau réel des adversaires virtuels avec le moteur du jeu : mêmes tirs, même dispersion, mêmes règles qu'en ligne.
  * Ne règle rien et n'écrit rien : les résultats s'affichent, à reporter dans docs/BOTS.md.
- * Usage : node scripts/mesures.mjs [tirs] [ecart] [debut]   (tout par défaut) ; EFFORT=0.2 pour un essai rapide.
+ * Usage : node scripts/mesures.mjs [tirs] [ecart] [debut]   (tout par défaut) ; EFFORT=0.2 pour un essai rapide, NIVEAUX=1500,1700 pour n'en mesurer que certains.
  */
 import { fork } from 'node:child_process'; import { availableParallelism } from 'node:os';
 import { COURSES, course } from '../src/shared/courses.ts'; import { compile, simulate, spread, HZ } from '../src/shared/physics.ts'; import { RIVALS } from '../src/shared/rivals.ts';
 import { BALL, POWERS, params, statsOf } from '../src/shared/data.ts'; import { think } from '../src/shared/ai.ts'; import { newMatch, pickCourses, playOut, ROUNDS } from '../src/shared/match.ts';
-const E = Number(process.env.EFFORT ?? 1), LEVELS = [900, 1100, 1300, 1500, 1700, 1900, 2150, 2350], rng = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const E = Number(process.env.EFFORT ?? 1), LEVELS = process.env.NIVEAUX?.split(',').map(Number) ?? [900, 1100, 1300, 1500, 1700, 1900, 2150, 2350, 2600, 2900], rng = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Les cinq adversaires réels les plus proches d'un classement, comme `rival()`. */
 const near = (r) => [...RIVALS].sort((a, b) => Math.abs(a.r - r) - Math.abs(b.r - r)).slice(0, 5), P = (q) => params(statsOf(q.up, q.ball, q.blvl), BALL.get(q.ball).special);
 const scatter = (s, p, r) => { const a = (r() + r() - 1) * spread(p, Math.hypot(s.dx, s.dy) / 1000), c = Math.cos(a), n = Math.sin(a); return { ...s, dx: Math.trunc(s.dx * c - s.dy * n), dy: Math.trunc(s.dx * n + s.dy * c) }; };
@@ -28,7 +28,7 @@ function duel(a, b, first, r) {
 }
 const JOBS = {
   tirs: () => LEVELS.flatMap((l) => COURSES.map((c, i) => ({ k: 'tirs', l, c: c.id, n: Math.max(1, Math.round(20 * E)), s: i }))),
-  ecart: () => LEVELS.flatMap((l) => (l + 200 > 2400 ? [] : Array.from({ length: 20 }, (_, s) => ({ k: 'ecart', l, n: Math.max(1, Math.round(20 * E)), s })))),
+  ecart: () => LEVELS.flatMap((l) => (l + 200 > 2900 ? [] : Array.from({ length: 20 }, (_, s) => ({ k: 'ecart', l, n: Math.max(1, Math.round(20 * E)), s })))),
   debut: () => LEVELS.flatMap((l) => Array.from({ length: 20 }, (_, s) => ({ k: 'debut', l, n: Math.max(1, Math.round(20 * E)), s }))),
 };
 function work(j) {

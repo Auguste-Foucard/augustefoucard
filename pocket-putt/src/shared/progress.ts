@@ -229,6 +229,26 @@ export const expected = (mine: number, theirs: number) => 1 / (1 + Math.pow(10, 
 export const eloDelta = (mine: number, theirs: number, score: number, k: number) => Math.round(k * (score - expected(mine, theirs)));
 /** Écart de niveau d'un adversaire virtuel : proche le plus souvent, parfois nettement plus fort ou plus faible, jamais biaisé d'un côté. */
 export function spreadElo(rnd: () => number): number { const u = rnd(), v = rnd(), m = u < 0.6 ? 80 * v : u < 0.88 ? 80 + 80 * v : 160 + 100 * v; return Math.round(rnd() < 0.5 ? -m : m); }
+/** 2v2 et 3v3 : enjeu maximal d'une rencontre. Le calcul reste un Elo, donc gains et pertes se répondent et rien n'est donné. */
+export const TEAM_K: Record<string, number> = { duo: 120, trio: 150 };
+/** Force d'une équipe : la moyenne de ses joueurs. Mesuré avec le moteur du jeu : 1 000 + 2 000 fait à peu près jeu égal avec 1 500 + 1 500 (docs/BOTS.md). */
+export const teamElo = (l: number[]) => l.reduce((a, r) => a + r, 0) / l.length;
+/** Victoire exceptionnelle : l'équipe battue avait au moins six chances sur sept de gagner. */
+export const upset = (mine: number, theirs: number) => expected(mine, theirs) <= 1 / 7;
+export const FOE_MIN = 800, FOE_MAX = 3000;
+/**
+ * Classements d'une équipe adverse virtuelle : imprévisible. Chaque joueur a son propre niveau, et un champion s'invite parfois, à 500 points de plus ou bien davantage.
+ * Il vient d'autant plus souvent que le classement `lv` est haut, et plus souvent en 3v3 ; ses partenaires sont alors plutôt plus faibles que d'habitude.
+ */
+export function teamDraw(lv: number, n: number, rnd: () => number): number[] {
+  const trio = n > 2, climb = Math.max(0, Math.min(1, (lv - 900) / 1500)), p = (trio ? 0.2 : 0.14) + (trio ? 0.35 : 0.3) * climb, star = rnd() < p, twin = star && trio && rnd() < 0.1 + 0.25 * climb;
+  const team = (rnd() + rnd() - 1) * (trio ? 330 : 280) - 45, own = trio ? 420 : 330, l = Array.from({ length: n }, () => lv + team + (rnd() + rnd() - 1) * own - (star ? rnd() * 320 : 0));
+  if (star) for (let k = 0; k < (twin ? 2 : 1); k++) l[k] = lv + 450 + (FOE_MAX - 450 - Math.min(lv, 2400)) * rnd() ** (2.4 - 1.2 * climb);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  return l.map((r) => Math.round(Math.max(FOE_MIN, Math.min(FOE_MAX, r))));
+}
+/** Un équipier virtuel : autour du niveau de l'équipe, avec un vrai écart possible en 3v3. */
+export const mateDraw = (lv: number, trio: boolean, rnd: () => number) => Math.round(Math.max(FOE_MIN, Math.min(FOE_MAX, lv + (rnd() + rnd() - 0.9) * (trio ? 380 : 150))));
 export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(MIN_ELO, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
 
 export const SEASON_MS = 28 * 864e5, SEASON_0 = Date.UTC(2026, 11, 27, 23);

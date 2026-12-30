@@ -41,6 +41,7 @@ Offre gratuite de Cloudflare, sans carte bancaire : 100 000 requêtes par jour (
 | `node test/e2e-coop.mjs` | visée d'un ami vue en direct sur l'autre téléphone |
 | `node test/e2e-trio.mjs` | 3v3 classé à deux amis, photo de profil, rencontre de deux vraies équipes |
 | `node test/e2e.mjs` | deux téléphones, 2v2 contre bots, 1v1, coupure réseau, amis, persistance |
+| `node test/e2e-annule.mjs` | annuler une recherche en 1v1, 2v2, 3v3 et entre vrais joueurs ; progression du classement à chaque palier |
 | `node test/e2e-aim.mjs` | trait de visée doigt posé 12 s, placement sans validation, roulement, plein écran iPhone |
 | `node test/e2e-mort.mjs` | mode Mort : balle poussée dans le vide, nouveau placement, tirs conservés |
 | `node test/e2e-watch.mjs` | spectateur, fiche joueur, force privée, clavier ouvert |

@@ -60,7 +60,7 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'elo': tone('ui', 440 * 2 ** (p * 1.25), t, { v: 0.13, d: 0.07, type: 'triangle' }); break;
     case 'elodown': tone('ui', 330 * 2 ** (-p * 0.6), t, { v: 0.06, d: 0.07 }); break;
     case 'elofin': [1047, 1319, 1568].forEach((f, i) => tone('ui', f, t + i * 0.05, { v: 0.14, d: 0.4, type: 'triangle' })); break;
-    case 'evolve': tone('ui', 180, t, { v: 0.22, d: 0.62, to: 900, type: 'triangle' }); [523, 784, 1047, 1568].forEach((f, i) => tone('ui', f, t + 0.62 + i * 0.06, { v: 0.2, d: 0.8, type: 'triangle' })); noise('ui', t + 0.62, { v: 0.18, d: 0.5, f: 5200 }); break;
+    case 'evolve': tone('ui', 180, t, { v: 0.22, d: 0.62, to: 900, type: 'triangle' }); [523, 784, 1047, 1568].forEach((f, i) => tone('ui', f, t + 0.62 + i * 0.06, { v: 0.2, d: 0.8, type: 'triangle' })); noise('ui', t + 0.62, { v: 0.18, d: 0.5, f: 5200 }); [2093, 2637, 3136, 4186].slice(0, Math.max(0, Math.round(p * 7) - 3)).forEach((f, i) => tone('ui', f, t + 0.9 + i * 0.09, { v: 0.1, d: 0.9, type: 'triangle' })); if (p > 0.7) [131, 196, 262].forEach((f) => tone('ui', f, t + 0.62, { v: 0.15, d: 1.6 })); break;
     case 'count': tone('ui', 523 + 262 * p, t, { v: 0.13 + 0.06 * p, d: 0.09, type: 'triangle' }); break;
     case 'hit': tone('ball', 1500, t, { v: (0.16 + 0.3 * p) * v, d: 0.05, type: 'triangle', to: 900 }); tone('ball', 2300, t, { v: 0.12 * v, d: 0.03 }); noise('ball', t, { v: (0.1 + 0.2 * p) * v, d: 0.025, f: 4200 }); break;
     case 'mort': noise('ball', t, { v: 0.6 * v, d: 0.45, f: 700, q: 0.7, to: 90 }); tone('ball', 220, t, { v: 0.4 * v, d: 0.5, to: 45 }); tone('ball', 440, t + 0.12, { v: 0.16 * v, d: 0.18, to: 330 }); tone('ball', 330, t + 0.3, { v: 0.16 * v, d: 0.4, to: 165 }); break;
