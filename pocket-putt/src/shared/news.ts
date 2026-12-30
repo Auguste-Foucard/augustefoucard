@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.6', date: '2026-12-30', title: 'La Ligue 2v2',
+    feat: [['podium', 'Une Ligue 2v2 prend la place du tournoi sur le menu, cinq minutes sur dix. Quatre équipes de deux se rencontrent toutes : trois matchs, un classement aux points, des prix pour chaque place. Seul, un équipier virtuel joue avec toi ; sinon, invite un ami dans ton équipe.'], ['clock', 'Une Ligue commencée va toujours jusqu’au bout, même si elle ferme entre-temps. L’organisation d’un tournoi entre amis reste possible à tout moment, dans les parties privées.']] },
   { v: '5.5', date: '2026-12-30', title: 'Des titres vraiment rares',
     play: [['chest', 'Les titres se trouvent maintenant surtout dans les coffres, et rarement. Une partie ordinaire n’en donne plus : seuls les exploits exceptionnels et les niveaux 10, 25, 50, 75 et 100 en offrent un directement. Tous ceux que tu as déjà restent à toi.']] },
   { v: '5.4', date: '2026-12-30', title: 'Préviens-moi !',
