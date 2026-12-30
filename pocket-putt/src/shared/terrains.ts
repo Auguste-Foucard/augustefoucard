@@ -136,7 +136,7 @@ export const TERRAINS: Course[] = [
   { // deux départs : couloir direct en montée, ou détour plat
     id: 'rives', name: 'Les Deux Rives', theme: 'montagne', diff: 3, limit: 80, edge: roc, tip: 'Deux départs. À gauche, droit mais en montée. À droite, plat mais il faut une bande.',
     outline: box(24, 24, 336, 576), tee: [38, 470, 84, 90], tee2: [226, 470, 96, 90], start: [80, 520], hole: [104, 92],
-    forces: [{ k: 'slope', rect: [24, 216, 112, 190], dir: [0, 1], f: 95 }], solids: [{ p: box(136, 190, 212, 576), m: roc }], bars: [{ a: [212, 300], b: [262, 300], r: 6, m: roc }],
+    forces: [{ k: 'slope', rect: [24, 216, 112, 190], dir: [0, 1], f: 190 }], solids: [{ p: box(136, 190, 212, 576), m: roc }], bars: [{ a: [212, 300], b: [262, 300], r: 6, m: roc }],
   },
   { // salles et couloirs à angle droit
     id: 'donjon', name: 'Le Donjon', theme: 'chateau', diff: 4, limit: 90, edge: roc, tip: 'Trois salles, deux passages. Place-toi bien avant de franchir la porte.',
@@ -145,7 +145,7 @@ export const TERRAINS: Course[] = [
   { // pente de travers : viser plus haut que le trou
     id: 'devers', name: 'Le Dévers', theme: 'foret', diff: 3, limit: 75, tip: 'La pente tire vers l’eau. Vise à droite et laisse-la te ramener.',
     outline: box(24, 24, 336, 576), tee: [142, 476, 186, 84], start: [246, 516], hole: [150, 96],
-    grounds: [{ s: 'water', rect: [24, 190, 44, 230] }], forces: [{ k: 'slope', rect: [68, 190, 268, 230], dir: [-1, 0], f: 85 }],
+    grounds: [{ s: 'water', rect: [24, 190, 44, 230] }], forces: [{ k: 'slope', rect: [68, 190, 268, 230], dir: [-1, 0], f: 170 }],
   },
   { // ponton en équerre sans garde-corps
     id: 'jetee', name: 'La Jetée', theme: 'plage', diff: 4, limit: 90, tip: 'Un ponton large, sans rambarde. Le bon endroit pour pousser quelqu’un à l’eau.',
@@ -160,6 +160,6 @@ export const TERRAINS: Course[] = [
   { // couloir replié, pans coupés, pente qui aide
     id: 'serpent', name: 'Le Serpent', theme: 'desert', diff: 4, limit: 90, tip: 'Chaque virage a son pan coupé. Un tir franc peut en enchaîner plusieurs.',
     outline: [[24, 576], [24, 474], [240, 474], [240, 390], [90, 390], [24, 324], [24, 146], [90, 80], [336, 80], [336, 184], [122, 184], [122, 288], [270, 288], [336, 354], [336, 510], [270, 576]], tee: [32, 484, 196, 84], start: [100, 526], hole: [292, 132],
-    forces: [{ k: 'slope', rect: [130, 288, 120, 102], dir: [-1, 0], f: 90 }],
+    forces: [{ k: 'slope', rect: [130, 288, 120, 102], dir: [-1, 0], f: 180 }],
   },
 ];

@@ -1,6 +1,6 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CLASSICS, COURSES } from './courses.ts';
-import { BALLS, BALL, BALL_MAX, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
+import { BALLS, BALL, BALL_MAX, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_GIFT, CARD_PACK, POWERS, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
@@ -8,7 +8,7 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
   ball: string; avatar: string; avatars: string[]; title: string; titles: string[];
-  /** les deux atouts équipés */ powers: PowerId[]; /** cartes d'atout possédées */ cards: PowerId[]; /** coffres ouverts depuis la dernière carte d'atout */ dry: number; chests: number[]; login: { day: number; streak: number };
+  /** les deux atouts équipés */ powers: PowerId[]; /** cartes d'atout découvertes */ cards: PowerId[]; /** cartes restantes de chaque atout */ stock: Partial<Record<PowerId, number>>; /** coffres ouverts depuis la dernière carte d'atout */ dry: number; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
   ach: Record<string, number>;
   tot: { games: number; wins: number; losses: number; rounds: number; fins: number; time: number; shots: number; hio: number; water: number; bounces: number; tours: number; tourWins: number; duo: number; dailies: number; streak: number; best: number; quits: number };
@@ -25,7 +25,7 @@ export const CARD_MAX = 3;
 export const freshProfile = (): Profile => ({
   v: 4, shards: 0, pity: [0, 0], crew: 0, photo: 0, shots: [0, 0], coins: 200, gems: 5, xp: 0, up: { pow: 0, pre: 0 },
   balls: { atlas: { lvl: 1 } }, ball: 'atlas', avatar: 'balle', avatars: ['balle', 'soleil', 'vague', 'feuille'], title: 'Apprenti', titles: ['Apprenti'],
-  powers: ['ancrage', 'prisme'], cards: ['ancrage', 'prisme'], dry: CARD_MAX - 1, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
+  powers: ['ancrage', 'prisme'], cards: ['ancrage', 'prisme'], stock: { ancrage: 6, prisme: 4 }, dry: CARD_MAX - 1, chests: [0], login: { day: 0, streak: 0 }, missions: { day: 0, d: [], week: 0, w: [] }, ach: {},
   tot: { games: 0, wins: 0, losses: 0, rounds: 0, fins: 0, time: 0, shots: 0, hio: 0, water: 0, bounces: 0, tours: 0, tourWins: 0, duo: 0, dailies: 0, streak: 0, best: 0, quits: 0 },
   best: {}, partners: {}, seasons: [], skin: '', victory: 'confettis', victories: ['confettis'], pres: 0, ev: {},
 });
@@ -35,6 +35,8 @@ export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>
   const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
   // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
   if (!raw.cards) p.cards = POWER_IDS.filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
+  // Les cartes ne sont plus illimitées : chaque carte déjà possédée devient une réserve de départ.
+  p.stock = { ...(raw.stock ?? Object.fromEntries(p.cards.map((id) => [id, CARD_GIFT[POWERS[id].rar]]))) };
   const q = (raw.v ?? 1) < 2 ? recast(p) : p; const r = (raw.v ?? 1) < 3 ? refund(q, raw.trails) : q; return (raw.v ?? 1) < 4 ? { ...r, v: 4, chests: r.chests.map((c) => (c === 2 ? 4 : c)) } : r; // six coffres : le royal change de place
 }
 /** Prix d'achat des anciennes traînées. Chaque balle a maintenant la sienne : tout ce qui a été dépensé est rendu, et une traînée gagnée pendant un événement vaut 10 diamants. */
@@ -109,14 +111,15 @@ export const PITY = [8, 30] as const;
 /** Coffre d'une victoire, tiré au sort par le serveur : chances (%) de chaque catégorie. */
 export const CHEST_DROP = [44, 29, 15, 7.5, 3.5, 1];
 export const dropChest = (rnd: () => number) => { let q = rnd() * 100, i = 0; while (i < CHEST_DROP.length - 1 && (q -= CHEST_DROP[i]) > 0) i++; return i; };
-export interface ChestLoot { type: number; coins: number; gems: number; ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number; /** carte d'atout trouvée en plus, éclats si elle était déjà possédée */ card?: { id: PowerId; isNew: boolean; shards: number } }
-/** Chances relatives des cartes d'atout, de Commune à Légendaire. Tant qu'il en manque, une carte absente sort plus souvent et les deux cartes de départ ne sortent pas. */
-const CARD_W = [40, 30, 20, 10], START: PowerId[] = ['ancrage', 'prisme'];
+export interface ChestLoot { type: number; coins: number; gems: number; ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number; /** cartes d'atout trouvées en plus ; éclats pour celles qui dépassent la réserve maximale */ card?: { id: PowerId; isNew: boolean; n: number; have: number; shards: number } }
+/** Chances relatives des cartes d'atout, de Commune à Légendaire. Une carte jamais trouvée sort plus souvent ; la première trouvée n'est jamais l'une des deux cartes de départ. */
+const CARD_W = [46, 30, 18, 6], START: PowerId[] = ['ancrage', 'prisme'];
 function drawCard(p: Profile, chance: number, rnd: () => number): ChestLoot['card'] {
   if (p.dry + 1 < CARD_MAX && rnd() >= chance) { p.dry++; return undefined; }
-  const full = p.cards.length >= POWER_IDS.length, pool = POWER_IDS.filter((id) => full || !START.includes(id)).map((id) => [id, CARD_W[POWERS[id].rar] * (p.cards.includes(id) ? 1 : 3)] as const);
+  const pool = POWER_IDS.filter((id) => p.cards.length > START.length || !START.includes(id)).map((id) => [id, CARD_W[POWERS[id].rar] * (p.cards.includes(id) ? 1 : 2)] as const);
   let q = rnd() * pool.reduce((a, x) => a + x[1], 0), k = 0; while (k < pool.length - 1 && (q -= pool[k][1]) > 0) k++;
-  const id = pool[k][0], isNew = !p.cards.includes(id), shards = isNew ? 0 : RARITIES[POWERS[id].rar].dup; p.dry = 0; if (isNew) p.cards.push(id); p.shards += shards; return { id, isNew, shards };
+  const id = pool[k][0], r = POWERS[id].rar, had = p.stock[id] ?? 0, isNew = !p.cards.includes(id), n = Math.max(0, Math.min(CARD_PACK[r], CARD_CAP[r] - had)), shards = Math.round((RARITIES[r].dup * (CARD_PACK[r] - n)) / CARD_PACK[r]);
+  p.dry = 0; if (isNew) p.cards.push(id); p.stock[id] = had + n; p.shards += shards; return { id, isNew, n, have: had + n, shards };
 }
 export function openChest(p: Profile, i: number, rnd: () => number): ChestLoot | null {
   const type = p.chests[i], c = CHESTS[type]; if (!c) return null; p.chests.splice(i, 1);

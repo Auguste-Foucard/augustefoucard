@@ -55,6 +55,7 @@ Les tests e2e visent le serveur local ; `URL`, `CODE` et `ADMIN` permettent d'en
 
 ## Organisation
 
+- Cartes d'atout : une réserve limitée par carte (`Profile.stock`, `CARD_CAP`, `CARD_PACK` dans `src/shared/data.ts`). Elle est dépensée en fin de rencontre d'après `Slot.have` et `BallState.left`, jamais à l'entraînement.
 - `src/shared` : règles communes au serveur et au client (physique déterministe à 120 Hz, parcours, bots, progression, événements)
 - `docs/BOTS.md` : niveaux des bots, règles d’équité et mesures
 - `src/server` : `worker.ts` (accès, en-têtes), `league.ts` (comptes, salons, matchs, classements), `db.ts` (migrations)
@@ -64,4 +65,4 @@ Le serveur fait autorité : le client n'envoie que la direction et la force du t
 
 ## Pas encore fait
 
-Clubs, éditeur de parcours, notifications hors du jeu. 42 parcours et 8 de Noël, loin des 100 imaginés.
+Clubs, éditeur de parcours, notifications hors du jeu. 80 parcours et 8 de Noël, sur les 100 imaginés.

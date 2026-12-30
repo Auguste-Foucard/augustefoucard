@@ -52,7 +52,7 @@ export const TERRAINS2: Course[] = [
   { // chapelet d'îlots : de grands ronds reliés par des passerelles de largeurs différentes
     id: 'chapelet', name: 'Le Chapelet', theme: 'iles', diff: 4, limit: 95, tip: 'Trois îlots pour souffler. La grande passerelle de droite évite celui du milieu, si ton tir est droit.',
     outline: box(16, 16, 344, 584), tee: [92, 490, 150, 62], start: [160, 522], hole: [120, 92],
-    grounds: [sea, { s: 'grass', poly: cut(66, 456, 300, 566, 26) }, { s: 'grass', circle: [120, 336, 58] }, { s: 'grass', poly: cut(56, 40, 306, 170, 26) }, { s: 'grass', rect: [104, 390, 36, 72], look: 'planks' }, { s: 'grass', rect: [96, 164, 40, 122], look: 'planks' }, { s: 'grass', rect: [246, 164, 28, 300], look: 'planks' }],
+    grounds: [sea, { s: 'grass', poly: cut(66, 456, 300, 566, 26) }, { s: 'grass', circle: [120, 336, 58] }, { s: 'grass', poly: cut(56, 40, 306, 170, 26) }, { s: 'grass', rect: [94, 384, 54, 80], look: 'planks' }, { s: 'grass', rect: [90, 162, 56, 126], look: 'planks' }, { s: 'grass', rect: [236, 162, 48, 304], look: 'planks' }],
     bars: [mur([92, 566], [274, 566], 5), mur([56, 60], [80, 40], 5), mur([80, 40], [282, 40], 5), mur([282, 40], [306, 66], 5)],
   },
   { // digue autour d'un lagon : fort par-dessus le coin, ou sage en suivant
@@ -101,17 +101,17 @@ export const TERRAINS2: Course[] = [
     id: 'courants', name: 'Courants Contraires', theme: 'foret', diff: 4, limit: 95, tip: 'En bas, tout part à droite ; en haut, tout part à gauche. Les murets sont tes abris.',
     outline: box(24, 24, 336, 576), tee: [36, 494, 130, 62], start: [100, 528], hole: [282, 76],
     grounds: [{ s: 'water', rect: [306, 330, 30, 130] }, { s: 'water', rect: [24, 150, 30, 130] }],
-    forces: [{ k: 'slope', rect: [54, 330, 252, 130], dir: [1, 0], f: 90 }, { k: 'slope', rect: [54, 150, 252, 130], dir: [-1, 0], f: 90 }], bars: [mur([282, 352], [282, 440], 7), mur([76, 172], [76, 258], 7)],
+    forces: [{ k: 'slope', rect: [54, 330, 252, 130], dir: [1, 0], f: 180 }, { k: 'slope', rect: [54, 150, 252, 130], dir: [-1, 0], f: 180 }], bars: [mur([282, 352], [282, 440], 7), mur([76, 172], [76, 258], 7)],
   },
   { // tapis central : fort coup de pouce, puis un mur à éviter
     id: 'rapide', name: 'La Voie Rapide', theme: 'usine', diff: 3, limit: 80, tip: 'La voie du milieu accélère tout. Prends-la de biais, sinon le mur te renvoie.',
     outline: box(24, 24, 336, 576), tee: [44, 496, 272, 60], start: [180, 528], hole: [66, 78],
-    forces: [{ k: 'boost', rect: [160, 300, 40, 120], dir: [0, -1], f: 700 }], bars: [mur([110, 300], [110, 420], 6), mur([250, 300], [250, 420], 6), mur([140, 190], [220, 150], 8)], grounds: [{ s: 'sand', rect: [24, 300, 80, 120] }, { s: 'sand', rect: [256, 300, 80, 120] }],
+    forces: [{ k: 'boost', rect: [160, 300, 40, 120], dir: [0, -1], f: 480 }], bars: [mur([110, 300], [110, 420], 6), mur([250, 300], [250, 420], 6), mur([140, 190], [220, 150], 8)], grounds: [{ s: 'sand', rect: [24, 300, 80, 120] }, { s: 'sand', rect: [256, 300, 80, 120] }],
   },
   { // les pentes ramènent vers le milieu : un tir puissant suit le lit
     id: 'ravine', name: 'La Ravine', theme: 'montagne', diff: 2, limit: 70, tip: 'Les deux versants ramènent au milieu. Vise large, la pente corrige.',
     outline: cut(24, 24, 336, 576, 30), tee: [60, 490, 240, 66], start: [180, 526], hole: [180, 82],
-    forces: [{ k: 'slope', rect: [24, 180, 116, 230], dir: [1, 0], f: 80 }, { k: 'slope', rect: [220, 180, 116, 230], dir: [-1, 0], f: 80 }], bumps: [{ x: 180, y: 296, r: 15, m: roc }],
+    forces: [{ k: 'slope', rect: [24, 180, 116, 230], dir: [1, 0], f: 170 }, { k: 'slope', rect: [220, 180, 116, 230], dir: [-1, 0], f: 170 }], bumps: [{ x: 180, y: 296, r: 15, m: roc }],
   },
   // --- scotch : freine presque tout, sauf une balle huilée
   { // une bande collante en travers, une ouverture de chaque côté
@@ -136,7 +136,7 @@ export const TERRAINS2: Course[] = [
   { // les flèches poussent vers le scotch
     id: 'piege', name: 'Le Piège Orange', theme: 'usine', diff: 4, limit: 90, tip: 'Les flèches t’emmènent droit dans le scotch. Longe le mur de gauche, ou sors l’huile.',
     outline: box(24, 24, 336, 576), tee: [44, 490, 200, 66], start: [130, 526], hole: [250, 84],
-    forces: [{ k: 'slope', rect: [92, 210, 168, 190], dir: [1, 0], f: 95 }], grounds: [{ s: 'tape', rect: [260, 210, 76, 190] }], bars: [mur([176, 150], [336, 150], 7)],
+    forces: [{ k: 'slope', rect: [92, 210, 168, 190], dir: [1, 0], f: 190 }], grounds: [{ s: 'tape', rect: [260, 210, 76, 190] }], bars: [mur([176, 150], [336, 150], 7)],
   },
   { // dalles de scotch en quinconce : les allées droites existent
     id: 'dalles', name: 'Les Dalles', theme: 'plage', diff: 4, limit: 90, tip: 'Entre les dalles, il reste des allées en diagonale. Ta place au départ décide de tout.',

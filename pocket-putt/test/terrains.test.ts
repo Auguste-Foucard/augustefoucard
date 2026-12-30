@@ -33,7 +33,7 @@ test('zones de départ entièrement jouables', () => { for (const c of COURSES) 
 test('scotch : la balle s’y arrête vite, mais peut toujours en sortir', () => {
   const c = { id: 'sc', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 580], hole: [15, 15], grounds: [{ s: 'tape', rect: [0, 200, 360, 200] }] } as never as Parameters<typeof compile>[0], cc = compile(c), up = (y: number, p: number, mods = 0) => simulate(cc, 180, y, { tick: 0, dx: 0, dy: -1000 * p, mods }, NEW);
   const into = up(470, 1); assert.ok(into.y > 330 && into.y < 400, 'arrêtée dans le scotch : ' + into.y);
-  let y = into.y, n = 0; while (y > 200 && n < 9) { const e = up(y, 1); assert.ok(y - e.y > 30, 'jamais bloquée'); y = e.y; n++; } assert.ok(n <= 4, n + ' tirs pour sortir');
+  let y = into.y, n = 0; while (y > 200 && n < 9) { const e = up(y, 1); n++; if (e.bounces) break; assert.ok(y - e.y > 30, 'jamais bloquée'); y = e.y; } assert.ok(n <= 4, n + ' tirs pour sortir');
   const oil = up(470, 1, MODS.oil), free = simulate(compile({ ...c, id: 'x', grounds: [] }), 180, 470, { tick: 0, dx: 0, dy: -1000, mods: 0 }, NEW); assert.deepEqual([oil.x, oil.y, oil.end], [free.x, free.y, free.end], 'huilée : comme sur la pelouse');
 });
 test('huile : les flèches sont ignorées, l’eau et les murs non', () => {

@@ -280,7 +280,7 @@ export class League extends DurableObject<Env> {
     // En équipe, chaque adversaire virtuel a son propre niveau, parfois très loin du nôtre. En 1v1, il reste proche.
     const slots = this.varied(seats.map((s, i) => this.slot(s ? s.uid : null, side(i), r.opts, s ? null : this.rival(fixed ? lv : !team ? lv + pr.spreadElo(Math.random) : mates.has(side(i)) ? pr.mateDraw(lv, r.mode === 'trio', Math.random) : draws[side(i)].pop()!, used, hum), this.ladderFor(r.kind, r.mode))), r.opts.std);
     const m = newMatch({ id: auth.token().slice(0, 12), room: r.code, mode: r.mode as Mode, kind: r.kind, ...(r.opts.comp ? { comp: true } : {}), mort: r.opts.mort !== false, std: r.opts.std, bo: n, slots, courses: r.kind === 'daily' ? [this.dailyCourse(now)] : pickCourses(n, r.opts.course, Math.random, poolAt(now, r.opts.pool === 'event')) });
-    r.match = m.id; r.ready = []; const run = this.runner(m); this.runs.set(m.id, run); this.pushRoom(r); m.first = this.opener(m); run.startRound(now, 0); return null;
+    r.match = m.id; r.ready = []; const run = this.runner(m); this.runs.set(m.id, run); this.pushRoom(r); m.first = this.opener(m); this.deal(m); run.startRound(now, 0); return null;
   }
   /** Qui commence : chacun son tour, d'une partie à l'autre. */
   private opener(m: Match): number | undefined {
@@ -323,6 +323,11 @@ export class League extends DurableObject<Env> {
     // Un adversaire virtuel n'a que les cartes d'un joueur de son niveau.
     const b = bot!, q = RIVAL.get(b.id ?? '') ?? RIVALS.reduce((x, y) => (Math.abs(y.r - ratingOf(b)) < Math.abs(x.r - ratingOf(b)) ? y : x)), own = (['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond'] as PowerId[]).filter((id) => POWERS[id].lvl <= q.lvl), pw: PowerId[] = own.length > 1 ? shuffle(own) : [...own, 'ancrage', 'prisme'], titles = Object.entries(pr.TITLES).filter(([k]) => Number(k) <= q.lvl);
     return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, team, gr: ratingOf(b), pl: q.lvl, title: titles.at(-1)?.[1] ?? 'Apprenti', rec: this.recentBot(q.id), ...(botPres(q.r) ? { pres: botPres(q.r) } : {}), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball), powers: o.powers ? pw.slice(0, 2) : [] };
+  }
+
+  /** Chacun entre avec ses cartes. À l'entraînement, elles ne se dépensent pas. Un adversaire virtuel en a peu, et rarement les plus rares. */
+  deal(m: Match) {
+    if (m.kind !== 'training') for (const s of m.slots) if (s.powers.length) s.have = s.powers.map((id) => (s.uid ? this.user(s.uid).p.stock[id] ?? 0 : Math.random() < [0.95, 0.85, 0.6, 0.35][POWERS[id].rar] ? [3, 2, 2, 1][POWERS[id].rar] : 0));
   }
 
   // ================================================================ matchs
@@ -386,6 +391,7 @@ export class League extends DurableObject<Env> {
     if (played && m.mode === 'duo') for (const t of [0, 1]) { const q = humans.filter((x) => x.s.team === t); if (q.length === 2 && m.kind !== 'ranked') { const p = this.pair(q[0].s.uid!, q[1].s.uid!); if (m.winner === t) p.cw++; else p.cx++; this.putPair(p); } }
     for (const { s, i } of humans) {
       const u = this.user(s.uid!), p = u.p, g = pr.noGains(), won = m.winner === s.team, quit = !!s.left || !!s.relay; gains[u.id] = g;
+      s.have?.forEach((n, k) => { const id = s.powers[k], z = n - (m.balls[i].left?.[k] ?? n); if (z > 0) p.stock[id] = Math.max(0, (p.stock[id] ?? 0) - z); });
       const mine = m.results.map((r) => r.order.find((o) => o.s === i)!).filter((o) => o), fins = mine.filter((o) => o.t !== null), pen = mine.reduce((a, o) => a + o.pen, 0);
       if (!quit) m.results.forEach((r) => { const o = r.order.find((q) => q.s === i); if (o?.t != null) { const c = baseId(r.course), b = p.best[c]; p.best[c] = { t: m.mode === 'solo' ? Math.min(b?.t ?? 1e9, o.t) : b?.t ?? 1e9, s: Math.min(b?.s ?? 1e9, o.shots) }; } });
       if (m.kind === 'daily') this.dailyDone(u, fins[0], g, now);
@@ -499,7 +505,7 @@ export class League extends DurableObject<Env> {
       if (here.length) { const on = here.filter((u) => this.online(u)), gone = !on.length && here.every((u) => now - (this.offAt.get(u) ?? 0) > 60e3) && !!room?.seats.some((s) => s && this.online(s.uid)); if (!gone && (!on.length || on.some((u) => !t.go?.includes(u)))) return; }
       const slots = this.varied(es.flatMap((e, team) => [...e.uids.map((u) => this.slot(u, team, o, null, 'tour')), ...e.bots.map((b) => this.slot(null, team, o, b))]), o.std);
       const m = newMatch({ id: auth.token().slice(0, 12), room: t.room, mode: t.team === 2 ? 'duo' : 'duel', kind: 'tour', std: o.std, bo: ROUNDS, mort: room?.opts.mort !== false, slots: slots.map((s) => (s.uid && !here.includes(s.uid) ? { ...s, left: true, relay: true } : s)), courses: pickCourses(ROUNDS, null, Math.random, ev ? { id: ev.id, courses: ev.courses.map((c) => c.id), mix: ev.mix, only: true } : poolAt(now, false)), tour: t.id }); p.match = m.id;
-      if (hum.length) { const r = this.runner(m); this.runs.set(m.id, r); m.first = this.opener(m); r.startRound(now, 0); } else this.play({ tour: t.id, stage: st, i, m, clock: { now: 0 } });
+      this.deal(m); if (hum.length) { const r = this.runner(m); this.runs.set(m.id, r); m.first = this.opener(m); r.startRound(now, 0); } else this.play({ tour: t.id, stage: st, i, m, clock: { now: 0 } });
     });
     if (!quiet) this.pushTour(t);
   }

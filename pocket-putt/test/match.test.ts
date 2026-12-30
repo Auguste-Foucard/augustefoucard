@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
-import { POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
+import { CARD_CAP, CARD_PACK, POWERS, POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
 import { spread } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
 import { COURSES, course, TARGETS } from '../src/shared/courses.ts';
@@ -115,7 +115,7 @@ const face = (mode: 'duel' | 'duo', mort: boolean, k: number, dx: number) => {
 };
 test('balle poussée qui reste sur le terrain : personne n’est éliminé, elle joue de sa nouvelle position', () => {
   for (const mort of [true, false]) {
-    const { m, r, at, b } = face('duel', mort, 1, 58); assert.ok(b.x > 80 && b.x < 97, String(b.x)); assert.ok(!b.out && !b.place); assert.equal(b.shots, 1); const x = b.x, y = b.y, t = m.turn!.at; assert.equal(m.turn!.i, 1); assert.equal(r.shoot(1, 0, -100, t, [], at(t)), null); assert.deepEqual([b.seg!.x, b.seg!.y], [x, y]);
+    const { m, r, at, b } = face('duel', mort, 1, 46); assert.ok(b.x > 80 && b.x < 97, String(b.x)); assert.ok(!b.out && !b.place); assert.equal(b.shots, 1); const x = b.x, y = b.y, t = m.turn!.at; assert.equal(m.turn!.i, 1); assert.equal(r.shoot(1, 0, -100, t, [], at(t)), null); assert.deepEqual([b.seg!.x, b.seg!.y], [x, y]);
   }
 });
 test('prendre la place d’un adversaire ne l’élimine pas', () => {
@@ -135,8 +135,8 @@ test('l’ancrage pendant un choc recalcule toutes les balles', () => {
   r.shoot(0, 400, 0, t, [], at(t)); assert.ok(m.balls[1].x !== 200 || m.balls[1].out); assert.equal(r.power(0, 0, t + 20, at(t + 20)), null); assert.equal(m.balls[1].x, 200); assert.equal(m.balls[1].out, undefined); assert.ok(m.balls[0].x < 186); assert.equal(m.turn!.i, 1);
 });
 test('tie-break au plus près du centre, avec les distances', () => {
-  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], ROUNDS), { r, at } = human(m); for (const w of [0, 1]) { if (w) r.advance(m.until); r.advance(m.t0); m.balls.forEach((q, i) => { delete q.place; delete q.out; q.fin = 50; q.shots = i === w ? 1 : 2; }); m.turn!.i = -1; m.turn!.at = 60; r.advance(at(200)); }
-  let t = 0; assert.deepEqual(m.wins, [1, 1]); assert.deepEqual(m.tb, [0, 1]); assert.equal(m.winner, -1); r.advance(m.until); assert.ok(r.course.target); assert.ok(m.balls.every((b) => b.place)); r.advance(m.t0); for (const b of m.balls) delete b.place; const a = m.turn!.i, b = 1 - a, cx = r.course.target![0];
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], ROUNDS); const { r, at } = human(m); for (const w of [0, 1]) { if (w) r.advance(m.until); r.advance(m.t0); m.balls.forEach((q, i) => { delete q.place; delete q.out; q.fin = 50; q.shots = i === w ? 1 : 2; }); m.turn!.i = -1; m.turn!.at = 60; r.advance(at(200)); }
+  let t = 0; assert.deepEqual(m.wins, [1, 1]); assert.deepEqual(m.tb, [0, 1]); assert.equal(m.winner, -1); m.courses[2] = 'cible4'; r.advance(m.until); assert.ok(r.course.target); assert.ok(m.balls.every((b) => b.place)); r.advance(m.t0); for (const b of m.balls) delete b.place; const a = m.turn!.i, b = 1 - a, cx = r.course.target![0];
   assert.equal(r.shoot(a, 0, -40, 0, [], at(0)), null); t = m.turn!.at; assert.equal(m.turn!.i, b); assert.equal(r.shoot(b, cx - 180, -420, t, [], at(t)), null); assert.deepEqual(m.balls[b].seg!.o, undefined); assert.equal(m.turn!.i, -1); r.advance(at(m.turn!.at + 90));
   assert.equal(m.winner, b); assert.ok(m.tie!.order[0].d! < m.tie!.order[1].d!); assert.equal(m.wins[b], 2); assert.equal(m.results.length, 2);
 });
@@ -264,12 +264,19 @@ test('migration Elo : duos et tournois existants sont repris, rien n’est perdu
 test('atouts : cartes trouvées dans les coffres, sans rien retirer aux anciens joueurs', () => {
   for (const type of [0, 1, 2]) for (let k = 0; k < 300; k++) {
     const p = pr.freshProfile(); let dry = 0, n = 0; assert.deepEqual(p.cards, ['ancrage', 'prisme']);
-    while (p.cards.length < POWER_IDS.length && n < 200) { p.chests = [type]; const had = [...p.cards], l = pr.openChest(p, 0, Math.random)!; if (!n) assert.ok(l.card?.isNew, 'le premier coffre donne une nouvelle carte'); n++; dry = l.card ? 0 : dry + 1; assert.ok(dry < pr.CARD_MAX); if (l.card) { assert.equal(l.card.isNew, !had.includes(l.card.id)); assert.equal(l.card.shards > 0, !l.card.isNew); assert.ok(!['ancrage', 'prisme'].includes(l.card.id)); } assert.equal(new Set(p.cards).size, p.cards.length); }
+    while (p.cards.length < POWER_IDS.length && n < 600) { p.chests = [type]; const had = [...p.cards], l = pr.openChest(p, 0, Math.random)!; if (!n) assert.ok(l.card?.isNew, 'le premier coffre donne une nouvelle carte'); n++; dry = l.card ? 0 : dry + 1; assert.ok(dry < pr.CARD_MAX); if (l.card) { assert.equal(l.card.isNew, !had.includes(l.card.id)); const r = POWERS[l.card.id].rar; assert.equal(l.card.shards > 0, l.card.n < CARD_PACK[r]); assert.equal(p.stock[l.card.id], l.card.have); assert.ok(l.card.have <= CARD_CAP[r]); if (had.length === 2) assert.ok(!['ancrage', 'prisme'].includes(l.card.id)); } assert.equal(new Set(p.cards).size, p.cards.length); }
     assert.equal(p.cards.length, POWER_IDS.length, 'la collection se complète');
   }
   const xp = (l: number) => { let x = 0; for (let i = 1; i < l; i++) x += pr.xpNeed(i); return x; }, old = (l: number, powers: string[]) => pr.hydrate({ v: 2, xp: xp(l), powers } as never);
   assert.deepEqual(new Set(old(8, ['impulsion', 'prisme']).cards), new Set(['ancrage', 'prisme', 'impulsion', 'protection', 'huile', 'assistance'])); assert.equal(old(20, ['bouclier', 'retour']).cards.length, 9); assert.deepEqual(old(8, ['impulsion', 'prisme']).powers, ['impulsion', 'prisme']);
+  // Cartes limitées : ceux qui les avaient déjà partent avec une réserve, qui n'est ensuite jamais rechargée par une mise à jour.
+  const q = old(20, ['bouclier', 'retour']); assert.deepEqual([q.stock.huile, q.stock.prisme, q.stock.ancrage, q.stock.rebond], [2, 4, 8, 12]); q.stock.huile = 0; assert.equal(pr.hydrate(JSON.parse(JSON.stringify(q))).stock.huile, 0);
   const p = pr.freshProfile(); p.xp = xp(30); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).cards, ['ancrage', 'prisme'], 'monter de niveau ne donne plus de carte');
+});
+test('cartes limitées : une utilisation en dépense une, la réserve suit d’une manche à l’autre', () => {
+  const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.slots[0].powers = ['impulsion', 'huile']; m.slots[0].have = [1, 0]; const { r, at } = human(m); m.courses[0] = 'chenes'; assert.deepEqual(m.balls[0].uses, [1, 0]);
+  assert.equal(r.shoot(0, 0, -300, 120, [0, 1], at(120)), null); assert.equal(m.balls[0].seg!.shot.mods, 1, 'une carte épuisée ne fait rien'); assert.deepEqual(m.balls[0].left, [0, 0]);
+  r.startRound(1e6, 1); assert.deepEqual(m.balls[0].uses, [0, 0]); assert.deepEqual(m.slots[0].have, [1, 0]); assert.equal(m.balls[1].left, undefined);
 });
 test('2v2 et 3v3 : deux balles d’une équipe puis une réponse adverse, la manche s’arrête à égalité', () => {
   for (const [mode, per] of [['duo', 2], ['trio', 3]] as [Mode, number][]) {

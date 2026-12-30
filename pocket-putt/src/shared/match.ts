@@ -21,7 +21,7 @@ export const NET = { grace: 48, late: 42 };
 export type Recent = [number, number, number];
 export interface Slot {
   uid: string | null; name: string; avatar: string; /** version de sa photo de profil */ ph?: number; ball: string; lvl: number; victory?: string; team: number;
-  bot?: BotCfg; P: Params; /** Force et Précision, balle comprise */ st?: StatLevels; powers: PowerId[];
+  bot?: BotCfg; P: Params; /** Force et Précision, balle comprise */ st?: StatLevels; powers: PowerId[]; /** cartes en réserve au début de la rencontre, pour chacun des deux atouts (absent = illimité : entraînement) */ have?: number[];
   /** classement contre les bots, pour qu'un bot relais joue au niveau du joueur */ rk?: number;
   /** présentation avant le match : niveau, titre, classement affiché, cinq derniers résultats (le plus récent d'abord) */ pl?: number; title?: string; gr?: number; rec?: Recent[]; /** prestige, visuel seulement */ pres?: number;
   /** heure de déconnexion d'un humain */ away?: number;
@@ -32,8 +32,9 @@ export interface Slot {
 export interface Seg { x: number; y: number; shot: Shot; o?: [number, number, number][] }
 /** Message de la partie, lu par ses joueurs et ses spectateurs. `team` : équipe du joueur, absente pour un spectateur. */
 export interface Talk { id: number; uid: string; name: string; team?: number; ts: number; txt: string }
-export interface BallState { x: number; y: number; rest: number; shots: number; pen: number; fin: number | null; uses: number[]; /** tirs de suite tombés à l'eau du même endroit */ wetn?: number; prev: [number, number] | null; seg: Seg | null; bounces: number; used: number; /** à poser dans la zone de départ avant de tirer */ place?: boolean; /** pas sur le terrain : au départ, ou après une élimination */ out?: boolean; /** tours passés sans jouer */ idle?: number; /** tie-break : distance au centre de l'endroit où elle est tombée à l'eau */ wet?: number }
+export interface BallState { x: number; y: number; rest: number; shots: number; pen: number; fin: number | null; uses: number[]; /** cartes restantes en réserve, d'une manche à l'autre */ left?: number[]; /** tirs de suite tombés à l'eau du même endroit */ wetn?: number; prev: [number, number] | null; seg: Seg | null; bounces: number; used: number; /** à poser dans la zone de départ avant de tirer */ place?: boolean; /** pas sur le terrain : au départ, ou après une élimination */ out?: boolean; /** tours passés sans jouer */ idle?: number; /** tie-break : distance au centre de l'endroit où elle est tombée à l'eau */ wet?: number }
 export interface Rank { s: number; t: number | null; pts: number; shots: number; pen: number; /** départage : distance au centre */ d?: number }
+/** Un atout utilisé : une carte de moins, pour la manche et pour la réserve. */ const spend = (b: BallState, k: number) => { b.uses[k]--; b.used++; if (b.left) b.left[k]--; };
 /** Distances de tie-break sans mesure possible. */ export const NOT_PLAYED = 1e4, IN_WATER = 9e3;
 /** Temps laissé pour lire les distances d'un tie-break, avant l'Elo, les récompenses et l'écran de fin. */ export const VERDICT = 4600;
 export interface RoundRes { course: string; order: Rank[]; teams: number[]; /** équipe gagnante, -1 si égalité */ win: number; tie?: boolean; /** départage de cette manche, et non de la rencontre */ dec?: boolean }
@@ -94,7 +95,7 @@ export class Runner {
   startRound(now: number, round: number) {
     const m = this.m; m.round = round; m.phase = 'count'; m.t0 = now + (!this.turns ? COUNTDOWN : round ? READY : INTRO); m.until = m.t0;
     const c = this.course;
-    m.balls = m.slots.map((s) => ({ x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: s.powers.map((p) => POWERS[p].uses), prev: null, seg: null, bounces: 0, used: 0, place: true, ...(this.turns ? { out: true } : {}) }));
+    m.balls = m.slots.map((s, i) => { const left = m.balls[i]?.left ?? s.have; return { x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: s.powers.map((p, k) => Math.min(POWERS[p].uses, left?.[k] ?? 9)), ...(left ? { left: [...left] } : {}), prev: null, seg: null, bounces: 0, used: 0, place: true, ...(this.turns ? { out: true } : {}) }; });
     this.forget();
     if (this.turns) { if (!round) { m.first ??= Math.floor(this.rnd() * m.slots.length); m.go = []; } m.turn = { i: this.order()[0], at: 0, end: TURN + PLACING }; } else delete m.s0;
     this.emit({ t: 'match', m });
@@ -142,7 +143,7 @@ export class Runner {
     if (b.rest > nt + EARLY) return 'La balle roule encore.';
     if (b.place) { this.put(i, ...at!); if (!this.turns) m.s0 = tick; } // tirer confirme la position choisie
     let mods = 0;
-    for (const p of new Set(powers)) { const id = m.slots[i].powers[p]; if (!id || POWERS[id].when !== 'next' || b.uses[p] <= 0) continue; b.uses[p]--; b.used++; mods |= POWERS[id].mod; }
+    for (const p of new Set(powers)) { const id = m.slots[i].powers[p]; if (!id || POWERS[id].when !== 'next' || b.uses[p] <= 0) continue; spend(b, p); mods |= POWERS[id].mod; }
     this.launch(i, { tick, dx, dy, mods });
     return null;
   }
@@ -197,7 +198,7 @@ export class Runner {
     if (POWERS[id].when === 'fly') {
       const at = Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim))), before = b.seg && this.replay(i);
       if (!b.seg || !before || !Number.isFinite(at) || at <= b.seg.shot.tick || at >= before.at || b.seg.shot.anchor !== undefined) return 'La balle est déjà arrêtée.';
-      b.uses[slot]--; b.used++;
+      spend(b, slot);
       if (before.water) b.pen--;
       for (const [k, x, y] of b.seg.o ?? []) { const o = m.balls[k]; o.x = x; o.y = y; o.fin = null; delete o.out; delete o.place; }
       b.bounces -= before.bounces; b.x = b.seg.x; b.y = b.seg.y; b.seg.shot = { ...b.seg.shot, anchor: at };
@@ -206,7 +207,7 @@ export class Runner {
     if (POWERS[id].when === 'now') {
       if (this.turns && m.turn!.i !== i) return 'Attends ton tour.';
       if (b.fin !== null || !b.prev || b.place || b.rest > nt + EARLY || (b.x === b.prev[0] && b.y === b.prev[1])) return 'Aucun tir à annuler.';
-      b.uses[slot]--; b.used++; [b.x, b.y] = b.prev; b.seg = null; if (this.turns) delete b.out; else { b.prev = null; b.rest = nt + HZ; }
+      spend(b, slot); [b.x, b.y] = b.prev; b.seg = null; if (this.turns) delete b.out; else { b.prev = null; b.rest = nt + HZ; }
       this.forget();
       this.emit({ t: 'ball', s: i, b }); return null;
     }
@@ -269,7 +270,7 @@ export class Runner {
       for (const [i, shot] of [...this.plans]) if (shot.tick <= nt) {
         const b = m.balls[i];
         if (nt - shot.tick > NET.late) shot.tick = nt;
-        m.slots[i].powers.forEach((p, k) => { if (shot.mods & POWERS[p].mod & ~32) { b.uses[k]--; b.used++; } });
+        m.slots[i].powers.forEach((p, k) => { if (shot.mods & POWERS[p].mod & ~32) spend(b, k); });
         this.launch(i, shot);
       }
       const t = m.turn;

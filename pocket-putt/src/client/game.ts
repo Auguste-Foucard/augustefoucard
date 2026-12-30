@@ -25,14 +25,17 @@ interface Track { path: number[]; at: number; holed: boolean; water: boolean; hi
 interface Aim { dx: number; dy: number; p: number }
 /** Balle côté client : `set` = posée dans la zone de départ mais encore déplaçable. */
 type Ball = Match['balls'][number] & { set?: boolean };
-interface Ghost { /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; /** place de son pseudo autour de la balle, et décalage affiché */ lab?: { k: number; x: number; y: number }; /** traînée native de sa balle */ path: Path; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+interface Ghost { /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; /** point de contact à montrer cette image */ touch?: [number, number]; /** place de son pseudo autour de la balle, et décalage affiché */ lab?: { k: number; x: number; y: number }; /** traînée native de sa balle */ path: Path; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
-interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean; /** le calcul local diffère du serveur : sa position l'emporte à l'arrêt */ bad?: boolean }
+interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** dernier choc montré à l'instant exact du contact */ snap?: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean; /** le calcul local diffère du serveur : sa position l'emporte à l'arrêt */ bad?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
 export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER ? 'à l’eau' : (d * 0.3).toFixed(2).replace('.', ',') + ' cm');
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
 /** Longueur du trait de visée : une part fixe de la distance que ce tir parcourrait sur l'herbe, sans obstacle. */
 export const beamReach = (P: Params, p: number, boost = false) => { const v = P.vmax * p * (boost ? 1.25 : 1), { a, k } = FRICTION.grass; return 24 + 0.34 * (v / k - (a / (k * k)) * Math.log(1 + (k * v) / a)); };
+/** Énergie ressentie d'un tir, de 0 à 1 : sa vraie vitesse de départ, donc la Force de la balle autant que le geste. Règle le son, l'onde, les éclats et la vibration. */
+export const energy = (P: Params, s: { dx: number; dy: number; mods?: number }) => Math.min(1, 0.12 + (0.88 * P.vmax * Math.hypot(s.dx, s.dy) * ((s.mods ?? 0) & 1 ? 1.25 : 1)) / 1000 / 2200);
+const SHOCK = ['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'], CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const STOPS = ['wall', 'stone', 'rubber', 'candy', 'mover', 'hit', 'portal', 'lip'];
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 
@@ -47,7 +50,7 @@ export class Game {
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = ''; private secs = 0;
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
-  private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private tags: { x: number; y: number; w: number }[] = []; private rings: { x: number; y: number; t: number; p: number }[] = [];
+  private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private tags: { x: number; y: number; w: number }[] = []; /** recul du terrain après un choc, en pixels */ private jolt: [number, number] = [0, 0]; /** l'image se fige un instant sur un gros choc */ private hold = 0; /** éclair de départ d'un tir */ private dash: { x: number; y: number; t: number; p: number; k: number } | null = null; private rings: { x: number; y: number; t: number; p: number }[] = [];
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
     const f = this.fg;
@@ -109,7 +112,7 @@ export class Game {
     m.balls = q.balls; m.turn = q.turn; this.far = this.bot = null; if (q.s === this.me) this.sent = false;
     if (old?.pend && old.s === q.s) return this.confirm(old, seg);
     const p = this.start(q.s, seg, same ? old!.view : q.s === this.me && old?.s === q.s ? this.tick() : b.tick); if (same) p.ev = old!.ev;
-    if (!same) { const [dx, dy] = [b.dx, b.dy], f = Math.min(1, Math.hypot(dx, dy) / 1000); this.kick(seg.x, seg.y, dx, dy, f); sfx('shot', f, 0.7); this.gh[q.s].hit = { t: performance.now(), a: Math.atan2(dy, dx), p: f }; delete this.gh[q.s].sit; }
+    if (!same) { const [dx, dy] = [b.dx, b.dy], f = energy(m.slots[q.s].P, b); this.kick(seg.x, seg.y, dx, dy, f, q.s); sfx('shot', f, 0.7); this.gh[q.s].hit = { t: performance.now(), a: Math.atan2(dy, dx), p: f }; delete this.gh[q.s].sit; }
     this.verify(p, q.s, q); this.drawHud();
   }
   /** Le serveur donne la direction réelle, dans la zone affichée. La balle est déjà partie : elle rejoint sa vraie trajectoire en douceur. */
@@ -211,13 +214,25 @@ export class Game {
     if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
     this.start(this.me, { x: b.x, y: b.y, shot, o: this.field() }, this.tick()).pend = true; this.sent = true;
-    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); sfx('shot', a.p); buzz(14); this.gh[this.me].hit = { t: performance.now(), a: Math.atan2(shot.dy, shot.dx), p: a.p }; this.kick(b.x, b.y, shot.dx, shot.dy, a.p); this.drawHud();
+    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); const f = energy(m.slots[this.me].P, shot); sfx('shot', f); buzz(Math.round(6 + 24 * f)); this.gh[this.me].hit = { t: performance.now(), a: Math.atan2(shot.dy, shot.dx), p: 0.3 + 0.7 * f }; this.kick(b.x, b.y, shot.dx, shot.dy, f, this.me); this.drawHud();
     setTimeout(() => { if (this.sent && this.m === m) void net.ask('sync').then((r) => { if (this.sent && r.match) this.setMatch(r.match, this.uid); }); }, 2500);
   }
   /** Frappe : onde au sol, éclats projetés vers l'arrière, d'autant plus vifs que le tir est fort. */
-  private kick(x: number, y: number, dx: number, dy: number, p: number) {
-    const l = Math.hypot(dx, dy) || 1; this.rings.push({ x, y, t: performance.now(), p: 0.25 + p * 0.9 }); const n = Math.round(4 + p * 12);
+  private kick(x: number, y: number, dx: number, dy: number, p: number, k: number) {
+    const l = Math.hypot(dx, dy) || 1; this.rings.push({ x, y, t: performance.now(), p: 0.2 + p * 1.1 }); const n = Math.round(3 + p * 18); this.dash = { x, y, t: performance.now(), p, k }; this.push(-dx / l, -dy / l, p);
     for (let i = 0; i < n; i++) { const a = Math.atan2(-dy / l, -dx / l) + (Math.random() - 0.5) * 1.5, v = (50 + Math.random() * 190) * (0.35 + p), t = 0.22 + Math.random() * 0.25; this.scene.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: t, max: t, r: 1.1 + Math.random() * 1.4, c: i % 3 ? '#ffffff' : '#fff0a8', g: 0 }); }
+  }
+  /** Le terrain encaisse : quelques pixels de recul dans le sens du choc, seulement s'il est fort. */
+  private push(x: number, y: number, p: number) { if (CALM.matches || p < 0.4) return; const k = (p - 0.3) * 5; this.jolt = [this.jolt[0] * 0.5 + x * k, this.jolt[1] * 0.5 + y * k]; }
+  private shake(dt: number) {
+    const j = this.jolt; if (!j[0] && !j[1]) return; const k = Math.exp(-dt * 17); j[0] *= k; j[1] *= k; if (Math.abs(j[0]) + Math.abs(j[1]) < 0.12) j[0] = j[1] = 0;
+    const t = j[0] || j[1] ? `translate3d(${j[0].toFixed(2)}px,${j[1].toFixed(2)}px,0)` : ''; this.bg.style.transform = this.fg.style.transform = t;
+  }
+  /** Éclair de départ : une traînée claire étirée derrière la balle, qui s'éteint en un clin d'œil. */
+  private streak(g: CanvasRenderingContext2D) {
+    const d = this.dash; if (!d) return; const u = (performance.now() - d.t) / (90 + 130 * d.p), q = this.gh[d.k]; if (u >= 1 || !q) { this.dash = null; return; }
+    const X = q.x - d.x, Y = q.y - d.y, l = Math.hypot(X, Y); if (l < 4 || l > 420 || this.play?.s !== d.k || this.play.r.events.some((e) => SHOCK.includes(e.k) && e.t < this.play!.view)) return;
+    const w = BALL_R * (0.45 + 0.6 * d.p) * (1 - u), nx = (-Y / l) * w, ny = (X / l) * w, f = g.createLinearGradient(d.x, d.y, q.x, q.y); f.addColorStop(0, 'rgba(255,255,255,0)'); f.addColorStop(1, `rgba(255,255,255,${(0.25 + 0.5 * d.p) * (1 - u)})`); g.fillStyle = f; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(q.x + nx, q.y + ny); g.lineTo(q.x - nx, q.y - ny); g.fill();
   }
   usePower(k: number) {
     const m = this.m; if (!m || this.me < 0) return; const id = m.slots[this.me].powers[k], b = m.balls[this.me]; if (!id || b.uses[k] <= 0 || b.fin !== null || this.sent) return; const w = POWERS[id].when;
@@ -231,13 +246,19 @@ export class Game {
   private frame(t: number) {
     requestAnimationFrame((n) => this.frame(n)); const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); this.last = t; if (document.hidden) return; this.fps += (1 / dt - this.fps) * 0.05;
     const g = this.g, v = this.v, time = t / 1000, k = this.dpr; this.tags.length = 0; let tick = this.tick(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
-    const m = this.m; if (!m) return; const p = this.play, now = tick;
+    const m = this.m; this.shake(dt); if (!m) return; const p = this.play, now = tick;
     if (p) {
+      const was = p.view;
       if (p.pend) {
         // En attendant le serveur, la balle suit la direction visée ; si le réseau est lent, elle ralentit plutôt que de trop s'avancer.
-        const e = Math.max(0, tick - p.seg.shot.tick), w = e < 36 ? e : 36 + 50 * (1 - Math.exp((36 - e) / 50)), stop = p.r.events.find((q) => q.k === 'hole' || q.k === 'splash')?.t ?? p.r.end; p.view = Math.max(p.view, Math.min(p.seg.shot.tick + w, stop - 3));
+        const e = Math.max(0, tick - p.seg.shot.tick), w = e < 54 ? e : 54 + 50 * (1 - Math.exp((54 - e) / 50)), stop = p.r.events.find((q) => q.k === 'hole' || q.k === 'splash')?.t ?? p.r.end; p.view = Math.max(p.view, Math.min(p.seg.shot.tick + w, stop - 3));
       } else { const lag = tick - p.view, d = dt * HZ; p.view = lag > 360 ? tick : Math.min(tick, p.view + d * (lag > d + 3 ? 1.22 : 1)); }
-      while (p.ev < p.r.events.length && p.r.events[p.ev].t <= p.view) this.event(p.r.events[p.ev++], p.s);
+      if (t < this.hold) p.view = was;
+      while (p.ev < p.r.events.length && p.r.events[p.ev].t <= p.view) {
+        const e = p.r.events[p.ev++]; this.event(e, p.s);
+        // Rebond net : cette image montre la balle exactement au contact, jamais « presque » contre le mur. Un gros choc entre balles se savoure un instant de plus.
+        if (SHOCK.includes(e.k) && e.v > 90 && e.t > (p.snap ?? -1)) { p.snap = e.t; p.view = e.t + (e.k === 'hit' ? 1 : 0); if (e.k !== 'hit') this.gh[e.b ?? p.s].touch = [e.x, e.y]; else if (e.v > 260 && !CALM.matches) this.hold = t + 16 + 42 * Math.min(1, e.v / 1300); break; }
+      }
       // Pendant le tir d'un autre, les obstacles sont montrés à l'instant du tir : ce que la balle touche est bien là où on le voit.
       if (p.view < p.r.end) tick = p.view;
     }
@@ -247,7 +268,7 @@ export class Game {
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (performance.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
-    for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, performance.now() / 1000); // sous toutes les balles
+    this.streak(g); for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, performance.now() / 1000); // sous toutes les balles
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     if (this.elim) this.skull(g);
     this.scene.over(g, tick, time, near || !!this.aim); this.names(g, items, dt); this.scene.particles(g, dt);
@@ -271,6 +292,7 @@ export class Game {
           // Poussée dans l'eau ou dans le vide : éliminée, elle repartira de sa zone de départ.
           vis = false; if (!q.puff) { q.puff = true; this.elim = { x, y, t: performance.now(), c: TEAM[m.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); }
         } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
+      if (q.touch) { [x, y] = q.touch; q.touch = undefined; }
       if (end && t.water) { x = b.x; y = b.y; if (b.out || !there) vis = mine && there; } else if (end && p.bad && b.fin === null) { x = b.x; y = b.y; } // le serveur a toujours raison
     }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
@@ -315,13 +337,13 @@ export class Game {
     const q = this.gh[k], t = q?.tr, c = this.play; if (!t || !c) return; const i = Math.max(1, Math.min(t.path.length / 2 - 2, tick - c.seg.shot.tick + 1)), P = t.path, d = (j: number) => P[i * 2 + j + 2] - 2 * P[i * 2 + j] + P[i * 2 + j - 2]; q.hit = { t: performance.now(), a: Math.atan2(d(1), d(0)), p };
   }
   private event(e: { k: string; t: number; x: number; y: number; v: number; b?: number }, i: number) {
-    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, e.v / 850); if (['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) this.squash(i, e.t, p); const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
-    if (p > 0.12 && ['wall', 'stone', 'mover', 'rubber', 'candy', 'hit'].includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); s.burst(e.x, e.y, Math.round(2 + p * 6), sparks(ballOf(this.m!.slots[i].ball)), 70 + 110 * p, 1.9, 0.4); }
+    const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, (e.v / 1500) ** 0.7); if (SHOCK.includes(e.k)) { this.squash(i, e.t, p); const a = this.gh[i].hit?.a ?? 0; if (e.k !== 'hit') this.push(-Math.cos(a), -Math.sin(a), p); } const s = this.scene, vol = this.c.theme === 'volcan'; sfx(e.k, p, far);
+    if (p > 0.12 && SHOCK.includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: performance.now(), p }); if (this.rings.length > 12) this.rings.shift(); s.burst(e.x, e.y, Math.round(2 + p * 6), sparks(ballOf(this.m!.slots[i].ball)), 70 + 110 * p, 1.9, 0.4); }
     if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'tape') s.burst(e.x, e.y, 9, ['#ffb347', '#fff0c8'], 55, 2, 0.4); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
-    else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(20); }
+    else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(Math.round(10 + 20 * p)); }
     else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') s.burst(e.x, e.y, 12, ['#7a4fd0', '#f09a2c'], 90, 2.4); else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
     else if (e.k === 'hole') { s.burst(e.x, e.y, 34, ['#f7c948', '#e23f45', '#3fa9dc', '#fff', '#5cb257'], 190, 3.2, 0.95, 90); if (i === this.me) buzz(30); }
-    if (i === this.me && p > 0.45 && ['wall', 'stone', 'rubber', 'candy', 'mover'].includes(e.k)) buzz(6);
+    if (i === this.me && p > 0.4 && e.k !== 'hit' && SHOCK.includes(e.k)) buzz(Math.round(3 + 9 * p));
   }
   private drawOne(g: CanvasRenderingContext2D, o: { q: Ghost; i: number; x: number; y: number }, time: number) {
     const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], r = BALL_R * (1 - o.q.sunk * 0.6), mine = o.i === this.me;
@@ -444,7 +466,7 @@ export class Game {
     const say = [0, 1, 2].map((k) => { const r = k < 2 ? done[k < live ? k : 9] : tie; return r ? (r.win < 0 ? 'nul' : 'won') : k === now3 && !end ? 'cur' : ''; }), dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb ? 'Manche 3 sur 3, tie-break' : `Manche ${Math.min(3, now3 + 1)} sur 3`}">${say.map((c, k) => { const r = k < 2 ? done[k] : tie; return `<i class="${c}"${c === 'won' ? ` style="--w:${TEAM[r!.win]}"` : ''}></i>`; }).join('')}</span>` : '';
     $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
     $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
-    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
+    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null ? '' : 'disabled'} aria-label="${POWERS[p].name}">${hex(p)}${mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
     if (!t) this.clockNow();
   }
   /** Compte à rebours des cinq dernières secondes de mon tour, même pendant la visée. Il s'arrête dès que le tir part. */

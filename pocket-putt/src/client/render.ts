@@ -1,5 +1,5 @@
 /** Rendu Canvas 2D. Le décor fixe est peint une seule fois sur un calque ; seul le vivant est redessiné à chaque image. */
-import { H, inPoly, inShape, W, type Course, type Shape, type Theme, type V } from '../shared/course.ts';
+import { H, inPoly, inShape, W, type Course, type Force, type Shape, type Theme, type V } from '../shared/course.ts';
 import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BALL_R } from '../shared/physics.ts';
 import { teesOf } from '../shared/tee.ts';
 import { ballOf, type Ball } from '../shared/data.ts';
@@ -77,6 +77,23 @@ function gear(g: Ctx, x: number, y: number, r: number, a: string, b: string, rot
   g.fill(); disc(g, x, y, r * 0.6, b); disc(g, x, y, r * 0.22, a);
 }
 
+// ---------------------------------------------------------------- courants
+interface Arrow { x: number; y: number; /** 1 : grande, 0 : petite */ z: number; /** position le long du courant */ u: number }
+const field = new WeakMap<Force, Arrow[]>();
+/** Semis de flèches d'un courant : en quinconce, aligné sur la plus longue arête de la zone, jamais coupé par un bord, un mur ou l'eau. */
+function arrows(c: Course, f: Force): Arrow[] {
+  const had = field.get(f); if (had) return had; const cc = compile(c), [bx, by, bw, bh] = bbox(f), P: V[] = 'poly' in f ? f.poly : [[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]]; let ex = 1, ey = 0, top = 0;
+  if ('poly' in f) P.forEach((a, i) => { const b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > top + 1) { top = l; ex = (b[0] - a[0]) / l; ey = (b[1] - a[1]) / l; } });
+  const U = P.map((q) => q[0] * ex + q[1] * ey), V2 = P.map((q) => q[1] * ex - q[0] * ey), u0 = Math.min(...U), u1 = Math.max(...U), v0 = Math.min(...V2), v1 = Math.max(...V2), nu = Math.max(1, Math.round((u1 - u0) / 18)), nv = Math.max(1, Math.round((v1 - v0) / 15)), out: Arrow[] = [], [dx, dy] = f.dir;
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = u0 + ((i + (nv > 1 ? 0.25 + (j % 2) * 0.5 : 0.5)) * (u1 - u0)) / nu, b = v0 + ((j + 0.5) * (v1 - v0)) / nv, x = a * ex - b * ey, y = a * ey + b * ex;
+    if (![[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].every(([p, q]) => inShape(f, x + p, y + q) && inPoly(c.outline, x + p, y + q) && surfaceAt(c, x + p, y + q) !== 'water') || c.solids?.some((s) => inPoly(s.p, x, y)) || cc.caps.some((k) => segDist2(x, y, k) < (k.r + 6) ** 2)) continue;
+    out.push({ x, y, z: (i + j) % 2 ? 0 : 1, u: x * dx + y * dy });
+  }
+  field.set(f, out); return out;
+}
+function arrow(g: Ctx, a: Arrow, f: Force) { const [dx, dy] = f.dir, w = a.z ? 3.9 : 2.7, l = w * 0.62; g.moveTo(a.x - dx * l - dy * w, a.y - dy * l + dx * w); g.lineTo(a.x + dx * l, a.y + dy * l); g.lineTo(a.x - dx * l + dy * w, a.y - dy * l - dx * w); }
+
 // ---------------------------------------------------------------- calque fixe
 export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = true) {
   const p = palOf(c), r = rng(c.id.split('~')[0]), cc = compile(c);
@@ -138,13 +155,9 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
     if (s.s === 'snow') { shape(g, s); g.strokeStyle = '#8fb0c6'; g.lineWidth = 2.5; g.stroke(); }
     if (s.s === 'water') { shape(g, s); g.strokeStyle = c.theme === 'volcan' ? '#6b2a1a' : p.foam; g.lineWidth = 3; g.stroke(); }
   }
-  for (const f of c.forces ?? []) if (f.k === 'slope') {
-    const [bx, by, bw, bh] = bbox(f), k = Math.min(1, f.f / 420);
-    g.save(); shape(g, f); g.clip();
-    const cx = bx + bw / 2, cy = by + bh / 2, hx = (f.dir[0] * bw) / 2, hy = (f.dir[1] * bh) / 2, q = g.createLinearGradient(cx - hx, cy - hy, cx + hx, cy + hy);
-    q.addColorStop(0, `rgba(255,255,220,${0.08 + 0.16 * k})`); q.addColorStop(1, `rgba(20,60,30,${0.1 + 0.16 * k})`); g.fillStyle = q; g.fillRect(bx, by, bw, bh);
-    g.restore();
-  }
+  // Courants : l'herbe est couchée, un ton plus sombre, sans contour. De petites flèches y sont tondues.
+  for (const f of c.forces ?? []) if (f.k !== 'wind') { g.save(); g.shadowColor = 'rgba(10,60,35,.5)'; g.shadowBlur = 5 * v.s * dpr; shape(g, f); g.fillStyle = 'rgba(10,60,35,.13)'; g.fill(); g.restore(); }
+  for (const f of c.forces ?? []) if (f.k !== 'wind') { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = f.f > 400 ? 'rgba(255,255,255,.46)' : 'rgba(240,255,235,.36)'; for (const z of [0, 1]) { g.lineWidth = z ? 1.9 : 1.5; g.beginPath(); for (const a of arrows(c, f)) if (a.z === z) arrow(g, a, f); g.stroke(); } }
   // Ombre portée de la bordure vers l'intérieur : donne le léger relief.
   if (c.theme !== 'iles') { g.save(); g.shadowColor = 'rgba(25,30,40,.55)'; g.shadowBlur = 7 * v.s * dpr; g.shadowOffsetY = 6 * v.s * dpr; poly(g, c.outline); g.strokeStyle = p.edgeDark; g.lineWidth = 3; g.stroke(); g.restore(); }
   // Zone de départ : l'herbe tondue en damier, un ton plus sombre. Ni contour ni repère.
@@ -207,7 +220,6 @@ function bumpLook(g: Ctx, x: number, y: number, r: number, look: string) {
   disc(g, x, y + 2, r, '#12382a'); star(g, x, y, r, r * 0.8, 14, '#1f6a45'); star(g, x, y - 1, r * 0.72, r * 0.56, 12, '#2b8456'); star(g, x, y - 2, r * 0.42, r * 0.3, 10, '#3da06c'); const c = ['#ffd45e', '#ff6b5e', '#7cc8ff']; for (let i = 0; i < 9; i++) { const a = i * 0.7 + x, q = r * (i % 2 ? 0.8 : 0.5); g.globalAlpha = 0.3; disc(g, x + Math.cos(a) * q, y + Math.sin(a) * q, 4.4, c[i % 3]); g.globalAlpha = 1; disc(g, x + Math.cos(a) * q, y + Math.sin(a) * q, 1.9, c[i % 3]); } star(g, x, y - 2, 6, 2.6, 5, '#ffd45e');
 }
 function star(g: Ctx, x: number, y: number, a: number, b: number, n: number, c: string) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < n * 2; i++) { const u = (i / n) * Math.PI - 1.57, q = i % 2 ? b : a; g.lineTo(x + Math.cos(u) * q, y + Math.sin(u) * q); } g.fill(); }
-function chevron(g: Ctx, x: number, y: number, d: V, r: number) { g.beginPath(); g.moveTo(x - d[0] * r * 0.6 - d[1] * r, y - d[1] * r * 0.6 + d[0] * r); g.lineTo(x + d[0] * r * 0.6, y + d[1] * r * 0.6); g.lineTo(x - d[0] * r * 0.6 + d[1] * r, y - d[1] * r * 0.6 - d[0] * r); g.stroke(); }
 function planks(g: Ctx, s: Shape) {
   shape(g, s, 6); g.fillStyle = 'rgba(20,40,60,.3)'; g.fill(); shape(g, s); g.fillStyle = '#c99455'; g.fill(); g.save(); g.clip();
   const pts = 'poly' in s ? s.poly : 'rect' in s ? ([[s.rect[0], s.rect[1]], [s.rect[0] + s.rect[2], s.rect[1]], [s.rect[0] + s.rect[2], s.rect[1] + s.rect[3]], [s.rect[0], s.rect[1] + s.rect[3]]] as V[]) : [];
@@ -240,24 +252,15 @@ export class Scene {
     for (const q of this.ripples) { const u = (time * 0.35 + q.o) % 2; if (u > 1) continue; g.globalAlpha = Math.sin(u * Math.PI) * 0.6; const w = 4 + u * 6; g.beginPath(); g.moveTo(q.x - w, q.y); g.quadraticCurveTo(q.x, q.y - 4, q.x + w, q.y); g.stroke(); }
     g.globalAlpha = 1;
     for (const f of c.forces ?? []) {
-      if (f.k === 'slope') { // chevrons qui glissent lentement dans le sens de la pente, avec une onde lumineuse
-        const [bx, by, bw, bh] = bbox(f), nx = Math.max(1, Math.round(bw / 19)), ny = Math.max(1, Math.round(bh / 19)), sx = bw / nx, sy = bh / ny, [dx, dy] = f.dir, st = Math.abs(dx) * sx + Math.abs(dy) * sy, o = (time * 15) % st; g.save(); shape(g, f); g.clip(); g.strokeStyle = '#fff'; g.lineWidth = 2;
-        for (let l = 0; l < 4; l++) { g.globalAlpha = 0.26 + 0.12 * l; g.beginPath(); for (let i = -1; i <= nx; i++) for (let j = -1; j <= ny; j++) { const u = i * Math.sign(dx) + j * Math.sign(dy), w = (((time * 2.4 - u) % 6) + 6) % 6, q = w < 1 ? 3 : w < 2 ? 2 : w < 3 ? 1 : 0; if (q !== l) continue; const x = bx + (i + 0.5) * sx + dx * o, y = by + (j + 0.5) * sy + dy * o; g.moveTo(x - dy * 4 - dx * 2, y + dx * 4 - dy * 2); g.lineTo(x + dx * 2, y + dy * 2); g.lineTo(x + dy * 4 - dx * 2, y - dx * 4 - dy * 2); } g.stroke(); }
-        g.restore(); g.globalAlpha = 1; continue;
+      if (f.k !== 'wind') { // une vague de lumière remonte les flèches dans le sens du courant : on voit d'un coup d'œil où il mène
+        const L = arrows(c, f), w = 92, sp = f.f > 400 ? 150 : 74; g.strokeStyle = '#fff'; g.lineWidth = 2;
+        for (let l = 0; l < 3; l++) { g.globalAlpha = [0.12, 0.26, 0.42][l]; g.beginPath(); let any = false; for (const a of L) { const d = ((((a.u - time * sp) % w) + w) % w) / w, h = 1 - Math.abs(d - 0.5) * 5.2, q = h <= 0 ? -1 : h < 0.34 ? 0 : h < 0.7 ? 1 : 2; if (q === l) { arrow(g, a, f); any = true; } } if (any) g.stroke(); }
+        g.globalAlpha = 1; continue;
       }
       const [bx, by, bw, bh] = bbox(f), on = pulseOn(f.pulse, tick), hor = f.dir[0] !== 0;
-      g.save(); shape(g, f);
-      if (f.k === 'boost') { g.fillStyle = '#f2b91f'; g.fill(); } else if (f.k === 'belt') { g.fillStyle = '#5d6470'; g.fill(); g.strokeStyle = '#3c424c'; g.lineWidth = 3; g.stroke(); }
-      g.clip();
-      const step = f.k === 'belt' ? 24 : 20, off = ((((tick / 120) * (f.k === 'belt' ? f.f : 70)) % step) + step) % step, sgn = f.dir[0] + f.dir[1];
-      if (f.k === 'wind') {
+      g.save(); shape(g, f); g.clip(); const sgn = f.dir[0] + f.dir[1];
         if (on) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.4; for (let i = 0; i < 8; i++) { const u = (time * 1.6 + i * 0.37) % 1, k = Math.sin(u * 3.14) * 24; if (hor) { const x = bx + (sgn > 0 ? u : 1 - u) * bw, y = by + ((i * 0.31) % 1) * bh; g.beginPath(); g.moveTo(x, y); g.lineTo(x + k * sgn, y); g.stroke(); } else { const x = bx + 5 + ((i * 0.31) % 1) * (bw - 10), y = by + (sgn > 0 ? u : 1 - u) * bh; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(u * 9 + i) * 3, y + k * sgn); g.stroke(); } } }
         else { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(bx, by, bw, bh); }
-      } else {
-        g.strokeStyle = f.k === 'boost' ? '#fff' : '#99a2ae'; g.lineWidth = f.k === 'boost' ? 5 : 4;
-        const len = hor ? bw : bh, r = (hor ? bh : bw) * 0.24;
-        for (let q = -step; q < len + step; q += step) { const u = q + (sgn > 0 ? off : step - off); if (hor) chevron(g, bx + u, by + bh / 2, f.dir, Math.min(12, r)); else chevron(g, bx + bw / 2, by + u, f.dir, Math.min(12, r)); }
-      }
       g.restore();
     }
     for (const q of c.portals ?? []) for (const [i, e] of [q.a, q.b].entries()) {

@@ -1,6 +1,7 @@
 import { mirror, type Course, type V } from './course.ts';
 import { TERRAINS } from './terrains.ts';
 import { TERRAINS2 } from './terrains2.ts';
+import { TERRAINS3 } from './terrains3.ts';
 
 /**
  * Les parcours. Repère : 360 × 600, le départ est en bas.
@@ -44,7 +45,7 @@ export const CLASSICS: Course[] = [
     outline: [[22, 60], [22, 576], [338, 576], [338, 24], [58, 24]],
     tee: [36, 440, 120, 122], start: [84, 526], hole: [292, 92],
     grounds: [{ s: 'sand', rect: [22, 262, 62, 134] }, { s: 'sand', poly: [[196, 24], [244, 24], [236, 128], [186, 120]] }],
-    forces: [{ k: 'slope', rect: [96, 244, 242, 156], dir: [-1, 0], f: 105 }],
+    forces: [{ k: 'slope', rect: [96, 244, 242, 156], dir: [-1, 0], f: 190 }],
     bars: [{ a: [22, 410], b: [206, 410], r: 7 }, { a: [338, 232], b: [166, 232], r: 7 }],
     bumps: [{ x: 292, y: 478, r: 12, m: 'rubber' }, { x: 62, y: 128, r: 13, m: 'rubber' }],
   },
@@ -57,7 +58,7 @@ export const CLASSICS: Course[] = [
     grounds: [{ s: 'mud', rect: [22, 270, 48, 80] }],
     forces: [
       { k: 'slope', rect: [96, 306, 168, 104], dir: [0, 1], f: 430 },
-      { k: 'slope', rect: [96, 206, 168, 70], dir: [0, -1], f: 170 },
+      { k: 'slope', rect: [96, 206, 168, 70], dir: [0, -1], f: 200 },
       { k: 'wind', rect: [290, 226, 48, 190], dir: [0, 1], f: 620, pulse: [3.4, 1.7] },
     ],
     bars: [{ a: [146, 128], b: [170, 142], r: 5, m: 'stone' }, { a: [214, 128], b: [190, 142], r: 5, m: 'stone' }],
@@ -134,7 +135,7 @@ export const CLASSICS: Course[] = [
     tee: [30, 450, 132, 112], start: [104, 540], hole: [262, 526],
     solids: [{ p: [[170, 190], [190, 190], [190, 420], [170, 420]] }, { p: [[170, 484], [190, 484], [190, 578], [170, 578]] }],
     forces: [
-      { k: 'belt', rect: [76, 240, 94, 110], dir: [0, 1], f: 70 }, { k: 'boost', rect: [28, 330, 34, 90], dir: [0, -1], f: 1300 },
+      { k: 'belt', rect: [76, 240, 94, 110], dir: [0, 1], f: 70 }, { k: 'boost', rect: [28, 330, 34, 90], dir: [0, -1], f: 620 },
       { k: 'belt', rect: [190, 400, 148, 42], dir: [1, 0], f: 80 },
     ],
     grounds: [{ s: 'ice', rect: [22, 56, 316, 74] }, { s: 'sand', rect: [286, 484, 52, 94] }],
@@ -147,8 +148,8 @@ export const CLASSICS: Course[] = [
   },
 ];
 
-/** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts et terrains2.ts. */
-export const COURSES: Course[] = [...CLASSICS, ...TERRAINS, ...TERRAINS2];
+/** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
+export const COURSES: Course[] = [...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3];
 const byId = new Map<string, Course>();
 /** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }

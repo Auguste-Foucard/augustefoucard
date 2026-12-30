@@ -32,11 +32,12 @@ export function sfx(k: string, p = 0.5, far = 1) {
   if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, v = far;
   if (['wall', 'stone', 'rubber', 'candy', 'mover'].includes(k)) { if (t - lastHit < 0.025) return; lastHit = t; }
   switch (k) {
-    case 'shot': tone('ball', 520 + 320 * p, t, { v: (0.3 + 0.16 * p) * v, d: 0.07, type: 'triangle', to: 260 }); noise('ball', t, { v: (0.14 + 0.36 * p) * v, d: 0.045, f: 2600 }); if (p > 0.3) { tone('ball', 150, t, { v: 0.5 * p * v, d: 0.16, to: 52 }); noise('ball', t + 0.02, { v: 0.2 * p * v, d: 0.16 + 0.14 * p, f: 900, q: 0.8, to: 3200 }); } break;
+    // Le putter : un claquement sec, un corps grave et un souffle, chacun d'autant plus présent que la balle part vite.
+    case 'shot': tone('ball', 640 + 420 * p, t, { v: (0.2 + 0.3 * p) * v, d: 0.05 + 0.02 * p, type: 'triangle', to: 280 }); noise('ball', t, { v: (0.1 + 0.45 * p) * v, d: 0.028 + 0.02 * p, f: 3000 }); tone('ball', 120 + 50 * p, t, { v: (0.08 + 0.62 * p) * v, d: 0.08 + 0.13 * p, to: 46 }); if (p > 0.3) noise('ball', t + 0.015, { v: 0.3 * (p - 0.2) * v, d: 0.12 + 0.24 * p, f: 700, q: 0.8, to: 1800 + 2200 * p }); break;
     case 'drop': tone('ball', 900, t, { v: 0.16 * v, d: 0.05, type: 'triangle', to: 620 }); tone('ball', 620, t + 0.07, { v: 0.09 * v, d: 0.05, type: 'triangle', to: 480 }); break;
     case 'tape': noise('field', t, { v: 0.34 * v, d: 0.2, f: 3000, q: 1.6, to: 900 }); tone('field', 260, t, { v: 0.14 * v, d: 0.16, type: 'triangle', to: 120 }); break;
     case 'aim': tone('ball', 300 + 500 * p, t, { v: 0.05, d: 0.03, type: 'triangle' }); break;
-    case 'wall': tone('field', 330 + 120 * p, t, { v: (0.08 + 0.35 * p) * v, d: 0.08, type: 'triangle', to: 190 }); noise('field', t, { v: 0.16 * p * v, d: 0.03, f: 1800 }); break;
+    case 'wall': tone('field', 360 + 140 * p, t, { v: (0.05 + 0.42 * p) * v, d: 0.05 + 0.05 * p, type: 'triangle', to: 200 }); tone('field', 910 + 160 * p, t, { v: 0.12 * p * v, d: 0.03 }); noise('field', t, { v: 0.22 * p * v, d: 0.025, f: 2100 }); if (p > 0.45) tone('field', 110, t, { v: 0.4 * (p - 0.3) * v, d: 0.11, to: 58 }); break;
     case 'stone': tone('field', 720, t, { v: (0.06 + 0.2 * p) * v, d: 0.05, type: 'square', to: 420 }); noise('field', t, { v: 0.25 * p * v, d: 0.04, f: 3600 }); break;
     case 'rubber': tone('field', 190, t, { v: 0.4 * v, d: 0.24, to: 520 }); break;
     case 'mover': tone('field', 150, t, { v: 0.4 * v, d: 0.12, type: 'triangle', to: 90 }); break;
@@ -62,7 +63,7 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'elofin': [1047, 1319, 1568].forEach((f, i) => tone('ui', f, t + i * 0.05, { v: 0.14, d: 0.4, type: 'triangle' })); break;
     case 'evolve': tone('ui', 180, t, { v: 0.22, d: 0.62, to: 900, type: 'triangle' }); [523, 784, 1047, 1568].forEach((f, i) => tone('ui', f, t + 0.62 + i * 0.06, { v: 0.2, d: 0.8, type: 'triangle' })); noise('ui', t + 0.62, { v: 0.18, d: 0.5, f: 5200 }); [2093, 2637, 3136, 4186].slice(0, Math.max(0, Math.round(p * 7) - 3)).forEach((f, i) => tone('ui', f, t + 0.9 + i * 0.09, { v: 0.1, d: 0.9, type: 'triangle' })); if (p > 0.7) [131, 196, 262].forEach((f) => tone('ui', f, t + 0.62, { v: 0.15, d: 1.6 })); break;
     case 'count': tone('ui', 523 + 262 * p, t, { v: 0.13 + 0.06 * p, d: 0.09, type: 'triangle' }); break;
-    case 'hit': tone('ball', 1500, t, { v: (0.16 + 0.3 * p) * v, d: 0.05, type: 'triangle', to: 900 }); tone('ball', 2300, t, { v: 0.12 * v, d: 0.03 }); noise('ball', t, { v: (0.1 + 0.2 * p) * v, d: 0.025, f: 4200 }); break;
+    case 'hit': tone('ball', 1450 + 250 * p, t, { v: (0.1 + 0.4 * p) * v, d: 0.045 + 0.03 * p, type: 'triangle', to: 900 }); tone('ball', 2500, t, { v: (0.05 + 0.12 * p) * v, d: 0.03 }); noise('ball', t, { v: (0.06 + 0.3 * p) * v, d: 0.022, f: 4400 }); if (p > 0.35) tone('ball', 170, t, { v: 0.5 * p * v, d: 0.12, to: 62 }); break;
     case 'mort': noise('ball', t, { v: 0.6 * v, d: 0.45, f: 700, q: 0.7, to: 90 }); tone('ball', 220, t, { v: 0.4 * v, d: 0.5, to: 45 }); tone('ball', 440, t + 0.12, { v: 0.16 * v, d: 0.18, to: 330 }); tone('ball', 330, t + 0.3, { v: 0.16 * v, d: 0.4, to: 165 }); break;
     case 'poof': noise('ball', t, { v: 0.4 * v, d: 0.3, f: 1200, q: 0.8, to: 260 }); tone('ball', 640, t, { v: 0.2 * v, d: 0.24, to: 150 }); break;
     case 'turn': [660, 990].forEach((f, i) => tone('ui', f, t + i * 0.08, { v: 0.2, d: 0.2, type: 'triangle' })); break;
