@@ -399,7 +399,7 @@ function marksOn(g: Ctx, b: Ball, TX: number) {
   g.restore();
 }
 function skin(b: Ball, TX = 96): Uint8ClampedArray {
-  const id = TX === 96 ? b.id : b.id + TX; let d = skins.get(id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; if (texture(g, b, TX)) { if (!b.solo) marksOn(g, b, TX); d = g.getImageData(0, 0, TX, TX).data; skins.set(id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
+  const id = TX === 96 ? b.id : b.id + TX; let d = skins.get(id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; g.imageSmoothingQuality = 'high'; if (texture(g, b, TX)) { if (!b.solo) marksOn(g, b, TX); d = g.getImageData(0, 0, TX, TX).data; skins.set(id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
   for (let i = 0; i < 38; i++) { const u = Math.sqrt((i + 0.5) / 38) * r * 0.96, a = i * 2.39996; disc(g, Math.cos(a) * u, Math.sin(a) * u, r * 0.06, 'rgba(20,20,60,.16)'); } // alvéoles
   marksOn(g, b, TX); d = g.getImageData(0, 0, TX, TX).data; if (b.img === undefined) skins.set(id, d); else void ready.then(() => skins.delete(id)); return d;
 }
@@ -412,7 +412,7 @@ const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0
  * `poses` contient plusieurs orientations quand elle tourne vite : leur moyenne donne un filé, comme sur une vraie balle. `px` : taille d'une unité à l'écran.
  */
 export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses: Rot[], px: number, fine = false, who: object = g.canvas) {
-  const TX = fine ? (b.solo ? 384 : 192) : 96, n = fine ? Math.min(b.solo ? 320 : 160, Math.ceil(r * (b.solo ? 3 : 2))) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))); let p = spheres.get(n)!, q = balls.get(who)!;
+  const n = fine ? Math.min(b.solo ? 320 : 160, Math.ceil(r * (b.solo ? 3 : 2))) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))), TX = !fine || (b.solo && n < 90) ? 96 : b.solo && n > 180 ? 384 : 192; let p = spheres.get(n)!, q = balls.get(who)!;
   if (!p) { p = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = ((i + 0.5) * 2) / n - 1, Y = ((j + 0.5) * 2) / n - 1, l = Math.hypot(X, Y), f = l > 0.999 ? 0.999 / l : 1, k = (j * n + i) * 4; p[k] = X * f; p[k + 1] = Y * f; p[k + 2] = Math.sqrt(Math.max(0, 1 - (l * f) ** 2)); p[k + 3] = l > 1.12 ? 0 : 1; } spheres.set(n, p); }
   if (q?.n !== n) { const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!; q = { n, cv, g: c, img: c.createImageData(n, n) }; balls.set(who, q); }
   const t = skin(b, TX), o = q.img.data, h = TX / 2 - 0.01, w = 1 / poses.length;

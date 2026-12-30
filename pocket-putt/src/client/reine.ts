@@ -3,10 +3,10 @@
  * Comme pour les autres balles, tout se déduit du temps écoulé : adversaires, coéquipiers et spectateurs voient exactement la même scène.
  */
 import { AURAS, fig, glow, type Fig } from './balls.ts';
-import { back, cl, ease, FIN, hash, halo, rays, ring, TAU } from './finish.ts';
+import { cl, ease, FIN, hash, halo, TAU } from './finish.ts';
 import { A, type C, circ, fill, FX, haze, line, poly, star, U } from './trails.ts';
 type Ctx = CanvasRenderingContext2D;
-const { sin, cos, PI, abs, floor, min, max } = Math, IVORY = '#fff3dc', NIGHT = '#17141f', GOLD = '#ffd257';
+const { sin, cos, PI, floor, min, max } = Math, IVORY = '#fbe9b8', NIGHT = '#201d45', GOLD = '#ffd257';
 const lum = (g: Ctx, c: string, x: number, y: number, r: number, a: number) => { const o = g.globalAlpha; g.globalAlpha = o * a; g.drawImage(glow(c), x - r, y - r, r * 2, r * 2); g.globalAlpha = o; };
 export const PIECES: Fig[] = ['hcav', 'htour', 'hpion', 'holo'];
 
@@ -34,35 +34,48 @@ AURAS.reine = (g, t, rear) => {
   for (let i = 0; i < 3; i++) { const v = t * 0.5 + i / 3, u = v % 1, a = floor(v) * 2.4 + i * 2.1; g.save(); g.globalAlpha *= sin(u * PI); g.translate(cos(a) * 1.05, sin(a) * 1.05); g.scale(0.2 * sin(u * PI), 0.2 * sin(u * PI)); star(g, i ? '#fff6dc' : '#ffffff'); g.restore(); }
 };
 
-/** Échiquier miniature déroulé derrière la balle : quatre cases de large. En vieillissant, chaque case se détache et devient un grain d'or. */
+/**
+ * Traînée royale : un ruban d'échiquier bordé d'or, qui s'affine. Ses cases se détachent ensuite en éclats dorés, et une reine translucide
+ * apparaît un instant dans le sillage avant de s'effacer. Tout reste derrière la balle : rien ne gêne la visée.
+ */
 FX.reine = (c: C) => {
-  haze(c, '#ffe6cf', 2, 0.3); haze(c, '#ffd3ec', 1.5, 0.16); const { g, l, r } = c, W = 0.92 * r, N = 4; let q = l[0];
+  haze(c, '#ffe08a', 1.5, 0.2); const { g, l, r } = c, N = 4; let q = l[0]; const wide = (d: C['l'][number]) => r * (0.5 + 0.42 * (1 - U(c, d)));
   for (const d of l) {
-    if (d === q || d.k - q.k !== 1) { q = d; continue; } const u = U(c, d), a = A(c, d), n0x = -sin(q.a), n0y = cos(q.a), n1x = -sin(d.a), n1y = cos(d.a), e = 0.12;
+    if (d === q || d.k - q.k !== 1) { q = d; continue; } const u = U(c, d), a = A(c, d), n0x = -sin(q.a), n0y = cos(q.a), n1x = -sin(d.a), n1y = cos(d.a), e = 0.12, W0 = wide(q), W1 = wide(d);
     if (u < 1) for (let i = 0; i < N; i++) {
-      const h = hash(d.k * 3.1 + i * 17), off = 0.36 + 0.5 * h, s0 = W * ((2 * i) / N - 1), s1 = W * ((2 * i + 2) / N - 1), dark = (d.k + i) & 1;
-      if (u < off) { g.globalAlpha = min(1, a * 1.3 + 0.06); g.fillStyle = dark ? NIGHT : IVORY; g.beginPath(); g.moveTo(q.x + n0x * s0, q.y + n0y * s0); g.lineTo(d.x + n1x * s0 + cos(d.a) * e, d.y + n1y * s0 + sin(d.a) * e); g.lineTo(d.x + n1x * s1 + cos(d.a) * e, d.y + n1y * s1 + sin(d.a) * e); g.lineTo(q.x + n0x * s1, q.y + n0y * s1); g.fill(); }
-      else { const v = (u - off) / (1 - off), m = (s0 + s1) / 2, z = r * 0.2 * (1 - v * 0.7), x = d.x + n1x * m * (1 + v * 0.9) + (h - 0.5) * r * v, y = d.y + n1y * m * (1 + v * 0.9) - r * 0.9 * v * h; g.globalAlpha = (1 - v) * 0.95; g.fillStyle = i & 1 ? '#fff1b8' : '#ffc53a'; g.beginPath(); g.moveTo(x, y - z); g.lineTo(x + z, y); g.lineTo(x, y + z); g.lineTo(x - z, y); g.fill(); }
+      const h = hash(d.k * 3.1 + i * 17), off = 0.46 + 0.4 * h, p0 = (2 * i) / N - 1, p1 = (2 * i + 2) / N - 1, dark = (d.k + i) & 1;
+      if (u < off) { g.globalAlpha = min(1, a * 1.5 + 0.08); g.fillStyle = dark ? NIGHT : IVORY; g.beginPath(); g.moveTo(q.x + n0x * W0 * p0, q.y + n0y * W0 * p0); g.lineTo(d.x + n1x * W1 * p0 + cos(d.a) * e, d.y + n1y * W1 * p0 + sin(d.a) * e); g.lineTo(d.x + n1x * W1 * p1 + cos(d.a) * e, d.y + n1y * W1 * p1 + sin(d.a) * e); g.lineTo(q.x + n0x * W0 * p1, q.y + n0y * W0 * p1); g.fill(); }
+      else if (h > 0.25) { const v = (u - off) / (1 - off), m = (W1 * (p0 + p1)) / 2, z = r * (0.14 + 0.1 * hash(i + d.k)) * (1 - v * 0.6), k = m * (1 + v * 1.6) + (h - 0.6) * r * v, w = d.a + (h - 0.5) * 3 * v; g.save(); g.globalAlpha = 1 - v; g.translate(d.x + n1x * k, d.y + n1y * k - r * 0.5 * v * h); g.rotate(w); g.fillStyle = i & 1 ? '#ffe9a0' : '#f7c343'; g.fillRect(-z, -z, z * 2, z * 2); g.restore(); }
     }
-    if (u < 0.62) { g.globalAlpha = min(1, a * 1.3) * (1 - u / 0.62); g.strokeStyle = GOLD; g.lineWidth = r * 0.1; g.beginPath(); for (const s of [-W, W]) { g.moveTo(q.x + n0x * s, q.y + n0y * s); g.lineTo(d.x + n1x * s, d.y + n1y * s); } g.stroke(); } q = d;
+    if (u < 0.6) { g.globalAlpha = min(1, a * 1.5) * (1 - u / 0.6); g.strokeStyle = '#ffdf7a'; g.lineWidth = r * 0.09; g.beginPath(); for (const s of [-1.16, 1.16]) { g.moveTo(q.x + n0x * W0 * s, q.y + n0y * W0 * s); g.lineTo(d.x + n1x * W1 * s, d.y + n1y * W1 * s); } g.stroke(); } q = d;
   }
-  for (const d of l) { if (d.k % 11 !== 5) continue; const u = U(c, d); if (u >= 1) continue; const s = d.k % 22 === 5 ? 1 : -1; g.save(); g.globalAlpha = min(1, A(c, d) * 1.2); g.translate(d.x - sin(d.a) * s * r * (1.2 + 0.7 * u), d.y + cos(d.a) * s * r * (1.2 + 0.7 * u) - r * 0.9 * u); g.rotate(0.25 * s * u); fig(g, PIECES[floor(d.k / 11) % 3], r * 1.75 * back(min(1, u * 6 + 0.3)) * (1 - 0.2 * u)); g.restore(); }
+  for (const d of l) { const n = d.k % 34; if (n !== 12 && n !== 20 && n !== 27) continue; const u = U(c, d), v = cl((u - 0.5) / 0.5); if (v <= 0 || v >= 1) continue; g.save(); g.translate(d.x, d.y - r * 0.5 * v);
+    if (n === 20) { g.globalAlpha = 0.62 * sin(v * PI) * min(1, d.p * 4); g.translate(0, r); g.rotate(0.12 * sin(d.k)); fig(g, 'holo', r * 3.7 * (0.85 + 0.15 * ease(v * 3)), true); } else { const z = r * 0.55 * sin(v * PI); g.translate(-sin(d.a) * r * (n === 12 ? 1.6 : -1.6), cos(d.a) * r * (n === 12 ? 1.6 : -1.6)); g.scale(z, z); star(g, '#fff3c4'); } g.restore(); }
+  g.globalAlpha = 1;
 };
 
-/** La couronne de lumière, dessinée d'un seul trait qui avance de 0 à 1. Largeur 2, hauteur 1. */
-const trait = (g: Ctx, u: number) => { const L = 5.4; for (const [c, w] of [['rgba(255,190,60,.45)', 0.26], ['#ffd257', 0.12], ['#fffbe6', 0.05]] as const) { g.beginPath(); g.moveTo(-0.68, 0.5); g.lineTo(-1, -0.42); g.quadraticCurveTo(-0.3, -0.1, 0, -0.9); g.quadraticCurveTo(0.3, -0.1, 1, -0.42); g.lineTo(0.68, 0.5); g.setLineDash([L * u, L]); line(g, c, w); } g.setLineDash([]); [[-1, -0.42, 0.28], [0, -0.9, 0.5], [1, -0.42, 0.75]].forEach(([x, y, a]) => { const k = back(cl((u - a) * 5)); if (k > 0) { circ(g, 0.13 * k, x, y); fill(g, '#fff3c4'); } }); };
-/** « Échec et mat » : l'échiquier s'allume, la Reine s'élève dans une explosion d'or, sa couronne se dessine, puis tout devient étoiles. */
+/** Pion de lumière dans son médaillon, sur l'orbite de la Reine. */
+const medal = (g: Ctx, n: Fig, s: number) => { circ(g, s); g.save(); g.globalAlpha *= 0.55; fill(g, '#3f7a2c'); g.restore(); line(g, 'rgba(255,214,98,.45)', s * 0.26); circ(g, s); line(g, '#ffeeb0', s * 0.1); fig(g, n, s * 1.25); };
+/** Rubans de lumière qui montent du trou. `k` : hauteur, `a` : force. */
+const wisps = (g: Ctx, t: number, k: number, a: number, H: number) => { const o = g.globalAlpha; for (const [x, w, p, h] of [[0, 0.17, 0, 1], [-0.5, 0.08, 2, 0.66], [0.45, 0.07, 4, 0.55]] as const) for (const [c, m] of [['rgba(255,200,80,.35)', 3.2], ['#fff0b4', 1]] as const) { g.globalAlpha = o * a; g.beginPath(); for (let i = 0; i <= 22; i++) { const v = i / 22, y = -H * h * k * v, X = sin(v * 5.2 - t * 3 + p) * 0.62 * v + x * sin(v * PI); if (i) g.lineTo(X, y); else g.moveTo(X, y); } line(g, c, w * m); } g.globalAlpha = o; };
+/**
+ * « Échec et mat », en trois temps : à 0,2 s l'échiquier s'allume autour du trou ; à 0,7 s la Reine de lumière s'en élève, un cavalier et une tour
+ * en orbite ; à 1,5 s il n'en reste qu'un ruban de lumière et des éclats d'or.
+ */
 FIN.reine = (f) => {
-  const { g, u } = f, gone = cl((u - 0.7) / 0.26), v = min(1, u / 0.05) * (1 - gone), H = 7.6, up = back(cl((u - 0.09) / 0.25)), t = u * 1.5;
-  const place = max(0.5, min(1, f.top / 10.1)); if (place < 1) g.scale(place, place); // trou près du haut de l'écran : tout tient quand même, couronne comprise
-  halo(f, GOLD, 7.5, 0.8); g.save(); g.translate(0, 0.35);
-  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const d = abs(i) + abs(j), q = ease((u - 0.03 * d) * 6) * (1 - ease((u - 0.68 - 0.03 * (6 - d)) * 6)); if (q <= 0.02 || d > 5) continue; const x = (i - j) * 0.78, y = (i + j) * 0.42, k = 0.5 + 0.5 * q, dark = (i + j) & 1, w = max(0, sin((u * 3 - d * 0.16) * PI)); g.save(); g.globalAlpha = q * (dark ? 0.8 : 0.9); g.translate(x, y); g.scale(k, k); poly(g, [0, -0.42, 0.78, 0, 0, 0.42, -0.78, 0]); fill(g, dark ? '#1b1724' : '#fff0cf'); if (w > 0.1) { g.globalAlpha *= w * 0.55; fill(g, '#ffc53a'); } line(g, 'rgba(255,210,87,.7)', 0.05); g.restore(); }
-  g.restore(); ring(f, '#fff3c4', 0.8, 7, 0.5, 0.08, 0.5); ring(f, GOLD, 0.8, 5.4, 0.3, 0.16, 0.62); rays(f, 18, 7.2, '#ffe9a0', 0.12, 0.08, 0.66, true);
-  g.globalAlpha = v; if (u > 0.2) court(g, t, true, ['hcav', 'htour', 'hpion'], 6, 3.9 * ease((u - 0.2) * 4), 0.3, 1.9, 2.4);
-  // la Reine : d'ivoire et d'or en montant, elle devient lumière avant de se dissoudre
-  if (u > 0.09 && gone < 1) { const h = cl((u - 0.46) / 0.2); g.save(); g.beginPath(); g.rect(-9, -20, 18, 20.4); g.clip(); g.translate(0, 0.4 + H * (1 - up) - 0.5 * gone); lum(g, '#ffe9a0', 0, -H * 0.45, H * 0.62, 0.85); if (h < 1) { g.globalAlpha = v; fig(g, 'reine', H, true); } if (h > 0) { g.globalAlpha = v * h; fig(g, 'holo', H * 1.01, true); } g.restore(); }
-  const c = cl((u - 0.32) / 0.26); if (c > 0 && gone < 1) { g.save(); g.globalAlpha = v; g.translate(0, -H - 0.75 - 0.12 * sin(t * 6)); g.scale(1.75, 1.75); trait(g, c); g.restore(); }
-  g.globalAlpha = v; if (u > 0.2) court(g, t, false, ['hcav', 'htour', 'hpion'], 6, 3.9 * ease((u - 0.2) * 4), 0.3, 1.9, 2.4);
-  for (let i = 0; i < 74; i++) { const h = (i * 0.618 + f.s * 0.13) % 1, h2 = (i * 0.7549 + f.s * 0.29) % 1, b = i < 12, a = b ? 0.1 + 0.05 * h2 : 0.62 + 0.14 * ((i * 0.5698) % 1), x = (u - a) / (b ? 0.5 : 0.2 + 0.16 * h); if (x <= 0 || x >= 1) continue; const w = b ? (i / 12) * TAU + h : 0, R = (2 + 4 * h2) * ease(x), Y = -H * h2, X = b ? cos(w) * R : (h - 0.5) * (3.8 - 2.4 * h2) * (1 + 2.2 * x), z = (b ? 0.36 : 0.5) * (0.6 + 0.8 * h) * sin(min(1, x * 1.4 + 0.15) * PI); if (z <= 0) continue; g.save(); g.globalAlpha = 1 - x * 0.6; g.translate(X, b ? sin(w) * R * 0.75 - 1.4 * x : Y - 2.4 * x * x); g.scale(z, z); g.rotate(h * 0.6); star(g, i % 3 ? '#ffe28a' : '#ffffff'); g.restore(); }
+  const { g, u } = f, t = u * 1.5, H = 7.8, up = ease(cl((t - 0.24) / 0.36)), gone = cl((t - 1.02) / 0.26), v = 1 - gone, board = ease(cl(t / 0.2)) * (1 - ease(cl((t - 0.98) / 0.3)));
+  const place = max(0.5, min(1, f.top / 9.4)); if (place < 1) g.scale(place, place); // trou près du haut de l'écran : tout tient quand même
+  halo(f, GOLD, 5.6, 0.7);
+  g.save(); g.beginPath(); g.rect(-9, -9, 18, 18); g.moveTo(1.06 / place, 0); g.arc(0, 0, 1.06 / place, 0, TAU, true); g.clip();
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const d = Math.hypot(i, j); if (d > 4.6 || (!i && !j)) continue; const q = cl(board * 1.7 - d * 0.15), w = max(0, sin((t * 2.4 - d * 0.2) * PI)) ** 3, k = q * (1 - (d / 5) ** 2); if (k <= 0.02) continue; g.globalAlpha = k * ((i + j) & 1 ? 0.92 : 0.3); g.fillStyle = (i + j) & 1 ? (w > 0.5 ? '#fff3b8' : '#ffe388') : '#2f7a2a'; const z = 0.5 * (0.6 + 0.4 * q); g.fillRect(i - z, (j - z) * 0.66, z * 2, z * 1.32); } g.restore();
+  const o = ease(cl(t / 0.3)), rg = (1 - cl((t - 0.3) / 0.35)) * cl(t * 20); if (rg > 0) for (const [c, w] of [['rgba(255,205,80,.5)', 0.32], ['#fff6cf', 0.1]] as const) { g.globalAlpha = rg; g.beginPath(); g.ellipse(0, 0, 0.8 + 3.3 * o, (0.8 + 3.3 * o) * 0.66, 0, 0, 7); line(g, c, w); }
+  const orb = ease(cl((t - 0.4) / 0.3)), R = 3.4 * orb, Y = -H * 0.5, turn = PI + 0.3 + (t - 0.7) * 0.9;
+  const side = (rear: boolean) => { if (!orb || !v) return; g.globalAlpha = v * orb * 0.9; for (const [c, w] of [['rgba(255,205,80,.4)', 0.2], ['#ffefb0', 0.07]] as const) { g.beginPath(); g.ellipse(0, Y, R, R * 0.34, -0.06, rear ? PI : 0, rear ? TAU : PI); line(g, c, w); } (['hcav', 'htour'] as Fig[]).forEach((n, i) => { const a = turn + i * PI, s = sin(a); if (s < 0 !== rear) return; g.save(); g.globalAlpha = v * orb; g.translate(cos(a) * R, Y + s * R * 0.34); medal(g, n, 0.98 * (1 + 0.12 * s) * orb); g.restore(); }); };
+  side(true);
+  if (up > 0 && v > 0) { g.save(); g.beginPath(); g.rect(-9, -20, 18, 20.1); g.clip(); g.translate(0, H * (1 - up) - 0.7 * gone); g.globalAlpha = v * up; lum(g, '#ffd257', 0, -H * 0.5, H * 0.62, 0.85); lum(g, '#fff3c4', 0, 0, 2.4, 0.9); g.globalAlpha = v; g.scale(1 - 0.35 * gone, 1 + 0.08 * gone); fig(g, 'esprit', H, true); g.restore(); }
+  side(false);
+  const s = cl((t - 0.92) / 0.24), e = 1 - cl((t - 1.24) / 0.25); if (s > 0 && e > 0) { g.globalAlpha = 1; wisps(g, t, ease(s), min(s * 1.5, e), H * 0.86); }
+  for (let i = 0; i < 44; i++) { const h = (i * 0.618 + f.s * 0.13) % 1, h2 = (i * 0.7549 + f.s * 0.29) % 1, b = i < 12, a = b ? 0.42 + 0.2 * h2 : 0.96 + 0.16 * h2, x = (t - a) / (b ? 0.5 : 0.36); if (x <= 0 || x >= 1) continue;
+    const X = b ? (i & 1 ? 1 : -1) * (1.7 + 2.2 * h) : (h - 0.5) * (2 + 2.6 * x), y = b ? -H * (0.3 + (0.75 * ((i * 5) % 12)) / 12) : -H * 0.85 * h2 - 1.1 * x, z = (b ? 0.2 + 0.4 * h : 0.13 + 0.12 * h) * sin(min(1, x * 1.3 + 0.12) * PI); if (z <= 0) continue; g.save(); g.globalAlpha = 1 - x * 0.5; g.translate(X, y); if (b || i % 5 === 0) { g.scale(z * (b ? 1 : 2), z * (b ? 1 : 2)); star(g, '#fff6d2'); } else { g.rotate(h * 6 + x * 2); g.fillStyle = i % 3 ? '#ffd766' : '#fff0b0'; g.fillRect(-z, -z, z * 2, z * 2); } g.restore(); }
   g.globalAlpha = 1;
 };
