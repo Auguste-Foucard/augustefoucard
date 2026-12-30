@@ -346,7 +346,8 @@ function versus(m: Any): string {
 function present(m: Any) {
   const wait = m.comp ? Math.max(0, HUNT - (S.seek ? performance.now() - S.seek.t : 0)) : 0, ok = () => game.m?.id === m.id && !game.m!.round && game.m!.phase === 'count';
   if (wait && !S.seek) over(seekHtml(m.mode, m)); S.seek = null;
-  setTimeout(() => { if (!ok() || game.m!.t0 - net.now() < 300) { if (!S.seek && $('.hunt')) over(''); return; } over(versus(m)); paint($('#over')); game.overlay = false; if (wait) sfx('friend'); setTimeout(() => { if (ok()) net.send('go'); }, 3400); }, wait);
+  // Le minuteur d’une recherche annulée n’efface jamais la suivante.
+  setTimeout(() => { if (!ok() || game.m!.t0 - net.now() < 300) { if (!S.seek && $('.hunt') && (!game.m || game.m.id === m.id)) over(''); return; } over(versus(m)); paint($('#over')); game.overlay = false; if (wait) sfx('friend'); setTimeout(() => { if (ok()) net.send('go'); }, 3400); }, wait);
 }
 const hideIntro = () => { $('.hunt')?.remove(); const e = $('.intro'); if (e) { e.classList.add('bye'); setTimeout(() => e.remove(), 260); } };
 game.intro = hideIntro;
