@@ -7,7 +7,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 export type Line = [string, string];
 export const NOTES: Note[] = [
   { v: '5.9.3', date: '2026-12-30', title: 'Une balle rare encore plus belle',
-    play: [['gift', 'Une balle rare a été redessinée, avec une nouvelle traînée et une nouvelle finition au trou.']] },
+    play: [['gift', 'Une balle rare a été redessinée, avec une nouvelle traînée et une nouvelle finition au trou.']],
+    fix: [['check', 'Sur téléphone, le message « Dernière chance ! » ne déborde plus de l’écran.']] },
   { v: '5.9.2', date: '2026-12-30', title: 'Des cadeaux plus soignés',
     play: [['gift', 'L’ouverture d’un cadeau personnel est plus belle : lumières plus douces, étapes plus nettes et mouvements plus fluides.']],
     fix: [['check', 'Le motif d’une balle rare montrait des raccords quand elle roulait. Il est maintenant continu.']] },

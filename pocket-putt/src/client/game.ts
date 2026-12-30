@@ -296,7 +296,7 @@ export class Game {
     else void net.ask('power', { slot: k, tick: Math.floor(this.tick()) }).then((r) => { if (r.error) { this.flash(r.error); sfx('error'); } else sfx(w === 'fly' ? 'anchor' : 'power'); });
     buzz(8); this.drawHud();
   }
-  flash(t: string) { const e = $('#flash'); e.textContent = t; e.classList.toggle('long', t.length > 7); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  flash(t: string) { const e = $('#flash'); e.textContent = t; e.classList.toggle('long', t.length > 7); e.style.setProperty('--k', String(Math.max(6, 136 / t.length))); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 
   // ------------------------------------------------------------ boucle d'affichage
   private frame(t: number) {
