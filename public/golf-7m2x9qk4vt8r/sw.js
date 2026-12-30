@@ -1,5 +1,5 @@
 // Coquille hors ligne : le jeu s'ouvre même sans réseau (jouer demande une connexion). Le réseau est toujours prioritaire pour la page.
-const V = 'ppl-f00d491219', SHELL = ["./","./assets/balls-3c71ff00ab.webp","./assets/aura-8c886270cd.webp","./assets/roll-8f15391950.webp","./assets/crest-e0ba107139.webp","./assets/chests-46d2c54e67.webp","./assets/fins-9c102f67d3.webp","./assets/kanit-05bf6519b5.woff2","./assets/nunito-392ceb65b7.woff2","./assets/app-4d8ac58dad.js","./assets/app-4ed623b645.css"];
+const V = 'ppl-c1e44e6a95', SHELL = ["./","./assets/balls-3c71ff00ab.webp","./assets/aura-8c886270cd.webp","./assets/roll-8f15391950.webp","./assets/crest-e0ba107139.webp","./assets/chests-46d2c54e67.webp","./assets/fins-9c102f67d3.webp","./assets/kanit-05bf6519b5.woff2","./assets/nunito-392ceb65b7.woff2","./assets/app-24b1fff1b6.js","./assets/app-6ed396123e.css"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('ppl-') && n !== V).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
