@@ -234,8 +234,9 @@ export class Game {
    */
   /** appelé à chaque image pendant un replay */ beat: (() => void) | null = null;
   /** Pendant un replay, toucher l'écran passe au tir suivant. */ nextShot: (() => void) | null = null;
+  /** tutoriel : reçoit les tirs à la place du serveur */ local: ((seg: Seg) => void) | null = null;
   private down(e: PointerEvent) {
-    if (this.m?.film) { e.preventDefault(); this.nextShot?.(); return; }
+    if (this.aim?.id === -7) this.aim = null; /* visée de démonstration */ if (this.m?.film && !this.local) { e.preventDefault(); this.nextShot?.(); return; }
     e.preventDefault(); if (this.aim) { this.aim = null; return; } const m = this.m; if (!m) return;
     if (!this.canShoot()) { if (m.phase === 'play' && m.turn && m.turn.i >= 0 && m.turn.i !== this.me && this.me >= 0) this.nope(); return; }
     $('#flash').classList.remove('on'); try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ }
@@ -266,6 +267,7 @@ export class Game {
     const a = this.aim; if (!a || a.id !== e.pointerId) return; if (a.X === undefined || Math.hypot(e.clientX - a.X, e.clientY - a.Y!) > 7) this.move(e); /* un doigt qui se lève glisse de quelques points : le tir reste celui qu'on voyait */ if (!a.ok || !this.canShoot()) { this.aim = null; if (!a.far) this.tap(a.x, a.y); return; }
     if (this.tick() < 0) { this.aim = null; this.flash('Attends le départ !'); return; }
     const m = this.m!, b = m.balls[this.me], shot = this.shotFor(); shot.tick = Math.max(shot.tick, m.turn ? m.turn.at : b.rest); this.aim = null; const at = b.place ? teeClamp(this.c, b.x, b.y, this.taken()) : null;
+    if (this.local) { if (at) { [b.x, b.y] = at; delete b.place; delete b.out; } const f = energy(m.slots[this.me].P, shot); buzz(Math.round(6 + 24 * f)); this.local({ x: b.x, y: b.y, shot, o: [], ...this.home(b) }); return; }
     if (!net.up) { this.flash('Reconnexion…'); return; }
     if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
@@ -555,7 +557,7 @@ export class Game {
     const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, m.balls[i].uses[k] > 0 ? '' : 'off')).join('')}</span>`);
     const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = !!m.tb && !m.tb.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}" data-a="card:slot:${i}" role="button" aria-label="Classement et statistiques de ${esc(s.name)}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${turn ? '<em class="tm num" aria-label="Secondes restantes"></em>' : ''}${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small><strong>${m.wins[s.team]}</strong></div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
-    const last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = m.film ? 'Replay' : this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
+    const last = !m.tb && !!t && t.i >= 0 && m.phase === 'play' && m.balls.some((b) => b.fin !== null), cap = this.local ? 'Tutoriel' : m.film ? 'Replay' : this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? 'Vrais joueurs' : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
     // Trois repères, jamais plus : couleur du gagnant, gris barré pour une manche nulle, contour clair pour la manche en cours.
     const done = m.results.filter((r) => !r.tie).slice(0, 2), live = this.still ? done.length : Math.min(done.length, m.phase === 'between' ? done.length - 1 : 2), tie = this.still ? m.tie ?? m.results.find((r) => r.tie) : undefined, now3 = m.tb ? 2 : Math.max(0, live), end = m.phase === 'done' || m.winner >= 0;
     const say = [0, 1, 2].map((k) => { const r = k < 2 ? done[k < live ? k : 9] : tie; return r ? (r.win < 0 ? 'nul' : 'won') : k === now3 && !end ? 'cur' : ''; }), dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb ? 'Manche 3 sur 3, tie-break' : `Manche ${Math.min(3, now3 + 1)} sur 3`}">${say.map((c, k) => { const r = k < 2 ? done[k] : tie; return `<i class="${c}"${c === 'won' ? ` style="--w:${TEAM[r!.win]}"` : ''}></i>`; }).join('')}</span>` : '';
