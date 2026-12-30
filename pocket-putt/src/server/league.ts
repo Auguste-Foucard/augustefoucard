@@ -183,7 +183,7 @@ export class League extends DurableObject<Env> {
   prestige(uid: string): number { const u = this.user(uid), n = pr.checkPrestige(u.p, this.row(uid).peak); if (n) this.save(u); return n; }
   me(uid: string): Msg {
     const u = this.user(uid), now = Date.now(); this.prestige(uid); if (pr.refreshMissions(u.p, now)) this.save(u);
-    const s = pr.seasonOf(now); return { t: 'me', v: VERSION, id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
+    const s = pr.seasonOf(now), g = this.sql.exec('SELECT who FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; return { t: 'me', v: VERSION, ...(g ? { gift: g.who } : {}), id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
   }
   mini(uid: string) { const u = this.user(uid); return { uid, name: u.name, avatar: u.p.avatar, ...(u.p.photo ? { ph: u.p.photo } : {}), lvl: pr.levelOf(u.p.xp).lvl, title: u.p.title, ...(u.p.pres ? { pres: u.p.pres } : {}) }; }
   friends(uid: string): Msg {
@@ -718,6 +718,8 @@ export class League extends DurableObject<Env> {
     },
     stat(uid, m) { const u = this.user(uid), e = pr.upgradeStat(u.p, m.s as Stat); if (e) return e; const g = pr.noGains(); pr.checkAch(u.p, g, Date.now()); this.save(u); this.send(uid, this.me(uid)); return { s: STATS.indexOf(m.s as Stat) }; },
     ballup(uid, m) { const u = this.user(uid), e = pr.upgradeBall(u.p, String(m.b)); if (e) return e; this.save(u); this.send(uid, this.me(uid)); },
+    /** Ouvre le plus ancien cadeau reçu : la balle n'est donnée qu'à cet instant, une seule fois. */
+    gift(uid, _m, now) { const u = this.user(uid), r = this.sql.exec('SELECT id,ball,who FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; if (!r) return 'Ce cadeau est déjà ouvert.'; this.sql.exec('DELETE FROM gifts WHERE id=?', r.id); const ball = pr.giveBall(u.p, r.ball as string); pr.checkAch(u.p, pr.noGains(), now); this.save(u); this.send(uid, this.me(uid)); return ball ? { ball, who: r.who } : 'Ce cadeau est vide.'; },
     chest(uid, m, now) { const u = this.user(uid), loot = pr.openChest(u.p, clampInt(m.i, 0, 99, 0), Math.random); if (!loot) return 'Coffre introuvable.'; if (loot.title) u.p.fresh = u.p.fresh.filter((t) => t !== loot.title!.t); const g = pr.noGains(); pr.checkAch(u.p, g, now); this.save(u); this.send(uid, this.me(uid)); return { loot, ach: g.ach }; },
     buy(uid, m) { const u = this.user(uid), e = pr.buy(u.p, String(m.k), String(m.v)); if (e) return e; this.save(u); this.send(uid, this.me(uid)); },
     login(uid, _m, now) { const u = this.user(uid), g = pr.claimLogin(u.p, now); if (!g) return 'Déjà récupéré aujourd’hui.'; this.save(u); this.send(uid, this.me(uid)); return { gains: g, streak: u.p.login.streak }; },

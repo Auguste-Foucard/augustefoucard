@@ -147,6 +147,11 @@ function takeBall(p: Profile, rar: number, rnd: () => number) {
   const pool = BALLS.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
   if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; return { id: b.id, rar, isNew, shards };
 }
+/** Une balle précise, offerte : si le joueur l'a déjà, elle devient des éclats comme un doublon de coffre. */
+export function giveBall(p: Profile, id: string) {
+  const b = BALL.get(id); if (!b) return null; const isNew = !p.balls[id], shards = isNew ? 0 : RARITIES[b.rar].dup;
+  if (isNew) p.balls[id] = { lvl: 1 }; p.shards += shards; return { id, rar: b.rar, isNew, shards };
+}
 /** Victoire finale d'un tournoi, en plus des points gagnés à chaque match. `w` : chances (%) de rareté de la balle, de Commune à Ancestrale. */
 export const TOUR_PRIZE = [
   { chest: 3, coins: 300, gems: 6, w: [0, 84, 14, 1.8, 0.15, 0.05] },

@@ -34,6 +34,8 @@ export const MIGRATIONS = [
   // `inv` garde la dernière invitation de chaque ami, pour la retrouver en ouvrant le jeu.
   `CREATE TABLE push(ep TEXT PRIMARY KEY, uid TEXT, k TEXT, a TEXT, w TEXT, ts INTEGER); CREATE INDEX pu_u ON push(uid);
    CREATE TABLE inv(t TEXT, f TEXT, code TEXT, ts INTEGER, seen INTEGER, data TEXT, PRIMARY KEY(t,f));`,
+  // Cadeaux déposés par l'administration : une balle, de la part de quelqu'un. La ligne disparaît quand le joueur ouvre le paquet.
+  `CREATE TABLE gifts(id INTEGER PRIMARY KEY, uid TEXT, ball TEXT, who TEXT, ts INTEGER); CREATE INDEX gi_u ON gifts(uid,id);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

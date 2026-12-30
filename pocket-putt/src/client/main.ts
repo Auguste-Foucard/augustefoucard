@@ -334,9 +334,20 @@ function tellNews() {
   if (!S.me || S.me.p.news === VERSION || S.told || game.m || S.room || S.seek || S.sheet || S.queue || document.body.classList.contains('dming') || document.activeElement?.tagName === 'INPUT') return;
   S.told = true; S.sheet = { k: 'news' }; net.send('news', { v: VERSION }); render(true); sfx('level');
 }
+/** Cadeau reçu : le paquet attend le calme du menu, puis s'ouvre au toucher sur la balle offerte. */
+function tellGift() {
+  const who: string = S.me?.gift; if (!who || game.m || S.seek || S.sheet || S.queue || S.opening || $('#unbox') || $('#tfx') || $('#cad') || S.me.p.news !== VERSION && !S.told || document.body.classList.contains('dming') || document.activeElement?.tagName === 'INPUT') return;
+  const e = document.createElement('div'), de = /^[aeiouyhàâéèêîôû]/i.test(who) ? 'd’' : 'de '; e.id = 'cad'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Cadeau');
+  e.innerHTML = `<i class="ry"></i><h2>Un cadeau<br>de la part ${de}${esc(who)}</h2><button aria-label="Ouvrir le cadeau">${art('gift')}</button><p>Touche le paquet pour l’ouvrir</p>`; document.body.append(e); sfx('level');
+  e.querySelector('button')!.onclick = async () => {
+    if (S.opening) return; S.opening = true; e.classList.add('open'); sfx('charge', 2.09); buzz(25); const [r] = await Promise.all([ask('gift'), new Promise((f) => setTimeout(f, calm.matches ? 0 : 900))]); S.opening = false; e.remove();
+    if (!r) { render(true); return; } const w = r.ball, q = BALL.get(w.id)!;
+    showBall(q.id, `${rarBadge(q.rar)}<h2>${q.name}</h2><p class="new">Offerte par ${esc(r.who)}</p>${w.shards ? `<div class="gain"><span>${art('shard')}+${w.shards}</span></div>` : ''}<div class="row">${w.isNew ? btn(`wear:${q.id}`, 'Équiper', 'sun') : ''}${btn('unbox', 'Continuer', w.isNew ? 'glass' : 'sun')}</div>`);
+  };
+}
 /** Titres gagnés : leur révélation attend le calme, après la partie, le coffre ou la note de version. */
 function tellTitles() {
-  const l: string[] = S.me?.p.fresh ?? []; if (!l.length || game.m || S.seek || S.sheet || S.queue || S.opening || $('#unbox') || $('#tfx') || S.me.p.news !== VERSION && !S.told || document.body.classList.contains('dming') || document.activeElement?.tagName === 'INPUT') return;
+  const l: string[] = S.me?.p.fresh ?? []; if (!l.length || game.m || S.seek || S.sheet || S.queue || S.opening || $('#unbox') || $('#tfx') || S.me.gift || $('#cad') || S.me.p.news !== VERSION && !S.told || document.body.classList.contains('dming') || document.activeElement?.tagName === 'INPUT') return;
   S.me.p.fresh = []; net.send('vu'); reveal(l, async (t) => !!(await ask('equip', { k: 'title', v: t })), () => render(true));
 }
 /** Le serveur annonce une version plus récente que cette page : on la recharge une fois, au menu. */
@@ -361,6 +372,7 @@ function render(force = false) {
     if (!old || old.h !== h) { const o = document.createElement('div') as HTMLElement & { h?: string }; o.id = 'qs'; o.h = h; o.innerHTML = h; if ($('#qs .mini')) o.classList.add('still'); old?.remove(); $('#over').append(o); }
   } else $('#qs')?.remove();
   dot(); chatLayout(); talkLayout();
+  if (game.m || S.seek) $('#cad')?.remove(); else if (S.me?.gift) { clearTimeout(S.gt); S.gt = setTimeout(tellGift, 400); }
   paint(document.body); if (S.me?.p.fresh?.length) { clearTimeout(S.ft); S.ft = setTimeout(tellTitles, 450); }
 }
 function paint(root: ParentNode) {
