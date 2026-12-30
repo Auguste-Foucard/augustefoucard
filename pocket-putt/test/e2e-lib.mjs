@@ -17,7 +17,7 @@ export async function player(browser, name, o = {}) {
   p.drag = async (dx, dy, hold) => {
     await p.seat();
     // Le geste part toujours du milieu de l'écran, jamais de la balle.
-    const g = await p.state(() => { const G = __ppl.game, pl = G.canPlace(), x = innerWidth / 2, y = innerHeight / 2; return { x, y, max: G.span(y), dead: pl ? 18 : 12 }; }), { x, y, max, dead } = g, u = (Math.sqrt(0.3025 + (1.8 * Math.hypot(dx, dy)) / 1000) - 0.55) / 0.9, L = dead + u * (max - dead), l = Math.hypot(dx, dy) || 1, ex = x - (dx / l) * L, ey = y - (dy / l) * L;
+    const g = await p.state(() => { const G = __ppl.game, pl = G.canPlace(), x = innerWidth / 2, y = innerHeight / 2; return { x, y, max: G.span(y), dead: pl ? 18 : 12 }; }), { x, y, max, dead } = g, u = (Math.sqrt(0.1024 + (2.72 * Math.hypot(dx, dy)) / 1000) - 0.32) / 1.36, L = dead + u * (max - dead), l = Math.hypot(dx, dy) || 1, ex = x - (dx / l) * L, ey = y - (dy / l) * L;
     if (!p.cdp && !o.desktop) p.cdp = await ctx.newCDPSession(page); const T = async (t, X, Y) => o.desktop ? (t === 'touchStart' ? (await page.mouse.move(X, Y), page.mouse.down()) : t === 'touchEnd' ? page.mouse.up() : page.mouse.move(X, Y)) : p.cdp.send('Input.dispatchTouchEvent', { type: t, touchPoints: t === 'touchEnd' ? [] : [{ x: X, y: Y }] });
     await T('touchStart', x, y); await T('touchMove', (x + ex) / 2, (y + ey) / 2); await T('touchMove', ex, ey); if (hold) await hold(); await T('touchEnd', ex, ey);
   };

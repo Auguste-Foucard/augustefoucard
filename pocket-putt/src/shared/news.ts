@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '3.1', date: '2026-12-30', title: 'Une visée toute en finesse',
+    play: [['target', 'Le trait de visée est beaucoup plus fin, blanc translucide, et s’efface vers son extrémité. Il ne traverse plus le terrain et n’a plus de cercle au bout.'], ['target', 'Le cône de précision devient un voile discret autour du trait.'], ['spark', 'Le pourcentage est presque deux fois plus petit, sur un fond léger, juste à côté de ta balle.'], ['flag', 'Petits tirs bien plus faciles à doser : la force monte doucement au début du geste, puis franchement à la fin. La force maximale ne change pas.']],
+    fix: [['check', 'Lever le doigt ne décale plus le tir : la balle part exactement comme affiché.']] },
   { v: '3.0', date: '2026-12-30', title: 'La signature de ta balle',
     feat: [['flag', 'Chaque balle a sa propre animation quand elle tombe dans le trou : dragon, phénix, éclair, pétales, loup de glace… Plus elle est rare, plus c’est spectaculaire.'], ['music', 'Chaque balle a aussi son propre son à l’arrivée dans le trou.'], ['spark', 'À l’arrêt, une aura dans son univers tourne autour d’elle. Elle s’efface dès que la balle roule.']],
     more: [['sapin', 'Les apparences de Noël ont chacune leur traînée, leur aura et leur finition.']],
