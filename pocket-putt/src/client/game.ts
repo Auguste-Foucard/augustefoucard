@@ -34,8 +34,8 @@ interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /*
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
 export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER ? 'à l’eau' : (d * 0.3).toFixed(2).replace('.', ',') + ' cm');
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
-/** Demi-largeur du trait : un tiers du diamètre de la balle, d'un bord à l'autre. */
-export const BEAM = 0.33 * BALL_R;
+/** Demi-largeur du trait jusqu'à la Précision : 29 % du diamètre de la balle, d'un bord à l'autre. L'éventail part d'un tiers, sans marche. */
+export const BEAM = 0.29 * BALL_R;
 /** Longueur du trait de visée pour `n` % de force : elle grandit régulièrement, la même pour toutes les balles. Elle dit la puissance, pas l’endroit où la balle s’arrêtera. */
 export const beamReach = (n: number) => BALL_R + (n < 100 ? 2.9 * n : 290 + 1.8 * (n - 100));
 /** Du geste (points d'écran) au pourcentage : le même pour tout le monde. Un point vaut 0,3 % au départ et 0,75 % à 100 % ; plus de Force se tire plus loin, sans rendre le doigt nerveux. */
@@ -496,7 +496,7 @@ export class Game {
     // Teinte : crème pour moi, couleur d'équipe éclaircie pour les autres ; elle chauffe avec l'écart entre la force et la Précision.
     const base = mine ? [255, 249, 232] : [1, 3, 5].map((k) => (parseInt(line.slice(k, k + 2), 16) + 255) / 2), heat = Math.min(1, open / 0.075), mix = (k: number) => base.map((v, q) => Math.round(v + ([226, 142, 104][q] - v) * k)).join();
     const ramp = (o: number, dark = false) => { const q = g.createLinearGradient(...at(d0, 0), ...at(reach, 0)); for (const [u, k] of [[0, 1], [0.3, 0.9], [0.62, 0.6], [0.85, 0.24], [1, 0]]) q.addColorStop(u, `rgba(${dark ? '24,38,34' : mix(heat * Math.min(1, u * 1.5) * 0.85)},${(o * k * (1 - 0.35 * heat * u)).toFixed(3)})`); return q; };
-    const band = (e: number) => { const h = (d: number) => BEAM + e + d * open; g.beginPath(); g.moveTo(...at(d0, h(d0))); g.lineTo(...at(reach, h(reach))); g.lineTo(...at(reach, -h(reach))); g.lineTo(...at(d0, -h(d0))); g.closePath(); };
+    const band = (e: number) => { const h = (d: number) => BEAM + 0.04 * BALL_R * heat + e + d * open; g.beginPath(); g.moveTo(...at(d0, h(d0))); g.lineTo(...at(reach, h(reach))); g.lineTo(...at(reach, -h(reach))); g.lineTo(...at(d0, -h(d0))); g.closePath(); };
     g.save(); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; g.setLineDash([]);
     band(0.4); g.strokeStyle = ramp(0.34, true); g.lineWidth = 0.9; g.stroke(); band(0); g.fillStyle = ramp(0.95); g.fill();
     // Repères : seulement s'ils peuvent servir, et recalculés seulement quand la visée change.

@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '3.7', date: '2026-12-30', title: 'Un trait un peu plus fin',
+    play: [['target', 'Jusqu’à ta Précision, le trait de visée est très légèrement plus fin.']] },
   { v: '3.6', date: '2026-12-30', title: 'Un trait deux fois plus long',
     play: [['target', 'Le trait de visée est deux fois plus long à puissance égale : à 20 %, il a la longueur qu’il avait à 40 %. La force des tirs et le geste ne changent pas.']] },
   { v: '3.5', date: '2026-12-30', title: 'Un tir que tu maîtrises',
