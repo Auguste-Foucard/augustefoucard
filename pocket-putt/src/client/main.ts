@@ -6,6 +6,7 @@ import { cm, Game, hex, TEAM } from './game.ts';
 import { avatar, icon } from './icons.ts';
 import { drawBall, drawSpin, thumb } from './render.ts';
 import { demo, drawTrail, newPath } from './trails.ts';
+import { drawFinish, idle, lasts } from './finish.ts';
 import { art, DEFS, world } from './art.ts';
 import { emblem } from './emblem.ts';
 import { chestPic, closeChest, flipCard, openChest } from './chest.ts';
@@ -18,7 +19,7 @@ import { activeEvent, EVENTS, isEventAvatar, ownerOf, pastEvents, register, rewa
 import { NOTES, VERSION, type Note } from '../shared/news.ts';
 import { closeChat, initChat, layout as chatLayout, onDm, openChat, refresh as chatRefresh, reload as chatReload, unread } from './chat.ts';
 import { closeTalk, endTalk, fresh, initTalk, isOpen as talkOpen, layout as talkLayout, onTalk, openTalk, quick, setHeads, setTalk, toggle } from './talk.ts';
-import { buzz, playing, prefs, savePrefs, setTrack, sfx, suspend, unlock } from './audio.ts';
+import { buzz, finishSound, playing, prefs, savePrefs, setTrack, sfx, suspend, unlock } from './audio.ts';
 
 type Any = Record<string, any>;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
@@ -310,11 +311,13 @@ const TILT = ['deer', 'santa', 'ginger', 'gift', 'gold', 'img'];
 /** Les balles rares gardent une marge autour d'elles pour leur aura ; la feuille de style compense en agrandissant leur dessin. */
 function paintBall(c: HTMLCanvasElement, t = performance.now() / 1000) { const g = c.getContext('2d')!, r = c.width / 2, b = BALL.get(c.dataset.ball!)!, fx = c.classList.contains('fx'); g.clearRect(0, 0, c.width, c.height); if ('spin' in c.dataset && !calm.matches) { drawSpin(g, b, r, r, fx ? (r * 0.94) / 1.5 : r * 0.94, t, fx); return; } drawBall(g, b, r, r, fx ? (r * 0.94) / 1.5 : r * 0.94, TILT.includes(b.pat) ? 0 : 0.5, fx ? t : -1); }
 /** Fiche d'une balle : elle roule en boucle sur la pelouse, avec sa vraie traînée. */
-let demoOn: HTMLCanvasElement | null = null, demoPath = newPath();
+let demoOn: HTMLCanvasElement | null = null, demoPath = newPath(), demoFall = -1;
 function rollDemo() {
   const c = document.querySelector<HTMLCanvasElement>('.sheet .tdemo'); if (!c) { demoOn = null; return; } requestAnimationFrame(rollDemo); const g = c.getContext('2d')!, w = c.width, h = c.height, t = calm.matches ? 1.4 : performance.now() / 1000, r = 21, k = r / 8, b = BALL.get(c.dataset.trail!)!, fresh = demoOn !== c; if (fresh) { demoOn = c; demoPath = newPath(); }
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#6fbd45'; g.fillRect(0, 0, w, h); g.fillStyle = '#7cc850'; for (let i = 0; i < 12; i++) for (let j = i & 1; j < 4; j += 2) g.fillRect(i * 55, j * 55, 55, 55);
-  g.scale(k, k); const [x, y] = demo(demoPath, w / k, h / k, t, fresh); drawTrail(g, b, demoPath, 8, t); g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(x + 2, y + 4, 7.6, 5.6, 0, 0, 7); g.fill(); drawBall(g, b, x, y, 8, 0, b.rar > 1 && !b.skin ? t : -1); g.setTransform(1, 0, 0, 1, 0, 0);
+  g.scale(k, k); const d = demo(demoPath, w / k, h / k, t, fresh), { x, y, fall } = d, [X, Y] = d.hole; g.fillStyle = '#dff5c8'; g.beginPath(); g.arc(X, Y, 11.4, 0, 7); g.fill(); g.fillStyle = '#1c2330'; g.beginPath(); g.arc(X, Y, 10, 0, 7); g.fill(); drawTrail(g, b, demoPath, 8, t);
+  if (fall < 0) { g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(x + 2, y + 4, 7.6, 5.6, 0, 0, 7); g.fill(); drawBall(g, b, x, y, 8, 0, d.v < 1 && (b.rar > 1 || b.skin) ? t : -1); if (d.v < 1 && b.rar < 2 && !b.skin) { g.save(); g.translate(x, y); idle(g, b, 8, t, 1); g.restore(); } } else if (fall < lasts(b)) { drawFinish(g, b, X, Y, 9, fall, Math.floor(t / 4)); if (demoFall !== Math.floor(t / 4)) { demoFall = Math.floor(t / 4); sfx('hole', 1, 0.5); finishSound(b.id, 0.7); } }
+  g.setTransform(1, 0, 0, 1, 0, 0);
 }
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 setInterval(() => { if (document.hidden || calm.matches || (document.body.classList.contains('playing') && !$('.intro'))) return; const cover = $('.sheet>div') as HTMLElement | null; for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas.fx,canvas[data-spin]')) { if (cover && !cover.contains(c)) continue; const q = c.getBoundingClientRect(); if (q.bottom > 0 && q.top < innerHeight && q.width) paintBall(c); } }, 40);

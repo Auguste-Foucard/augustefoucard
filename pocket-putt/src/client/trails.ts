@@ -116,18 +116,30 @@ const FX: Record<string, (c: C) => void> = {
   lave: (c) => { haze(c, '#ff4a0a', 1.9, 0.55); cracks(c, 1.45); each(c, 2, { along: true, size: 0.6, side: 1.1, grow: 0.1 }, (g, h) => flame(g, pick(['#ff5a14', '#ff8a1c', '#d82a08'], h), '#ffe27a')); each(c, 4, { size: 0.36, side: 2, spin: 2, off: 1 }, (g) => { poly(g, [-0.9, 0.3, -0.3, -0.9, 0.8, -0.5, 0.7, 0.7]); fill(g, '#2c1815'); line(g, '#ff7a1c', 0.2); }); sparksOf(c, ['#ffe27a', '#ffb02e'], 2, 0.13, 2.1); },
   phenix: (c) => { haze(c, '#ff8a14', 2, 0.6); ribbon(c, '#ff5a0a', 1.5, 0.55, 0, 0.4); ribbon(c, '#ffd13a', 0.7, 0.75, 0, 0.4); ribbon(c, '#fffbd8', 0.2, 0.95, 0, 0.4); each(c, 3, { along: true, size: 1, side: 1.5, spin: 0.5 }, (g, h) => feather(g, pick(['#ff7a12', '#ffc23a', '#e8330a'], h), '#fff3b0')); each(c, 1, { size: 0.15, side: 2.2 }, (g, h) => { circ(g); fill(g, pick(['#ffe88a', '#ffb52e', '#ffffff'], h)); }); },
 };
+/** Traînées des apparences de Noël. */
+Object.assign(FX, {
+  xneige: (c) => { haze(c, '#ffffff', 1.4, 0.5); each(c, 2, { size: 0.42, side: 1.2, spin: 1 }, (g) => flake(g, '#ffffff')); },
+  xnoel: (c) => { ribbon(c, '#2f8f4e', 0.6, 0.6); each(c, 3, { size: 0.3, side: 0.9 }, (g, h) => { circ(g); fill(g, pick(['#d8343c', '#ffd257'], h)); }); },
+  xepices: (c) => { ribbon(c, '#8a4d22', 0.8, 0.4); ribbon(c, '#fff4e2', 0.16, 0.9, 0.6, 0.8, 0.3); ribbon(c, '#fff4e2', 0.16, 0.9, -0.6, 0.8, 0.3); each(c, 2, { size: 0.2, side: 1.3 }, (g) => { circ(g); fill(g, '#d9935a'); }); },
+  xrenne: (c) => { haze(c, '#ff3b3b', 1.1, 0.5); ribbon(c, '#ffb0a8', 0.3, 0.6); each(c, 4, { size: 0.32, side: 0.9 }, (g) => star(g, '#ffd257')); },
+  xpere: (c) => { ribbon(c, '#d8343c', 0.95, 0.65); ribbon(c, '#ffffff', 0.26, 0.9, 0.65); ribbon(c, '#ffffff', 0.26, 0.9, -0.65); each(c, 4, { size: 0.34, side: 1.4, spin: 1 }, (g) => flake(g, '#ffffff')); },
+  xetoile: (c) => { haze(c, '#ffd257', 1.4, 0.5); ribbon(c, '#fff3bf', 0.4, 0.8); each(c, 2, { size: 0.5, side: 1.1, spin: 0.6 }, (g) => star(g, '#ffd257')); },
+  xcadeau: (c) => { ribbon(c, '#7a35e0', 0.8, 0.6); ribbon(c, '#ffd257', 0.24, 0.9); each(c, 1, { size: 0.24, side: 1.6, spin: 3 }, (g, h) => { g.fillStyle = pick(['#ffd257', '#ff6b5e', '#7fe08a', '#7cc8ff'], h); g.fillRect(-0.8, -0.5, 1.6, 1); }); },
+} satisfies Record<string, (c: C) => void>);
 const SKIN = (c: C) => { ribbon(c, '#ffffff', 0.4, 0.4); each(c, 3, { size: 0.36, side: 1.2, spin: 1 }, (g) => flake(g, '#ffffff')); sparksOf(c, [c.b.c1, c.b.c2], 3, 0.14); };
 export const hasFx = (id: string) => id in FX;
 /** Durée de vie d'un repère, en secondes : la traînée s'allonge avec la rareté. */
 const LIFE = [0.34, 0.46, 0.6, 0.72, 0.85, 1];
 export function drawTrail(g: Ctx, b: Ball, p: Path, r: number, t: number) {
   const L = b.skin ? 0.5 : LIFE[b.rar]; while (p.l.length && t - p.l[0].t > L) p.l.shift(); if (p.l.length < 2) return; const c = { g, l: p.l, r, t, L, b }; g.save(); if (b.rar < 2 && !b.skin) { ribbon(c, '#ffffff', 0.95, 0.2); ribbon(c, b.c2, 0.7, 0.42); } // sous le motif des plus simples, un sillage à leur couleur
-  (b.skin ? SKIN : FX[b.id] ?? FX.atlas)(c); g.restore();
+  (FX[b.id] ?? (b.skin ? SKIN : FX.atlas))(c); g.restore();
 }
 /** Couleurs des éclats au rebond, propres à chaque balle. */
 export const sparks = (b: Ball) => (b.rar === ANCIENT ? [b.c2, '#ffffff', b.c1] : [b.c2, '#ffffff']);
-/** Petite démonstration en boucle, pour la fiche d'une balle : elle roule en arc, accélère puis ralentit. */
-export function demo(p: Path, w: number, h: number, t: number, fresh: boolean): [number, number, number] {
-  const at = (q: number): [number, number] => { const u = (q * 0.36) % 1, e = u < 0.75 ? (1 - (1 - u / 0.75) ** 2.2) : 1; return [w * (0.1 + 0.78 * e), h * (0.62 - 0.26 * Math.sin(e * 3.14))]; };
-  if (fresh || (t * 0.36) % 1 < 0.02) { p.on = false; } const [x, y] = at(t), [X, Y] = at(t - 0.016), v = Math.hypot(x - X, y - Y) / 0.016; feed(p, x, y, x < X ? 0 : v * 1.6, t); return [x, y, v];
+/** Démonstration en boucle pour la fiche d'une balle : elle attend, roule jusqu'au trou, puis y tombe. Renvoie sa position, sa vitesse et le temps écoulé depuis la chute (négatif avant). */
+export const DEMO = { idle: 1.1, roll: 1.15, all: 4 };
+export function demo(p: Path, w: number, h: number, t: number, fresh: boolean): { x: number; y: number; v: number; fall: number; hole: [number, number] } {
+  const at = (q: number): [number, number] => { const e = Math.max(0, Math.min(1, (q - DEMO.idle) / DEMO.roll)), k = 1 - (1 - e) ** 1.7; return [w * (0.1 + 0.55 * k), h * (0.6 - 0.24 * Math.sin(k * 3.14))]; };
+  const c = t % DEMO.all, [x, y] = at(c), [X, Y] = at(c - 0.016), v = Math.hypot(x - X, y - Y) / 0.016, fall = c - DEMO.idle - DEMO.roll; if (fresh || c < DEMO.idle) p.on = false;
+  if (fall < 0) feed(p, x, y, v * 1.4, t); return { x, y, v, fall, hole: at(9) };
 }

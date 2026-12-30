@@ -4,6 +4,7 @@ import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BAL
 import { teesOf } from '../shared/tee.ts';
 import { ballOf, type Ball } from '../shared/data.ts';
 import { art, effect, ready, texture } from './balls.ts';
+import { idle } from './finish.ts';
 
 type Ctx = CanvasRenderingContext2D;
 export interface View { s: number; ox: number; oy: number; w: number; h: number }
@@ -314,7 +315,7 @@ function pattern(g: Ctx, b: Ball, r: number) {
 /** Dessin d'une balle immobile, dans les menus. `turn` incline le motif. */
 export function drawBall(g: Ctx, b: Ball, x: number, y: number, r: number, turn = 0, time = -1) {
   g.save(); g.translate(x, y); if (time >= 0) effect(g, b, r, time, 1, true);
-  if (b.img !== undefined) { g.save(); g.rotate(turn); const ok = art(g, b, r); g.restore(); if (ok) { if (time >= 0) effect(g, b, r, time, 1, false); g.restore(); return; } }
+  if (b.img !== undefined) { g.save(); g.rotate(turn); const ok = art(g, b, r); g.restore(); if (ok) { if (time >= 0) { effect(g, b, r, time, 1, false); idle(g, b, r, time, 1, 1.32); } g.restore(); return; } }
   g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = b.c1; g.fill(); g.save(); g.clip(); g.rotate(turn); pattern(g, b, r); g.restore();
   if (r > 20) { g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); for (let j = -5; j < 6; j++) for (let i = -5; i < 6; i++) { const x = (i + (j % 2 ? 0.5 : 0)) * r * 0.27, y = j * r * 0.235, d = Math.hypot(x, y) / r; if (d > 0.93) continue; const k = Math.sqrt(1 - d * d), a = Math.atan2(y, x); g.save(); g.translate(x, y); g.rotate(a); g.scale(Math.max(0.35, k), 1); disc(g, 0, 0, r * 0.082, 'rgba(20,20,60,.13)'); disc(g, 0, r * 0.024, r * 0.07, 'rgba(255,255,255,.15)'); g.restore(); } g.restore(); }
   gloss(g, r); g.restore();
@@ -381,7 +382,7 @@ export function thumb(c: Course, w: number): HTMLCanvasElement {
 export { ballOf };
 /** Balle équipée du menu : la vraie balle du jeu, qui tourne lentement sur elle-même. Son reflet, lui, reste en place. */
 export function drawSpin(g: Ctx, b: Ball, x: number, y: number, r: number, t: number, aura: boolean) {
-  g.save(); g.translate(x, y); if (aura) effect(g, b, r, t, 1, true); drawRoll(g, b, 0, 0, r, [rolled(upright(), 0.96, 0.28, (t * 6.2832) / 16)], 1, true); if (aura) effect(g, b, r, t, 1, false); g.restore();
+  g.save(); g.translate(x, y); if (aura) effect(g, b, r, t, 1, true); drawRoll(g, b, 0, 0, r, [rolled(upright(), 0.96, 0.28, (t * 6.2832) / 16)], 1, true); if (aura) { effect(g, b, r, t, 1, false); idle(g, b, r, t, 1, 1.32); } g.restore();
 }
 export { BALL_R, inShape };
 /** Le damier de départ s'éclaire doucement : c'est le moment de choisir sa place. `a` de 0 à 1. */

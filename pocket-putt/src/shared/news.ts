@@ -6,6 +6,10 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '3.0', date: '2026-12-30', title: 'La signature de ta balle',
+    feat: [['flag', 'Chaque balle a sa propre animation quand elle tombe dans le trou : dragon, phénix, éclair, pétales, loup de glace… Plus elle est rare, plus c’est spectaculaire.'], ['music', 'Chaque balle a aussi son propre son à l’arrivée dans le trou.'], ['spark', 'À l’arrêt, une aura dans son univers tourne autour d’elle. Elle s’efface dès que la balle roule.']],
+    more: [['sapin', 'Les apparences de Noël ont chacune leur traînée, leur aura et leur finition.']],
+    play: [['friends', 'Tout le monde voit et entend la même animation au même moment : coéquipiers, adversaires et spectateurs.'], ['target', 'Dans la fiche d’une balle, la démonstration montre maintenant l’aura, la traînée et la finition.']] },
   { v: '2.9', date: '2026-12-30', title: 'Chaque tir se savoure',
     feat: [['spark', 'Courants dans le gazon : de petites flèches tondues dévient ta balle en douceur, droites ou en diagonale. Elle ne s’arrête jamais dessus.'], ['chest', 'Les cartes d’atout sont limitées : chaque utilisation en match en dépense une. Plus une carte est utile, plus elle est rare.']],
     more: [['flag', '12 nouveaux terrains : courants opposés, cuvette, manège, circuits à rebonds, îlots, virage porté et grande glissade.'], ['flag', 'Le Chapelet a des passerelles plus larges : moins de balles à l’eau.']],

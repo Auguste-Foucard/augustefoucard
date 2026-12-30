@@ -1,16 +1,17 @@
 /** Vue de match : visée tactile, prédiction locale, lissage des autres joueurs, tableau de marque. */
 import { course } from '../shared/courses.ts';
 import { H, W, type Course } from '../shared/course.ts';
-import { BALL_R, compile, flowAt, FRICTION, HZ, simulate, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
+import { BALL_R, compile, flowAt, FRICTION, HOLE_R, HZ, simulate, spread, surfaceAt, type Params, type Shot, type SimResult } from '../shared/physics.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
-import { POWERS, QUICK, type PowerId } from '../shared/data.ts';
+import { BALL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { IN_WATER, NOT_PLAYED, TEAM as TEAMS, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
+import { drawFinish, idle, lasts } from './finish.ts';
 import { drawTrail, feed, newPath, sparks, type Path } from './trails.ts';
 import { icon } from './icons.ts';
 import { face as pic } from './photo.ts';
-import { buzz, prefs, rolling, savePrefs, sfx } from './audio.ts';
+import { buzz, finishSound, prefs, rolling, savePrefs, sfx } from './audio.ts';
 import { net } from './net.ts';
 
 /** Durée de l'alerte de fin de tour, en secondes. */
@@ -50,6 +51,7 @@ export class Game {
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = ''; private secs = 0;
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
+  /** balles en train de tomber : leur finition, avec le tick de l'événement pour graine commune à tous les écrans */ private fins: { id: string; x: number; y: number; s: number; t: number }[] = [];
   private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private tags: { x: number; y: number; w: number }[] = []; /** recul du terrain après un choc, en pixels */ private jolt: [number, number] = [0, 0]; /** l'image se fige un instant sur un gros choc */ private hold = 0; /** éclair de départ d'un tir */ private dash: { x: number; y: number; t: number; p: number; k: number } | null = null; private rings: { x: number; y: number; t: number; p: number }[] = [];
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
@@ -89,7 +91,7 @@ export class Game {
     // Un autre est en train de placer sa balle : une remise à jour ne la fait pas disparaître.
     if (same && old) m.balls.forEach((b, i) => { const o = old.balls[i] as Ball; if (i !== mine && b.place && o?.place && o.set) Object.assign(b, { x: o.x, y: o.y, set: true }); });
     this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
-    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; }
+    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; }
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     this.play = null; this.told = '';
     // L'orientation des balles survit aux manches, aux tours et aux resynchronisations.
@@ -271,7 +273,7 @@ export class Game {
     this.streak(g); for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, performance.now() / 1000); // sous toutes les balles
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     if (this.elim) this.skull(g);
-    this.scene.over(g, tick, time, near || !!this.aim); this.names(g, items, dt); this.scene.particles(g, dt);
+    this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (performance.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s); return true; }); this.names(g, items, dt); this.scene.particles(g, dt);
     this.aims(g, dt); // en dernier : la visée passe au-dessus du terrain, des obstacles et des balles
     for (const o of items) if (o.q.say && performance.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 27, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);
@@ -342,7 +344,7 @@ export class Game {
     if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'tape') s.burst(e.x, e.y, 9, ['#ffb347', '#fff0c8'], 55, 2, 0.4); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(Math.round(10 + 20 * p)); }
     else if (e.k === 'splash') s.burst(e.x, e.y, 22, vol ? ['#ffd05a', '#f0642c'] : this.c.theme === 'iles' ? '#fff' : ['#bfe9fb', '#fff', '#3fa9dc'], 110, 3, 0.7, 60); else if (e.k === 'portal') s.burst(e.x, e.y, 12, ['#7a4fd0', '#f09a2c'], 90, 2.4); else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
-    else if (e.k === 'hole') { s.burst(e.x, e.y, 34, ['#f7c948', '#e23f45', '#3fa9dc', '#fff', '#5cb257'], 190, 3.2, 0.95, 90); if (i === this.me) buzz(30); }
+    else if (e.k === 'hole') { const id = this.m!.slots[i].ball, [x, y] = compile(this.c).holes.reduce((a, h) => (Math.hypot(h[0] - e.x, h[1] - e.y) < Math.hypot(a[0] - e.x, a[1] - e.y) ? h : a)); this.fins.push({ id, x, y, s: e.t, t: performance.now() }); finishSound(BALL.has(id) ? id : 'atlas', far); if (i === this.me) buzz(30); }
     if (i === this.me && p > 0.4 && e.k !== 'hit' && SHOCK.includes(e.k)) buzz(Math.round(3 + 9 * p));
   }
   private drawOne(g: CanvasRenderingContext2D, o: { q: Ghost; i: number; x: number; y: number }, time: number) {
@@ -354,6 +356,7 @@ export class Game {
     g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, r * 0.95, r * 0.7, 0, 0, 7); g.fill();
     g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
     const h = o.q.hit, e = h ? performance.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } const st = Math.min(0.14, Math.max(0, o.q.v - 420) / 6500); if (st) { g.rotate(o.q.a); g.scale(1 + st, 1 - st * 0.7); g.rotate(-o.q.a); } if (o.q.pop) { const u = (performance.now() - o.q.pop) / 340; if (u >= 1) o.q.pop = undefined; else { const k = u < 0.6 ? 0.2 + u * 1.65 : 1.19 - (u - 0.6) * 0.475; g.scale(k, k); } } drawRoll(g, B, 0, 0, r, o.q.poses, px, false, (this.discs[o.i] ??= {})); g.restore(); g.globalAlpha = 1; if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, false); g.restore(); }
+    const calm = fx * Math.max(0, 1 - o.q.v / 200) * (this.aim ? 0.7 : 1); if (calm > 0.03) { g.save(); g.translate(o.x, o.y); idle(g, B, r + 2.6, time + o.i * 0.7, calm); g.restore(); }
     if (this.oily(o.i)) { for (let k = 0; k < 5; k++) { const u = (time * 0.8 + k * 0.2) % 1, a = k * 1.257 + time * 1.3, q = r + 2.5 + u * 5, x = o.x + Math.cos(a) * q, y = o.y + Math.sin(a) * q + u * u * 5, s = 1.9 * (1 - u * 0.5); g.globalAlpha = Math.sin(u * Math.PI) * 0.9; g.fillStyle = '#e8a71c'; g.beginPath(); g.moveTo(x, y - s * 1.9); g.quadraticCurveTo(x + s * 1.3, y, x, y + s); g.quadraticCurveTo(x - s * 1.3, y, x, y - s * 1.9); g.fill(); g.fillStyle = '#fff6cf'; g.beginPath(); g.arc(x - s * 0.25, y - s * 0.1, s * 0.3, 0, 7); g.fill(); } g.globalAlpha = 1; }
     if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !m.balls[o.i].place && !this.aim && !this.sent : mine && !m.balls[o.i].place && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     // Tie-break : chaque balle porte le nom de son joueur et sa distance, du côté opposé à la cible pour ne pas passer pour la balle du centre.

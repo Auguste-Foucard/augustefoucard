@@ -51,7 +51,7 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'boost': noise('field', t, { v: 0.3 * v, d: 0.35, f: 700, q: 2, to: 3400 }); break;
     case 'portal': tone('field', 300, t, { v: 0.2 * v, d: 0.3, to: 1300 }); tone('field', 450, t + 0.05, { v: 0.14 * v, d: 0.3, to: 1700 }); break;
     case 'lip': tone('field', 1250, t, { v: 0.2 * v, d: 0.06, type: 'triangle' }); tone('field', 980, t + 0.05, { v: 0.16 * v, d: 0.07, type: 'triangle' }); break;
-    case 'hole': [0, 0.055, 0.1].forEach((o, i) => tone('ball', 300 - i * 50, t + o, { v: 0.4 * v, d: 0.07, type: 'triangle', to: 150 })); [784, 988, 1175].forEach((f, i) => tone('ball', f, t + 0.16 + i * 0.07, { v: 0.2 * v, d: 0.35 })); break;
+    case 'hole': [0, 0.055, 0.1].forEach((o, i) => tone('ball', 300 - i * 50, t + o, { v: 0.4 * v, d: 0.07, type: 'triangle', to: 150 })); break;
     case 'anchor': tone('ball', 220, t, { v: 0.4, d: 0.25, type: 'triangle', to: 70 }); break;
     case 'power': tone('ball', 520, t, { v: 0.2, d: 0.18, to: 1040 }); break;
     case 'click': tone('ui', 620, t, { v: 0.16, d: 0.05, type: 'triangle', to: 420 }); break;
@@ -120,3 +120,34 @@ setInterval(() => {
 // Retour haptique. iOS n'offre pas l'API Vibration : on déclenche l'interrupteur natif, qui vibre légèrement sur les versions récentes.
 let sw: HTMLLabelElement | null = null;
 export function buzz(ms = 10) { if (!prefs.haptic) return; if (navigator.vibrate) { navigator.vibrate(ms); return; } if (!sw) { sw = document.createElement('label'); sw.style.cssText = 'position:fixed;left:-99px;opacity:0;pointer-events:none'; sw.setAttribute('aria-hidden', 'true'); sw.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(sw); } sw.click(); }
+
+/**
+ * Une signature sonore par balle, jouée juste après le « ploc » du trou. Chaque note : timbre (s sinus, t triangle, q carré, w scie, n souffle), fréquence, fréquence d'arrivée, départ et durée en centièmes de seconde, volume en centièmes.
+ */
+const FIN: Record<string, string> = {
+  // Communes : une note claire
+  atlas: 's988,0,0,30,16 s1319,0,8,32,12', marine: 'n900,2600,0,30,20 s660,880,4,20,12 n2200,600,22,30,12', cerise: 't1047,0,0,7,18 t1319,0,6,7,18 t1568,0,12,14,18', citron: 't1760,2200,0,8,16 t2349,0,8,20,12', coquille: 's1175,0,0,30,12 s1397,0,9,30,12 s1760,0,18,40,11', noisette: 's523,0,0,45,14 s659,0,6,45,12 s784,0,12,45,11',
+  // Rares
+  boussole: 't880,0,0,8,16 t1760,0,10,8,12 s1319,0,20,45,14', sillage: 'n5200,900,0,14,34 w1800,220,0,12,10 n3800,700,10,18,20', brume: 's587,0,0,60,14 s880,0,14,55,12 s1109,0,28,45,10', quartz: 's2093,0,0,25,12 s2637,0,5,25,11 s3136,0,10,35,10 n6500,0,0,12,10', comete: 'w150,70,0,34,22 n700,260,0,34,26 n3600,900,4,8,22', flocon: 's2349,0,0,30,10 s1976,0,8,30,10 s2794,0,16,45,9',
+  vinyle: 'n1800,300,0,10,28 n400,2400,10,10,26 q110,0,22,10,12 q165,0,33,18,11', origami: 'n4200,1500,0,6,28 n5200,2200,9,5,24 n3600,6000,17,12,18 t1175,0,20,30,13', fougere: 't587,0,0,40,16 s880,0,5,40,12 s1175,0,12,50,10 n5200,0,0,20,6', pixel: 'q523,0,0,6,11 q659,0,6,6,11 q784,0,12,6,11 q1047,0,18,16,11',
+  // Épiques
+  lagon: 'n6200,3400,0,50,22 n7000,0,6,30,14 s330,392,10,20,14 s392,311,30,26,12', braise: 't90,34,0,50,48 n420,120,0,55,34 n1800,500,12,30,14', givre: 'n900,3600,0,30,22 n900,3600,28,30,18 s1568,0,10,50,11 s2093,0,20,50,10', orage: 's330,660,0,55,16 s495,990,8,55,12 s1760,0,30,40,9', rouage: 's420,300,0,60,18 s432,290,0,60,16 s640,380,16,50,12 n700,300,0,60,12', kintsugi: 't1568,0,0,12,14 t2093,0,8,14,14 t2637,0,16,40,13 n5200,0,0,10,14',
+  circuit: 'q1760,0,0,4,9 q2349,0,5,4,9 q1319,0,10,4,9 q2637,0,15,5,9 w220,880,0,34,8', meduse: 's220,440,0,60,20 s660,990,8,16,12 s880,1320,20,16,11 s1100,1650,32,20,10', lotus: 's392,0,0,75,14 s587,0,10,70,12 s784,0,20,65,11 s1175,0,32,55,9', illusion: 's880,220,0,60,14 s220,880,0,60,14 s886,226,0,60,8', encre: 'n300,1100,0,26,34 s180,90,0,22,28 n1300,400,16,24,18',
+  // Légendaires
+  couronne: 't523,0,0,16,22 t659,0,12,16,22 t784,0,24,16,22 t1047,0,36,65,22 w523,0,36,60,6 w784,0,36,60,5', aurore: 's196,0,0,95,20 s233,0,10,90,15 s932,466,14,70,11 s1397,0,34,60,9 n400,1600,0,36,14', titan: 't65,40,0,80,55 q98,0,3,16,14 n240,90,0,70,36 t131,0,28,50,22 w196,0,28,46,7', eclipse: 's1047,0,0,30,12 s1319,0,10,30,12 s1568,0,20,30,12 s1976,0,30,30,12 s2349,0,40,60,12 s262,0,0,95,10',
+  horloge: 't2200,0,0,3,24 t1700,0,12,3,24 t2200,0,24,3,24 t1700,0,36,3,24 s523,0,48,65,20 s1047,0,48,60,10 s1571,0,48,45,6', vitrail: 'n6200,2600,0,18,34 s2093,0,2,30,11 s1568,0,8,30,11 s2637,0,14,35,10 s3136,0,22,45,9 n7200,3600,14,30,14', opale: 's1319,0,0,60,11 s1661,0,8,60,11 s1976,0,16,60,11 s2489,0,24,65,10 s3322,0,34,60,7', boreale: 's330,415,0,100,14 s494,622,6,95,12 s988,740,16,80,9 n2400,5200,0,90,8',
+  // Mythiques
+  trounoir: 's400,38,0,85,30 n2600,120,0,85,26 w120,30,0,80,12 s48,30,92,40,60 n260,900,92,34,26', foudre: 'n6400,500,0,22,60 w1400,60,0,16,20 t70,34,4,110,55 n260,100,14,100,34 t784,0,38,14,14 t1175,0,50,60,14', totale: 's110,0,0,130,28 s165,0,8,120,18 s880,220,0,55,12 s659,0,58,65,13 s988,0,62,65,11 n300,1800,0,60,16',
+  dragon: 'w95,170,0,40,24 w170,62,36,80,24 n420,1500,0,50,32 n1400,300,40,75,30 s587,880,50,60,10', polaire: 's523,0,0,120,14 s784,0,8,112,13 s1047,0,16,105,12 s1568,0,26,95,11 s2093,0,38,85,10 s3136,0,50,70,7', infini: 's440,880,0,36,15 s880,440,34,36,15 s440,880,68,36,13 s660,0,0,125,11 s1320,0,70,60,9',
+  // Ancestrales
+  neant: 's900,36,0,62,30 n4200,140,0,62,36 w220,40,0,60,12 t44,28,62,85,64 n180,70,62,80,42 s233,0,66,80,15 s349,0,72,72,11', funeste: 's98,87,0,145,30 s147,131,6,135,18 n380,180,0,140,26 s622,587,24,110,11 s740,698,46,95,10 s1245,1175,66,75,6', glacier: 'n5200,2600,0,40,16 s1568,2637,0,48,12 s2093,3136,8,40,10 n6800,1400,76,30,62 t120,46,76,55,40 s3136,0,78,55,10 s2349,0,86,55,9 s3729,0,94,50,7',
+  blizzard: 'n700,2400,0,75,34 n2600,600,60,85,28 s294,440,14,45,20 s440,415,56,70,20 s882,832,56,62,7', lave: 't62,28,0,120,66 n260,70,0,125,48 n1500,300,4,40,34 w82,41,0,90,16 n2600,500,34,60,16 t98,40,40,70,34', phenix: 'n500,3200,0,60,34 n1900,500,46,90,24 s784,1175,14,40,16 s1175,1760,42,50,16 s1760,1568,86,60,12 t392,0,14,120,12 t587,0,42,95,11',
+  // Noël
+  xneige: 'n900,420,0,20,34 s1568,0,8,30,9', xnoel: 's1319,0,0,45,14 s2637,0,0,30,7 s1760,0,14,50,12', xepices: 'n2600,900,0,8,30 t784,0,8,10,16 t988,0,18,24,16', xrenne: 's2093,0,0,14,10 s2093,0,14,14,10 s2093,0,28,14,10 s2489,0,42,34,10', xpere: 't523,0,0,12,18 t523,0,14,12,18 t659,0,28,12,18 t784,0,42,44,18', xetoile: 's1047,0,0,50,13 s1568,0,10,50,12 s2093,0,20,60,11 s3136,0,30,60,7', xcadeau: 'n500,3000,0,22,26 t784,0,20,9,18 t1047,0,30,9,18 t1319,0,40,44,18',
+};
+export const hasSound = (id: string) => id in FIN;
+const WAVE: Record<string, OscillatorType> = { s: 'sine', t: 'triangle', q: 'square', w: 'sawtooth' };
+export function finishSound(id: string, far = 1) {
+  if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.09;
+  for (const q of (FIN[id] ?? FIN.atlas).split(' ')) { const [f, to, a, d, v] = q.slice(1).split(',').map(Number), o = { v: (v / 100) * far, d: d / 100, to: to || undefined }; if (q[0] === 'n') noise('ball', t + a / 100, { ...o, f, q: 0.9 }); else tone('ball', f, t + a / 100, { ...o, type: WAVE[q[0]], a: d > 40 ? 0.02 : 0.003 }); }
+}
