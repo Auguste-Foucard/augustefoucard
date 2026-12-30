@@ -24,7 +24,7 @@ test('tous les modes, entre bots : jugement collectif, même nombre de tirs pour
     }
   }
 });
-test('Champion bat Débutant presque toujours, sans tricher', () => { let w = 0; for (let i = 0; i < 24; i++) if (run(mk("duel", [slot(0, 4), slot(1, 0)], 1)).winner === 0) w++; assert.ok(w >= 20, w + "/24"); });
+test('Champion bat Débutant presque toujours, sans tricher', () => { let w = 0; for (let i = 0; i < 24; i++) if (run(mk("duel", [slot(0, 4), slot(1, 0)], ROUNDS)).winner === 0) w++; assert.ok(w >= 20, w + "/24"); });
 const human = (m: ReturnType<typeof mk>, first = 0) => { const log: Record<string, any>[] = [], r = new Runner(m, Math.random, (e) => log.push(e)); r.startRound(0, 0); m.first = first; m.turn!.i = r.order()[0]; r.advance(m.t0); for (const b of m.balls) delete b.place; return { r, log, at: (t: number) => m.t0 + (t * 1000) / 120 }; };
 test('tirs invalides refusés, chacun son tour, latence bornée', () => {
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.courses[0] = 'chenes'; const { r, at } = human(m);

@@ -25,7 +25,7 @@ export const biomeOf = (c: Course): BiomeId | undefined => worn.get(c);
 
 /** Les environnements qui vont à un parcours : ni les parcours de fête, ni un sol de glace ou de neige sous le soleil. */
 export function fits(c: Course): BiomeId[] {
-  if (c.deco || c.id.includes('~') && !c.id.endsWith('~m') || c.id.startsWith('x-')) return [];
+  if (c.deco || c.id.includes('~') && !c.id.endsWith('~m') || c.id[0] === 'x') return [];
   if (c.theme === 'iles') return ['lagon', 'celeste'];
   if (c.theme === 'neige' || c.grounds?.some((s) => s.s === 'ice' || s.s === 'snow')) return ['nuit', 'celeste', 'enchantee'];
   return ALL.filter((b) => !(b === 'volcanique' && c.theme === 'volcan'));

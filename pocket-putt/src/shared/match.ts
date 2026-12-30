@@ -51,7 +51,7 @@ export interface Match {
   /** tirs déjà joués, pour le replay : gardé par le serveur, jamais envoyé aux joueurs */ film?: import('./film.ts').Take[];
   id: string; room: string; mode: Mode; kind: 'friendly' | 'ranked' | 'training' | 'daily' | 'tour'; std: boolean; /** nombre de manches normales avant le départage */ bo: number;
   slots: Slot[]; courses: string[]; round: number; phase: 'count' | 'play' | 'between' | 'done'; t0: number; until: number;
-  balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** leurs portraits */ crowd?: Record<string, unknown>[]; /** conversation de la partie, ajoutée par le serveur à l'envoi */ talk?: Talk[]; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide le renvoie au départ */ mort?: boolean;
+  balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** tour du tableau : tous ses matchs ont les mêmes parcours et le même décor */ leg?: number; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** leurs portraits */ crowd?: Record<string, unknown>[]; /** conversation de la partie, ajoutée par le serveur à l'envoi */ talk?: Talk[]; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide le renvoie au départ */ mort?: boolean;
   /** entraînement et défi : tick du premier tir, d'où part le chrono */ s0?: number; /** 4 = même nombre de tirs pour tous ; avant = partie commencée avec d'anciennes règles */ v?: number; turn?: Turn; first?: number; /** équipes au tie-break */ tb?: number[]; /** manches de suite où personne n'a joué */ idle?: number; tie?: RoundRes; /** rang final de chaque équipe, 0 = première */ place?: number[]; /** joueurs prêts avant la fin de la présentation */ go?: string[];
 }
 export const COUNTDOWN = 600, BETWEEN = 4200, EARLY = 8, RELAY_AFTER = 15000;
@@ -84,10 +84,12 @@ const LONG = 1 - Math.sqrt(1 - (2 * (MIX[2] + MIX[3])) / 100);
 export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null, crowd = 2): string[] {
   const out: string[] = first ? [first] : [], any = (l: string[]) => { const seen = out.map(baseId), free = l.filter((id) => !seen.includes(id)); return free[Math.floor(rnd() * free.length)]; };
   const ranks: string[][] = [[], [], [], []]; for (const c of COURSES) if (!c.rest && (c.size || crowd < 5 || vaste(c.id))) ranks[lengthOf(c.id)].push(c.id);
+  // Les grands terrains ne se décorent pas : les autres le sont un peu plus souvent, pour que la part voulue de parcours décorés soit tenue.
+  const plain = ranks.reduce((a, l, k) => a + (MIX[k] / 100) * (l.filter((id) => !course(id).size).length / l.length), 0), dress = ev ? ev.mix[0] / (1 - ev.mix[1]) / plain : 0;
   while (out.length < n) {
     const r = rnd(); if (ev && (ev.only || r < ev.mix[1])) { out.push(any(ev.courses)); continue; }
     const once = out.some((id) => lengthOf(baseId(id)) > 1), q = rnd(), long = once ? 0 : n > 1 ? LONG : (MIX[2] + MIX[3]) / 100, k = q < long ? (q < (long * MIX[3]) / (MIX[2] + MIX[3]) ? 3 : 2) : (q - long) / (1 - long) < MIX[0] / (MIX[0] + MIX[1]) ? 0 : 1, id = any(ranks[k]);
-    out.push(id + (ev && r < ev.mix[0] + ev.mix[1] && !course(id).size ? '~' + ev.id : ''));
+    out.push(id + (ev && !course(id).size && rnd() < dress ? '~' + ev.id : ''));
   }
   return out;
 }
@@ -366,7 +368,7 @@ export class Runner {
     const m = this.m, most = Math.max(...m.wins), first = m.wins.flatMap((w, k) => (w === most ? [k] : [])), left = m.bo - this.played; delete m.tb;
     if (first.length === 1 && (left <= 0 || m.wins.every((w, k) => k === first[0] || w + left < most))) this.over(first[0]); else if (left <= 0) this.shootout(first);
   }
-  private shootout(teams: number[]) { const m = this.m; m.tb = teams; m.courses.splice(m.round + 1, 0, TARGETS[Math.floor(this.rnd() * TARGETS.length)]); }
+  private shootout(teams: number[]) { const m = this.m; m.tb = teams; m.courses.splice(m.round + 1, 0, TARGETS[m.tour ? [...m.tour + m.leg].reduce((a, c) => a + c.charCodeAt(0), 0) % TARGETS.length : Math.floor(this.rnd() * TARGETS.length)]); }
   /**
    * Verdict du tie-break, calculé ici (donc côté serveur) sur les positions finales du moteur, une fois tous les tirs joués et toutes les balles arrêtées.
    * Un tir chacun, le plus près du centre l'emporte ; en équipe, c'est la moyenne des coéquipiers. Distance exacte du centre de la balle au centre de la cible.
@@ -388,7 +390,7 @@ export class Runner {
     this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb });
   }
 }
-export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' | 'bo' | 'slots' | 'courses'> & { tour?: string; comp?: boolean; mort?: boolean }): Match {
+export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' | 'bo' | 'slots' | 'courses'> & { tour?: string; leg?: number; comp?: boolean; mort?: boolean }): Match {
   const teams = Math.max(...o.slots.map((s) => s.team)) + 1;
   return { ...o, round: 0, phase: 'count', t0: 0, until: 0, balls: [], wins: Array<number>(teams).fill(0), results: [], winner: -1, v: 4 };
 }

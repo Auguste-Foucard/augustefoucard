@@ -10,7 +10,7 @@ import { aside, type Match, type Seg, type Slot } from './match.ts';
 /** Un tir : manche, joueur, balle, tir, puis les autres balles et l'endroit sec d'où venait une balle à l'eau. */
 export type Take = [round: number, s: number, x: number, y: number, tick: number, dx: number, dy: number, mods: number, o: NonNullable<Seg['o']>, h?: [number, number]];
 export type FilmSlot = Pick<Slot, 'uid' | 'name' | 'avatar' | 'ph' | 'ball' | 'lvl' | 'team' | 'P' | 'powers' | 'pres'> & { bot?: 1 };
-export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; takes: Take[]; /** beau coup : ce qui le distingue */ tag?: string; /** beau coup : parcours de la rencontre et manche, pour retrouver le même décor */ look?: [string[], number] }
+export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; takes: Take[]; /** match de tournoi */ tour?: string; leg?: number; /** beau coup : ce qui le distingue */ tag?: string; /** beau coup : parcours de la rencontre et manche, pour retrouver le même décor */ look?: [string[], number] }
 /** Ce que montre la liste, sans les tirs. */
 export interface FilmCard { id: string; kind: 0 | 1; ts: number; mode: Match['mode']; course: string; tag?: string; win: boolean; score: string; vs: string; shots: number }
 
@@ -33,7 +33,7 @@ export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(cours
 export const valid = (f: Film) => f.courses.every((id, i) => sigOf(id) === f.sig[i]);
 
 const slot = (s: Slot): FilmSlot => ({ uid: s.uid, name: s.name, avatar: s.avatar, ...(s.ph ? { ph: s.ph } : {}), ball: s.ball, lvl: s.lvl, team: s.team, P: s.P, powers: s.powers, ...(s.pres ? { pres: s.pres } : {}), ...(s.uid ? {} : { bot: 1 as const }) });
-export const filmOf = (m: Match, me: number, now: number): Film => ({ mode: m.mode, kind: m.kind, ts: now, me, slots: m.slots.map(slot), courses: m.courses, sig: m.courses.map(sigOf), wins: m.wins, winner: m.winner, res: m.results.map((r) => r.win), takes: m.film ?? [] });
+export const filmOf = (m: Match, me: number, now: number): Film => ({ mode: m.mode, kind: m.kind, ts: now, me, slots: m.slots.map(slot), courses: m.courses, sig: m.courses.map(sigOf), wins: m.wins, winner: m.winner, res: m.results.map((r) => r.win), takes: m.film ?? [], ...(m.tour ? { tour: m.tour, leg: m.leg } : {}) });
 export const rerun = (f: Pick<Film, 'slots' | 'courses'>, t: Take, record = false): SimResult => simulate(compile(course(f.courses[t[0]])), t[2], t[3], segOf(t).shot, f.slots[t[1]].P, { record, others: aside(f.slots, segOf(t)), t: f.slots[t[1]].team, home: t[9] });
 
 /** Les plus beaux coups d'un joueur dans une rencontre : trou en un, longue distance, rebonds, élimination. */

@@ -74,7 +74,7 @@ export class Game {
   /** dernière hauteur mesurée au lancement */ private seen = innerHeight;
   tick() { return this.m ? ((net.now() - this.m.t0) * HZ) / 1000 : (performance.now() * HZ) / 1000; }
   /** Même parcours, habillé pour cette manche : tous les joueurs, les spectateurs et les ralentis voient le même décor. */
-  private dressed(id: string) { const m = this.m as (Match & { look?: [string[], number] }) | null, c = course(id); if (!m || m.courses[m.round] !== id || m.kind === 'daily') return c; const [l, r] = m.look ?? [m.courses, m.round]; return skin(c, pickBiome(l[0] + m.slots.map((s) => s.name).join(), r, l.map((x) => course(x)))); }
+  private dressed(id: string) { const m = this.m as (Match & { look?: [string[], number] }) | null, c = course(id); if (!m || m.courses[m.round] !== id || m.kind === 'daily') return c; const [l, r] = m.look ?? [m.courses, m.round]; return skin(c, pickBiome(l[0] + (m.tour ? m.tour + m.leg : m.slots.map((s) => s.name).join()), r, l.map((x) => course(x)))); }
   show(id: string) { const c = this.dressed(id); if (c !== this.c || !!c.size !== !!this.cam) { this.cam = c.size ? new Camera(c) : null; this.wake = performance.now(); this.fingers.clear(); } this.c = c; this.scene = new Scene(c); this.layout(); $('#lens').hidden = !this.cam; $('#lens').classList.remove('on'); }
   /**
    * Hauteur de l'écran. Au lancement de l'appli installée, l'iPhone annonce une page trop courte (il lui manque la barre d'état), puis l'agrandit
