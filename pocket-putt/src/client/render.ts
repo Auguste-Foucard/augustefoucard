@@ -1,5 +1,5 @@
 /** Rendu Canvas 2D. Le décor fixe est peint une seule fois sur un calque ; seul le vivant est redessiné à chaque image. */
-import { H, type Bump, inPoly, inShape, W, type Course, type Force, type Shape, type Theme, type V } from '../shared/course.ts';
+import { type Bump, inPoly, inShape, sizeOf, type Course, type Force, type Shape, type Theme, type V } from '../shared/course.ts';
 import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BALL_R, PAD_R } from '../shared/physics.ts';
 import { teesOf } from '../shared/tee.ts';
 import { ballOf, type Ball } from '../shared/data.ts';
@@ -97,7 +97,7 @@ function arrow(g: Ctx, a: Arrow, f: Force) { const [dx, dy] = f.dir, w = a.z ? 3
 
 // ---------------------------------------------------------------- calque fixe
 export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = true) {
-  const p = palOf(c), r = rng(c.id.split('~')[0]), cc = compile(c);
+  const p = palOf(c), r = rng(c.id.split('~')[0]), cc = compile(c), [W, H] = sizeOf(c);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = p.bg; g.fillRect(0, 0, v.w, v.h);
   g.setTransform(v.s * dpr, 0, 0, v.s * dpr, v.ox * dpr, v.oy * dpr);
@@ -129,7 +129,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   g.save(); poly(g, c.outline); g.clip();
   g.fillStyle = p.g1; g.fillRect(0, 0, W, H);
   // Pelouse en losanges : deux tontes croisées, dans les tons du thème.
-  const mow = () => { const q = 44, d = q * Math.SQRT2; for (const k of [1, -1]) { g.save(); g.globalAlpha = 0.55; g.translate(W / 2, H / 2); g.rotate((k * Math.PI) / 4); g.fillStyle = p.g2; for (let y = -8 * d; y < 8 * d; y += 2 * q) g.fillRect(-W * 1.5, y, W * 3, q); g.restore(); } };
+  const mow = () => { const q = 44, d = q * Math.SQRT2; for (const k of [1, -1]) { g.save(); g.globalAlpha = 0.55; g.translate(W / 2, H / 2); g.rotate((k * Math.PI) / 4); g.fillStyle = p.g2; for (let y = -(8 + H / 70) * d; y < (8 + H / 70) * d; y += 2 * q) g.fillRect(-W * 1.5 - H, y, W * 3 + 2 * H, q); g.restore(); } };
   mow();
   for (const s of c.grounds ?? []) {
     if (s.s === 'grass') {
@@ -242,7 +242,7 @@ export class Scene {
   constructor(c: Course) {
     this.c = c;
     const r = rng(c.id + 'w'), n = c.theme === 'iles' ? 0 : 400;
-    for (let i = 0; i < n && this.ripples.length < 26; i++) { const x = r() * W, y = r() * H; if (inPoly(c.outline, x, y) && [[0, 0], [11, 0], [-11, 0], [0, 6], [0, -6]].every(([a, b]) => surfaceAt(c, x + a, y + b) === 'water')) this.ripples.push({ x, y, o: r() * 6 }); }
+    for (let i = 0; i < n && this.ripples.length < 26; i++) { const [W, H] = sizeOf(c), x = r() * W, y = r() * H; if (inPoly(c.outline, x, y) && [[0, 0], [11, 0], [-11, 0], [0, 6], [0, -6]].every(([a, b]) => surfaceAt(c, x + a, y + b) === 'water')) this.ripples.push({ x, y, o: r() * 6 }); }
   }
   burst(x: number, y: number, n: number, c: string | string[], sp = 90, r = 2.6, life = 0.5, g = 0) {
     if (this.parts.length > 220) return;
@@ -388,7 +388,7 @@ export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses
 }
 export function thumb(c: Course, w: number): HTMLCanvasElement {
   const cv = document.createElement('canvas'), k = 2, h = Math.round((w * 620) / 380); cv.width = w * k; cv.height = h * k; cv.style.aspectRatio = '380/620';
-  const s = w / 380, v = { s, ox: 10 * s, oy: 10 * s, w, h }, g = cv.getContext('2d')!; paintStatic(g, c, v, k); g.setTransform(s * k, 0, 0, s * k, v.ox * k, v.oy * k); const sc = new Scene(c); sc.under(g, 260, 0); sc.over(g, 260, 0, false); return cv;
+  const [cw, ch] = sizeOf(c), s = Math.min(w / (cw + 20), h / (ch + 20)), v = { s, ox: (w - cw * s) / 2, oy: (h - ch * s) / 2, w, h }, g = cv.getContext('2d')!; paintStatic(g, c, v, k); g.setTransform(s * k, 0, 0, s * k, v.ox * k, v.oy * k); const sc = new Scene(c); sc.under(g, 260, 0); sc.over(g, 260, 0, false); return cv;
 }
 export { ballOf };
 /** Balle équipée du menu : la vraie balle du jeu, qui tourne lentement sur elle-même. Son reflet, lui, reste en place. */

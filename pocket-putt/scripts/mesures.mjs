@@ -21,7 +21,7 @@ function hole(id, q, r) {
 }
 /** Une rencontre complète entre deux adversaires, avec les atouts de leur niveau. */
 function duel(a, b, first, r) {
-  const pw = (q) => { const own = ['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond'].filter((id) => POWERS[id].lvl <= q.lvl).sort(() => r() - 0.5); return (own.length > 1 ? own : [...own, 'ancrage', 'prisme']).slice(0, 2); };
+  const pw = (q) => { const own = ['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond', 'repulsion', 'incoulable', 'assassin', 'fantome', 'belier', 'echange'].filter((id) => POWERS[id].lvl <= q.lvl).sort(() => r() - 0.5); return (own.length > 1 ? own : [...own, 'ancrage', 'prisme']).slice(0, 2); };
   const slot = (q, team) => ({ uid: null, name: q.name, avatar: '', ball: q.ball, lvl: q.blvl, team, P: P(q), powers: pw(q), bot: { diff: 1, profile: q.profile, r: q.r, id: q.id } });
   const m = newMatch({ id: 'x', room: '', mode: 'duel', kind: 'friendly', std: false, bo: ROUNDS, mort: true, slots: [slot(a, 0), slot(b, 1)], courses: pickCourses(ROUNDS, null, r) }); m.first = first; const g = playOut(m, r); while (!g.next().done);
   const t = m.tie; return { w: m.winner, one: m.results[0].win, tie: t ? t.order.map((x) => x.d) : null };

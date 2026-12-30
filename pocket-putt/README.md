@@ -56,6 +56,8 @@ Les tests e2e visent le serveur local ; `URL`, `CODE` et `ADMIN` permettent d'en
 ## Organisation
 
 - Cartes d'atout : une réserve limitée par carte (`Profile.stock`, `CARD_CAP`, `CARD_PACK` dans `src/shared/data.ts`). Elle est dépensée en fin de rencontre d'après `Slot.have` et `BallState.left`, jamais à l'entraînement.
+- Grands terrains : `Course.size` et `Course.guide` (`src/shared/terrains5.ts`), au plus un par rencontre (`pickCourses`). La vue est dans `src/client/camera.ts`.
+- Replays : `src/shared/film.ts` note les tirs, pas l'image. Un film se rejoue avec le même moteur et n'est plus proposé si la physique ou le terrain a changé. Table `films`, dix rencontres et dix beaux coups par joueur.
 - `src/shared` : règles communes au serveur et au client (physique déterministe à 120 Hz, parcours, bots, progression, événements)
 - `docs/BOTS.md` : niveaux des bots, règles d’équité et mesures
 - `src/server` : `worker.ts` (accès, en-têtes), `league.ts` (comptes, salons, matchs, classements), `db.ts` (migrations)
@@ -65,4 +67,4 @@ Le serveur fait autorité : le client n'envoie que la direction et la force du t
 
 ## Pas encore fait
 
-Clubs, éditeur de parcours, notifications hors du jeu. 115 parcours et 8 de Noël. 26 des plus simples ne sortent plus au hasard : ils restent à l'entraînement et entre amis.
+Clubs, éditeur de parcours, notifications hors du jeu. 125 parcours, dont 10 grands, et 8 de Noël. 26 des plus simples ne sortent plus au hasard : ils restent à l'entraînement et entre amis.

@@ -16,7 +16,7 @@ export const curve = (p: V[], n = 7): V[] => { const out: V[] = []; for (let i =
 const nor = (p: V[], i: number): V => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
 const side = (p: V[], w: number): V[] => p.map((v, i) => { const n = nor(p, i); return [q(v[0] + n[0] * w), q(v[1] + n[1] * w)]; });
 /** Couloir de demi-largeur w le long d'un chemin, bouts arrondis. */
-const tube = (p: V[], w: number): V[] => { const cap = (i: number, s: number): V[] => { const n = nor(p, i), [x, y] = p[i]; return [-60, -30, 0, 30, 60].map((d) => { const a = (d * Math.PI) / 180, c = Math.cos(a), z = Math.sin(a) * s; return [q(x + w * (n[1] * s * c + n[0] * z)), q(y + w * (-n[0] * s * c + n[1] * z))] as V; }); }; return [...side(p, -w), ...cap(p.length - 1, 1), ...side(p, w).reverse(), ...cap(0, -1)]; };
+export const tube = (p: V[], w: number): V[] => { const cap = (i: number, s: number): V[] => { const n = nor(p, i), [x, y] = p[i]; return [-60, -30, 0, 30, 60].map((d) => { const a = (d * Math.PI) / 180, c = Math.cos(a), z = Math.sin(a) * s; return [q(x + w * (n[1] * s * c + n[0] * z)), q(y + w * (-n[0] * s * c + n[1] * z))] as V; }); }; return [...side(p, -w), ...cap(p.length - 1, 1), ...side(p, w).reverse(), ...cap(0, -1)]; };
 /** Courant qui suit un chemin : une bande par tronçon, toujours dans l'axe. */
 export const flux = (p: V[], w: number, f = 180, k: Force['k'] = 'slope', step = 2): Force[] => { const A = side(p, -w), B = side(p, w), out: Force[] = []; for (let i = 0; i < p.length - 1; i += step) { const j = Math.min(p.length - 1, i + step), l = Math.hypot(p[j][0] - p[i][0], p[j][1] - p[i][1]); if (l < 1) continue; const poly: V[] = []; for (let m = i; m <= j; m++) poly.push(A[m]); for (let m = j; m >= i; m--) poly.push(B[m]); out.push({ k, f, dir: [(p[j][0] - p[i][0]) / l, (p[j][1] - p[i][1]) / l], poly }); } return out; };
 /** Zone simple. */
@@ -28,12 +28,12 @@ export const bloc = (p: V[], m: Mat = 'rail'): Solid => ({ p, m });
 export const boing = (x: number, y: number, r = 17): Bump => ({ x, y, r, m: 'spring' });
 export const eau = (g: Shape): Ground => ({ ...g, s: 'water' });
 export const pont = (x: number, y: number, w: number, h: number): Ground => ({ s: 'grass', rect: [x, y, w, h], look: 'planks' });
-const saut = (a: V, b: V, r = 22): Pad => ({ a, b, r });
+export const saut = (a: V, b: V, r = 22): Pad => ({ a, b, r });
 const UP: V = [0, -1], DOWN: V = [0, 1], LEFT: V = [-1, 0], RIGHT: V = [1, 0];
 const rail = 'rail' as const;
 
 /** Anneau de courant autour d'un point, de r0 à r1. sens : 1 dans le sens des aiguilles, -1 à l'inverse ; `dans` : part tirée vers le centre. */
-const vortex = (cx: number, cy: number, r0: number, r1: number, sens: 1 | -1, f = 170, dans = 0.12, n = 12, a0 = 0, a1 = 360): Force[] => Array.from({ length: n }, (_, i) => { const s = (a1 - a0) / n, A = a0 + i * s, m = ((A + s / 2) * Math.PI) / 180; return cour([...arc(cx, cy, r1, A, A + s, r1, 3), ...arc(cx, cy, r0, A + s, A, r0, 3)], [-Math.sin(m) * sens - Math.cos(m) * dans, Math.cos(m) * sens - Math.sin(m) * dans], f); });
+export const vortex = (cx: number, cy: number, r0: number, r1: number, sens: 1 | -1, f = 170, dans = 0.12, n = 12, a0 = 0, a1 = 360): Force[] => Array.from({ length: n }, (_, i) => { const s = (a1 - a0) / n, A = a0 + i * s, m = ((A + s / 2) * Math.PI) / 180; return cour([...arc(cx, cy, r1, A, A + s, r1, 3), ...arc(cx, cy, r0, A + s, A, r0, 3)], [-Math.sin(m) * sens - Math.cos(m) * dans, Math.cos(m) * sens - Math.sin(m) * dans], f); });
 
 /* Chemins réutilisés dans un même terrain. */
 const S1 = curve([[180, 540], [180, 480], [108, 410], [110, 330], [240, 270], [252, 190], [180, 120], [110, 78]]);

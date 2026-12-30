@@ -1,6 +1,8 @@
 /** Format des parcours : uniquement des données. Le moteur, le rendu et les bots lisent tous ce même format. */
 export const W = 360;
 export const H = 600;
+/** Largeur et hauteur d'un parcours : les grands terrains déclarent les leurs, multiples de 60. */
+export const sizeOf = (c: Course): V => c.size ?? [W, H];
 export type V = [number, number];
 /** `rail` : paroi lisse qui guide la balle au lieu de la renvoyer, pour les murs courbes. `spring` : bumper qui relance même une balle lente. */
 export type Mat = 'wood' | 'rubber' | 'stone' | 'candy' | 'rail' | 'spring';
@@ -32,7 +34,8 @@ export interface Course {
   id: string; name: string; theme: Theme; diff: 1 | 2 | 3 | 4 | 5; tip: string;
   /** Temps limite en secondes. */
   limit: number;
-  outline: V[]; edge?: Mat;
+  outline: V[]; edge?: Mat; /** grand terrain : dimensions propres, multiples de 60 ; la caméra suit la balle */ size?: V;
+  /** grand terrain : chemin principal, que la caméra regarde devant la balle */ guide?: V[];
   start: V; hole: V; /** zone de départ [x, y, largeur, hauteur], où le centre de la balle peut être posé (voir tee.ts) */ tee?: [number, number, number, number]; /** second trou et seconde zone de départ, au choix du joueur */ hole2?: V; tee2?: [number, number, number, number]; /** départage : pas de trou, une cible dont voici le centre */ target?: V;
   grounds?: Ground[]; forces?: Force[]; solids?: Solid[]; bars?: Bar[]; bumps?: Bump[];
   portals?: Portal[]; movers?: Mover[]; pads?: Pad[]; /** gardé, mais plus tiré au sort */ rest?: boolean;
@@ -58,13 +61,13 @@ export function inPoly(p: V[], x: number, y: number): boolean {
 
 /** Version miroir (utilisée par le défi quotidien un jour sur deux). */
 export function mirror(c: Course): Course {
-  const v = (p: V): V => [W - p[0], p[1]];
+  const W = sizeOf(c)[0], v = (p: V): V => [W - p[0], p[1]];
   const d = (p: V): V => [-p[0], p[1]];
   const sh = <T extends Shape>(s: T): T => ('rect' in s ? { ...s, rect: [W - s.rect[0] - s.rect[2], s.rect[1], s.rect[2], s.rect[3]] }
     : 'circle' in s ? { ...s, circle: [W - s.circle[0], s.circle[1], s.circle[2]] } : { ...s, poly: (s as { poly: V[] }).poly.map(v) }) as T;
   const z = (r: [number, number, number, number]): [number, number, number, number] => [W - r[0] - r[2], r[1], r[2], r[3]];
   return {
-    ...c, id: c.id + '~m', name: c.name + ' (miroir)', outline: c.outline.map(v), start: v(c.start), hole: v(c.hole), ...(c.tee ? { tee: z(c.tee) } : {}), ...(c.tee2 ? { tee2: z(c.tee2) } : {}), ...(c.hole2 ? { hole2: v(c.hole2) } : {}),
+    ...c, ...(c.guide ? { guide: c.guide.map(v) } : {}), id: c.id + '~m', name: c.name + ' (miroir)', outline: c.outline.map(v), start: v(c.start), hole: v(c.hole), ...(c.tee ? { tee: z(c.tee) } : {}), ...(c.tee2 ? { tee2: z(c.tee2) } : {}), ...(c.hole2 ? { hole2: v(c.hole2) } : {}),
     grounds: c.grounds?.map(sh), forces: c.forces?.map((f) => ({ ...sh(f), dir: d(f.dir) })),
     solids: c.solids?.map((s) => ({ ...s, p: s.p.map(v) })), bars: c.bars?.map((b) => ({ ...b, a: v(b.a), b: v(b.b) })),
     bumps: c.bumps?.map((b) => ({ ...b, x: W - b.x })),

@@ -5,7 +5,7 @@ import { compile, simulate, spread, HZ, HOLE_R, segDist2, surfaceAt, sinT } from
 import { RIVALS } from '../src/shared/rivals.ts';
 import { forceOf, params, POWERS, speedOf, STANDARD, statsOf, statVal } from '../src/shared/data.ts';
 import { nav, distAt, think, skillOf } from '../src/shared/ai.ts';
-import { inPoly } from '../src/shared/course.ts';
+import { sizeOf, inPoly } from '../src/shared/course.ts';
 
 import { own, play, rng, scatter } from './partie.ts';
 import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { availableParallelism } from 'node:os';
@@ -102,7 +102,7 @@ test('départage : le bot arrête sa balle près du centre, de mieux en mieux', 
 });
 test('chocs entre balles : déterministes, sans jamais traverser un mur ni une autre balle', () => {
   const r = rng(11); let hits = 0, wet = 0, holed = 0;
-  for (const c of COURSES) { const cc = compile(c), spots: [number, number][] = []; while (spots.length < 40) { const p: [number, number] = [r() * 360, r() * 600]; if (inPoly(c.outline, ...p) && !c.solids?.some((q) => inPoly(q.p, ...p)) && surfaceAt(c, ...p) !== 'water' && cc.caps.every((k) => segDist2(p[0], p[1], k) > (k.r + 7) ** 2)) spots.push(p); }
+  for (const c of COURSES) { const cc = compile(c), spots: [number, number][] = []; while (spots.length < 40) { const p: [number, number] = [r() * sizeOf(c)[0], r() * sizeOf(c)[1]]; if (inPoly(c.outline, ...p) && !c.solids?.some((q) => inPoly(q.p, ...p)) && surfaceAt(c, ...p) !== 'water' && cc.caps.every((k) => segDist2(p[0], p[1], k) > (k.r + 7) ** 2)) spots.push(p); }
     for (let i = 0; i < 400; i++) {
       const [A, B, C] = [0, 1, 2].map((k) => spots[(i * 7 + k * 13) % 40]), far = [A, B, C].every((p, k, l) => l.every((q, j) => j <= k || Math.hypot(p[0] - q[0], p[1] - q[1]) > 15)); if (!far) continue;
       const a = Math.atan2(B[1] - A[1], B[0] - A[0]) + (r() - 0.5) * 0.12, p = 0.2 + r() * 0.8, s = { tick: i * 50, dx: Math.trunc(Math.cos(a) * p * 1000), dy: Math.trunc(Math.sin(a) * p * 1000), mods: 0 }, others = [{ k: 1, x: B[0], y: B[1], P: STANDARD }, { k: 2, x: C[0], y: C[1], P: STANDARD }];

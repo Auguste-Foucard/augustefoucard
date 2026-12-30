@@ -18,14 +18,14 @@ test('balle de départ : trou accessible partout, sans tir parfait', () => {
     const cc = compile(c), counts: number[] = [];
     for (let g = 0; g < 3; g++) {
       const r = rng(g * 97 + 5); let x = 0, y = 0, from = 0, n = 0, holed = false;
-      while (n < 10 && !holed) {
+      while (n < (c.size ? 16 : 10) && !holed) {
         const it = think({ c, x: c.start[0], y: c.start[1], ...(n ? { x, y } : { place: { taken: [] } }), from, P: NEW, cfg: { diff: 1, profile: 0, r: 1500 }, mods: 0, behind: false }, r); let q = it.next(); while (!q.done) q = it.next();
         if (!n) [x, y] = q.value.at!; const s = q.value.shot, a = (r() + r() - 1) * spread(NEW, Math.hypot(s.dx, s.dy) / 1000), C = Math.cos(a), S = Math.sin(a), e = simulate(cc, x, y, { ...s, dx: Math.trunc(s.dx * C - s.dy * S), dy: Math.trunc(s.dx * S + s.dy * C) }, NEW);
         n++; holed = e.holed; x = e.x; y = e.y; from = e.end;
       }
       counts.push(holed ? n : 99);
     }
-    counts.sort((a, b) => a - b); line += ` ${c.id}:${counts.join('/')}`; assert.ok(counts[1] <= 7, c.id + ' trop dur : ' + counts);
+    counts.sort((a, b) => a - b); line += ` ${c.id}:${counts.join('/')}`; assert.ok(counts[1] <= (c.size ? 12 : 7), c.id + ' trop dur : ' + counts);
   }
   console.log(line);
 });

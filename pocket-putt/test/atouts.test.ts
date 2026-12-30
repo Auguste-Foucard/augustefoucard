@@ -1,0 +1,59 @@
+/** Les nouveaux atouts, dans le vrai moteur de match. */
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { addCourse } from '../src/shared/courses.ts'; import type { Course } from '../src/shared/course.ts';
+import { newMatch, playOut, Runner, type Mode, type Slot } from '../src/shared/match.ts';
+import { BALL_R, compile, FIELD_R, HZ, MODS, simulate, type SimResult } from '../src/shared/physics.ts';
+import { params, POWERS, STANDARD, statsOf, type PowerId } from '../src/shared/data.ts';
+
+const P = STANDARD, base: Course = { id: 'essai', name: 'Essai', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[20, 20], [340, 20], [340, 580], [20, 580]], start: [180, 520], hole: [60, 60], tee: [100, 490, 160, 70] };
+const lac: Course = { ...base, id: 'essai-lac', grounds: [{ s: 'water', rect: [20, 200, 320, 160] }] }; addCourse(base); addCourse(lac); addCourse({ ...base, id: 'essai-cible', target: [180, 100] });
+const slot = (team: number, powers: PowerId[]): Slot => ({ uid: 'u' + team + powers.join(), name: 'J', avatar: 'balle', ball: 'atlas', lvl: 1, team, P, powers });
+function setup(mode: Mode, slots: Slot[], id = 'essai') {
+  const out: Record<string, any>[] = [], m = newMatch({ id: 'm', room: 'r', mode, kind: 'friendly', std: true, bo: 2, slots, courses: [id, id], mort: true }), r = new Runner(m, () => 0.5, (e) => out.push(structuredClone(e)));
+  r.startRound(0, 0); m.phase = 'play'; const at = (t: number) => m.t0 + (t * 1000) / HZ + 1;
+  const put = (i: number, x: number, y: number) => Object.assign(m.balls[i], { x, y, prev: [x, y], shots: 1, place: undefined, out: undefined }) && (delete m.balls[i].place, delete m.balls[i].out);
+  const turn = (i: number) => { m.turn = { i, at: m.turn!.at, end: m.turn!.at + 3000 }; m.balls[i].rest = m.turn.at; };
+  const shoot = (i: number, dx: number, dy: number, pw: number[] = []) => { turn(i); const t = m.turn!.at; assert.equal(r.shoot(i, dx, dy, t, pw, at(t)), null); };
+  return { m, r, out, put, turn, shoot, at };
+}
+
+test('Répulsion : l’onde pousse les adversaires, épargne l’équipier, et le champ tient jusqu’au tir suivant', () => {
+  const g = setup('duo', [slot(0, ['repulsion', 'huile']), slot(0, []), slot(1, []), slot(1, [])]); g.put(0, 180, 330); g.put(1, 150, 300); g.put(2, 215, 300); g.put(3, 60, 520);
+  g.shoot(0, 0, -20, [0]); const b = g.m.balls; assert.equal(b[0].rep, 1); assert.deepEqual([b[1].x, b[1].y], [150, 300]); assert.ok(b[2].x > 235 && b[2].y < 295, JSON.stringify(b[2])); assert.equal(b[0].uses[0], 0);
+  // Une balle adverse lancée vers elle ne la déplace pas, et ne s'arrête pas dans le champ.
+  const [x, y] = [b[0].x, b[0].y]; g.put(3, 180, 500); g.shoot(3, 0, -420); assert.deepEqual([b[0].x, b[0].y], [x, y]); assert.ok(Math.hypot(b[3].x - x, b[3].y - y) > FIELD_R - 4, JSON.stringify(b[3])); assert.equal(g.m.balls[3].seg!.o!.find((o) => o[0] === 0)![3], 1);
+  const hard = setup('duel', [slot(0, ['repulsion']), slot(1, [])]); hard.put(0, 180, 330); hard.put(1, 180, 520); hard.shoot(0, 0, -20, [0]); const p = [hard.m.balls[0].x, hard.m.balls[0].y]; hard.shoot(1, 0, -1000); assert.deepEqual([hard.m.balls[0].x, hard.m.balls[0].y], p, 'même un tir à pleine force ne la bouge pas');
+  g.shoot(0, 300, 0); assert.equal(b[0].rep, undefined, 'le champ s’éteint au tir suivant');
+});
+test('Répulsion : le champ laisse le trou accessible et peut pousser à l’eau', () => {
+  const c = compile(base), o = [{ k: 1, x: 84, y: 60, P, t: 1, rep: true }]; let ok = 0; for (let v = 200; v < 1000; v += 20) if (simulate(c, 60, 300, { tick: 0, dx: 0, dy: -v, mods: 0 }, P, { others: o, t: 0 }).holed) ok++; assert.ok(ok >= 2, `trou atteint ${ok} fois`);
+  const g = setup('duel', [slot(0, ['repulsion']), slot(1, [])], 'essai-lac'); g.put(0, 180, 420); g.put(1, 180, 375); g.shoot(0, 0, -30, [0]); assert.ok(g.m.balls[1].out && g.m.balls[1].place, 'poussé dans l’eau : retour au départ');
+});
+test('Incoulable : flotte, repart de l’eau, puis l’effet disparaît', () => {
+  const g = setup('duel', [slot(0, ['incoulable']), slot(1, [])], 'essai-lac'), b = g.m.balls[0]; g.put(0, 180, 420); g.put(1, 60, 540);
+  g.shoot(0, 0, -330, [0]); assert.ok(b.y > 200 && b.y < 360 && b.pen === 0, JSON.stringify(b)); const y = b.y;
+  g.shoot(1, 20, 0); g.shoot(0, 0, -40); assert.equal(b.pen, 1, 'trop court : elle coule'); assert.deepEqual([b.x, b.y], [180, 420], 'retour au dernier endroit sec');
+  b.uses[0] = 1; g.shoot(1, -20, 0); g.shoot(0, 0, -330, [0]); assert.ok(Math.abs(b.y - y) < 1); g.shoot(1, 20, 0); g.shoot(0, 0, -420); assert.ok(b.y < 200 && b.pen === 1, 'la terre ferme est rejointe');
+  g.shoot(1, -20, 0); g.shoot(0, 0, 500); assert.equal(b.pen, 2, 'sans carte, elle coule de nouveau');
+});
+test('Assassin : le premier adversaire touché repart du départ, tirs gardés ; l’équipier n’a rien', () => {
+  const g = setup('duo', [slot(0, ['assassin']), slot(0, []), slot(1, []), slot(1, [])]), b = g.m.balls; g.put(0, 180, 480); g.put(1, 180, 430); g.put(2, 60, 300); g.put(3, 300, 300); b[2].shots = 3;
+  g.shoot(0, 0, -300, [0]); assert.ok(!b[1].out && b[1].y < 425, 'équipier poussé normalement');
+  b[0].uses[0] = 1; g.put(0, 60, 480); g.put(2, 60, 380); b[2].shots = 3; g.shoot(0, 0, -400, [0]); assert.ok(b[2].out && b[2].place && b[2].shots === 3, JSON.stringify(b[2])); assert.ok(b[0].y < 370, 'sa balle poursuit sa route');
+  const c = compile(base), r = simulate(c, 60, 500, { tick: 0, dx: 0, dy: -700, mods: MODS.kill }, P, { t: 0, others: [{ k: 1, x: 60, y: 420, P, t: 1 }, { k: 2, x: 60, y: 340, P, t: 1 }] }); assert.deepEqual(r.others.map((o) => !!o.killed), [true, false], 'une seule élimination par tir');
+});
+test('Fantôme traverse, Bélier propulse, Échange permute', () => {
+  const c = compile(base), hit = (mods: number, x = 180): SimResult => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -500, mods }, P, { t: 0, others: [{ k: 1, x, y: 420, P, t: 1 }] });
+  const n = hit(0), f = hit(MODS.ghost), h = hit(MODS.heavy); assert.ok(!f.others[0].hit && f.y < 400); assert.ok(h.others[0].y < n.others[0].y - 40 && h.y < n.y - 40, JSON.stringify([n.y, h.y, n.others[0].y, h.others[0].y]));
+  for (let v = 100; v < 500; v += 7) { const r = simulate(c, 180, 500, { tick: 0, dx: 0, dy: -v, mods: MODS.ghost }, P, { t: 0, others: [{ k: 1, x: 180, y: 400, P, t: 1 }] }); assert.ok(Math.hypot(r.x - r.others[0].x, r.y - r.others[0].y) > 2 * BALL_R - 0.6, `jamais deux balles l’une sur l’autre (${v})`); }
+  const g = setup('duel', [slot(0, ['echange']), slot(1, [])]); g.put(0, 180, 500); g.put(1, 80, 90); g.turn(0); assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), null); assert.deepEqual([g.m.balls[0].x, g.m.balls[0].y, g.m.balls[1].x, g.m.balls[1].y], [80, 90, 180, 500]); assert.equal(g.m.turn!.i, 0, 'il joue ensuite'); assert.equal(g.out.at(-1)!.t, 'swap');
+});
+test('En solitaire et au tie-break, ces atouts ne se dépensent pas pour rien', () => {
+  const g = setup('duel', [slot(0, ['assassin']), slot(1, [])], 'essai-cible'); g.put(0, 180, 480); g.put(1, 60, 300); g.m.tb = [0, 1]; g.m.balls[0].shots = 0; g.shoot(0, 0, -200, [0]); assert.equal(g.m.balls[0].uses[0], 1);
+});
+test('Des parties entières se jouent avec tous les atouts aux mains des bots', () => {
+  let n = 0, seed = 7; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647), ids = Object.keys(POWERS) as PowerId[];
+  for (let k = 0; k < 6; k++) { const S = [0, 1, 2, 3].map((i): Slot => ({ uid: null, name: 'B' + i, avatar: 'balle', ball: 'atlas', lvl: 1, team: i >> 1, P: params(statsOf({ pow: 10, pre: 10 }, 'atlas', 1)), powers: [ids[(k * 2 + i) % ids.length], ids[(k * 5 + i * 3 + 7) % ids.length]], bot: { diff: 3, profile: i, r: 1700 } }));
+    const m = newMatch({ id: 'x' + k, room: 'r', mode: 'duo', kind: 'friendly', std: true, bo: 2, slots: S, courses: ['archipel', 'essai-lac'], mort: true }); let used = 0; const g = playOut(m, rnd); while (!g.next().done); for (const b of m.balls) used += b.used; n += used; assert.equal(m.phase, 'done'); assert.ok(m.winner >= 0); }
+  console.log('atouts dépensés en dernière manche :', n);
+});

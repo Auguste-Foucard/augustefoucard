@@ -34,7 +34,7 @@ export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>
   const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
   const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
   // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
-  if (!raw.cards) p.cards = POWER_IDS.filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
+  if (!raw.cards) p.cards = POWER_IDS.slice(0, 9).filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
   // Les cartes ne sont plus illimitées : chaque carte déjà possédée devient une réserve de départ.
   p.stock = { ...(raw.stock ?? Object.fromEntries(p.cards.map((id) => [id, CARD_GIFT[POWERS[id].rar]]))) };
   // Les nouveaux titres de niveau sont donnés à ceux qui y sont déjà ; une ancienne animation de victoire gagnée à Noël devient un titre.

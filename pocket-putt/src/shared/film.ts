@@ -1,0 +1,53 @@
+/**
+ * Replays. On ne garde que les tirs (quelques dizaines d'octets chacun) : la physique est déterministe, le téléphone les rejoue à l'identique.
+ * Une mise à jour qui change la physique ou un parcours changerait aussi le résultat : chaque manche porte donc l'empreinte du moteur et du terrain, et un film qui ne correspond plus n'est plus proposé.
+ */
+import { course } from './courses.ts';
+import type { Course } from './course.ts';
+import { compile, MODS, simulate, type SimResult } from './physics.ts';
+import { aside, type Match, type Seg, type Slot } from './match.ts';
+import { params } from './data.ts';
+
+/** Un tir : manche, joueur, balle, tir, puis les autres balles et l'endroit sec d'où venait une balle à l'eau. */
+export type Take = [round: number, s: number, x: number, y: number, tick: number, dx: number, dy: number, mods: number, o: NonNullable<Seg['o']>, h?: [number, number]];
+export type FilmSlot = Pick<Slot, 'uid' | 'name' | 'avatar' | 'ph' | 'ball' | 'lvl' | 'team' | 'P' | 'powers' | 'pres'> & { bot?: 1 };
+export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** gagnant de chaque manche */ res: number[]; takes: Take[]; /** beau coup : ce qui le distingue */ tag?: string }
+/** Ce que montre la liste, sans les tirs. */
+export interface FilmCard { id: string; kind: 0 | 1; ts: number; mode: Match['mode']; course: string; tag?: string; win: boolean; score: string; vs: string; shots: number }
+
+export const takeOf = (round: number, s: number, g: Seg): Take => [round, s, g.x, g.y, g.shot.tick, g.shot.dx, g.shot.dy, g.shot.mods, g.o ?? [], ...(g.h ? [g.h] : [])] as unknown as Take;
+export const segOf = (t: Take): Seg => ({ x: t[2], y: t[3], shot: { tick: t[4], dx: t[5], dy: t[6], mods: t[7] }, o: t[8], ...(t[9] ? { h: t[9] } : {}) });
+
+const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const LAB: Course = { id: 'film-labo', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [180, 90], bars: [{ a: [60, 300], b: [220, 260], r: 5, m: 'rail' }], bumps: [{ x: 250, y: 200, r: 17, m: 'spring' }], grounds: [{ s: 'sand', rect: [20, 380, 90, 90] }, { s: 'ice', rect: [250, 380, 90, 90] }, { s: 'water', rect: [20, 60, 60, 60] }], forces: [{ k: 'slope', rect: [130, 380, 90, 80], dir: [1, 0], f: 150 }] } as Course;
+let engine = '';
+/** Empreinte du moteur : quelques tirs de référence, au dixième de milliardième près. */
+function engineSig(): string {
+  if (engine) return engine; const cc = compile(LAB), P = params({ pow: 90, pre: 60 }), out: number[] = [];
+  for (const [x, y, dx, dy, mods] of [[180, 540, 60, -900, 0], [60, 540, -80, -700, 0], [300, 540, 30, -980, MODS.bounce], [180, 540, -250, -800, MODS.oil], [60, 420, 300, -640, MODS.repel]] as const) { const r = simulate(cc, x, y, { tick: 40, dx, dy, mods }, P, { others: [{ k: 1, x: 200, y: 350, P }, { k: 2, x: 120, y: 200, P, rep: true }] }); out.push(r.x, r.y, r.end, r.bounces, ...r.others.flatMap((o) => [o.x, o.y])); }
+  return (engine = hash(out.join()));
+}
+export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(course(id)))}`;
+/** Le film se rejoue-t-il encore à l'identique ? */
+export const valid = (f: Film) => f.courses.every((id, i) => sigOf(id) === f.sig[i]);
+
+const slot = (s: Slot): FilmSlot => ({ uid: s.uid, name: s.name, avatar: s.avatar, ...(s.ph ? { ph: s.ph } : {}), ball: s.ball, lvl: s.lvl, team: s.team, P: s.P, powers: s.powers, ...(s.pres ? { pres: s.pres } : {}), ...(s.uid ? {} : { bot: 1 as const }) });
+export const filmOf = (m: Match, me: number, now: number): Film => ({ mode: m.mode, kind: m.kind, ts: now, me, slots: m.slots.map(slot), courses: m.courses, sig: m.courses.map(sigOf), wins: m.wins, winner: m.winner, res: m.results.map((r) => r.win), takes: m.film ?? [] });
+export const rerun = (f: Pick<Film, 'slots' | 'courses'>, t: Take, record = false): SimResult => simulate(compile(course(f.courses[t[0]])), t[2], t[3], segOf(t).shot, f.slots[t[1]].P, { record, others: aside(f.slots, segOf(t)), t: f.slots[t[1]].team, home: t[9] });
+
+/** Les plus beaux coups d'un joueur dans une rencontre : trou en un, longue distance, rebonds, élimination. */
+export function highlights(f: Film, i: number): { score: number; film: Film }[] {
+  const out: { score: number; film: Film }[] = [], n = new Map<number, number>();
+  for (const t of f.takes) {
+    if (t[1] !== i) continue; const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); const c = course(f.courses[t[0]]); if (c.target) continue;
+    const r = rerun(f, t), kills = r.others.filter((o) => o.killed && f.slots[o.k].team !== f.slots[i].team).length, wet = r.others.filter((o) => o.water && f.slots[o.k].team !== f.slots[i].team).length, far = Math.hypot(t[2] - c.hole[0], t[3] - c.hole[1]);
+    if (!r.holed && !kills && !wet) continue;
+    const score = Math.round((r.holed ? 10 + (k === 1 ? 45 : 0) + Math.min(6, r.bounces) * 7 + far / 14 : 0) + kills * 38 + wet * 34 + (c.size && r.holed ? 6 : 0)); if (score < 36) continue;
+    const tag = r.holed && k === 1 ? 'Trou en un' : kills ? 'Élimination' : wet ? 'À l’eau !' : r.bounces > 2 ? `${r.bounces} rebonds` : far > 260 ? 'De très loin' : 'Beau coup';
+    out.push({ score, film: { ...f, me: i, takes: [[0, ...t.slice(1)] as Take], courses: [f.courses[t[0]]], sig: [f.sig[t[0]]], res: [], wins: f.wins.map(() => 0), winner: -1, tag } });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+export function cardOf(id: string, kind: 0 | 1, f: Film): FilmCard {
+  const mine = f.slots[f.me].team; return { id, kind, ts: f.ts, mode: f.mode, course: f.courses[0], ...(f.tag ? { tag: f.tag } : {}), win: f.winner === mine, score: f.mode === 'ffa' ? '' : [f.wins[mine], ...f.wins.filter((_, k) => k !== mine)].join(' – '), vs: f.slots.filter((s) => s.team !== mine).map((s) => s.name).join(', '), shots: f.takes.length };
+}

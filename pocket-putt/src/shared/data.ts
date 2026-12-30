@@ -144,14 +144,14 @@ export function statsOf(up: StatLevels, ball: string, lvl: number): StatLevels {
 }
 export const playerParams = (up: StatLevels, ball: string, lvl: number): Params => params(statsOf(up, ball, lvl), ballOf(ball).special);
 
-export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier';
+export type PowerId = 'huile' | 'ancrage' | 'impulsion' | 'protection' | 'prisme' | 'rebond' | 'retour' | 'assistance' | 'bouclier' | 'repulsion' | 'incoulable' | 'assassin' | 'fantome' | 'belier' | 'echange';
 /**
  * Atouts : des cartes à trouver dans les coffres, en nombre limité. Chaque utilisation en match en dépense une.
  * rar : plus une carte change vraiment un tir, plus elle est rare (Huile gagne le plus de trous en un, Bouclier ne sert que sur les terrains à obstacles mobiles).
  * when : « fly » se déclenche en mouvement, « next » s'applique au prochain tir, « now » agit tout de suite à l'arrêt.
  * lvl : niveau à partir duquel un adversaire virtuel peut avoir la carte. C'était aussi le niveau de déblocage avant les cartes.
  */
-export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; lvl: number; color: string }> = {
+export const POWERS: Record<PowerId, { name: string; desc: string; uses: number; when: 'fly' | 'next' | 'now'; mod: number; rar: number; lvl: number; color: string; /** n'a de sens que face à d'autres balles */ vs?: true }> = {
   ancrage: { name: 'Ancrage', desc: 'Pendant que ta balle roule : freine très fort jusqu’à l’arrêt.', uses: 1, when: 'fly', mod: 0, rar: 1, lvl: 1, color: '#1f8a9c' },
   prisme: { name: 'Prisme', desc: 'Prochain tir : montre la suite de la course, rebonds compris.', uses: 2, when: 'next', mod: 32, rar: 2, lvl: 1, color: '#a1479f' },
   protection: { name: 'Protection', desc: 'Prochain tir : le sable, la boue et la neige se comportent comme la pelouse.', uses: 1, when: 'next', mod: 2, rar: 0, lvl: 5, color: '#b98a34' },
@@ -161,6 +161,12 @@ export const POWERS: Record<PowerId, { name: string; desc: string; uses: number;
   assistance: { name: 'Assistance', desc: 'Prochain tir : le trou accepte une balle 55 % plus rapide.', uses: 1, when: 'next', mod: 8, rar: 2, lvl: 8, color: '#2f9a4e' },
   retour: { name: 'Retour', desc: 'À ton tour : ta balle revient d’où elle est partie au tir précédent.', uses: 1, when: 'now', mod: 0, rar: 1, lvl: 16, color: '#5458c4' },
   bouclier: { name: 'Bouclier', desc: 'Prochain tir : la balle traverse les obstacles mobiles.', uses: 1, when: 'next', mod: 16, rar: 0, lvl: 20, color: '#7a36c9' },
+  repulsion: { name: 'Répulsion', desc: 'Prochain tir : à l’arrêt, une onde repousse les adversaires proches. Un champ protège ensuite ta balle jusqu’à ton tour suivant.', uses: 1, when: 'next', mod: 128, rar: 2, lvl: 9, color: '#2f7fe0', vs: true },
+  incoulable: { name: 'Incoulable', desc: 'Prochain tir : ta balle flotte au lieu de couler. Le tir d’après part de l’eau pour rejoindre la terre ferme.', uses: 1, when: 'next', mod: 256, rar: 2, lvl: 10, color: '#17a3b8' },
+  assassin: { name: 'Assassin', desc: 'Prochain tir : le premier adversaire touché retourne dans la zone de départ. Ses tirs restent comptés.', uses: 1, when: 'next', mod: 512, rar: 3, lvl: 14, color: '#4b2a86', vs: true },
+  fantome: { name: 'Fantôme', desc: 'Prochain tir : ta balle traverse toutes les autres balles, et même un champ de Répulsion.', uses: 1, when: 'next', mod: 1024, rar: 1, lvl: 6, color: '#6f86a8', vs: true },
+  belier: { name: 'Bélier', desc: 'Prochain tir : ta balle pèse trois fois plus lourd. Elle propulse les autres sans presque dévier.', uses: 1, when: 'next', mod: 2048, rar: 1, lvl: 4, color: '#a5532a', vs: true },
+  echange: { name: 'Échange', desc: 'À ton tour : ta balle et celle de l’adversaire le plus proche échangent leur place.', uses: 1, when: 'now', mod: 0, rar: 3, lvl: 18, color: '#c23a9a', vs: true },
 };
 /** Réserve de cartes, de Commune à Légendaire : maximum gardé, cartes trouvées d'un coup dans un coffre, et réserve offerte pour chaque carte possédée avant que les cartes soient comptées. */
 export const CARD_CAP = [20, 12, 6, 3], CARD_PACK = [4, 3, 2, 1], CARD_GIFT = [12, 8, 4, 2];

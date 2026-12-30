@@ -1,3 +1,4 @@
+import { cardOf, filmOf, highlights, valid, type Film } from '../shared/film.ts';
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker.ts';
 import { migrate } from './db.ts';
@@ -321,7 +322,7 @@ export class League extends DurableObject<Env> {
   slot(uid: string | null, team: number, o: Opts, bot: Bot | null, l: pr.Ladder = 'bots'): Slot {
     if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, ...(p.photo ? { ph: p.photo } : {}), victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, team, rk: this.row(uid, 'bots').rating, gr: this.row(uid, l).rating, pl: pr.levelOf(p.xp).lvl, title: p.title, ...(p.pres ? { pres: p.pres } : {}), rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
     // Un adversaire virtuel n'a que les cartes d'un joueur de son niveau.
-    const b = bot!, q = RIVAL.get(b.id ?? '') ?? RIVALS.reduce((x, y) => (Math.abs(y.r - ratingOf(b)) < Math.abs(x.r - ratingOf(b)) ? y : x)), own = (['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond'] as PowerId[]).filter((id) => POWERS[id].lvl <= q.lvl), pw: PowerId[] = own.length > 1 ? shuffle(own) : [...own, 'ancrage', 'prisme'], titles = Object.entries(pr.TITLES).filter(([k]) => Number(k) <= q.lvl);
+    const b = bot!, q = RIVAL.get(b.id ?? '') ?? RIVALS.reduce((x, y) => (Math.abs(y.r - ratingOf(b)) < Math.abs(x.r - ratingOf(b)) ? y : x)), own = (['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond', 'repulsion', 'incoulable', 'assassin', 'fantome', 'belier', 'echange'] as PowerId[]).filter((id) => POWERS[id].lvl <= q.lvl), pw: PowerId[] = own.length > 1 ? shuffle(own) : [...own, 'ancrage', 'prisme'], titles = Object.entries(pr.TITLES).filter(([k]) => Number(k) <= q.lvl);
     return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, team, gr: ratingOf(b), pl: q.lvl, title: titles.at(-1)?.[1] ?? 'Apprenti', rec: this.recentBot(q.id), ...(botPres(q.r) ? { pres: botPres(q.r) } : {}), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball), powers: o.powers ? pw.slice(0, 2) : [] };
   }
 
@@ -342,7 +343,7 @@ export class League extends DurableObject<Env> {
   // --- spectateurs : ils reçoivent les mêmes messages que les joueurs, et aucune de leurs actions ne vise la partie (matchOf ne les connaît pas)
   watch = new Map<string, { /** ami suivi */ f: string; /** partie observée */ mid: string }>();
   eyes(mid: string) { return [...this.watch].filter(([, w]) => w.mid === mid).map(([u]) => u); }
-  view(m: Match): Match { return { ...m, eyes: this.eyes(m.id).length, crowd: this.eyes(m.id).slice(0, 8).map((u) => this.mini(u)), talk: this.talks.get(m.id) ?? [] }; }
+  view(m: Match): Match { return { ...m, film: undefined, eyes: this.eyes(m.id).length, crowd: this.eyes(m.id).slice(0, 8).map((u) => this.mini(u)), talk: this.talks.get(m.id) ?? [] }; }
   // --- conversation de la partie : joueurs et spectateurs, le temps de la partie. Elle ne touche jamais à la partie elle-même, ni à ses chronomètres.
   talks = new Map<string, Talk[]>();
   /** Ajoute un message et l'envoie à tous ceux qui jouent ou regardent. */
@@ -382,6 +383,14 @@ export class League extends DurableObject<Env> {
   swept = 0; silence = 25000;
   sweep(now: number) { this.swept = now; for (const w of this.ctx.getWebSockets()) { const s = this.seen.get(w); if (s === undefined) this.seen.set(w, now); else if (now - s > this.silence && w.readyState === 1) { w.close(4000, 'silence'); this.gone(w); } } for (const u of [...this.watch.keys()]) if (!this.online(u) && now - (this.offAt.get(u) ?? 0) > 120e3) this.unwatch(u); }
   addEv(e: EventDef, uid: string, pts: number, won: boolean, n: number, now: number) { if (pts > 0) this.sql.exec('INSERT INTO evpts VALUES(?,?,?,?,?,?) ON CONFLICT(ev,uid) DO UPDATE SET pts=pts+excluded.pts,w=w+excluded.w,n=n+excluded.n,ts=excluded.ts', e.id, uid, pts, won ? 1 : 0, n, now); }
+  /** Range le replay d'une rencontre et ses plus beaux coups : dix rencontres et dix coups par joueur, jamais plus. Une panne ici ne touche ni au classement ni aux gains. */
+  shelve(uid: string, m: Match, i: number, now: number) {
+    try {
+      const f = filmOf(m, i, now), add = (id: string, kind: number, score: number, d: Film) => this.sql.exec('INSERT OR REPLACE INTO films VALUES(?,?,?,?,?,?)', id, uid, kind, score, now, JSON.stringify(d));
+      add(`${m.id}.${i}`, 0, 0, f); highlights(f, i).slice(0, 2).forEach((h, k) => add(`${m.id}.${i}.${k}`, 1, h.score, h.film));
+      this.sql.exec('DELETE FROM films WHERE uid=? AND kind=0 AND id NOT IN (SELECT id FROM films WHERE uid=? AND kind=0 ORDER BY ts DESC LIMIT 10)', uid, uid); this.sql.exec('DELETE FROM films WHERE uid=? AND kind=1 AND id NOT IN (SELECT id FROM films WHERE uid=? AND kind=1 ORDER BY score DESC,ts DESC LIMIT 10)', uid, uid);
+    } catch (e) { console.error('replay', e); }
+  }
   finish(m: Match, now: number) {
     const humans = m.slots.map((s, i) => ({ s, i })).filter((x) => x.s.uid), room = this.rooms.get(m.room), real = humans.length > 1;
     const deltas: Record<string, Delta> = {}, gains: Record<string, pr.Gains> = {}, played = m.kind !== 'training' && m.kind !== 'daily';
@@ -413,6 +422,7 @@ export class League extends DurableObject<Env> {
     const sum = { id: m.id, ts: now, mode: m.mode, kind: m.kind, std: m.std, bo: m.bo, comp: !!m.comp, wins: m.wins, winner: m.winner, results: m.results, v: 4, mort: !!m.mort, place: m.place ?? null, tie: m.tie ?? null, slots: m.slots.map((s) => ({ uid: s.uid, name: s.name, avatar: s.avatar, ...(s.ph ? { ph: s.ph } : {}), ball: s.ball, team: s.team, pl: s.pl, gr: s.gr, victory: s.victory ?? null, bot: s.bot ?? null, quit: !!s.uid && (!!s.left || !!s.relay) })), deltas };
     if (played) this.logBots(m, now);
     if (played && humans.length) { this.sql.exec('INSERT OR REPLACE INTO matches VALUES(?,?,?)', m.id, now, JSON.stringify(sum)); for (const { s } of humans) this.sql.exec('INSERT OR REPLACE INTO mp VALUES(?,?,?)', s.uid!, m.id, now); }
+    if (played && m.film?.length && m.mode !== 'solo') for (const { s, i } of humans) this.shelve(s.uid!, m, i, now);
     for (const { s } of humans) { const n = this.prestige(s.uid!); if (n && gains[s.uid!]) gains[s.uid!].pres = n; }
     for (const { s } of humans) { if (!s.left) this.send(s.uid!, { t: 'end', sum, gains: gains[s.uid!], tour: m.tour ?? null }); this.send(s.uid!, this.me(s.uid!)); }
     if (m.tour) { const t = this.tours.get(m.tour); if (t) { const st = t.stages.length - 1, i = t.stages[st].findIndex((p) => p.match === m.id); if (i >= 0) this.tourResult(t.id, st, i, m, now); } }
@@ -646,6 +656,14 @@ export class League extends DurableObject<Env> {
       const f = String(m.uid ?? uid); if (f !== uid && !this.friendIds(uid).includes(f)) return 'Profil réservé à ses amis.'; const u = this.user(f), p = u.p, ladders: Record<string, pr.LadderRow> = {}; for (const l of Object.keys(pr.LADDERS) as pr.Ladder[]) ladders[l] = this.row(f, l);
       const hist = this.sql.exec('SELECT m.data FROM mp JOIN matches m ON m.id=mp.id WHERE mp.uid=? ORDER BY mp.ts DESC LIMIT 25', f).toArray().map((r) => JSON.parse(r.data as string)), tours = this.sql.exec('SELECT tp.place,tp.ts,t.data FROM tp JOIN tours t ON t.id=tp.id WHERE tp.uid=? ORDER BY tp.ts DESC LIMIT 15', f).toArray().map((r) => { const d = JSON.parse(r.data as string); return { place: r.place, ts: r.ts, size: d.size, team: d.team, diff: d.diff, r: d.r }; });
       const pairs = this.sql.exec('SELECT * FROM pairs WHERE a=? OR b=? ORDER BY (w+x+cw+cx) DESC LIMIT 5', f, f).toArray().map((r) => ({ ...r, mate: this.mini((r.a === f ? r.b : r.a) as string) })), duos = this.sql.exec('SELECT * FROM duos WHERE a=? OR b=? ORDER BY rating DESC LIMIT 8', f, f).toArray().map((r) => ({ rating: r.rating, w: r.w, l: r.x, peak: r.peak, mate: this.mini((r.a === f ? r.b : r.a) as string) })); return { ...this.mini(f), code: f === uid ? u.code : null, created: u.created, tot: p.tot, best: p.best, balls: pr.ownedBalls(p), ach: p.ach, seasons: p.seasons, ladders, hist, tours, pairs, duos, st: statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1) };
+    },
+    films(uid, m) {
+      const f = String(m.uid ?? uid); if (f !== uid && !this.friendIds(uid).includes(f)) return 'Profil réservé à ses amis.';
+      const list = this.sql.exec('SELECT id,kind,data FROM films WHERE uid=? ORDER BY kind DESC,score DESC,ts DESC', f).toArray().map((r) => ({ id: r.id as string, kind: r.kind as 0 | 1, d: JSON.parse(r.data as string) as Film })).filter((r) => valid(r.d)); return { list: list.map((r) => cardOf(r.id, r.kind, r.d)) };
+    },
+    film(uid, m) {
+      const r = this.sql.exec('SELECT uid,data FROM films WHERE id=?', String(m.f)).toArray()[0]; if (!r) return 'Ce replay n’est plus disponible.'; if (r.uid !== uid && !this.friendIds(uid).includes(r.uid as string)) return 'Profil réservé à ses amis.';
+      const d = JSON.parse(r.data as string) as Film; return valid(d) ? { film: d } : 'Ce replay date d’une ancienne version du jeu.';
     },
     ladder(uid, m) {
       const two = (r: Record<string, unknown>) => ({ a: this.mini(r.a as string), b: this.mini(r.b as string), rating: r.rating, w: r.w, l: r.x, mine: r.a === uid || r.b === uid });

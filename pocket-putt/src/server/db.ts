@@ -23,6 +23,8 @@ export const MIGRATIONS = [
   // Messagerie privée. `k` réunit les deux amis ; `dmr` retient le dernier message lu par chacun.
   `CREATE TABLE dm(id INTEGER PRIMARY KEY, k TEXT, a TEXT, b TEXT, ts INTEGER, txt TEXT); CREATE INDEX dm_k ON dm(k,id); CREATE INDEX dm_b ON dm(b,id);
    CREATE TABLE dmr(uid TEXT, f TEXT, id INTEGER, PRIMARY KEY(uid,f));`,
+  // Replays : les tirs des dernières rencontres (kind 0) et les plus beaux coups (kind 1) de chaque joueur.
+  `CREATE TABLE films(id TEXT PRIMARY KEY, uid TEXT, kind INTEGER, score INTEGER, ts INTEGER, data TEXT); CREATE INDEX fm_u ON films(uid,kind,ts);`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

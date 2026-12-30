@@ -8,7 +8,7 @@
  *  - une seule balle est frappée à la fois (tour par tour) ; celles qu'elle percute font partie du même calcul,
  *    donc un tir est entièrement calculable au départ, à partir de la position des balles posées.
  */
-import { inPoly, inShape, W, H, type Course, type Force, type Mover, type Shape, type Surface } from './course.ts';
+import { inPoly, inShape, sizeOf, type Course, type Force, type Mover, type Shape, type Surface } from './course.ts';
 
 export const HZ = 120;
 export const DT = 1 / HZ;
@@ -18,7 +18,7 @@ export const MAX_TICKS = HZ * 12;
 export const WATER_TICKS = 150;
 /** Une balle encore entraînée par une zone à flèches a droit à ce temps en plus : elle ne s'arrête jamais dedans. */
 const EXTRA = HZ * 12;
-const CELL = 30, GX = Math.ceil(W / CELL), GY = Math.ceil(H / CELL);
+const CELL = 30;
 const VCAP = 3200;
 
 /**
@@ -29,6 +29,10 @@ const VCAP = 3200;
 export const FRICTION: Record<Exclude<Surface, 'water'>, { a: number; k: number }> = {
   grass: { a: 30, k: 1.36 }, sand: { a: 330, k: 4.6 }, ice: { a: 12, k: 0.27 }, mud: { a: 105, k: 3 }, snow: { a: 200, k: 3.4 }, tape: { a: 500, k: 8 },
 };
+/** Sur l'eau : une balle qui flotte ralentit vite ; repartie de l'eau, elle roule comme sur la pelouse jusqu'à la terre ferme. */
+const AFLOAT = { a: 110, k: 2.3 };
+/** Répulsion : portée de l'onde, puis du champ qui reste autour de la balle. */
+export const WAVE_R = 88, FIELD_R = 50;
 /** Rebond : gain sur une touche légère, perte par unité de vitesse d'impact. */
 export const SOFT = 0.045, HARD = 0.00013;
 export const BOUNCE = { wood: 0.8, rubber: 1.14, stone: 0.62, candy: 0.93, rail: 0.3, spring: 1 };
@@ -42,10 +46,10 @@ export const flight = (p: { a: readonly number[]; b: readonly number[] }) => { c
 export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** demi-angle de la zone de tir à pleine puissance (rad) ; absent = tir exact */ dev?: number }
 /** Demi-angle de la zone de tir pour une puissance p (0 à 1) : un petit tir reste sûr, même avec peu de précision. */
 export const spread = (P: Params, p: number) => (P.dev ?? 0) * (0.1 + 0.9 * p * Math.sqrt(p));
-export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16, oil: 64 } as const;
+export const MODS = { boost: 1, protect: 2, bounce: 4, assist: 8, shield: 16, oil: 64, repel: 128, float: 256, kill: 512, ghost: 1024, heavy: 2048 } as const;
 /** dx, dy : entiers, norme ≤ 1000 (= pleine puissance). */
 export interface Shot { tick: number; dx: number; dy: number; mods: number; anchor?: number }
-export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'spring' | 'leap' | 'land' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'tape' | 'splash' | 'boost' | 'portal' | 'lip' | 'hole' | 'anchor' | 'hit';
+export type EvKind = 'wall' | 'rubber' | 'stone' | 'candy' | 'spring' | 'leap' | 'land' | 'mover' | 'sand' | 'mud' | 'snow' | 'ice' | 'tape' | 'splash' | 'boost' | 'portal' | 'lip' | 'hole' | 'anchor' | 'hit' | 'float' | 'wave' | 'repel' | 'kill';
 export interface SimEvent { k: EvKind; t: number; x: number; y: number; v: number; /** balle concernée, si ce n'est pas celle du tireur */ b?: number }
 export interface SimResult {
   x: number; y: number; /** tick où tout est immobile */ end: number; /** tick où la balle du tireur s'arrête ou entre */ at: number;
@@ -56,13 +60,13 @@ export interface SimResult {
 }
 
 interface Cap { ax: number; ay: number; bx: number; by: number; r: number; e: number; k: EvKind }
-export interface Compiled { c: Course; caps: Cap[]; grid: Int16Array[]; /** zones à flèches présentes dans chaque case */ flows: Force[][]; /** un trou, parfois deux */ holes: [number, number][]; /** sorties des zones à flèches, calculées au premier blocage */ out?: Float64Array }
+export interface Compiled { c: Course; /** dimensions, et nombre de cases */ w: number; h: number; gx: number; gy: number; caps: Cap[]; grid: Int16Array[]; /** zones à flèches présentes dans chaque case */ flows: Force[][]; /** un trou, parfois deux */ holes: [number, number][]; /** sorties des zones à flèches, calculées au premier blocage */ out?: Float64Array }
 
 const cache = new WeakMap<Course, Compiled>();
 export function compile(c: Course): Compiled {
   const hit = cache.get(c);
   if (hit) return hit;
-  const caps: Cap[] = [];
+  const caps: Cap[] = [], [W, H] = sizeOf(c), GX = Math.ceil(W / CELL), GY = Math.ceil(H / CELL);
   const add = (a: readonly number[], b: readonly number[], r: number, m: keyof typeof BOUNCE) =>
     caps.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], r, e: BOUNCE[m], k: m === 'wood' || m === 'rail' ? 'wall' : m });
   c.outline.forEach((p, i) => add(p, c.outline[(i + 1) % c.outline.length], 0, c.edge ?? 'wood'));
@@ -77,7 +81,7 @@ export function compile(c: Course): Compiled {
   }
   const flows: Force[][] = [], ext = (s: Shape) => ('rect' in s ? [s.rect[0], s.rect[1], s.rect[0] + s.rect[2], s.rect[1] + s.rect[3]] : 'circle' in s ? [s.circle[0] - s.circle[2], s.circle[1] - s.circle[2], s.circle[0] + s.circle[2], s.circle[1] + s.circle[2]] : [Math.min(...s.poly.map((p) => p[0])), Math.min(...s.poly.map((p) => p[1])), Math.max(...s.poly.map((p) => p[0])), Math.max(...s.poly.map((p) => p[1]))]);
   const L = (c.forces ?? []).map((f) => [f, ext(f)] as const); for (let gy = 0; gy < GY; gy++) for (let gx = 0; gx < GX; gx++) flows.push(L.filter(([, e]) => e[0] <= (gx + 1) * CELL + 1 && e[2] >= gx * CELL - 1 && e[1] <= (gy + 1) * CELL + 1 && e[3] >= gy * CELL - 1).map(([f]) => f));
-  const out = { c, caps, grid, flows, holes: c.hole2 ? [c.hole, c.hole2] : [c.hole] };
+  const out = { c, w: W, h: H, gx: GX, gy: GY, caps, grid, flows, holes: c.hole2 ? [c.hole, c.hole2] : [c.hole] };
   cache.set(c, out);
   return out;
 }
@@ -127,19 +131,19 @@ export function pulseOn(p: [number, number] | undefined, tick: number): boolean 
   return (u - Math.floor(u)) * p[0] < p[1];
 }
 /** Zone à flèches sous ce point, s'il y en a une. Une balle n'y est jamais au repos. */
-export function flowAt(c: Course, x: number, y: number): Force | null { if (c.forces) for (const f of flowsAt(c, x, y)) if (inShape(f, x, y)) return f; return null; }
-const flowsAt = (c: Course, x: number, y: number) => compile(c).flows[(y < 0 ? 0 : y >= H ? GY - 1 : Math.floor(y / CELL)) * GX + (x < 0 ? 0 : x >= W ? GX - 1 : Math.floor(x / CELL))];
+export function flowAt(c: Course, x: number, y: number): Force | null { if (c.forces) for (const f of flowsAt(compile(c), x, y)) if (inShape(f, x, y)) return f; return null; }
+const flowsAt = (cc: Compiled, x: number, y: number) => cc.flows[(y < 0 ? 0 : y >= cc.h ? cc.gy - 1 : Math.floor(y / CELL)) * cc.gx + (x < 0 ? 0 : x >= cc.w ? cc.gx - 1 : Math.floor(x / CELL))];
 /** Vitesse d'entraînement d'un courant (u/s), dans le sens des flèches : il y amène toute balle lente. */
 const drift = (f: Force) => (f.k === 'belt' ? 60 + f.f : 125);
 /** Un courant prend la balle progressivement : pleine force au bout de ces quelques ticks (1/12 s), jamais d'à-coup à l'entrée. */
 const EASE = 10;
-const E = 6, EX = W / E, EY = H / E;
+const E = 6;
 /**
  * Sorties des zones à flèches : coût pour quitter la zone depuis chaque case, en contournant murs et obstacles fixes.
  * Ne sert qu'à une balle coincée contre un obstacle ; de préférence vers l'aval, et jamais vers l'eau s'il existe une autre issue.
  */
 function exits(cc: Compiled): Float64Array {
-  if (cc.out) return cc.out; const c = cc.c, d = new Float64Array(EX * EY).fill(1e9), kind = new Uint8Array(EX * EY), q: number[] = [];
+  if (cc.out) return cc.out; const c = cc.c, EX = cc.w / E, EY = cc.h / E, d = new Float64Array(EX * EY).fill(1e9), kind = new Uint8Array(EX * EY), q: number[] = [];
   for (let j = 0; j < EY; j++) for (let i = 0; i < EX; i++) {
     const x = (i + 0.5) * E, y = (j + 0.5) * E; if (!c.forces!.some((f) => inShape(f, x, y) || inShape(f, x - 15, y) || inShape(f, x + 15, y) || inShape(f, x, y - 15) || inShape(f, x, y + 15))) continue;
     if (!inPoly(c.outline, x, y) || c.solids?.some((p) => inPoly(p.p, x, y)) || cc.caps.some((k) => segDist2(x, y, k) < (k.r + BALL_R) * (k.r + BALL_R))) continue;
@@ -155,10 +159,10 @@ export function surfaceAt(c: Course, x: number, y: number): Surface {
   return 'grass';
 }
 
-export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[] }
+export interface SimOpts { record?: boolean; maxTicks?: number; maxBounces?: number; /** autres balles posées sur le terrain : elles peuvent être percutées */ others?: Other[]; /** équipe du tireur */ t?: number; /** où revient sa balle si elle coule, quand elle part de l'eau */ home?: readonly [number, number] }
 /** Une autre balle immobile. `k` l'identifie (numéro du joueur), `P` sont les caractéristiques de son propriétaire. */
-export interface Other { k: number; x: number; y: number; P: Params }
-export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; /** poussée dans l'eau ou dans le vide ; x et y sont alors l'endroit qu'elle occupait */ water: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
+export interface Other { k: number; x: number; y: number; P: Params; /** équipe */ t?: number; /** son champ de Répulsion est actif */ rep?: boolean }
+export interface OtherRes { k: number; x: number; y: number; /** touchée pendant ce tir */ hit: boolean; holed: boolean; /** poussée dans l'eau ou dans le vide ; x et y sont alors l'endroit qu'elle occupait */ water: boolean; /** éliminée par Assassin */ killed?: boolean; /** tick où elle s'immobilise */ at: number; path: number[] }
 /** Choc entre deux balles de même masse. */
 export const HIT_E = 0.95;
 
@@ -168,6 +172,7 @@ interface Body {
   mods: number; cap: number; anchor: number; lock: number; strong: boolean; onBoost: boolean; lip: boolean; last: Surface; ghost: number;
   /** zones à flèches : ticks passés dedans, dernier point franchi et depuis quand, sortie forcée, ne touche plus les autres balles ; `inn` : ticks depuis l'entrée */ inn: number; flow: number; rx: number; ry: number; rt: number; esc: boolean; thru: boolean;
   /** catapulte : ticks de vol restants, plaque utilisée ; `kicks` : touches de bumper */ air: number; pad: number; kicks: number;
+  /** équipe ; champ de Répulsion ; ticks passés dans un champ adverse ; Assassin : éliminée, ou déjà servi ; partie de l'eau : 1 doit rejoindre la terre, 2 flotte */ t?: number; rep: boolean; fld: number; killed: boolean; wade: number; /** inverse de la masse, pour les chocs */ im: number;
   miss2: number; bounces: number; hits: number; path: number[];
 }
 type Ev = ((b: Body, k: EvKind, t: number, x: number, y: number, v: number) => void) | null;
@@ -178,7 +183,7 @@ function ghosts(movers: Mover[], x: number, y: number, tick: number): number {
 }
 const body = (k: number, x: number, y: number, P: Params, mods: number, c: Course): Body => ({
   k, P, x, y, vx: 0, vy: 0, px: x, py: y, ox: x, oy: y, on: false, dead: false, holed: false, water: false, hit: false, at: 0,
-  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, miss2: 1e9, bounces: 0, hits: 0, path: [],
+  mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, lock: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), ghost: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
 });
 
 /** Calcule un tir complet, du départ jusqu'à l'arrêt de toutes les balles touchées. */
@@ -188,13 +193,15 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
   const me = body(-1, sx, sy, P, mods, c), vm = (P.vmax * (mods & MODS.boost ? 1.25 : 1)) / 1000;
   me.vx = shot.dx * vm; me.vy = shot.dy * vm; me.on = true; if (shot.anchor !== undefined) me.anchor = shot.anchor;
   if (!(mods & MODS.shield)) me.ghost = ghosts(all, sx, sy, shot.tick);
-  const bodies = [me]; if (o.others) for (const q of o.others) bodies.push(body(q.k, q.x, q.y, q.P, 0, c));
+  me.t = o.t; if (me.wade) me.wade = 1; if (mods & MODS.ghost) me.thru = true; if (mods & MODS.heavy) me.im = 0.3;
+  const bodies = [me]; if (o.others) for (const q of o.others) { const b = body(q.k, q.x, q.y, q.P, 0, c); b.t = q.t; if (q.rep) { b.rep = true; b.im = 0; } bodies.push(b); }
   const many = bodies.length > 1; if (rec) for (const b of bodies) { b.path.push(b.x, b.y); }
   let end = -1, stopped = true;
   for (let n = 0; ; n++) {
     if (n >= lim && (lim !== MAX_TICKS || n >= lim + EXTRA || !bodies.some((b) => b.on && (b.air || flowAt(c, b.x, b.y))))) { if (lim === MAX_TICKS) end = shot.tick + n; break; }
-    const tick = shot.tick + n; let live = false;
+    const tick = shot.tick + n; let live = false; if (many) field(bodies, cc, tick, ev);
     for (const b of bodies) if (b.on) { step(cc, b, tick, b.k < 0 && mods & MODS.shield ? NONE : all, ev); if (b.on) live = true; }
+    if (!me.on && !me.dead && many && mods & (MODS.repel | MODS.ghost) && !me.killed && burst(bodies, tick, all, c, ev)) live = true;
     if (many && live && collide(bodies, tick, all, c, ev)) live = true;
     if (rec) for (const b of bodies) { b.path.push(b.x, b.y); }
     if (o.maxBounces !== undefined && me.bounces + me.hits > o.maxBounces) { end = tick; stopped = false; break; }
@@ -202,12 +209,31 @@ export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Pa
   }
   if (end < 0) { end = shot.tick + lim; stopped = false; }
   if (bodies.some((b) => b.on)) { for (const b of bodies) if (b.on) b.at = end; }
-  const mine = me.water ? { x: sx, y: sy } : me; if (bodies.some((b) => b.water)) end = Math.max(end, ...bodies.filter((b) => b.water).map((b) => b.at + WATER_TICKS));
+  const mine = me.water ? { x: o.home?.[0] ?? sx, y: o.home?.[1] ?? sy } : me; if (bodies.some((b) => b.water)) end = Math.max(end, ...bodies.filter((b) => b.water).map((b) => b.at + WATER_TICKS));
   const others: OtherRes[] = [];
   for (let i = 1; i < bodies.length; i++) {
-    const b = bodies[i]; others.push({ k: b.k, x: b.water ? b.ox : b.x, y: b.water ? b.oy : b.y, hit: b.hit, holed: b.holed, water: b.water, at: b.at, path: b.path });
+    const b = bodies[i]; others.push({ k: b.k, x: b.water ? b.ox : b.x, y: b.water ? b.oy : b.y, hit: b.hit, holed: b.holed, water: b.water, ...(b.killed ? { killed: true } : {}), at: b.at, path: b.path });
   }
   return { x: mine.x, y: mine.y, end, at: me.at, holed: me.holed, water: me.water, bounces: me.bounces, stopped, miss: Math.sqrt(me.miss2), path: me.path, events, others };
+}
+
+/** Champ de Répulsion d'une balle posée : il ralentit puis renvoie les balles adverses. Tout près du trou il s'efface, pour qu'une balle bien visée puisse toujours y tomber. */
+function field(bodies: Body[], cc: Compiled, tick: number, ev: Ev) {
+  for (const f of bodies) if (f.rep && !f.dead && !f.on) for (const b of bodies) if (b !== f && b.on && b.t !== f.t && !b.air && !b.thru) {
+    const dx = b.x - f.x, dy = b.y - f.y, d2 = dx * dx + dy * dy; if (d2 >= FIELD_R * FIELD_R || d2 === 0 || b.fld > 2 * HZ) continue;
+    if (cc.holes.some((h) => (b.x - h[0]) * (b.x - h[0]) + (b.y - h[1]) * (b.y - h[1]) < (HOLE_R + 9) * (HOLE_R + 9))) continue;
+    const d = Math.sqrt(d2), a = (300 + 5200 * (1 - d / FIELD_R)) * DT; if (!b.fld) ev?.(b, 'repel', tick, b.x, b.y, Math.sqrt(b.vx * b.vx + b.vy * b.vy)); b.fld++; b.hit = true; b.vx += (dx / d) * a; b.vy += (dy / d) * a;
+  }
+}
+/** Le tir se termine : l'onde de Répulsion repousse les adversaires autour, et une balle fantôme redevient solide sans rester sur une autre. */
+function burst(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: Ev): boolean {
+  const me = bodies[0], wave = !!(me.mods & MODS.repel), ghost = !!(me.mods & MODS.ghost); let woke = false; me.mods &= ~(MODS.repel | MODS.ghost); if (ghost) me.thru = false;
+  for (const b of bodies) if (b !== me && !b.dead && !b.air) {
+    const dx = b.x - me.x, dy = b.y - me.y, d = Math.sqrt(dx * dx + dy * dy), over = ghost && d < 2 * BALL_R, push = wave && b.t !== me.t && d < WAVE_R && b.im > 0; if (!over && !push) continue;
+    const v = push ? 150 + 270 * (1 - d / WAVE_R) : 70, nx = d ? dx / d : 0, ny = d ? dy / d : 1; b.vx += nx * v; b.vy += ny * v; b.hit = true;
+    if (!b.on) { b.on = true; b.lock = 12; b.last = surfaceAt(c, b.x, b.y); b.ghost = ghosts(movers, b.x, b.y, tick); } woke = true;
+  }
+  if (wave) { me.rep = true; me.im = 0; ev?.(me, 'wave', tick, me.x, me.y, 0); } return woke;
 }
 
 /** Chocs entre balles pendant un tick. Le point de contact est retrouvé sur le trajet : à pleine vitesse, rien n'est traversé. */
@@ -221,9 +247,12 @@ function collide(bodies: Body[], tick: number, movers: Mover[], c: Course, ev: E
       a.x = a.px + (a.x - a.px) * u; a.y = a.py + (a.y - a.py) * u; b.x = b.px + (b.x - b.px) * u; b.y = b.py + (b.y - b.py) * u; nx = px + dx * u; ny = py + dy * u;
     }
     const d = Math.sqrt(nx * nx + ny * ny); if (d === 0) continue; nx /= d; ny /= d;
-    const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (vn >= 0) continue; const J = ((1 + HIT_E) / 2) * vn;
-    a.vx -= J * nx; a.vy -= J * ny; b.vx += J * nx; b.vy += J * ny; a.hits++; b.hits++; a.hit = b.hit = true;
-    for (const q of [a, b]) if (!q.on) { q.on = true; q.lock = 12; q.last = surfaceAt(c, q.x, q.y); q.ghost = ghosts(movers, q.x, q.y, tick); woke = true; }
+    const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (vn >= 0 || !(a.im + b.im)) continue;
+    // Assassin : le premier adversaire touché disparaît, la balle poursuit sa route.
+    if (a.mods & MODS.kill && a.t !== b.t) { a.mods &= ~MODS.kill; b.killed = b.hit = b.dead = true; b.on = false; b.at = tick; b.vx = b.vy = 0; a.hits++; ev?.(b, 'kill', tick, b.x, b.y, -vn); continue; }
+    const J = ((1 + HIT_E) / (a.im + b.im)) * vn;
+    a.vx -= J * a.im * nx; a.vy -= J * a.im * ny; b.vx += J * b.im * nx; b.vy += J * b.im * ny; a.hits++; b.hits++; a.hit = b.hit = true;
+    for (const q of [a, b]) if (!q.on && q.im) { q.on = true; q.lock = 12; q.last = surfaceAt(c, q.x, q.y); q.ghost = ghosts(movers, q.x, q.y, tick); woke = true; }
     if (vn < -6) ev?.(a, 'hit', tick, a.x, a.y, -vn);
   }
   return woke;
@@ -242,9 +271,10 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   // --- Forces et surfaces
   let fx = 0, fy = 0;
   let surf: Surface = surfaceAt(c, x, y); const oil = !!(b.mods & MODS.oil);
-  if (surf === 'water') { ev?.(b, 'splash', tick, x, y, 0); b.water = true; halt(b, x, y, tick, true); return; }
-  if (oil) surf = 'grass'; // huilée : elle ne sent plus que de la pelouse
-  if (surf !== b.last && surf !== 'grass') ev?.(b, surf, tick, x, y, Math.sqrt(vx * vx + vy * vy));
+  const wet = surf === 'water';
+  if (wet) { if (!b.wade && !(b.mods & MODS.float)) { ev?.(b, 'splash', tick, x, y, 0); b.water = true; halt(b, x, y, tick, true); return; } if (b.last !== 'water') ev?.(b, 'float', tick, x, y, Math.sqrt(vx * vx + vy * vy)); } else b.wade = 0;
+  if (oil && !wet) surf = 'grass'; // huilée : elle ne sent plus que de la pelouse
+  if (surf !== b.last && surf !== 'grass' && surf !== 'water') ev?.(b, surf, tick, x, y, Math.sqrt(vx * vx + vy * vy));
   b.last = surf;
   let boost = false; const zone = oil ? null : flowAt(c, x, y), v0 = Math.sqrt(vx * vx + vy * vy);
   if (zone) {
@@ -252,12 +282,12 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     b.flow++; b.inn++; const rx = x - b.rx, ry = y - b.ry; if (b.flow === 1 || rx * rx + ry * ry > 324) { b.rx = x; b.ry = y; b.rt = 0; } else b.rt++;
     if (b.rt > 132 || b.flow > 720) b.esc = true; if (b.flow > 1200) b.thru = true;
     if (b.esc) { // coincée contre un obstacle : elle le contourne jusqu'à la sortie la plus proche
-      const d = exits(cc), i = Math.floor(x / E), j = Math.floor(y / E), n0 = d[j * EX + i] ?? 1e9; let best = 1e9, tx = zone.dir[0], ty = zone.dir[1];
+      const d = exits(cc), EX = cc.w / E, EY = cc.h / E, i = Math.floor(x / E), j = Math.floor(y / E), n0 = d[j * EX + i] ?? 1e9; let best = 1e9, tx = zone.dir[0], ty = zone.dir[1];
       for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const X = i + p, Y = j + q; if (X < 0 || Y < 0 || X >= EX || Y >= EY || (!p && !q) || (n0 < 1e9 && (p * p > 1 || q * q > 1))) continue; const gx = (X + 0.5) * E - x, gy = (Y + 0.5) * E - y, l = Math.sqrt(gx * gx + gy * gy), w = d[Y * EX + X] + l / E; if (w < best) { best = w; tx = gx / l; ty = gy / l; } }
       vx += (tx * 90 - vx) * 0.2; vy += (ty * 90 - vy) * 0.2;
     } else {
-      const fr = FRICTION[surf as Exclude<Surface, 'water'>], ease = Math.min(1, b.inn / EASE), lat = 1.6 * Math.max(0, Math.min(1, (400 - v0) / 240)); // une balle vive traverse et dévie ; lente, elle s'aligne sur le courant
-      for (const f of flowsAt(c, x, y)) if (inShape(f, x, y)) {
+      const fr = wet ? AFLOAT : FRICTION[surf as Exclude<Surface, 'water'>], ease = Math.min(1, b.inn / EASE), lat = 1.6 * Math.max(0, Math.min(1, (400 - v0) / 240)); // une balle vive traverse et dévie ; lente, elle s'aligne sur le courant
+      for (const f of flowsAt(cc, x, y)) if (inShape(f, x, y)) {
         const [dx, dy] = f.dir, al = vx * dx + vy * dy; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f : 0;
         if (al < 0) g += 60; else if (al < drift(f)) g += fr.a + fr.k * v0 + 170;
         fx += (dx * g - (vx - al * dx) * lat) * ease; fy += (dy * g - (vy - al * dy) * lat) * ease; if (f.k === 'boost') boost = true;
@@ -269,7 +299,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   vx += fx * DT; vy += fy * DT;
   let sp = Math.sqrt(vx * vx + vy * vy);
   if (sp > 0 && !b.esc) {
-    const fr = FRICTION[surf as Exclude<Surface, 'water'>];
+    const fr = !wet ? FRICTION[surf as Exclude<Surface, 'water'>] : b.wade === 1 ? FRICTION.grass : AFLOAT;
     let a = fr.a, k = fr.k;
     if (surf === 'sand' || surf === 'mud' || surf === 'snow') {
       const q = b.mods & MODS.protect ? 0 : P.resist;
@@ -285,6 +315,8 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   // Arrêt : immobile, hors de toute zone à flèches.
   if (sp < 5 && !zone) {
     if (oil && flowAt(c, x, y)) { b.mods &= ~MODS.oil; b.last = surfaceAt(c, x, y); b.x = x; b.y = y; b.vx = b.vy = 0; return; } // l'huile s'épuise quand la balle s'arrête : les flèches la reprennent
+    // Repartie de l'eau sans avoir rejoint la terre ferme : la bulle a éclaté, elle coule.
+    if (wet && b.wade === 1 && !(b.mods & MODS.float)) { ev?.(b, 'splash', tick, x, y, 0); b.water = true; halt(b, x, y, tick, true); return; }
     halt(b, x, y, tick, false); return;
   }
   // --- Déplacement en sous-pas : jamais plus d'un demi-rayon à la fois, donc aucun mur traversé.
@@ -292,8 +324,8 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   const sub = Math.max(1, Math.ceil((tv * DT) / 3.4)), h = DT / sub;
   for (let i = 0; i < sub; i++) {
     x += vx * h; y += vy * h;
-    const gx = x < 0 ? 0 : x >= W ? GX - 1 : Math.floor(x / CELL), gy = y < 0 ? 0 : y >= H ? GY - 1 : Math.floor(y / CELL);
-    const cell = cc.grid[gy * GX + gx];
+    const gx = x < 0 ? 0 : x >= cc.w ? cc.gx - 1 : Math.floor(x / CELL), gy = y < 0 ? 0 : y >= cc.h ? cc.gy - 1 : Math.floor(y / CELL);
+    const cell = cc.grid[gy * cc.gx + gx];
     for (let j = 0; j < cell.length; j++) {
       const s = cc.caps[cell[j]];
       const ex = s.bx - s.ax, ey = s.by - s.ay, l = ex * ex + ey * ey;
@@ -365,5 +397,5 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
   }
   b.x = x; b.y = y; b.vx = vx; b.vy = vy;
   // Sécurité absolue : hors du terrain, la balle revient à son point de départ sans pénalité.
-  if (!(x > -5 && y > -5 && x < W + 5 && y < H + 5)) { x = b.ox; y = b.oy; halt(b, x, y, tick, false); }
+  if (!(x > -5 && y > -5 && x < cc.w + 5 && y < cc.h + 5)) { x = b.ox; y = b.oy; halt(b, x, y, tick, false); }
 }

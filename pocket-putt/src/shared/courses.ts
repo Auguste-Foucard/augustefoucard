@@ -3,6 +3,7 @@ import { TERRAINS } from './terrains.ts';
 import { TERRAINS2 } from './terrains2.ts';
 import { TERRAINS3 } from './terrains3.ts';
 import { TERRAINS4 } from './terrains4.ts';
+import { TERRAINS5 } from './terrains5.ts';
 import { revoir } from './retouches.ts';
 
 /**
@@ -151,7 +152,7 @@ export const CLASSICS: Course[] = [
 ];
 
 /** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
-export const COURSES: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4];
+export const COURSES: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5];
 const byId = new Map<string, Course>();
 /** Rend un parcours jouable par son identifiant. Les événements ajoutent les leurs par ici, sans toucher à COURSES. */
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }

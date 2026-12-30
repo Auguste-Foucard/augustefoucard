@@ -57,6 +57,11 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'lip': tone('field', 1250, t, { v: 0.2 * v, d: 0.06, type: 'triangle' }); tone('field', 980, t + 0.05, { v: 0.16 * v, d: 0.07, type: 'triangle' }); break;
     case 'hole': [0, 0.055, 0.1].forEach((o, i) => tone('ball', 300 - i * 50, t + o, { v: 0.4 * v, d: 0.07, type: 'triangle', to: 150 })); break;
     case 'anchor': tone('ball', 220, t, { v: 0.4, d: 0.25, type: 'triangle', to: 70 }); break;
+    case 'float': noise('field', t, { v: 0.4 * v, d: 0.32, f: 900, q: 0.8, to: 2200 }); tone('field', 260, t, { v: 0.26 * v, d: 0.16, to: 620 }); tone('field', 420, t + 0.13, { v: 0.2 * v, d: 0.2, to: 880 }); break;
+    case 'wave': tone('ball', 90, t, { v: 0.55 * v, d: 0.5, to: 38 }); noise('ball', t, { v: 0.4 * v, d: 0.45, f: 300, q: 0.7, to: 2600 }); tone('ball', 392, t, { v: 0.16 * v, d: 0.5, type: 'triangle', to: 784 }); break;
+    case 'repel': tone('ball', 210, t, { v: 0.26 * v, d: 0.3, type: 'triangle', to: 420 }); tone('ball', 640, t, { v: 0.12 * v, d: 0.26, to: 320 }); break;
+    case 'kill': noise('ball', t, { v: 0.5 * v, d: 0.6, f: 2400, q: 0.9, to: 140 }); tone('ball', 330, t, { v: 0.24 * v, d: 0.7, type: 'sawtooth', to: 62 }); tone('ball', 622, t + 0.1, { v: 0.12 * v, d: 0.7, to: 311 }); tone('ball', 659, t + 0.14, { v: 0.1 * v, d: 0.7, to: 330 }); break;
+    case 'swap': tone('ball', 330, t, { v: 0.2 * v, d: 0.24, to: 990 }); tone('ball', 990, t + 0.1, { v: 0.18 * v, d: 0.26, to: 330 }); tone('ball', 1320, t + 0.3, { v: 0.12 * v, d: 0.2 }); break;
     case 'power': tone('ball', 520, t, { v: 0.2, d: 0.18, to: 1040 }); break;
     case 'click': tone('ui', 620, t, { v: 0.16, d: 0.05, type: 'triangle', to: 420 }); break;
     case 'open': tone('ui', 420, t, { v: 0.12, d: 0.1, to: 640 }); break;
