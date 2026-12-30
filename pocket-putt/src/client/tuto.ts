@@ -18,7 +18,7 @@ export class Tuto {
   private g: Game; private id = 'tuto' + performance.now(); private el = document.createElement('div'); private step: Step | '' = ''; private since = 0; private over = 0; private end: () => void;
   constructor(g: Game, me: Slot, end: () => void) {
     this.g = g; this.end = end; clk.setSpeed(1); const c = course(FIELD); this.el.id = 'tuto'; this.el.innerHTML = `<div class="hand">${HAND}</div><div class="say" role="status"></div><button class="pass" data-a="tutoend">Passer</button>`; document.body.append(this.el);
-    const m = { id: this.id, room: '', mode: 'duel', kind: 'training', std: false, bo: 1, v: 4, slots: [{ ...me, team: 0, powers: [] }], courses: [FIELD], round: 0, phase: 'play', results: [], wins: [0], winner: -1, film: [], t0: clk.now(), until: 0, turn: { i: 0, at: 0, end: 1e9 },
+    const m = { id: this.id, room: '', mode: 'duel', kind: 'daily' /* décor d'origine, clair, pour tout le monde */, std: false, bo: 1, v: 4, slots: [{ ...me, team: 0, powers: [] }], courses: [FIELD], round: 0, phase: 'play', results: [], wins: [0], winner: -1, film: [], t0: clk.now(), until: 0, turn: { i: 0, at: 0, end: 1e9 },
       balls: [{ x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: [], prev: null, seg: null, bounces: 0, used: 0, place: true, out: true }] } as unknown as Match;
     g.setMatch(m, me.uid!); g.local = (seg) => this.shoot(seg); g.beat = () => this.tick();
   }

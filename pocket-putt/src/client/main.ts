@@ -311,7 +311,7 @@ function learn() {
 /** Les règles, en trois lignes. */
 function taught() {
   localStorage.setItem('ppl.tuto', '1'); const w = (c: string) => `<i style="background:${c}"></i>`; game.overlay = true; $('#tuto').hidden = true; sfx('level');
-  $('#over').innerHTML = `<div class="veil"><div class="regles"><h1>Tu sais jouer !</h1><ul><li><span class="deux">${w(TEAM[0])}${w(TEAM[1])}</span><p><b>Chacun son tour</b>Vous tirez l’un après l’autre.</p></li><li><span>${art('flag')}</span><p><b>Le moins de tirs gagne</b>À égalité après deux manches, un dernier tir : le plus près du centre l’emporte.</p></li><li><span>${hex('impulsion')}</span><p><b>Tes atouts, en haut</b>Touche-en un avant de tirer.</p></li></ul>${btn('tutojouer', 'Jouer', 'big sun')}<button class="lnk" data-a="tutoend">Plus tard</button></div></div>`;
+  $('#over').innerHTML = `<div class="veil"><div class="regles"><h1>Tu sais jouer !</h1><ul><li><span class="deux">${w(TEAM[0])}${w(TEAM[1])}</span><p><b>Chacun son tour</b>Un tir chacun, puis on recommence.</p></li><li><span>${art('flag')}</span><p><b>Le moins de tirs gagne</b>Égalité ? Un dernier tir, au plus près du centre.</p></li><li><span>${hex('impulsion')}</span><p><b>Tes atouts en haut</b>Touche-en un avant de tirer.</p></li></ul>${btn('tutojouer', 'Jouer', 'big sun')}<button class="lnk" data-a="tutoend">Plus tard</button></div></div>`;
 }
 function endTuto() { localStorage.setItem('ppl.tuto', '1'); tuto?.stop(); tuto = null; toMenu(); }
 function tellTuto() { if (!quiet() || S.me.p.tot.games || S.me.gift || S.me.royal || localStorage.getItem('ppl.tuto')) return false; learn(); return true; }
