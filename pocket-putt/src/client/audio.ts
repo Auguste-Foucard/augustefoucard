@@ -1,4 +1,5 @@
 /** Les bruitages et le thème de Noël sont synthétisés. La musique du jeu est un fichier fourni par le propriétaire du jeu. */
+import { BALL } from '../shared/data.ts';
 export const prefs = Object.assign({ music: 0.35, ball: 0.9, field: 0.8, ui: 0.7, haptic: true, fest: true, /** premiers tirs joués : l'aide disparaît après trois */ shots: 0 }, JSON.parse(localStorage.getItem('ppl.prefs') ?? '{}') as object);
 export const savePrefs = () => { localStorage.setItem('ppl.prefs', JSON.stringify(prefs)); if (ctx) for (const b of ['music', 'ball', 'field', 'ui'] as const) bus[b].gain.setTargetAtTime(prefs[b] * (b === 'music' ? 0.5 : 1), ctx.currentTime, 0.05); };
 type Bus = 'music' | 'ball' | 'field' | 'ui';
@@ -13,13 +14,13 @@ export function unlock() {
   if (ctx.state !== 'running' && !document.hidden) void ctx.resume();
 }
 export const suspend = () => { void ctx?.suspend(); };
-function tone(b: Bus, f: number, t: number, o: { v?: number; d?: number; type?: OscillatorType; to?: number; a?: number } = {}) {
-  if (!ctx) return; const { v = 0.3, d = 0.15, type = 'sine', to, a = 0.002 } = o, s = ctx.createOscillator(), g = ctx.createGain(); s.type = type; s.frequency.setValueAtTime(f, t); if (to) s.frequency.exponentialRampToValueAtTime(to, t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(g).connect(bus[b]); s.start(t); s.stop(t + d + 0.02);
+function tone(b: Bus, f: number, t: number, o: { v?: number; d?: number; type?: OscillatorType; to?: number; a?: number; out?: AudioNode } = {}) {
+  if (!ctx) return; const { v = 0.3, d = 0.15, type = 'sine', to, a = 0.002 } = o, s = ctx.createOscillator(), g = ctx.createGain(); s.type = type; s.frequency.setValueAtTime(Math.min(f, 18000), t); if (to) s.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(g).connect(o.out ?? bus[b]); s.start(t); s.stop(t + d + 0.02);
 }
-function noise(b: Bus, t: number, o: { v?: number; d?: number; f?: number; q?: number; type?: BiquadFilterType; to?: number } = {}) {
+function noise(b: Bus, t: number, o: { v?: number; d?: number; f?: number; q?: number; type?: BiquadFilterType; to?: number; out?: AudioNode } = {}) {
   if (!ctx) return; const { v = 0.3, d = 0.1, f = 1200, q = 1, type = 'bandpass', to } = o, s = ctx.createBufferSource(), g = ctx.createGain(), l = ctx.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true; l.type = type; l.Q.value = q; l.frequency.setValueAtTime(f, t); if (to) l.frequency.exponentialRampToValueAtTime(to, t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(l).connect(g).connect(bus[b]); s.start(t, Math.random()); s.stop(t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(l).connect(g).connect(o.out ?? bus[b]); s.start(t, Math.random()); s.stop(t + d);
 }
 /** Bruit de roulement continu : feutré sur la pelouse, crissant dans le sable, clair et léger sur la glace. Il suit la vitesse de la balle. */
 let run: { f: BiquadFilterNode; g: GainNode } | null = null; const GROUND: Record<string, [number, number, number]> = { grass: [420, 0.7, 0.085], sand: [2300, 0.6, 0.26], ice: [5200, 3.5, 0.1], mud: [300, 1, 0.2], snow: [1100, 0.7, 0.2], tape: [1900, 1.8, 0.24] };
@@ -79,7 +80,11 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'unbox': noise('ui', t, { v: 0.16, d: 0.85, f: 260, q: 1.2, to: 3200 }); for (let i = 0; i < 9; i++) tone('ui', 150 + i * (18 + 22 * p), t + 0.12 + 0.72 * (1 - (1 - i / 9) ** 1.6), { v: 0.1 + 0.012 * i, d: 0.07, type: 'triangle' }); break;
     case 'lid': noise('ui', t, { v: 0.2, d: 0.3, f: 500, q: 0.8, to: 5200 }); [784, 1175].forEach((f, i) => tone('ui', f, t + 0.04 + i * 0.05, { v: 0.12, d: 0.35, type: 'triangle' })); break;
     // L'aura monte : la durée et la tension suivent la rareté.
-    case 'charge': { const D = [0, 0.45, 0.8, 1.2, 1.7, 2.3][p] ?? 0.5; noise('ui', t, { v: 0.05 + 0.03 * p, d: D, f: 200, q: 1.4, to: 1800 + 700 * p }); tone('ui', 82 + 8 * p, t, { v: 0.1 + 0.035 * p, d: D, type: 'triangle', to: 240 + 90 * p }); const N = 3 + 3 * p; for (let i = 0; i < N; i++) tone('ui', 330 * 2 ** ((i * 2) / 12), t + D * (1 - (1 - i / N) ** 1.7), { v: 0.05 + (0.08 * i) / N, d: 0.09 }); break; }
+    // Une secousse du coffre : la note monte à chaque rareté franchie.
+    case 'knock': tone('ui', 150, t, { v: 0.4, d: 0.12, type: 'triangle', to: 70 }); noise('ui', t, { v: 0.2, d: 0.05, f: 900 }); tone('ui', 392 * 2 ** ((p * 5 * 3) / 12), t + 0.01, { v: 0.16 + 0.1 * p, d: 0.28 + 0.3 * p, type: 'triangle' }); tone('ui', 784 * 2 ** ((p * 5 * 3) / 12), t + 0.01, { v: 0.05 + 0.07 * p, d: 0.3 + 0.4 * p }); break;
+    case 'anvil': for (const [m, v2, d] of [[1, 0.32, 0.6], [2.76, 0.16, 0.35], [5.4, 0.07, 0.2]]) tone('ui', (700 + 180 * p) * m, t, { v: v2, d }); noise('ui', t, { v: 0.4, d: 0.07, f: 3200 }); tone('ui', 80, t, { v: 0.5, d: 0.3, to: 40 }); break;
+    case 'set': tone('ui', 262 * 2 ** ((p * 12) / 12), t, { v: 0.3, d: 0.1, type: 'triangle' }); noise('ui', t, { v: 0.3, d: 0.03, f: 1200 }); break;
+    case 'charge': { const H = p % 1; p = Math.floor(p); const D = H ? H * 10 : ([0, 0.45, 0.8, 1.2, 1.7, 2.3][p] ?? 0.5); noise('ui', t, { v: 0.05 + 0.03 * p, d: D, f: 200, q: 1.4, to: 1800 + 700 * p }); tone('ui', 82 + 8 * p, t, { v: 0.1 + 0.035 * p, d: D, type: 'triangle', to: 240 + 90 * p }); const N = 3 + 3 * p; for (let i = 0; i < N; i++) tone('ui', 330 * 2 ** ((i * 2) / 12), t + D * (1 - (1 - i / N) ** 1.7), { v: 0.05 + (0.08 * i) / N, d: 0.09 }); break; }
     case 'loot0': case 'loot1': case 'loot2': case 'loot3': case 'loot4': case 'loot5': {
       const n = Number(k[4]), notes = [[659, 988], [659, 831, 988], [587, 740, 880, 1175], [523, 659, 784, 1047, 1319], [440, 554, 659, 831, 1109, 1319, 1661], [330, 440, 554, 659, 880, 1109, 1319, 1760]][n]; noise('ui', t, { v: 0.16 + 0.05 * n, d: 0.2 + 0.12 * n, f: 900, q: 0.6, to: 5200 }); if (n >= 3) tone('ui', 98, t, { v: 0.4, d: 0.7, to: 40 });
       if (n >= 4) { noise('ui', t, { v: 0.45, d: 1, f: 2600, q: 0.5, to: 120 }); tone('ui', 1700, t, { v: 0.13, d: 0.5, type: 'sawtooth', to: 110 }); for (let i = 0; i < 5; i++) noise('ui', t + 0.08 + i * 0.09, { v: 0.2, d: 0.05, f: 4200 + 900 * (i % 3), q: 3 }); }
@@ -125,7 +130,7 @@ let sw: HTMLLabelElement | null = null;
 export function buzz(ms = 10) { if (!prefs.haptic) return; if (navigator.vibrate) { navigator.vibrate(ms); return; } if (!sw) { sw = document.createElement('label'); sw.style.cssText = 'position:fixed;left:-99px;opacity:0;pointer-events:none'; sw.setAttribute('aria-hidden', 'true'); sw.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(sw); } sw.click(); }
 
 /**
- * Une signature sonore par balle, jouée juste après le « ploc » du trou. Chaque note : timbre (s sinus, t triangle, q carré, w scie, n souffle), fréquence, fréquence d'arrivée, départ et durée en centièmes de seconde, volume en centièmes.
+ * Une signature sonore par balle, jouée juste après le « ploc » du trou. Chaque note : timbre (s sinus, t triangle, q carré, w scie, n souffle, b cloche, p corde pincée), fréquence, fréquence d'arrivée, départ et durée en centièmes de seconde, volume en centièmes.
  */
 const FIN: Record<string, string> = {
   // Communes : une note claire
@@ -145,12 +150,48 @@ const FIN: Record<string, string> = {
   // Ancestrales
   neant: 's900,36,0,62,30 n4200,140,0,62,36 w220,40,0,60,12 t44,28,62,85,64 n180,70,62,80,42 s233,0,66,80,15 s349,0,72,72,11', funeste: 's98,87,0,145,30 s147,131,6,135,18 n380,180,0,140,26 s622,587,24,110,11 s740,698,46,95,10 s1245,1175,66,75,6', glacier: 'n5200,2600,0,40,16 s1568,2637,0,48,12 s2093,3136,8,40,10 n6800,1400,76,30,62 t120,46,76,55,40 s3136,0,78,55,10 s2349,0,86,55,9 s3729,0,94,50,7',
   blizzard: 'n700,2400,0,75,34 n2600,600,60,85,28 s294,440,14,45,20 s440,415,56,70,20 s882,832,56,62,7', lave: 't62,28,0,120,66 n260,70,0,125,48 n1500,300,4,40,34 w82,41,0,90,16 n2600,500,34,60,16 t98,40,40,70,34', phenix: 'n500,3200,0,60,34 n1900,500,46,90,24 s784,1175,14,40,16 s1175,1760,42,50,16 s1760,1568,86,60,12 t392,0,14,120,12 t587,0,42,95,11',
+  // Collections de la 3.3 : les frappes, cloches et envols tombent sur les images de la finition
+  ruche: 'w207,196,0,46,7 w233,247,4,44,6 w185,220,30,40,6 n420,900,0,14,16 p659,0,6,16,20 p831,0,13,16,20 p988,0,20,16,20 p1319,0,28,40,20 b1976,0,36,45,6',
+  carillon: 'b1047,0,5,60,22 b1319,0,26,65,22 b1568,0,46,80,24 s523,0,46,70,10 n7000,0,5,3,8',
+  koi: 'n1400,500,0,22,26 s392,880,4,14,16 p587,0,10,40,22 p659,0,19,40,20 p880,0,28,45,20 p1175,0,40,55,18 n900,300,46,30,12 s700,1300,50,10,10',
+  monarque: 'n900,2400,0,9,24 n900,2400,14,9,20 n900,2600,28,9,16 s784,1568,2,34,12 b1175,0,16,45,11 b1480,0,28,45,11 b1760,0,40,60,11 p587,0,16,40,12',
+  magnetite: 's70,210,0,34,30 w140,420,0,34,6 n300,2600,0,33,14 b1864,0,34,40,14 b2489,0,37,34,11 p988,0,34,20,18 n3400,0,34,4,26 n4200,0,42,3,18 n3000,0,49,3,14 s110,55,34,40,30',
+  mycelium: 's262,392,0,10,18 s330,494,9,10,18 s392,587,18,10,18 s523,784,27,12,18 p784,0,36,40,16 p988,0,45,50,15 b1568,0,55,50,6 n500,260,0,50,12',
+  genese: 's262,523,0,60,14 s523,262,0,60,10 p523,0,6,24,14 p784,0,15,24,14 p659,0,24,24,14 p988,0,33,24,14 p1047,0,42,30,14 p1319,0,51,60,16 b2093,0,60,60,8 s131,0,0,110,16',
+  cartographe: 'n4600,1800,0,9,20 n3800,1500,8,9,18 n5000,2000,16,9,16 t1400,0,24,2,20 t1500,0,29,2,20 t1600,0,34,2,20 t1700,0,39,2,20 p440,0,46,60,18 p554,0,48,60,16 p659,0,50,65,16 b1319,0,56,60,12 s110,0,46,50,18',
+  miroir: 'b2349,0,0,50,12 b2794,0,8,50,11 b3520,0,16,50,9 s1175,1760,18,50,9 n7400,2400,72,30,34 b4186,0,73,24,10 b3136,0,77,30,10 b2637,0,82,34,9 b1976,0,88,30,9 s90,45,72,30,26',
+  recif: 'n600,260,0,70,24 s330,660,8,9,14 s440,880,16,9,13 s554,1108,25,9,13 s392,784,34,9,12 s659,1318,42,9,12 p523,0,48,60,16 p784,0,54,60,15 p1047,0,60,60,14 n1800,500,55,50,12',
+  songe: 's392,0,0,110,11 s494,0,6,104,10 s587,0,12,98,10 s740,0,18,92,9 b1175,0,28,60,9 b1480,0,40,60,9 b1760,0,52,60,9 b2349,0,64,60,8 n1200,3600,0,80,5',
+  marionnette: 'n2600,900,12,20,16 t523,0,14,3,24 t494,0,19,3,22 t523,0,24,3,24 p659,0,34,12,20 p523,0,43,12,18 p587,0,52,12,20 p784,0,61,14,22 p1047,0,72,45,22 b2093,0,72,45,7 s131,0,72,40,18',
+  arbre: 's65,98,0,60,40 n220,700,0,50,22 t98,147,4,56,16 p392,0,24,60,16 p494,0,32,60,16 p587,0,40,60,16 p784,0,48,70,18 p988,0,57,75,16 b1568,0,66,70,9 b1976,0,76,60,8 n5200,3000,56,70,8 s196,0,50,85,16',
+  leviathan: 's55,38,0,60,46 n200,1700,0,24,42 n1600,240,20,90,34 w82,147,16,34,16 w147,73,50,60,16 s165,294,16,34,16 s294,146,50,60,14 n4200,900,62,40,18 b880,0,56,60,8',
+  sphinx: 'n1400,3800,0,60,16 s147,0,0,130,24 s220,0,6,120,16 b294,0,8,90,16 p587,0,22,40,16 p622,0,32,40,16 p740,0,42,40,16 p880,0,52,50,16 p1175,0,64,70,16 b1760,0,66,70,9',
+  forge: 'b740,0,36,40,24 n3200,900,36,8,34 s82,44,36,28,46 b831,0,69,44,26 n3200,900,69,8,36 s78,42,69,30,50 b988,0,102,46,32 n3600,800,102,12,44 s70,36,102,42,62 b1480,0,103,40,14 n260,90,0,140,16',
+  architecte: 't196,0,4,5,26 t247,0,11,5,26 t294,0,19,5,26 t370,0,26,5,26 t440,0,34,5,26 t554,0,41,5,26 t659,0,49,6,26 t880,0,56,8,26 b880,0,58,80,14 b1319,0,60,75,12 b1661,0,62,75,11 s110,0,56,85,28 q220,440,0,56,3',
+  roi: 'n900,0,4,3,34 t330,0,4,5,28 n900,0,14,3,34 t392,0,14,5,28 n900,0,24,3,34 t494,0,24,5,28 s65,40,30,50,50 w262,0,54,60,8 w330,0,54,60,7 w392,0,54,60,7 p523,0,54,60,18 p659,0,56,60,16 p784,0,58,60,16 b1047,0,62,75,14 b2093,0,66,60,7',
   // Noël
   xneige: 'n900,420,0,20,34 s1568,0,8,30,9', xnoel: 's1319,0,0,45,14 s2637,0,0,30,7 s1760,0,14,50,12', xepices: 'n2600,900,0,8,30 t784,0,8,10,16 t988,0,18,24,16', xrenne: 's2093,0,0,14,10 s2093,0,14,14,10 s2093,0,28,14,10 s2489,0,42,34,10', xpere: 't523,0,0,12,18 t523,0,14,12,18 t659,0,28,12,18 t784,0,42,44,18', xetoile: 's1047,0,0,50,13 s1568,0,10,50,12 s2093,0,20,60,11 s3136,0,30,60,7', xcadeau: 'n500,3000,0,22,26 t784,0,20,9,18 t1047,0,30,9,18 t1319,0,40,44,18',
 };
 export const hasSound = (id: string) => id in FIN;
 const WAVE: Record<string, OscillatorType> = { s: 'sine', t: 'triangle', q: 'square', w: 'sawtooth' };
+/** Réglage de volume par balle, mesuré : à rareté égale toutes s'entendent aussi bien, et plus c'est rare, plus c'est ample. */
+const MIX: Record<string, number> = { atlas: 1.04, marine: 1.89, cerise: 1.48, citron: 1.94, coquille: 0.97, boussole: 1.36, noisette: 0.79, sillage: 2.2, brume: 0.94, quartz: 1.39, comete: 2.07, flocon: 1.41, vinyle: 2.2, origami: 2.08, fougere: 1.11, pixel: 1.88, lagon: 1.7, givre: 1.59, braise: 1.45, orage: 1.24, rouage: 1.05, kintsugi: 2.01, circuit: 2.2, meduse: 1.28, lotus: 1.0, illusion: 1.2, encre: 2.11, couronne: 1.41, aurore: 1.06, eclipse: 1.28, titan: 1.19, horloge: 1.16, vitrail: 1.35, opale: 1.18, trounoir: 1.01, boreale: 1.11, foudre: 1.07, totale: 1.06, polaire: 1.02, dragon: 1.78, infini: 1.38, neant: 1.04, funeste: 1.12, glacier: 1.45, blizzard: 1.47, lave: 1.09, phenix: 1.42, ruche: 1.26, carillon: 0.75, koi: 1.07, monarque: 1.25, mycelium: 1.55, magnetite: 1.33, genese: 1.21, cartographe: 1.26, recif: 1.61, miroir: 1.32, songe: 1.15, marionnette: 1.5, leviathan: 1.33, arbre: 1.22, sphinx: 0.94, forge: 0.87, roi: 1.14, xneige: 1.95, architecte: 1.21, xnoel: 1.03, xepices: 1.45, xrenne: 1.79, xpere: 1.58, xetoile: 1.21, xcadeau: 1.95 };
+/** Ampleur par rareté : écho (part et retour) et coup grave sous l'entrée dans le trou. */
+const ROOM = [[0, 0, 0], [0.05, 0.1, 0], [0.12, 0.18, 0], [0.18, 0.24, 0.3], [0.24, 0.3, 0.4], [0.3, 0.36, 0.5]];
+let echo: { in: GainNode; back: GainNode } | null = null;
 export function finishSound(id: string, far = 1) {
-  if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.09;
-  for (const q of (FIN[id] ?? FIN.atlas).split(' ')) { const [f, to, a, d, v] = q.slice(1).split(',').map(Number), o = { v: (v / 100) * far, d: d / 100, to: to || undefined }; if (q[0] === 'n') noise('ball', t + a / 100, { ...o, f, q: 0.9 }); else tone('ball', f, t + a / 100, { ...o, type: WAVE[q[0]], a: d > 40 ? 0.02 : 0.003 }); }
+  if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.09, R = BALL.get(id)?.rar ?? 0, [wet, back, sub] = ROOM[R], out = ctx.createGain(); out.gain.value = far * (MIX[id] ?? 1); out.connect(bus.ball);
+  if (wet) { // un seul écho pour tout le jeu : il s'éteint tout seul
+    if (!echo) { const a = ctx.createGain(), d = ctx.createDelay(0.5), f = ctx.createBiquadFilter(), k = ctx.createGain(); d.delayTime.value = 0.17; f.type = 'lowpass'; f.frequency.value = 2600; a.connect(d).connect(f).connect(bus.ball); f.connect(k).connect(d); echo = { in: a, back: k }; }
+    echo.back.gain.value = back; const w = ctx.createGain(); w.gain.value = wet; out.connect(w).connect(echo.in);
+  }
+  if (sub) tone('ball', 105, t - 0.05, { v: sub, d: 0.24 + 0.06 * R, to: 38, out });
+  for (const q of (FIN[id] ?? FIN.atlas).split(' ')) {
+    const [f, to, a, d, v] = q.slice(1).split(',').map(Number), s = t + a / 100, L = d / 100, V = v / 100;
+    if (q[0] === 'n') noise('ball', s, { v: V, d: L, to: to || undefined, f, q: 0.9, out });
+    else if (q[0] === 'b') for (const [m, k, l] of [[1, 1, 1], [2, 0.5, 0.75], [2.76, 0.32, 0.5], [5.4, 0.14, 0.25]]) tone('ball', f * m, s, { v: V * k, d: L * l, out });
+    else if (q[0] === 'p') { tone('ball', f, s, { v: V, d: L, type: 'triangle', out }); tone('ball', f * 2, s, { v: V * 0.35, d: L * 0.5, out }); noise('ball', s, { v: V * 0.35, d: 0.012, f: Math.min(9000, f * 5), out }); }
+    else { tone('ball', f, s, { v: V, d: L, to: to || undefined, type: WAVE[q[0]], a: d > 40 ? 0.02 : 0.003, out }); if (!to && d >= 20 && f > 180 && q[0] !== 'w') tone('ball', f * 2, s, { v: V * 0.16, d: L * 0.55, out }); } // une octave discrète : la note brille
+  }
+  setTimeout(() => out.disconnect(), 3000);
 }

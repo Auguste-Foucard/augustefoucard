@@ -127,11 +127,11 @@ export const NOEL: EventDef = {
   victories: { xneige: { name: 'Bourrasque', kind: 'snow', colors: ['#ffffff', '#cfeaf8'] }, xlumieres: { name: 'Illuminations', kind: 'lights', colors: ['#ffd45e', '#ff6b5e', '#7fe08a', '#7cc8ff'] }, xcadeaux: { name: 'Pluie de cadeaux', kind: 'gifts', colors: ['#d8343c', '#3f9d5a', '#7a3fb5', '#2f86d6'] } },
   track: [
     { pts: 5, r: { ball: 'xneige' } }, { pts: 15, r: { avatar: 'xbonhomme' } }, { pts: 30, r: { ball: 'xnoel' } }, { pts: 45, r: { gems: 10 } }, { pts: 65, r: { ball: 'xepices' } }, { pts: 85, r: { title: 'Lutin du green' } }, { pts: 105, r: { ball: 'xrenne' } },
-    { pts: 130, r: { victory: 'xneige' } }, { pts: 155, r: { ball: 'xpere' } }, { pts: 185, r: { gems: 10 } }, { pts: 215, r: { ball: 'xetoile' } }, { pts: 255, r: { victory: 'xlumieres' } }, { pts: 300, r: { ball: 'xcadeau' } },
+    { pts: 130, r: { title: 'Bonhomme de neige' } }, { pts: 155, r: { ball: 'xpere' } }, { pts: 185, r: { gems: 10 } }, { pts: 215, r: { ball: 'xetoile' } }, { pts: 255, r: { title: 'Guirlande humaine' } }, { pts: 300, r: { ball: 'xcadeau' } },
   ],
   missions: [
     { id: 'win5', name: 'Gagne 5 parties sur des terrains enneigés', key: 'evwin', goal: 5, r: { gems: 10, coins: 200 } }, { id: 'duo3', name: 'Remporte 3 parties en 2v2', key: 'duowin', goal: 3, r: { avatar: 'xsapin', coins: 200 } },
     { id: 'hio1', name: 'Réussis un trou en un coup', key: 'hio', goal: 1, r: { avatar: 'xrenne', coins: 150 } }, { id: 'tour1', name: 'Remporte le tournoi de Noël', key: 'evtour', goal: 1, r: { title: 'Champion du réveillon', gems: 15 } },
-    { id: 'balls7', name: 'Débloque les 7 balles de l’événement', key: 'evballs', goal: 7, r: { victory: 'xcadeaux', title: 'Légende de Noël', gems: 30 } },
+    { id: 'balls7', name: 'Débloque les 7 balles de l’événement', key: 'evballs', goal: 7, r: { title: 'Légende de Noël', gems: 30 } },
   ],
 };

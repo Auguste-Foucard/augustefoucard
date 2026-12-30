@@ -17,27 +17,27 @@ export function feed(p: Path, x: number, y: number, v: number, t: number, dim = 
   if (v < 14 || n < 0.02) { p.x = x; p.y = y; return; } const step = Math.max(5, v * 0.0135), a = Math.atan2(dy, dx), f = Math.min(1, 0.2 + v / 600) * dim; let at = step - p.d;
   while (at <= n) { p.l.push({ x: p.x + (dx * at) / n, y: p.y + (dy * at) / n, a, t, p: f, k: p.k++ }); at += step; } p.d = n - (at - step); p.x = x; p.y = y; if (p.l.length > MAX) p.l.splice(0, p.l.length - MAX);
 }
-interface C { g: Ctx; l: Drop[]; r: number; t: number; L: number; b: Ball }
-const U = (c: C, d: Drop) => Math.min(1, Math.max(0, (c.t - d.t) / c.L)), A = (c: C, d: Drop) => (1 - U(c, d)) ** 1.15 * (0.42 + 0.58 * d.p) * Math.min(1, d.p * 6);
+export interface C { g: Ctx; l: Drop[]; r: number; t: number; L: number; b: Ball }
+export const U = (c: C, d: Drop) => Math.min(1, Math.max(0, (c.t - d.t) / c.L)), A = (c: C, d: Drop) => (1 - U(c, d)) ** 1.15 * (0.42 + 0.58 * d.p) * Math.min(1, d.p * 6);
 /** Un motif tous les `n` repères, décalé de côté, qui dérive et tourne en vieillissant. Origine placée, à l'échelle d'un rayon. */
-function each(c: C, n: number, o: { off?: number; side?: number; spin?: number; size?: number; grow?: number; along?: boolean; a?: number }, f: (g: Ctx, h: number, u: number, d: Drop) => void) {
+export function each(c: C, n: number, o: { off?: number; side?: number; spin?: number; size?: number; grow?: number; along?: boolean; a?: number }, f: (g: Ctx, h: number, u: number, d: Drop) => void) {
   const g = c.g; for (const d of c.l) { if (d.k % n !== (o.off ?? 0)) continue; const u = U(c, d); if (u >= 1) continue; const h = hash(d.k), h2 = hash(d.k + 50), s = (h - 0.5) * 2 * (o.side ?? 0.9) * c.r * (0.55 + 0.9 * u) * (0.5 + d.p), z = c.r * (o.size ?? 0.4) * (0.65 + 0.6 * h2) * (0.55 + 0.45 * d.p) * (1 + (o.grow ?? -0.35) * u) * Math.min(1, u * 9 + 0.25);
     g.save(); g.globalAlpha = Math.min(1, A(c, d) * (o.a ?? 1)); g.translate(d.x - Math.sin(d.a) * s, d.y + Math.cos(d.a) * s); g.rotate((o.along ? d.a : h * 6.283) + (o.spin ?? 0) * (h2 - 0.5) * u * 5); g.scale(z, z); f(g, h2, u, d); g.restore(); }
 }
 /** Ruban continu, qui s'affine et s'éteint vers l'arrière. */
-function ribbon(c: C, col: string | ((d: Drop, u: number) => string), w: number, a = 0.6, off = 0, wave = 0, freq = 0.35) {
+export function ribbon(c: C, col: string | ((d: Drop, u: number) => string), w: number, a = 0.6, off = 0, wave = 0, freq = 0.35) {
   // des facettes jointives plutôt que des traits : aucune jonction ne se voit
   const g = c.g; let q: Drop | null = null, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   for (const d of c.l) { const u = U(c, d), nx = -Math.sin(d.a), ny = Math.cos(d.a), s = c.r * (off + wave * Math.sin(d.k * freq - c.t * 3)) * (0.4 + u), z = Math.max(0.2, c.r * w * 0.5 * (1 - u * 0.75) * (0.5 + 0.5 * d.p)), X0 = d.x + nx * (s - z), Y0 = d.y + ny * (s - z), X1 = d.x + nx * (s + z), Y1 = d.y + ny * (s + z);
     if (q && u < 1 && d.k - q.k === 1) { const ex = Math.cos(d.a) * 0.07, ey = Math.sin(d.a) * 0.07; g.globalAlpha = A(c, d) * a; g.fillStyle = typeof col === 'string' ? col : col(d, u); g.beginPath(); g.moveTo(x0, y0); g.lineTo(X0 + ex, Y0 + ey); g.lineTo(X1 + ex, Y1 + ey); g.lineTo(x1, y1); g.fill(); } q = d; x0 = X0; y0 = Y0; x1 = X1; y1 = Y1; }
 }
 /** Ligne brisée : fissure, éclair, constellation. `live` : la forme change dix fois par seconde. */
-function jag(c: C, col: string, w: number, amp: number, a = 1, n = 3, live = false, branch = 0) {
+export function jag(c: C, col: string, w: number, amp: number, a = 1, n = 3, live = false, branch = 0) {
   const g = c.g; g.strokeStyle = col; g.lineJoin = 'round'; g.lineCap = 'round'; let q: Drop | null = null, X = 0, Y = 0; const z = live ? Math.floor(c.t * 10) : 0;
   for (const d of c.l) { if (d.k % n) continue; const u = U(c, d), s = (hash(d.k + z * 7) - 0.5) * 2 * amp * c.r, x = d.x - Math.sin(d.a) * s, y = d.y + Math.cos(d.a) * s; if (q && u < 1 && d.k - q.k === n) { g.globalAlpha = Math.min(1, A(c, d) * a); g.lineWidth = Math.max(0.35, c.r * w * (1 - 0.6 * u) * (0.45 + 0.55 * d.p)); g.beginPath(); g.moveTo(X, Y); g.lineTo(x, y); if (branch && hash(d.k + 3) < branch) { const o = d.a + (hash(d.k + z) < 0.5 ? 1 : -1) * (1.9 + hash(d.k + 5)), m = c.r * (0.7 + 1.1 * hash(d.k + 8)) * (0.4 + d.p); g.lineTo(x + Math.cos(o) * m, y + Math.sin(o) * m); } g.stroke(); } q = d; X = x; Y = y; }
 }
 /** Halo diffus sous le motif. */
-const haze = (c: C, col: string, w: number, a: number) => { const im = glow(col); for (const d of c.l) { if (d.k % 3) continue; const u = U(c, d); if (u >= 1) continue; const z = c.r * w * (0.7 + 0.6 * u); c.g.globalAlpha = A(c, d) * a; c.g.drawImage(im, d.x - z, d.y - z, z * 2, z * 2); } };
+export const haze = (c: C, col: string, w: number, a: number) => { const im = glow(col); for (const d of c.l) { if (d.k % 3) continue; const u = U(c, d); if (u >= 1) continue; const z = c.r * w * (0.7 + 0.6 * u); c.g.globalAlpha = A(c, d) * a; c.g.drawImage(im, d.x - z, d.y - z, z * 2, z * 2); } };
 
 // ---- formes, dans un cercle de rayon 1
 export const fill = (g: Ctx, c: string) => { g.fillStyle = c; g.fill(); }, line = (g: Ctx, c: string, w: number) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
@@ -57,11 +57,11 @@ export const clock = (g: Ctx, c: string) => { circ(g, 1); g.fillStyle = 'rgba(20
 export const bubble = (g: Ctx, c: string) => { circ(g, 0.9); g.fillStyle = 'rgba(160,240,255,.22)'; g.fill(); line(g, c, 0.17); circ(g, 0.17, -0.34, -0.36); fill(g, '#ffffff'); };
 const wave = (g: Ctx, c: string) => { g.beginPath(); g.arc(0, 0, 1, -1.05, 1.05); line(g, c, 0.24); };
 export const RAIN = ['#ff5a7a', '#ff9d3c', '#ffe14a', '#5fe07a', '#4cc8ff', '#a86bff'], pick = <T,>(l: T[], h: number) => l[Math.floor(h * l.length) % l.length];
-const cracks = (c: C, w: number) => { jag(c, '#1d0f0c', 0.62 * w, 0.5, 0.75, 3, false, 0.55); jag(c, '#ff5a14', 0.34 * w, 0.5, 1, 3); jag(c, '#ffe27a', 0.13 * w, 0.5, 1, 3); };
-const sparksOf = (c: C, cols: string[], n = 2, size = 0.13, side = 1.3) => each(c, n, { size, side, off: 1 }, (g, h) => { circ(g); fill(g, pick(cols, h)); });
+export const cracks = (c: C, w: number) => { jag(c, '#1d0f0c', 0.62 * w, 0.5, 0.75, 3, false, 0.55); jag(c, '#ff5a14', 0.34 * w, 0.5, 1, 3); jag(c, '#ffe27a', 0.13 * w, 0.5, 1, 3); };
+export const sparksOf = (c: C, cols: string[], n = 2, size = 0.13, side = 1.3) => each(c, n, { size, side, off: 1 }, (g, h) => { circ(g); fill(g, pick(cols, h)); });
 
 /** Un dessin par balle. Les plus rares cumulent davantage de couches. */
-const FX: Record<string, (c: C) => void> = {
+export const FX: Record<string, (c: C) => void> = {
   // Communes : discrètes
   atlas: (c) => { ribbon(c, '#ffffff', 0.5, 0.32); sparksOf(c, ['#ffffff'], 3, 0.12); },
   marine: (c) => each(c, 3, { along: true, side: 0.1, size: 0.75, grow: 0.5, a: 0.75 }, (g) => wave(g, '#e6f1ff')),

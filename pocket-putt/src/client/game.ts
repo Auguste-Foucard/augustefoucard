@@ -347,7 +347,7 @@ export class Game {
   /** Une balle tombe dans le trou : sa finition et son son, chez tout le monde, une fois. `late` : secondes déjà écoulées pour qui arrive en cours de route. */
   private hole(e: { t: number; x: number; y: number; b?: number }, i: number, late = 0) {
     if (e.b !== undefined) i = e.b; const m = this.m!, key = [m.id, m.round, m.t0, i].join(), id = m.slots[i].ball; if (this.feted.has(key)) return; this.feted.add(key); if (late >= lasts(ballOf(id))) return;
-    const [x, y] = compile(this.c).holes.reduce((a, h) => (Math.hypot(h[0] - e.x, h[1] - e.y) < Math.hypot(a[0] - e.x, a[1] - e.y) ? h : a)); this.fins.push({ id, x, y, s: e.t, t: performance.now() - late * 1000 }); if (late < 0.2) finishSound(BALL.has(id) ? id : 'atlas', i === this.me ? 1 : 0.6); if (i === this.me) buzz(30);
+    const [x, y] = compile(this.c).holes.reduce((a, h) => (Math.hypot(h[0] - e.x, h[1] - e.y) < Math.hypot(a[0] - e.x, a[1] - e.y) ? h : a)); this.fins.push({ id, x, y, s: (m.t0 % 9973) + i * 17, t: performance.now() - late * 1000 }); if (late < 0.2) finishSound(BALL.has(id) ? id : 'atlas', i === this.me ? 1 : 0.6); if (i === this.me) buzz(30);
   }
   /** Le tir affiché va être remplacé avant sa fin (réseau en retard) : une balle rentrée garde sa finition. */
   private flush(p: Play) { if (!p.bad) for (const e of p.r.events.slice(p.ev)) if (e.k === 'hole') this.hole(e, p.s); }

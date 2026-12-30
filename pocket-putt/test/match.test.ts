@@ -175,8 +175,8 @@ test('un joueur déconnecté est relayé par un bot puis reprend la main', () =>
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0)]); const r = new Runner(m, Math.random, () => {}); r.startRound(0, 0); r.advance(m.t0);
   r.presence('u', false, 4000); r.advance(18000); assert.ok(!m.slots[0].relay); r.advance(19001); assert.ok(m.slots[0].relay); r.presence('u', true, 20000); assert.ok(!m.slots[0].relay);
 });
-test('économie : 47 balles, montée de niveau', () => {
-  assert.equal(BALLS.length, 47); assert.equal(new Set(BALLS.map((b) => b.id)).size, 47); assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 8, 6, 6]);
+test('économie : 65 balles, montée de niveau', () => {
+  assert.equal(BALLS.length, 65); assert.equal(new Set(BALLS.map((b) => b.id)).size, 65); assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 14, 12, 12]);
   const p = pr.freshProfile(), g = pr.noGains(); pr.grant(p, g, { xp: 5000 }); assert.ok(g.levels.length > 10); assert.equal(pr.levelOf(1e9).lvl, 100);
   assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 63, pre: 33 }); assert.equal(pr.upgradeStat(p, 'pow'), null); assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 66, pre: 33 }); p.coins = 0; assert.ok(pr.upgradeStat(p, 'pow'));
   assert.equal(pr.hydrate({ coins: 7 }).coins, 7);
@@ -197,6 +197,17 @@ test('six coffres : tables complètes, de plus en plus généreuses, tirage conf
   const val = [1, 3, 8, 20, 50, 120], worth = pr.CHESTS.map((c) => c.w.reduce((a, x, i) => a + x * val[i], 0)); assert.equal(pr.CHESTS.length, 6); for (const c of pr.CHESTS) { assert.ok(Math.abs(c.w.reduce((a, b) => a + b, 0) - 100) < 1e-9, c.name); assert.ok(c.w[5] > 0 && c.w[4] > 0, 'même modeste, il peut surprendre'); } for (let i = 1; i < 6; i++) assert.ok(worth[i] > worth[i - 1] && pr.CHESTS[i].coins[0] > pr.CHESTS[i - 1].coins[0]);
   assert.equal(pr.CHEST_DROP.reduce((a, b) => a + b, 0), 100); const n = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 40000; i++) n[pr.dropChest(Math.random)]++; n.forEach((x, i) => assert.ok(Math.abs(x / 400 - pr.CHEST_DROP[i]) < 1.2)); 
   const p = pr.hydrate({ v: 2, chests: [0, 2, 1] } as never); assert.deepEqual(p.chests, [0, 4, 1], 'un coffre royal reste royal'); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).chests, [0, 4, 1]); assert.deepEqual(pr.hydrate({ v: 3, chests: [2] } as never).chests, [4]);
+});
+test('chances des coffres : le bois suit la table demandée, et chaque tirage la respecte', () => {
+  assert.deepEqual([...pr.CHESTS[0].w], [55, 30, 12, 2.5, 0.45, 0.05]); for (let i = 1; i < 6; i++) assert.ok(pr.CHESTS[i].w[5] > pr.CHESTS[i - 1].w[5] && pr.CHESTS[i].w[5] <= 1.2, 'une ancestrale reste exceptionnelle');
+  const n = [0, 0, 0, 0, 0, 0], N = 200000; for (let i = 0; i < N; i++) { const p = { ...pr.freshProfile(), pity: [0, 0] as [number, number], titles: pr.allTitles() }; p.chests = [0]; n[pr.openChest(p, 0, Math.random)!.rar]++; }
+  n.forEach((x, i) => { const w = pr.CHESTS[0].w[i] / 100, e = 5 * Math.sqrt((w * (1 - w)) / N) + 1e-9; assert.ok(Math.abs(x / N - w) < e, `${i} : ${x / N}`); });
+});
+test('titres : gagnés par niveau, y compris pour les anciens, et dans les coffres, jamais en double', () => {
+  const all = pr.allTitles(); assert.ok(all.length >= 50); assert.equal(new Set(all).size, all.length); assert.ok(all.every((t) => t.length <= 20));
+  const xp = (l: number) => { let x = 0; for (let i = 1; i < l; i++) x += pr.xpNeed(i); return x; }, old = pr.hydrate({ v: 4, xp: xp(26), titles: ['Apprenti', 'Joueur du dimanche'], title: 'Joueur du dimanche', victories: ['confettis', 'xneige'] } as never);
+  for (const t of ['Puceau', 'Canard', 'Le Jnoune', 'Bonhomme de neige']) assert.ok(old.titles.includes(t), t); assert.ok(!old.titles.includes('Le Dominant')); assert.equal(old.title, 'Joueur du dimanche'); assert.equal(old.titles.filter((t) => t === 'Joueur du dimanche').length, 1); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(old))), old);
+  const p = pr.freshProfile(); let k = 0; for (let i = 0; i < 4000; i++) { p.chests = [i % 6]; const l = pr.openChest(p, 0, Math.random)!; if (l.title) { k++; assert.equal(l.title.rar, pr.titleRar(l.title.t)); } } assert.equal(k, pr.CHEST_TITLES.flat().length, 'tous trouvables'); assert.equal(new Set(p.titles).size, p.titles.length);
 });
 test('traînées : tout ce qui a été dépensé est rendu, une seule fois', () => {
   const raw = { v: 2, coins: 10, gems: 5, trail: 'bonbon', trails: ['aucune', 'craie', 'bonbon', 'aurore', 'xsucre'], ball: 'cerise', balls: { atlas: { lvl: 1 }, cerise: { lvl: 2 } } } as never, p = pr.hydrate(raw), again = pr.hydrate(JSON.parse(JSON.stringify(p)));

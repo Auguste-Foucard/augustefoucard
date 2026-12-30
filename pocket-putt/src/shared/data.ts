@@ -48,8 +48,8 @@ export const RARITIES = [
   { name: 'Rare', color: '#2f8fe8', up: [0, 10, 25, 50, 100], coins: [0, 180, 450, 1000, 2200], dup: 12, gems: 30 },
   { name: 'Épique', color: '#b04be0', up: [0, 20, 45, 90, 180], coins: [0, 320, 800, 1700, 3600], dup: 35, gems: 80 },
   { name: 'Légendaire', color: '#f2a516', up: [0, 35, 80, 160, 300], coins: [0, 600, 1500, 3000, 6000], dup: 90, gems: 200 },
-  { name: 'Mythique', color: '#8a2bff', up: [0, 60, 140, 280, 500], coins: [0, 1000, 2500, 5000, 9000], dup: 220, gems: 450 },
-  { name: 'Ancestrale', color: '#e8472a', up: [0, 100, 220, 420, 750], coins: [0, 1800, 4500, 9000, 16000], dup: 500, gems: 1200 },
+  { name: 'Mythique', color: '#8a2bff', up: [0, 60, 140, 280, 500], coins: [0, 1000, 2500, 5000, 9000], dup: 220, gems: 900 },
+  { name: 'Ancestrale', color: '#e8472a', up: [0, 100, 220, 420, 750], coins: [0, 1800, 4500, 9000, 16000], dup: 500, gems: 3000 },
 ];
 export const EPIC = 2, LEGEND = 3, MYTHIC = 4, ANCIENT = 5;
 /** Élément d'une balle ancestrale : il décide de son aura et de son apparition. */
@@ -109,6 +109,25 @@ export const BALLS: Ball[] = [
   b('blizzard', 'Blizzard', 5, 43, '#bfe6ff', '#7fe0ff', { pre: 26, pow: 18 }, 'La tempête tient dans une main.', 'ice'),
   b('lave', 'Cœur de lave', 5, 44, '#2c1815', '#ff5a14', { pow: 32, pre: 12 }, 'Elle bat encore.', 'bande'),
   b('phenix', 'Phénix', 5, 45, '#e8330a', '#ffc23a', { pow: 26, pre: 18 }, 'Elle renaît de chaque bunker.', 'sable'),
+  // Collections de la 3.3, dessinées par le propriétaire du jeu. Légendaires, mythiques, puis ancestrales : une famille à part, chacune dans son propre univers.
+  b('ruche', 'Ruche', 3, 46, '#17120a', '#ffb01f', { pow: 19, pre: 11 }, 'Elle rebondit d’alvéole en alvéole.', 'bande'),
+  b('carillon', 'Carillon', 3, 47, '#0f4a3c', '#ffd257', { pre: 22, pow: 8 }, 'Le trou sonne avant même qu’elle arrive.', 'trou'),
+  b('koi', 'Koï', 3, 48, '#f3ece0', '#e8402a', { pre: 18, pow: 12 }, 'Elle glisse comme dans l’eau d’un bassin.', 'ice'),
+  b('monarque', 'Monarque', 3, 49, '#1c1008', '#ff9d1c', { pow: 16, pre: 14 }, 'Un battement d’ailes, et tout bascule.'),
+  b('magnetite', 'Magnétite', 3, 50, '#1a1d26', '#ff4a3c', { pow: 24, pre: 6 }, 'Pôle nord, pôle sud, plein trou.', 'trou'),
+  b('mycelium', 'Mycélium', 3, 51, '#1f3a1c', '#ff8fd0', { pow: 12, pre: 18 }, 'Son réseau passe sous le sable et la boue.', 'sable'),
+  b('genese', 'Genèse', 4, 52, '#3a1f8c', '#ffb52e', { pow: 18, pre: 19 }, 'Le code de la vie, dans une balle.'),
+  b('cartographe', 'Cartographe', 4, 53, '#12382c', '#e9dcb0', { pre: 20, pow: 14 }, 'Elle connaît déjà tous les chemins.', 'sable'),
+  b('miroir', 'Miroir', 4, 54, '#8fa6bf', '#dff1ff', { pow: 17, pre: 17 }, 'Chaque bande lui renvoie son élan.', 'bande'),
+  b('recif', 'Récif', 4, 55, '#0f8fa0', '#ff6a5e', { pow: 20, pre: 15 }, 'Le courant travaille pour elle.', 'sable'),
+  b('songe', 'Songe', 4, 56, '#6a3fc0', '#ffd98a', { pre: 18, pow: 18 }, 'Elle flotte, même sur la glace.', 'ice'),
+  b('marionnette', 'Marionnette', 4, 57, '#8f1420', '#ffd257', { pre: 20, pow: 16 }, 'Quelqu’un, là-haut, tire les ficelles.', 'trou'),
+  b('arbre', 'Arbre-Monde', 5, 58, '#0d3a22', '#ffe27a', { pre: 26, pow: 18 }, 'Ses racines tiennent tous les terrains ensemble.', 'sable'),
+  b('leviathan', 'Léviathan', 5, 59, '#0a2f5c', '#35ccf2', { pow: 28, pre: 16 }, 'Ce qui dort au fond vient de se réveiller.', 'ice'),
+  b('sphinx', 'Sphinx', 5, 60, '#16246e', '#ffc23a', { pre: 29, pow: 15 }, 'Elle connaît la réponse. C’est le trou.', 'trou'),
+  b('forge', 'Forge des Dieux', 5, 61, '#15110d', '#ff9d1c', { pow: 30, pre: 15 }, 'Trois coups de marteau ont suffi à la créer.', 'bande'),
+  b('architecte', 'Architecte', 5, 62, '#1c1a52', '#cbb8ff', { pow: 22, pre: 22 }, 'Elle dessine des chemins qui n’existent pas.', 'bande'),
+  b('roi', 'Roi de l’Échiquier', 5, 63, '#14110c', '#ffd257', { pow: 24, pre: 20 }, 'Échec, et trou.', 'trou'),
 ];
 export const BALL = new Map(BALLS.map((x) => [x.id, x]));
 /** Anciennes balles remplacées par une balle de la nouvelle collection, toujours de valeur égale ou supérieure. */
