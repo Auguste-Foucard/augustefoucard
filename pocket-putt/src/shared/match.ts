@@ -254,7 +254,7 @@ export class Runner {
       if (b.fin !== null || !b.prev || b.place || b.rest > nt + EARLY || (b.x === b.prev[0] && b.y === b.prev[1])) return 'Aucun tir à annuler.';
       spend(b, slot); [b.x, b.y] = b.prev; b.seg = null; if (this.turns) delete b.out; else { b.prev = null; b.rest = nt + HZ; }
       this.forget();
-      this.emit({ t: 'ball', s: i, b }); return null;
+      this.emit({ t: 'ball', s: i, id, b }); return null;
     }
     return 'Cet atout s’active avec le prochain tir.';
   }

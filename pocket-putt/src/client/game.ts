@@ -125,8 +125,25 @@ export class Game {
   }
   /** Le tir affiché est-il fini, balles immobiles ? */
   get still() { return !this.play || this.play.view >= this.play.r.end; }
+  /** Atouts déjà annoncés, et annonces qui attendent leur tour. */
+  private told2 = new Set<string>(); private cards: { s: number; ids: PowerId[]; y: number }[] = []; private showing = 0;
+  /** Un atout vient d'être utilisé, par un joueur ou par un bot : sa carte s'affiche en grand chez tout le monde. `n` : numéro du tir, pour n'annoncer qu'une fois une carte vue à la visée puis au tir. */
+  private announce(s: number, ids: PowerId[], n?: number) {
+    const m = this.m; if (!m) return; const key = (id: PowerId) => [m.id, m.round, s, n, id].join(); if (n !== undefined) { ids = ids.filter((id) => !this.told2.has(key(id))); for (const id of ids) this.told2.add(key(id)); } if (!ids.length) return;
+    if (n !== undefined && s !== this.me) sfx('power'); this.cards.push({ s, ids, y: this.gh[s]?.y ?? 0 }); if (!this.showing) this.nextCard();
+  }
+  /** Atouts engagés dans un tir. */
+  private announceShot(s: number, shot: Shot, n: number) { this.announce(s, [...this.m!.slots[s].powers.filter((id) => POWERS[id].when === 'next' && shot.mods & POWERS[id].mod), ...(shot.anchor === undefined ? [] : ['ancrage' as PowerId])], n); }
+  private nextCard() {
+    const e = $('#atv'), c = this.cards.shift(), m = this.m; if (!c || !m) { this.showing = 0; e.innerHTML = ''; return; }
+    // Du côté opposé à la balle qui joue, pour ne pas la cacher.
+    e.className = c.y * this.v.s + this.v.oy < innerHeight * 0.45 ? 'low' : ''; const s = m.slots[c.s];
+    e.innerHTML = `<div class="atv" style="--t:${TEAM[s.team]}"><div class="row">${c.ids.map((id) => `<div class="atc a${POWERS[id].rar} xl" style="--c:${RARITIES[POWERS[id].rar].color}">${hex(id)}<b>${POWERS[id].name}</b></div>`).join('')}</div><p>${s.name.replace(/[&<>"]/g, (x) => `&#${x.charCodeAt(0)};`)}</p></div>`;
+    this.showing = window.setTimeout(() => { e.firstElementChild?.classList.add('bye'); this.showing = window.setTimeout(() => this.nextCard(), 200); }, this.cards.length ? 1000 : 1500);
+  }
+  private hush() { clearTimeout(this.showing); this.showing = 0; this.cards = []; this.told2.clear(); $('#atv').innerHTML = ''; }
   onShot(q: any) {
-    const m = this.m; if (!m) return; if (q.s0 !== undefined) m.s0 = q.s0; const old = this.play, seg: Seg = q.seg, a = old?.seg.shot, b = seg.shot, same = !!old && old.s === q.s && a!.tick === b.tick && a!.dx === b.dx && a!.dy === b.dy && a!.mods === b.mods;
+    const m = this.m; if (!m) return; this.announceShot(q.s, q.seg.shot, q.balls[q.s].shots); if (q.s0 !== undefined) m.s0 = q.s0; const old = this.play, seg: Seg = q.seg, a = old?.seg.shot, b = seg.shot, same = !!old && old.s === q.s && a!.tick === b.tick && a!.dx === b.dx && a!.dy === b.dy && a!.mods === b.mods;
     m.balls = q.balls; m.turn = q.turn; this.far = this.bot = null; if (q.s === this.me) this.sent = false;
     if (old?.pend && old.s === q.s) return this.confirm(old, seg);
     if (old && !same && !old.pend) this.flush(old);
@@ -144,21 +161,21 @@ export class Game {
     const m = this.m!, bad = [[p.r.x, p.r.y], ...p.r.others.map((o) => [o.x, o.y])].some(([x, y], k) => { const o = p.r.others[k - 1], w = m.balls[o ? o.k : s]; return !o?.water && !o?.killed && (x !== w.x || y !== w.y); });
     if (bad) { p.bad = true; (window as any).__desync = ((window as any).__desync ?? 0) + 1; console.warn('désynchronisation', q); }
   }
-  onBall(q: any) { const m = this.m; if (!m) return; m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.path = newPath(); if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
+  onBall(q: any) { const m = this.m; if (!m) return; if (q.id) this.announce(q.s, [q.id]); m.balls[q.s] = q.b; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.path = newPath(); if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.drawHud(); }
   /** Invincible ou Confusion : la carte agit tout de suite, sur les balles posées. */
   onCast(q: any) {
-    const m = this.m; if (!m) return; m.balls = q.balls; this.pvKey = ''; const gold = q.id === 'invincible', c = gold ? ['#ffd54a', '#ffffff', '#ffa91f'] : ['#b06bff', '#ffffff', '#6a1fc0'];
+    const m = this.m; if (!m) return; this.announce(q.s, [q.id]); m.balls = q.balls; this.pvKey = ''; const gold = q.id === 'invincible', c = gold ? ['#ffd54a', '#ffffff', '#ffa91f'] : ['#b06bff', '#ffffff', '#6a1fc0'];
     m.balls.forEach((b, k) => { if (gold ? k !== q.s : !b.daze) return; if (!b.out && !b.place) { this.scene.burst(b.x, b.y, 22, c, 140, 2.6, 0.7); this.rings.push({ x: b.x, y: b.y, t: clk.now(), p: 1 }); } });
-    sfx(q.id); const hit = !gold && !!m.balls[this.me]?.daze; if (gold ? q.s === this.me : hit) { this.flash(gold ? 'Invincible !' : 'Confusion !'); buzz(hit ? 60 : 30); } this.drawHud();
+    sfx(q.id); const hit = !gold && !!m.balls[this.me]?.daze; if (gold ? q.s === this.me : hit) buzz(hit ? 60 : 30); this.drawHud();
   }
   /** Échange : les deux balles se croisent d'un bond. */
   onSwap(q: any) {
-    const m = this.m; if (!m) return; m.balls = q.balls; this.play = null; this.sent = false; this.aim = null; this.pvKey = '';
+    const m = this.m; if (!m) return; this.announce(q.s, ['echange']); m.balls = q.balls; this.play = null; this.sent = false; this.aim = null; this.pvKey = '';
     for (const k of [q.s, q.o]) { const g = this.gh[k], b = m.balls[k]; for (const [x, y] of [[g.x, g.y]]) this.scene.burst(x, y, 16, ['#ff7ad9', '#ffffff', '#c23a9a'], 130, 2.4, 0.55); g.x = b.x; g.y = b.y; g.ox = g.oy = 0; g.path = newPath(); g.pop = clk.now(); this.rings.push({ x: b.x, y: b.y, t: clk.now(), p: 0.9 }); }
-    for (const g of this.gh) g.tr = null; sfx('swap'); if (q.o === this.me) { this.flash('Échange !'); buzz(40); } this.drawHud();
+    for (const g of this.gh) g.tr = null; sfx('swap'); if (q.o === this.me) buzz(40); this.drawHud();
   }
   /** Replay : l'atout armé se voit avant le tir, comme en direct. */
-  preview(s: number, shot: Seg['shot']) { this.far = null; this.bot = { s, shot, from: this.tick() + 12, side: shot.dx & 1 ? 1 : -1 }; }
+  preview(s: number, shot: Seg['shot']) { this.far = null; this.bot = { s, shot, from: this.tick() + 12, side: shot.dx & 1 ? 1 : -1 }; this.announceShot(s, shot, this.m!.balls[s].shots + 1); }
   /** Une balle vient d'être posée dans la zone de départ. */
   onPlaced(q: any) { const m = this.m; if (!m) return; const b = m.balls[q.s]; Object.assign(b, { x: q.x, y: q.y, prev: null }); delete b.place; delete b.out; m.turn = q.turn; const g = this.gh[q.s]; if (q.sit?.length) { const at = this.tick(), late = Math.max(0, at + 24 - q.sit[0][2]); g.sit = q.sit.map(([x, y, t]: number[]) => [x, y, t + late]); g.tr = null; g.path = newPath(); g.seen = false; this.drawHud(); return; } if (g.seen && Math.hypot(g.x - q.x, g.y - q.y) < 90) { g.ox = g.x - q.x; g.oy = g.y - q.y; } g.tr = null; g.path = newPath(); this.scene.burst(q.x, q.y, 6, '#ffffff', 50, 1.8, 0.3); sfx('click'); this.drawHud(); }
   onSkip(q: any) { const m = this.m; if (!m) return; m.balls = q.balls; m.turn = q.turn; if (q.s === this.me) { this.aim = null; this.sent = false; this.flash('Temps écoulé'); sfx('error'); } this.drawHud(); }
@@ -175,7 +192,7 @@ export class Game {
   onEyes(q: any) { const m = this.m; if (!m || m.id !== q.mid || m.eyes === q.n) return; m.eyes = q.n; this.tune(); this.again(); this.drawHud(); }
   /** Quelqu'un arrive ou revient : il ne connaît pas encore la place que je suis en train de choisir. */
   private again() { for (const t of [600, 1800]) setTimeout(() => { if (this.m && this.canPlace() && (this.m.balls[this.me] as Ball).set) this.owe = true; }, t); }
-  onBotAim(q: any) { const m = this.m; if (m?.turn && m.slots[q.s] && q.shot) this.bot = { s: q.s, shot: q.shot, from: Math.max(this.tick() + 20, m.turn.at + 20, q.from ?? 0), side: q.shot.dx & 1 ? 1 : -1 }; }
+  onBotAim(q: any) { const m = this.m; if (m?.turn && m.slots[q.s] && q.shot) this.bot = { s: q.s, shot: q.shot, from: Math.max(this.tick() + 20, m.turn.at + 20, q.from ?? 0), side: q.shot.dx & 1 ? 1 : -1 }; if (this.bot?.shot === q.shot) this.announceShot(q.s, q.shot, m!.balls[q.s].shots + 1); }
   /** Envoie ma visée aux autres, au plus huit fois par seconde et seulement quand elle change. */
   private share() {
     const m = this.m!, a = this.aim, o = this.sentAim, t = performance.now(); if (!m.turn || !this.crowd()) return;
@@ -185,7 +202,7 @@ export class Game {
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
   private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || !this.crowd()) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
-  close() { net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
+  close() { this.hush(); net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
 
   // ------------------------------------------------------------ visée
   private mine() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me], t = this.tick(); return b.fin === null && !this.sent && this.still && (m.turn ? m.turn.i === this.me && t >= m.turn.at - 1 : t >= b.rest - 1); }
