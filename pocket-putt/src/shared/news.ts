@@ -6,6 +6,13 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.12', date: '2026-12-31', title: 'Les vrais joueurs d’abord',
+    feat: [['friends', 'Tournois et Ligue 2v2 : ceux qui cherchent en même temps se retrouvent dans le même tableau, même sans se connaître.']],
+    play: [
+      ['duel', 'En 1v1, 2v2, 3v3, à quatre, en tournoi et en Ligue, le jeu cherche de vrais joueurs pendant 10 à 15 secondes. Les joueurs virtuels ne prennent que les places encore libres.'],
+      ['podium', 'La recherche commence par les joueurs proches de ton classement, puis s’ouvre à tous les niveaux en cinq secondes.'],
+      ['clock', 'Tu vois combien de joueurs sont trouvés, et la croix reste là tant que la recherche dure. Si quelqu’un annule, les autres reprennent leur place dans la file.'],
+    ] },
   { v: '5.11', date: '2026-12-31', title: 'De la musique en partie',
     play: [['music', 'Deux nouveaux morceaux accompagnent tes parties, chacun son tour. Celui du menu ne change pas, et le volume se règle toujours dans les Réglages.']] },
   { v: '5.10', date: '2026-12-30', title: 'Un tutoriel très rapide',
