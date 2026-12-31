@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.29', date: '2027-01-01', title: 'Sept nouveaux rangs',
+    feat: [['crown', 'Le classement monte jusqu’à 10 000 points : sept nouveaux emblèmes à 2 700, 3 200, 4 000, 5 000, 6 500, 8 000 et 10 000.'], ['spark', 'Ton bouton Jouer évolue avec eux : nouvelles couleurs, contour animé, étincelles et ornement au sommet.']],
+    more: [['podium', 'Au-delà de 3 000 points, chaque victoire fait encore vraiment monter. Seuls les meilleurs iront au bout.']] },
   { v: '5.28', date: '2026-12-31', title: 'Chacun pour soi : jusqu’à la dernière place',
     play: [['ffa', 'Une balle est rentrée ? La manche continue pour la 2e, puis la 3e place. En haut de l’écran, tu vois quelle place est en jeu.']],
     more: [['podium', 'À la fin de chaque manche et de la partie, un classement clair : 1, 2, 3, 4.'], ['mail', 'Après une partie, le jeu te propose d’activer les notifications : messages, invitations et demandes d’ami. Tu acceptes ou non.']],

@@ -293,12 +293,14 @@ export interface LadderRow { rating: number; peak: number; w: number; l: number;
 export const START_ELO = 1000, MIN_ELO = 100;
 export const freshRow = (): LadderRow => ({ rating: START_ELO, peak: START_ELO, w: 0, l: 0, streak: 0, best: 0 });
 /** Seuils auxquels l'emblème change d'apparence. Les paliers n'ont pas de nom : seuls comptent les points et l'emblème. */
-export const TIERS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2300];
+export const TIERS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2300, 2700, 3200, 4000, 5000, 6500, 8000, 10000];
 export function tierOf(rating: number) { let i = TIERS.length - 1; while (i > 0 && rating < TIERS[i]) i--; return i; }
 /** Palier actuel, points restants avant le suivant et avancée (0 à 1). */
 export function rankOf(rating: number) { const i = tierOf(rating), lo = TIERS[i], hi = TIERS[i + 1]; return hi === undefined ? { i, next: 0, at: 0, pct: 1 } : { i, next: hi - rating, at: hi, pct: (rating - lo) / (hi - lo) }; }
 /** Chances de gagner selon l'écart de classement : 50 % à égalité, 76 % avec 200 points d'avance. */
-export const expected = (mine: number, theirs: number) => 1 / (1 + Math.pow(10, (theirs - mine) / 400));
+export const expected = (mine: number, theirs: number) => 1 / (1 + Math.pow(10, (force(theirs) - force(mine)) / 400));
+/** Au-delà de 3 000 points, le niveau du meilleur adversaire virtuel, les points ne comptent plus comme de la force : on y affronte des égaux, et chaque victoire fait encore monter. Les rangs jusqu'à 10 000 restent donc accessibles. */
+export const FORCE_MAX = 3000, force = (r: number) => Math.min(r, FORCE_MAX);
 /** Enjeu d'une rencontre à égalité : le double de ce qu'on y gagne ou perd (30, 60 et 80 points). `pow` : vitesse à laquelle l'écart de niveau change cet enjeu. */
 export const STAKE: Record<string, { k: number; pow: number }> = { duel: { k: 60, pow: 3 }, duo: { k: 120, pow: 1 }, trio: { k: 160, pow: 1 } };
 /**
@@ -317,10 +319,10 @@ export const damping = (again: number, friends: boolean) => Math.max(0.05, 0.6 *
  */
 export function spreadElo(rnd: () => number): number { const u = rnd(), v = rnd(); if (u < 0.6) return Math.round((2 * v - 1) * 100); const d = rnd() < 0.2 ? 500 + 700 * v : 150 + 350 * v; return Math.round(u < 0.8 ? d : -d); }
 /** Force d'une équipe : la moyenne de ses joueurs. Mesuré avec le moteur du jeu : 1 000 + 2 000 fait à peu près jeu égal avec 1 500 + 1 500 (docs/BOTS.md). */
-export const teamElo = (l: number[]) => l.reduce((a, r) => a + r, 0) / l.length;
+export const teamElo = (l: number[]) => l.reduce((a, r) => a + force(r), 0) / l.length;
 /** Victoire exceptionnelle : l'équipe battue avait au moins six chances sur sept de gagner. */
 export const upset = (mine: number, theirs: number) => expected(mine, theirs) <= 1 / 7;
-export const FOE_MIN = 800, FOE_MAX = 3000;
+export const FOE_MIN = 800, FOE_MAX = FORCE_MAX;
 /**
  * Classements d'une équipe adverse virtuelle : imprévisible. Chaque joueur a son propre niveau, et un champion s'invite parfois, à 500 points de plus ou bien davantage.
  * Il vient d'autant plus souvent que le classement `lv` est haut, et plus souvent en 3v3 ; ses partenaires sont alors plutôt plus faibles que d'habitude.

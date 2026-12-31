@@ -17,7 +17,7 @@ import { medaille } from './saisons.ts';
 import { BALL_A, BALL_B, isSeasonBall, saison, seasonOfBall, TITLE_AT, SAISON_BALLS } from '../shared/saisons.ts';
 import './nouvelles.ts';
 import { art, DEFS, world } from './art.ts';
-import { emblem } from './emblem.ts';
+import { emblem, parure } from './emblem.ts';
 import { feteOpen, feteTaken, NOUVEL_AN } from '../shared/fetes.ts';
 import { openParty } from './nouvelan.ts';
 import { CHEST_TINT, chestPic, closeChest, openChest, openLoot, showBall, type Item } from './chest.ts';
@@ -137,7 +137,7 @@ function play(): string {
     <div class="pan force"><button data-a="goto:stats" aria-label="Force et Précision">${gaugeOf('pow', v.pow)}${gaugeOf('pre', v.pre)}</button><button class="ft ${poor ? '' : 'go'}" data-a="goto:stats"><span>Améliorer</span></button></div></div>
   <div class="brand">${logo()}${crowd()}${S.me.loginReady ? `<button class="stk gl" data-a="login">${art('gift')}<b>Cadeau</b></button>` : ''}<button class="stk ge" data-a="event" aria-label="Événement de la semaine : ${wk.name}">${art(wk.icon)}<b>${wk.tag}</b><small>${cdown(semEnd(net.now()), true)}</small></button></div>
   ${anHtml()}<div class="modes">${mode('team', 'wduo', '2v2')}${mode('team:trio', 'wtrio', '3v3')}${mode('modes', 'ffa', 'Autres modes')}</div>
-  ${S.me.rank.streak > 1 ? `<div class="sf">${flamme(S.me.rank.streak)}</div>` : ''}<button class="gobtn gt g${pr.tierOf(rating)}" data-a="jouer"><i>${emb(rating)}<b class="num">${fmt(rating)}</b></i><span>Jouer</span></button>
+  ${S.me.rank.streak > 1 ? `<div class="sf">${flamme(S.me.rank.streak)}</div>` : ''}<button class="gobtn gt g${pr.tierOf(rating)}" data-a="jouer">${parure(pr.tierOf(rating))}<i>${emb(rating)}<b class="num">${fmt(rating)}</b></i><span>Jouer</span></button>
   <div class="low">${card('daily', 'day', 'Défi du jour')}${card('sheet:train', 'target', 'Entraînement')}${card('missions', 'task', 'Missions', claim ? `<span class="dot">${claim}</span>` : '')}</div></div>`;
 }
 /** Action la plus utile selon le statut de l'ami. */
@@ -290,7 +290,7 @@ function teamHtml(): string {
   <div class="versus"><div class="team n${n}">${Array.from({ length: n }, (_, i) => seat(hum[i], i)).join('')}</div></div>
   <div class="league${trio ? ' slim' : ''}">${emb(rating)}${elo(rating)}<p class="mute">${text}</p>${trio ? `<div class="crew">${chestPic(2)}<div class="grow"><b>Coffre d’équipe</b><small>${pl(pr.CREW, 'victoire')} en 3v3</small></div><span>${Array.from({ length: pr.CREW }, (_, i) => `<i class="${i < crew ? 'on' : ''}"></i>`).join('')}</span></div>` : ''}</div>
   ${free ? `<div class="invite"><div><small>Code de l’équipe</small><div class="bigcode">${r.code}</div></div>${btn('share', 'Inviter', 'blue', 'share')}</div>${friends.length ? `<div class="calls">${friends.map((f: Any) => `<button data-a="invite:${f.uid}">${face(f, '', 'sm')}<i class="st ${f.st}"></i><span>Inviter ${esc(f.name)}</span></button>`).join('')}</div>` : ''}` : ''}
-  </div><div class="foot">${host ? `<button class="gobtn gt g${pr.tierOf(rating)}" data-a="start" ${wait ? 'disabled' : ''}><span>${wait ? `On attend ${esc(late.name)}` : 'Jouer'}</span></button>${free ? `<p class="mute c">${trio ? `${free > 1 ? 'Deux joueurs virtuels complètent' : 'Un joueur virtuel complète'} l’équipe.` : 'Sans ami, un équipier virtuel joue avec toi.'}</p>` : ''}` : `<button class="gobtn ${rdy ? 'wait' : ''}" data-a="ready:${rdy ? '' : 1}"><span>${rdy ? 'On attend l’hôte…' : 'Je suis prêt'}</span></button>`}</div></div>`;
+  </div><div class="foot">${host ? `<button class="gobtn gt g${pr.tierOf(rating)}" data-a="start" ${wait ? 'disabled' : ''}>${parure(pr.tierOf(rating))}<span>${wait ? `On attend ${esc(late.name)}` : 'Jouer'}</span></button>${free ? `<p class="mute c">${trio ? `${free > 1 ? 'Deux joueurs virtuels complètent' : 'Un joueur virtuel complète'} l’équipe.` : 'Sans ami, un équipier virtuel joue avec toi.'}</p>` : ''}` : `<button class="gobtn ${rdy ? 'wait' : ''}" data-a="ready:${rdy ? '' : 1}"><span>${rdy ? 'On attend l’hôte…' : 'Je suis prêt'}</span></button>`}</div></div>`;
 }
 function roomHtml(): string {
   if (S.room.opts.comp) return teamHtml();
@@ -615,12 +615,12 @@ const chips = (g: pr.Gains) => { const l = [g.levels.length ? [art('wstar'), 'Ni
 const SPARK = ['#ffe14f', '#8ff04a', '#ffffff', '#ffb02e'];
 const burst = (n: number, far: number, tint = SPARK) => { const e = $('.hero .em'); if (!e) return; const b = document.createElement('div'); b.className = 'bst'; b.innerHTML = Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283 + Math.random() * 0.3, r = far * (0.7 + Math.random() * 0.5); return `<i style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;background:${tint[i % tint.length]}"></i>`; }).join(''); e.append(b); setTimeout(() => b.remove(), 900); };
 /** Couleur du halo et des particules de chaque emblème, du premier au dernier. */
-const GLOW = ['#b9c6d8', '#d8e4f2', '#4fe0a8', '#b07bff', '#ff5a5a', '#9a5cff', '#ffc93e', '#ffe14f'];
+const GLOW = ['#b9c6d8', '#d8e4f2', '#4fe0a8', '#b07bff', '#ff5a5a', '#9a5cff', '#ffc93e', '#ffe14f', '#5ab4ff', '#ff8a2a', '#3fe08a', '#e07bff', '#ffd23e', '#bdf0ff', '#fff0a8'];
 /** Barre vers le prochain emblème, posé au bout, et points qu'il reste à gagner. Au dernier rang, il n'y a plus rien à atteindre. */
 const goal = (v: number) => { const k = pr.rankOf(v); return `<div class="bar"><u></u><i style="width:${k.pct * 100}%"></i></div>${k.next ? emblem(k.i + 1, 'nx') : ''}`; }, togo = (v: number) => { const k = pr.rankOf(v); return k.next ? `Encore ${pl(k.next, 'point')}` : ''; };
 /**
  * Le classement s'anime : le compteur défile, la barre se remplit, et l'emblème se transforme à chaque palier franchi.
- * La barre s'arrête pleine au palier, puis repart vers le suivant. Plus le rang est haut, plus la transformation est riche (classes `k1` à `k7`).
+ * La barre s'arrête pleine au palier, puis repart vers le suivant. Plus le rang est haut, plus la transformation est riche (classes `k1` à `k7`, un second éclat au-delà).
  */
 async function runElo(d: Any) {
   const box = $('.hero'); if (!box) return; const from = d.r - d.d, up = d.d > 0, still = calm.matches, nap = (ms: number) => new Promise((r) => setTimeout(r, still ? 0 : ms)), way = $('.hero .way')!, left = $('.hero .togo')!;
@@ -649,14 +649,16 @@ async function runElo(d: Any) {
 const flare = (c: string) => { const f = document.createElement('div'); f.className = 'flash'; f.style.setProperty('--gl', c); $('.board')?.prepend(f); setTimeout(() => f.remove(), 900); };
 /** Palier franchi : l'emblème se contracte, éclate en lumière et renaît. Les rangs élevés ajoutent des ondes, des rayons, puis tout l'écran. */
 async function rise(box: HTMLElement, k: number, swap: () => void) {
-  if (calm.matches) { swap(); sfx('evolve', k / 7); return; }
-  const col = GLOW[k]; if (box.classList.contains('trio')) k = Math.min(7, k + 1); // le 3v3 est le mode le plus spectaculaire
+  if (calm.matches) { swap(); sfx('evolve', Math.min(1, k / 7)); return; }
+  const col = GLOW[k]; if (box.classList.contains('trio')) k = Math.min(pr.TIERS.length - 1, k + 1); // le 3v3 est le mode le plus spectaculaire
+  const top = k > 7; k = Math.min(k, 9); // au-delà, c'est l'emblème qui change, plus la durée
   const nap = (ms: number) => new Promise((r) => setTimeout(r, ms)), em = box.querySelector<HTMLElement>('.em')!, tint = [col, '#ffffff', col, '#ffe14f'], fx = document.createElement('div');
-  fx.className = 'asc'; fx.innerHTML = `${k > 2 ? '<b></b>' : ''}${'<s></s>'.repeat(k > 5 ? 3 : k > 3 ? 2 : 1)}`; box.style.setProperty('--gl', col); em.prepend(fx); box.classList.add('evo', 'k' + k); sfx('evolve', k / 7);
+  fx.className = 'asc'; fx.innerHTML = `${k > 2 ? '<b></b>' : ''}${'<s></s>'.repeat(k > 5 ? 3 : k > 3 ? 2 : 1)}`; box.style.setProperty('--gl', col); em.prepend(fx); box.classList.add('evo', 'k' + Math.min(k, 7)); sfx('evolve', Math.min(1, k / 7));
   await nap(620); if (!box.isConnected) return; swap(); burst(18 + 7 * k, 95 + 13 * k, tint); buzz(30 + 10 * k);
   if (k > 4) { flare(col); setTimeout(() => burst(22 + 4 * k, 150, tint), 260); }
   if (k > 5) { celebrate('confettis'); setTimeout(() => burst(44, 190, tint), 560); }
-  await nap(750 + 130 * k); box.classList.remove('evo', 'k' + k); setTimeout(() => fx.remove(), 500);
+  if (top) setTimeout(() => { if (box.isConnected) { flare('#ffffff'); burst(52, 230, tint); buzz(60); } }, 820);
+  await nap(750 + 130 * k); box.classList.remove('evo', 'k' + Math.min(k, 7)); setTimeout(() => fx.remove(), 500);
 }
 /** Rang perdu : l'emblème s'éteint, tombe, et le précédent prend sa place. Plus court et plus sobre qu'une montée. */
 async function fall(box: HTMLElement, swap: () => void) {

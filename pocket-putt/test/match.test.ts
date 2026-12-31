@@ -256,13 +256,15 @@ test('classement unique : 30, 60 et 80 points à égalité, jusqu’à 120 pour 
   assert.equal(pr.damping(0, true), 1); assert.ok(pr.damping(1, true) < 0.7 && pr.damping(2, false) === 1 && pr.damping(3, false) < 0.7 && pr.damping(30, true) === 0.05);
   const r = pr.freshRow(); pr.applyRow(r, 49, true); pr.applyRow(r, -32, false); assert.deepEqual([r.rating, r.peak, r.w, r.l], [1017, 1049, 1, 1], 'le record reste');
   assert.equal(pr.teamElo([1000, 3000]), 2000); assert.ok(pr.upset(1000, 1400) && !pr.upset(1000, 1200));
+  // Au-delà de 3 000, une victoire rapporte encore et une défaite ne ruine pas : 10 000 reste accessible
+  assert.equal(pr.eloDelta('duel', 9000, 3000, true), 30); assert.equal(pr.eloDelta('duel', 9000, 3000, false), -30); assert.equal(pr.eloDelta('duel', 9000, 4000, true), 30); assert.equal(pr.teamElo([9000, 1000]), 2000); assert.equal(pr.eloDelta('duel', 1500, 9000, true), pr.eloDelta('duel', 1500, 3000, true)); assert.ok(pr.eloDelta('duel', 9000, 1500, true) <= 1);
 });
 test('tournoi : le prix final grandit avec le prestige, balle rare ou mieux', () => {
   assert.deepEqual([[8, 1400], [8, 1700], [16, 1700], [16, 1900]].map(([n, r]) => pr.tourTier(n, r)), [0, 1, 2, 3]); const T = pr.TOUR_PRIZE; for (let i = 1; i < T.length; i++) assert.ok(T[i].coins > T[i - 1].coins && T[i].gems > T[i - 1].gems && T[i].chest >= T[i - 1].chest && T[i].w[4] + T[i].w[5] > T[i - 1].w[4] + T[i - 1].w[5]);
   for (const t of T) { assert.ok(Math.abs(t.w.reduce((a, b) => a + b) - 100) < 1e-9 && t.chest >= 3); const p = pr.freshProfile(), n = Object.keys(p.balls).length, b = pr.prizeBall(p, t.w, Math.random); assert.ok(b.rar >= 1 && b.isNew && Object.keys(p.balls).length === n + 1); }
 });
 test('emblèmes : un palier par seuil, sans nom', () => {
-  assert.deepEqual([999, 1000, 1199, 1200, 1400, 1600, 1800, 2000, 2299, 2300, 3000].map(pr.tierOf), [0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 7]); assert.deepEqual(pr.rankOf(1300), { i: 2, next: 100, at: 1400, pct: 0.5 }); assert.equal(pr.rankOf(2500).next, 0);
+  assert.deepEqual([999, 1000, 1199, 1200, 1400, 1600, 1800, 2000, 2299, 2300, 2699, 2700, 3200, 4000, 5000, 6500, 8000, 9999, 10000, 14000].map(pr.tierOf), [0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 7, 8, 9, 10, 11, 12, 13, 13, 14, 14]); assert.deepEqual(pr.rankOf(1300), { i: 2, next: 100, at: 1400, pct: 0.5 }); assert.equal(pr.rankOf(2500).next, 200); assert.equal(pr.rankOf(9900).next, 100); assert.equal(pr.rankOf(10000).next, 0);
 });
 test('adversaires proches du classement, avec des écarts des deux côtés', () => {
   const N = 20000, l = Array.from({ length: N }, () => pr.spreadElo(Math.random)), part = (f: (x: number) => boolean) => l.filter(f).length / N;

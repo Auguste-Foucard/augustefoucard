@@ -18,6 +18,8 @@ Calcul (`stake`, `eloDelta`) : un Elo entre les moyennes des deux camps, `K × (
 | 2v2, victoire / défaite | +10 / −96 | +26 / −83 | +60 / −60 | +83 / −26 | +96 / −10 | +115 / −1 |
 | 3v3, victoire / défaite | +10 / −102 | +31 / −98 | +80 / −80 | +98 / −31 | +102 / −10 | +116 / −1 |
 
+Plafond de force (`FORCE_MAX`, 5.29) : les adversaires virtuels s'arrêtent à 3 000. Au-delà, les points d'un joueur comptent comme 3 000 dans tous les calculs ; sinon une victoire ne rapporterait plus rien et une défaite coûterait 100 points. Simulation depuis 2 300 : un joueur qui vaut 3 000 atteint 10 000 en 400 à 730 parties de 1v1, un joueur qui vaut 3 200 en 150 environ, un joueur qui vaut 2 500 reste autour de 2 500.
+
 Contre les échanges de victoires (`damping`) : entre amis face à face, les points baissent de 40 % à chaque nouvelle rencontre en 24 heures ; entre autres joueurs, à partir de la troisième.
 
 Anciens classements (`bots`, `botduo`, `duel`, `duo`, `trio`, `ffa`, `tour`) : gardés en base sans être lus. La migration part du meilleur 1v1 joué, garde le meilleur record et additionne victoires et défaites. `duos` ne garde que le bilan commun de deux amis.
@@ -26,7 +28,7 @@ Anciens classements (`bots`, `botduo`, `duel`, `duo`, `trio`, `ffa`, `tour`) : g
 
 `peak` est le record de toujours. La saison distribue des récompenses selon l'emblème, sans remise à zéro.
 
-Emblèmes : l'apparence change à 1 000, 1 200, 1 400, 1 600, 1 800, 2 000 et 2 300 (`TIERS`), avec une pierre brute en dessous de 1 000. Les effets ne tournent que là où l'emblème est mis en avant, jamais pendant une partie, et s'arrêtent si l'appareil demande moins d'animations.
+Emblèmes : l'apparence change à 1 000, 1 200, 1 400, 1 600, 1 800, 2 000, 2 300, puis 2 700, 3 200, 4 000, 5 000, 6 500, 8 000 et 10 000 (`TIERS`), avec une pierre brute en dessous de 1 000. Les effets ne tournent que là où l'emblème est mis en avant, jamais pendant une partie, et s'arrêtent si l'appareil demande moins d'animations.
 
 ## Des adversaires humains (5.20)
 Avant la 5.20, un bot à 2 500 points rentrait 87 % de ses balles à très longue distance, 39 % de ses balles rentrées passaient par trois rebonds ou plus, et son écart médian au tie-break était de 8. C'était injuste : il suivait jusqu'à 20 rebonds de tête.
