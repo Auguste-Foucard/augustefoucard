@@ -12,9 +12,9 @@ import { A, bubble, type C, circ, each, fill, FX, haze, line, moon, petal, pick,
 const { sin, cos, PI, abs, floor, min, max } = Math;
 const GOLD = '#ffd257', PALE = '#fff3c0', ICE = '#9fe8ff';
 /** Une finition haute se réduit si le bord de l'écran est proche au-dessus du trou. */
-const tall = (H: number, d: (f: F) => void) => (f: F) => { const z = max(0.55, min(1, f.top / H)); f.g.save(); f.g.scale(z, z); d(f); f.g.restore(); };
+export const tall = (H: number, d: (f: F) => void) => (f: F) => { const z = max(0.55, min(1, f.top / H)); f.g.save(); f.g.scale(z, z); d(f); f.g.restore(); };
 /** Particules posées au repos : elles naissent, vivent, s'éteignent, chacune à son tour. */
-const tw = (t: number, i: number, v = 0.6): [number, number] => { const q = t * v + i * 0.37; return [q % 1, floor(q) * 2.4 + i * 2.1]; };
+export const tw = (t: number, i: number, v = 0.6): [number, number] => { const q = t * v + i * 0.37; return [q % 1, floor(q) * 2.4 + i * 2.1]; };
 const VITRAUX = ['#e23a45', '#2f9fe8', '#ffc23a', '#3fd0d8', '#5a5ae0', '#ff8a3c'], NORD = ['#2affa0', '#3fe8c8', '#6fa8ff', '#a86bff'], PRISME = ['#ff8a7a', '#ffc98a', '#fff3a8', '#8ff0c8', '#8fd0ff', '#c9a0ff'];
 /** Pétales qui tombent en virevoltant. */
 const petales = (g: Ctx, n: number, s: number, x: number, W: number, y: number, H: number, c = '#ffdbe6') => { for (let i = 0; i < n; i++) { const h = hash(s + i), q = (x * 1.3 + h) % 1; put(g, (hash(s + i * 3) - 0.5) * W + 0.5 * sin(q * 9 + i), y + H * q, q * 6 * (h - 0.5) + i, 0.3, show(q, 0.15, 0.3), () => petal(g, c, '#ff9cb8')); } };
@@ -22,7 +22,7 @@ const petales = (g: Ctx, n: number, s: number, x: number, W: number, y: number, 
 const cote = (g: Ctx, x: number, y: number, X: number, Y: number, k: number, c = ICE, w = 0.07) => { if (k <= 0) return; const e = ease(k), a = x + (X - x) * e, b = y + (Y - y) * e; g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); line(g, c, w); g.beginPath(); for (const [p, q] of [[x, y], [a, b]]) { g.moveTo(p - 0.18, q); g.lineTo(p + 0.18, q); g.moveTo(p, q - 0.18); g.lineTo(p, q + 0.18); } line(g, GOLD, w); };
 /** Décor de théâtre découpé, en ombre chinoise. */
 const OMBRES: ((g: Ctx) => void)[] = [
-  (g) => { poly(g, [-0.9, 0.5, -0.9, -0.5, -0.4, -1.1, 0, -0.6, 0.4, -1.1, 0.9, -0.5, 0.9, 0.5]); g.fill(); g.fillRect(0.45, -1.4, 0.2, 0.6); g.globalCompositeOperation = 'destination-over'; },
+  (g) => { poly(g, [-0.9, 0.5, -0.9, -0.5, -0.4, -1.1, 0, -0.6, 0.4, -1.1, 0.9, -0.5, 0.9, 0.5]); g.fill(); g.fillRect(0.45, -1.4, 0.2, 0.6); },
   (g) => { g.fillRect(-1, -0.7, 0.2, 1.2); g.fillRect(0.8, -0.7, 0.2, 1.2); g.fillRect(-1.2, -0.9, 2.4, 0.26); g.beginPath(); g.moveTo(-0.8, -0.7); g.quadraticCurveTo(-0.7, 0, -0.35, -0.7); g.moveTo(0.8, -0.7); g.quadraticCurveTo(0.7, 0, 0.35, -0.7); g.fill(); circ(g, 0.17, 0, -0.25); g.fill(); poly(g, [-0.22, 0.5, 0, -0.2, 0.22, 0.5]); g.fill(); },
   (g) => { g.fillRect(-0.06, -1.1, 0.12, 1.6); circ(g, 0.24, 0, -1.1); g.fill(); poly(g, [-0.5, 0.5, 0, 0.1, 0.5, 0.5]); g.fill(); },
   (g) => { circ(g, 0.2, 0, -0.95); g.fill(); poly(g, [-0.35, 0.5, -0.12, -0.75, 0.12, -0.75, 0.35, 0.5]); g.fill(); g.beginPath(); g.moveTo(0, -0.5); g.lineTo(0.6, -0.95); g.moveTo(0, -0.5); g.lineTo(-0.5, -0.2); line(g, '#170b1e', 0.12); },
@@ -219,7 +219,7 @@ Object.assign(BOUNCE, {
 
 // ================================================================ en roulant
 /** Objet semé tous les `n` repères, droit, qui apparaît d'un petit bond. */
-const seme = (c: C, n: number, off: number, side: number, size: number, d: (g: Ctx, u: number, k: number, h: number) => void, o: { lift?: number; along?: boolean } = {}) => { const g = c.g; for (const p of c.l) { if (p.k % n !== off) continue; const u = U(c, p); if (u >= 1) continue; const h = hash(p.k * 1.7), s = side ? ((floor(p.k / n) & 1 ? 1 : -1) * (0.55 + 0.45 * h)) * side * c.r * (0.7 + 0.6 * u) : 0; g.save(); g.globalAlpha = min(1, A(c, p) * 1.35); g.translate(p.x - sin(p.a) * s, p.y + cos(p.a) * s - (o.lift ?? 0) * c.r * u); if (o.along) g.rotate(p.a); const z = c.r * size * back(u * 7 + 0.35) * (1 - 0.2 * u); g.scale(z, z); d(g, u, p.k, h); g.restore(); } };
+export const seme = (c: C, n: number, off: number, side: number, size: number, d: (g: Ctx, u: number, k: number, h: number) => void, o: { lift?: number; along?: boolean } = {}) => { const g = c.g; for (const p of c.l) { if (p.k % n !== off) continue; const u = U(c, p); if (u >= 1) continue; const h = hash(p.k * 1.7), s = side ? ((floor(p.k / n) & 1 ? 1 : -1) * (0.55 + 0.45 * h)) * side * c.r * (0.7 + 0.6 * u) : 0; g.save(); g.globalAlpha = min(1, A(c, p) * 1.35); g.translate(p.x - sin(p.a) * s, p.y + cos(p.a) * s - (o.lift ?? 0) * c.r * u); if (o.along) g.rotate(p.a); const z = c.r * size * back(u * 7 + 0.35) * (1 - 0.2 * u); g.scale(z, z); d(g, u, p.k, h); g.restore(); } };
 Object.assign(FX, {
   monarch: (c) => { haze(c, '#ffb01f', 1.2, 0.35); ribbon(c, '#ffb01f', 0.22, 0.85, 0.75, 0.1); ribbon(c, '#ffd257', 0.3, 0.9, 0, 0.14); ribbon(c, '#fff3c0', 0.12, 1, 0.35, 0.1); ribbon(c, '#ffb01f', 0.22, 0.85, -0.75, 0.1); seme(c, 7, 3, 1.35, 0.62, (g, u, k, h) => { g.rotate((h - 0.5) * 1.6 + u * 1.5); g.scale(0.45 + 0.55 * abs(cos(u * 7 + k)), 1); aile(g); }, { lift: 0.9 }); sparksOf(c, ['#ffe27a'], 4, 0.1, 1.4); },
   // un seul fil, sans rien d'autre : il ondule et brille
@@ -251,7 +251,7 @@ Object.assign(FX, {
 } satisfies Record<string, (c: C) => void>);
 
 // ================================================================ au repos (le rayon de la balle vaut un)
-const flotte = (g: Ctx, t: number, n: number, s: number, d: (i: number, h: number) => void, v = 0.5) => { for (let i = 0; i < n; i++) { const [u, w] = tw(t, i, v); put(g, (hash(w) - 0.5) * 2.5 + 0.14 * sin(t * 3 + i), 1 - 2.5 * u, 0, s * (0.7 + 0.6 * hash(w + 3)), sin(u * PI), () => d(i, hash(w))); } };
+export const flotte = (g: Ctx, t: number, n: number, s: number, d: (i: number, h: number) => void, v = 0.5) => { for (let i = 0; i < n; i++) { const [u, w] = tw(t, i, v); put(g, (hash(w) - 0.5) * 2.5 + 0.14 * sin(t * 3 + i), 1 - 2.5 * u, 0, s * (0.7 + 0.6 * hash(w + 3)), sin(u * PI), () => d(i, hash(w))); } };
 Object.assign(AURAS, {
   monarch: (g, t, b) => { if (b) { lum(g, '#ffb01f', 0, 0, 1.75, 0.65); for (let i = 0; i < 2; i++) { const o = t * 0.7 + i * PI; g.beginPath(); g.ellipse(0, 0, 1.4, 0.9, 0.5, o, o + 1.6); line(g, 'rgba(255,214,90,.8)', 0.05); } } for (let i = 0; i < 3; i++) { const w = t * 0.8 + i * 2.09, y = sin(w * 1.3) * 0.75; if (sin(w) < 0 !== b) continue; put(g, cos(w) * 1.42, y - 0.15, 0.35 * cos(w), 0.24, 1, () => papillon(g, 0.25 + 0.75 * abs(sin(t * 9 + i * 2)))); } },
   ariane: (g, t, b) => { if (b) lum(g, GOLD, 0, 0, 1.6, 0.5); const L = curve(60, (u) => { const w = u * TAU * 3; return [cos(w) * (1.22 + 0.1 * cos(u * TAU * 2 + t)), sin(w) * 0.42 + sin(u * TAU * 2 + t * 0.9) * 0.62]; }); g.beginPath(); for (let i = 0; i < 60; i++) { const back2 = sin((i / 60) * TAU * 3) < 0; if (back2 !== b) continue; g.moveTo(...L[i]); g.lineTo(...L[i + 1]); } line(g, '#b8720c', 0.1); line(g, '#ffe27a', 0.05); if (!b) { const [x, y] = L[floor(t * 9) % 60]; put(g, x, y, 0, 0.24, 1, () => star(g, '#ffffff')); } },
@@ -276,9 +276,9 @@ Object.assign(AURAS, {
 } satisfies Record<string, (g: Ctx, t: number, b: boolean) => void>);
 
 // ================================================================ à l'obtention : le décor se prépare autour de la silhouette (`k` de 0 à 1)
-const sc = (d: (q: Scene, S: number) => void) => (q: Scene) => { q.g.lineCap = q.g.lineJoin = 'round'; q.g.globalAlpha = q.v; d(q, q.s); };
+export const sc = (d: (q: Scene, S: number) => void) => (q: Scene) => { q.g.lineCap = q.g.lineJoin = 'round'; q.g.globalAlpha = q.v; d(q, q.s); };
 /** Repère centré sur la balle, à l'échelle d'un rayon. */
-const autour = (q: Scene, d: () => void) => { const { g } = q; g.save(); g.globalAlpha = q.v; g.translate(q.cx, q.cy); g.scale(q.s, q.s); d(); g.restore(); };
+export const autour = (q: Scene, d: () => void) => { const { g } = q; g.save(); g.globalAlpha = q.v; g.translate(q.cx, q.cy); g.scale(q.s, q.s); d(); g.restore(); };
 Object.assign(SCENES, {
   // Une nuée de monarques arrive de partout et se pose en couronne
   monarch: sc((q, s) => { const { g, w, h, cx, cy, k, t } = q; spot(g, '#ffb01f', cx, cy, s * (1.6 + 2 * k), q.v * 0.7); for (let i = 0; i < 20; i++) { const a = i * 2.4, u = ease(k * 1.5 - 0.5 * hash(i)), R = max(w, h) * 0.75 * (1 - u) + s * (1.55 + 0.75 * (i % 3)), x = cx + cos(a + t * 0.3 + (1 - u) * 2) * R, y = cy + sin(a + t * 0.3 + (1 - u) * 2) * R * 0.95; put(g, x, y, a + PI / 2 + 0.3 * sin(t * 3 + i), s * (0.2 + 0.14 * hash(i + 4)), 1, () => papillon(g, 0.25 + 0.75 * abs(sin(t * 12 + i)))); } }),

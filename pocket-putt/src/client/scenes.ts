@@ -2,14 +2,16 @@
  * Les révélations des balles ancestrales : chacune se prépare dans son propre univers. Rien n'est partagé entre elles, sauf les outils de dessin.
  * `k` monte de 0 à 1 pendant la préparation, `v` est l'opacité du décor, `s` le rayon de la balle.
  */
+import type { Ball } from '../shared/data.ts';
+import { bounceLasts, drawBounce } from './rebonds.ts';
 import { fig, glow, type Fig } from './balls.ts';
 import { cl, ease, back, hash, TAU } from './finish.ts';
 import { circ, fill, flake, flame, line, pick, poly, skull } from './trails.ts';
 type Ctx = CanvasRenderingContext2D;
 export interface Scene { g: Ctx; w: number; h: number; cx: number; cy: number; s: number; k: number; t: number; v: number }
 const { sin, cos, PI, abs, min, max } = Math;
-const put = (g: Ctx, x: number, y: number, r: number, z: number, a: number, d: () => void, sx = 1) => { if (a <= 0.01 || z <= 0) return; g.save(); g.globalAlpha = min(1, a); g.translate(x, y); g.rotate(r); g.scale(z * sx, z); d(); g.restore(); };
-const spot = (g: Ctx, c: string, x: number, y: number, r: number, a: number) => { if (a <= 0 || r <= 0) return; g.globalAlpha = min(1, a); g.drawImage(glow(c), x - r, y - r, r * 2, r * 2); };
+export const put = (g: Ctx, x: number, y: number, r: number, z: number, a: number, d: () => void, sx = 1) => { if (a <= 0.01 || z <= 0) return; g.save(); g.globalAlpha = min(1, a); g.translate(x, y); g.rotate(r); g.scale(z * sx, z); d(); g.restore(); };
+export const spot = (g: Ctx, c: string, x: number, y: number, r: number, a: number) => { if (a <= 0 || r <= 0) return; g.globalAlpha = min(1, a); g.drawImage(glow(c), x - r, y - r, r * 2, r * 2); };
 /** Une surface liquide qui monte du bas de l'écran. */
 const sea = (q: Scene, top: number, cols: string[], amp: number, sp: number) => cols.forEach((c, i) => { const { g, w, h, t } = q, y0 = top + i * amp * 1.3; g.globalAlpha = q.v * (0.75 + 0.12 * i); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) g.lineTo(x, y0 + sin(x * 0.018 + t * sp + i * 1.9) * amp + sin(x * 0.041 - t * sp * 1.4 + i) * amp * 0.4); g.lineTo(w, h); g.closePath(); fill(g, c); });
 /** Coups de marteau, en part de la préparation : le son et l'image tombent ensemble. */
@@ -42,4 +44,9 @@ export const SCENES: Record<string, (q: Scene) => void> = {
 };
 /** Mythiques : un vortex violet. Légendaires : une colonne d'or et des éclats précieux. */
 export function vortex({ g, w, h, cx, cy, s, k, t, v }: Scene) { for (let i = 0; i < 5; i++) { g.beginPath(); for (let j = 0; j <= 34; j++) { const u = j / 34, a = i * 1.257 - t * (2 + 2 * k) + u * 4.6, r = s * 1.05 + u * u * max(w, h) * 0.5 * (0.35 + 0.65 * k); g.lineTo(cx + cos(a) * r, cy + sin(a) * r * 0.86); } g.globalAlpha = v * (0.28 + 0.4 * k); line(g, i & 1 ? '#c77bff' : '#6a1fe0', 16 - 2 * i); g.globalAlpha = v * 0.8 * k; line(g, '#f3dcff', 2.2); } for (let i = 0; i < 60; i++) { const u = 1 - ((hash(i) + t * (0.35 + 0.4 * k)) % 1), a = hash(i + 4) * TAU - t * 2.4 + u * 4, r = s * 1.1 + u * max(w, h) * 0.42; spot(g, i % 4 ? '#c77bff' : '#ffd76a', cx + cos(a) * r, cy + sin(a) * r * 0.86, 4 + 5 * (1 - u), v * k * (1 - u) * 1.6); } }
+/** Décor des légendaires et des mythiques qui n'ont pas le leur : la balle répète son propre motif autour d'elle, de plus en plus serré, dans ses couleurs. */
+export const own = (b: Ball) => ({ g, w, h, cx, cy, s, k, t, v }: Scene) => {
+  spot(g, b.c2, cx, cy, s * (2 + 2.2 * k), v * 0.6); g.globalAlpha = 1; const n = 5 + b.rar, T = bounceLasts(b), D = Math.hypot(w, h) * 0.42;
+  for (let i = 0; i < n; i++) { const u = (t * 0.85 + i / n) % 1, c = Math.floor(t * 0.85 + i / n), a = i * 2.4 + c * 1.3 + t * 0.25, r = s * 1.9 + (D - s * 1.9) * (1 - k) * (0.4 + 0.6 * hash(i + c)) + s * 0.7 * (i % 2); if (u < 0.02) continue; g.save(); g.globalAlpha = 1; drawBounce(g, b, cx + cos(a) * r, cy + sin(a) * r * 1.05, s * (0.26 + 0.12 * k), u * T, i + c * 17, 1); g.restore(); }
+};
 export function treasure({ g, w, h, cx, cy, s, k, t, v }: Scene) { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(255,215,106,0)'); q.addColorStop(0.45, 'rgba(255,226,140,.75)'); q.addColorStop(1, 'rgba(255,190,60,0)'); g.globalAlpha = v * k; g.fillStyle = q; const W = s * (0.5 + 1.3 * ease(k)); g.beginPath(); g.moveTo(cx - W * 0.7, 0); g.lineTo(cx + W * 0.7, 0); g.lineTo(cx + W * 1.35, h); g.lineTo(cx - W * 1.35, h); g.fill(); for (let i = 0; i < 26; i++) { const u = (hash(i) + t * 0.45) % 1, x = cx + (hash(i + 2) - 0.5) * w * 0.95, y = h * (0.86 - 0.85 * u), z = s * (0.07 + 0.09 * hash(i + 5)); put(g, x, y, t * 2 + i, z, v * k * sin(u * PI), () => { poly(g, [0, -1.5, 0.8, 0, 0, 1.5, -0.8, 0]); fill(g, '#ffd76a'); poly(g, [0, -1.5, 0.8, 0, 0, 0]); fill(g, '#fff6d0'); }, abs(sin(t * 3 + i)) + 0.15); } }

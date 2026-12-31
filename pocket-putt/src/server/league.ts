@@ -7,7 +7,7 @@ import type { Env } from './worker.ts';
 import { ALONE, crews, EMPTY, next, QMODES, SEARCH, seatsOf, split, type QEntry, type QMode } from './queue.ts';
 import { migrate } from './db.ts';
 import * as auth from './auth.ts';
-import { BALL, ballOf, BALLS, diffOf, POWERS, precious, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
+import { BALL, ballOf, passives, BALLS, diffOf, POWERS, precious, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
 import { ratingOf } from '../shared/ai.ts';
 import { baseId, CLASSICS, COURSES as ALL, EVERY } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
@@ -383,17 +383,17 @@ export class League extends DurableObject<Env> {
   /** Les adversaires virtuels ont eux aussi un historique : celui de leurs matchs réellement joués. */
   logBots(m: Match, now: number) { for (const s of m.slots) if (s.bot?.id) { this.sql.exec('INSERT INTO bm VALUES(?,?,?)', s.bot.id, now, JSON.stringify(this.score(m, s.team))); this.sql.exec('DELETE FROM bm WHERE bot=? AND ts<(SELECT MIN(ts) FROM (SELECT ts FROM bm WHERE bot=? ORDER BY ts DESC LIMIT 6))', s.bot.id, s.bot.id); } }
   /** Force et Précision affichées, et leur traduction physique : le même calcul pour un joueur et pour un adversaire virtuel. */
-  force(st: StatLevels, ball?: string): Pick<Slot, 'st' | 'P'> { return { st, P: ball ? params(st, ballOf(ball).special) : STANDARD }; }
+  force(st: StatLevels, ball?: string, lvl = 1): Pick<Slot, 'st' | 'P'> { return { st, P: ball ? params(st, passives(ball, lvl)) : STANDARD }; }
   /** Jamais deux fois la même balle dans une partie : un adversaire virtuel en sort alors une autre de sa collection. */
   varied(slots: Slot[], std: boolean): Slot[] {
     const used = new Set(slots.filter((s) => s.uid).map((s) => s.ball));
-    return slots.map((s) => { if (s.uid) return s; const q = RIVAL.get(s.bot?.id ?? ''), own = [s.ball, ...(q?.balls ?? [])], rar = ballOf(s.ball).rar, id = own.find((b) => !used.has(b)) ?? BALLS.find((b) => b.rar === rar && !b.solo && !used.has(b.id))?.id ?? s.ball; used.add(id); return id === s.ball || !q ? s : { ...s, ball: id, ...this.force(std ? STD : statsOf(q.up, id, q.blvl), std ? undefined : id) }; });
+    return slots.map((s) => { if (s.uid) return s; const q = RIVAL.get(s.bot?.id ?? ''), own = [s.ball, ...(q?.balls ?? [])], rar = ballOf(s.ball).rar, id = own.find((b) => !used.has(b)) ?? BALLS.find((b) => b.rar === rar && !b.solo && !used.has(b.id))?.id ?? s.ball; used.add(id); return id === s.ball || !q ? s : { ...s, ball: id, ...this.force(std ? STD : statsOf(q.up, id, q.blvl), std ? undefined : id, q.blvl) }; });
   }
   slot(uid: string | null, team: number, o: Opts, bot: Bot | null): Slot {
-    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, ...(p.photo ? { ph: p.photo } : {}), victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, team, gr: this.row(uid).rating, ...(this.row(uid).streak > 1 ? { ws: this.row(uid).streak } : {}), pl: pr.levelOf(p.xp).lvl, title: p.title, ...(p.pres ? { pres: p.pres } : {}), rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
+    if (uid) { const u = this.user(uid), p = u.p; return { uid, name: u.name, avatar: p.avatar, ...(p.photo ? { ph: p.photo } : {}), victory: p.victory, ball: p.skin || p.ball, lvl: p.balls[p.ball]?.lvl ?? 1, team, gr: this.row(uid).rating, ...(this.row(uid).streak > 1 ? { ws: this.row(uid).streak } : {}), pl: pr.levelOf(p.xp).lvl, title: p.title, ...(p.pres ? { pres: p.pres } : {}), rec: this.recent(uid), ...this.force(o.std ? STD : statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1), o.std ? undefined : p.ball, p.balls[p.ball]?.lvl ?? 1), powers: o.powers ? p.powers : [], ...(this.online(uid) ? {} : { away: Date.now() }) }; }
     // Un adversaire virtuel n'a que les cartes d'un joueur de son niveau.
     const b = bot!, q = RIVAL.get(b.id ?? '') ?? RIVALS.reduce((x, y) => (Math.abs(y.r - ratingOf(b)) < Math.abs(x.r - ratingOf(b)) ? y : x)), own = (['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond', 'repulsion', 'incoulable', 'assassin', 'fantome', 'belier', 'echange', 'invincible', 'confusion'] as PowerId[]).filter((id) => POWERS[id].lvl <= q.lvl), mix = shuffle([...own]), pw: PowerId[] = own.length > 1 ? mix.filter((id, i) => !precious(id) || !mix.slice(0, i).some(precious)) : [...own, 'ancrage', 'prisme'];
-    return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, team, gr: ratingOf(b), pl: q.lvl, title: botTitle(q.id, q.lvl), rec: this.recentBot(q.id), ...(botPres(q.r) ? { pres: botPres(q.r) } : {}), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball), powers: o.powers ? pw.slice(0, 2) : [] };
+    return { uid: null, name: b.name, avatar: q.avatar, ball: q.ball, lvl: q.blvl, team, gr: ratingOf(b), pl: q.lvl, title: botTitle(q.id, q.lvl), rec: this.recentBot(q.id), ...(botPres(q.r) ? { pres: botPres(q.r) } : {}), bot: { diff: b.diff, profile: b.profile, r: b.r, id: q.id }, ...this.force(o.std ? STD : statsOf(q.up, q.ball, q.blvl), o.std ? undefined : q.ball, q.blvl), powers: o.powers ? pw.slice(0, 2) : [] };
   }
 
   /** Chacun entre avec ses cartes. À l'entraînement, elles ne se dépensent pas. Un adversaire virtuel en a peu, et rarement les plus rares. Une carte précieuse ne sert qu'une fois par partie. */

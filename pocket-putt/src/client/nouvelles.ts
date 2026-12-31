@@ -7,6 +7,8 @@ import { BALL } from '../shared/data.ts';
 import { art, AURAS, fig, glow, type Fig } from './balls.ts';
 import { at, cl, crack, dot, type Draw, drop, ease, type F, FIN, fly, halo, hash, rays, ribbon as turn, ring, back, show, span, suck, TAU } from './finish.ts';
 import './reine.ts';
+import './collection.ts';
+import './cultures.ts';
 import { A, bubble, type C, circ, cracks, each, fill, flame, FX, haze, jag, line, pick, poly, ribbon, sparksOf, star, U } from './trails.ts';
 type Ctx = CanvasRenderingContext2D;
 const { sin, cos, PI, abs, floor, min, max } = Math;

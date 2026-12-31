@@ -9,7 +9,8 @@ import { buzz, finishSound, sfx } from './audio.ts';
 import { bolt, glint, glow } from './balls.ts';
 import { drawFinish, lasts } from './finish.ts';
 import { drawBall, drawSpin } from './render.ts';
-import { BEATS, SCENES, treasure, vortex } from './scenes.ts';
+import { BEATS, SCENES, own, treasure, vortex } from './scenes.ts';
+import { drawBounce } from './rebonds.ts';
 import { drawTrail, feed, newPath } from './trails.ts';
 declare const __IMG__: { chests: string };
 /** Planche des coffres : une ligne par coffre ; fermé, couvercle seul, caisse seule. */
@@ -129,7 +130,7 @@ export function openChest(l: ChestLoot, info: string, from = -1) {
     // l'arrière-plan s'assombrit, puis le décor de la rareté — ou celui de la balle, pour une ancestrale — se met en place
     if (best && t > OUT) {
       g.globalAlpha = [0, 0, 0, 0.7, 0.82, 0.88][R] * ease((t - OUT) / 0.45) * (open ? 0.75 : 1); g.fillStyle = '#04030f'; g.fillRect(0, 0, w, h);
-      if (t > AURA) { const k = cl((t - AURA) / HOLD[R]), q = { g, w, h, cx, cy, s: size, k, t, v: cl((t - AURA) / 0.2) * (t < GO ? 1 : 1 - 0.55 * cl((t - GO) / 0.3)) * (open ? 0.7 : 1) }; g.save(); (R === ANCIENT ? SCENES[l.ball] ?? vortex : R === MYTHIC ? vortex : treasure)(q); g.restore(); }
+      if (t > AURA) { const k = cl((t - AURA) / HOLD[R]), q = { g, w, h, cx, cy, s: size, k, t, v: cl((t - AURA) / 0.2) * (t < GO ? 1 : 1 - 0.55 * cl((t - GO) / 0.3)) * (open ? 0.7 : 1) }; g.save(); if (SCENES[l.ball]) SCENES[l.ball](q); else { (R === LEGEND ? treasure : vortex)(q); g.restore(); g.save(); own(b)(q); } g.restore(); }
     }
     if (t < BOOM + 0.15) { if (!best || t < AURA) spot(glowing, cx, cy + 20, 130 + 60 * cl(t / (LID || 1)), 0.5); if (t < BOOM) { over(); if (t >= AURA) aura(fresh ? cl((t - AURA) / HOLD[R]) : 1, t); if (l.type > 0 && t > LAND && t < AURA) rays((0.1 + 0.05 * l.type) * cl((t - LAND) * 6), t * 2, 1.5 + 0.12 * l.type); if (!bought) chest(t); } }
     if (t > LID && t < LID + 2) pour(t);
@@ -138,7 +139,8 @@ export function openChest(l: ChestLoot, info: string, from = -1) {
     if (u >= 0) {
       if (R >= 1 && (!best || R === LEGEND)) rays([0, 0.14, 0.26, 0.4, 0.3, 0.3][R] * cl(u * 3), t, 1.5 + R * 0.3);
       if (fresh && u < 1.6) blast(u, t); else if (u < 0.6) { spot('#ffffff', cx, cy, size * 2.2, 0.7 * (1 - u / 0.6)); sparks(u); }
-      over(); g.globalAlpha = 1; if (t >= GO && t < END && !open) { stage(t); } else { const p = ease(u / 0.3), pop = 1 + 0.16 * Math.sin(Math.min(1, u / 0.35) * Math.PI); if (fresh && u < SHOW) { // la couleur gagne la silhouette de bas en haut, derrière une ligne de lumière
+      over(); g.globalAlpha = 1; if (fresh && !best) drawBounce(g, b, cx, cy, size * 0.95, u, seed, 1); // les plus simples jaillissent avec leur propre motif
+      if (t >= GO && t < END && !open) { stage(t); } else { const p = ease(u / 0.3), pop = 1 + 0.16 * Math.sin(Math.min(1, u / 0.35) * Math.PI); if (fresh && u < SHOW) { // la couleur gagne la silhouette de bas en haut, derrière une ligne de lumière
           const k = u / SHOW, s = size * 1.1 * pop, line = y + s - 2 * s * k; g.drawImage(ink, cx - s, y - s, s * 2, s * 2); g.save(); g.beginPath(); g.rect(0, line, w, h); g.clip(); drawBall(g, b, cx, y, size * pop, 0, t); g.restore(); add(); g.globalAlpha = 1; const half = Math.sqrt(Math.max(0, s * s - (line - y) ** 2)); g.save(); g.translate(cx, line); g.scale(1, 0.12); spot('#ffffff', 0, 0, half * 1.5 + 8, 1); spot(TINT, 0, 0, half * 2 + 12, 1); g.restore(); over();
         } else if (best) { const v = back(cl((t - END) / 0.28)), z = size * (t < END ? 1 : Math.max(0.05, v)); const spin = t < END + 0.9 && b.img !== undefined && !calm.matches; if (spin) drawSpin(g, b, cx, y, z, t * 2.4, true); if (!spin || t > END + 0.6) { g.save(); g.globalAlpha = spin ? cl((t - END - 0.6) / 0.3) : 1; drawBall(g, b, cx, y, z, 0.07 * Math.sin(t * 1.6), spin ? -1 : t); g.restore(); } } else drawBall(g, b, cx, y, size * (fresh ? 1 : 0.9 + 0.1 * p), 0, t); }
       g.globalAlpha = 1; if (t < GO || open) for (let i = 0; i < 1 + R; i++) { const v = (t * 0.5 + i * 0.29) % 1, a = i * 2.4 + Math.floor(t * 0.5 + i * 0.29) * 1.7; glint(g, cx + Math.cos(a) * size * 1.5, cy + Math.sin(a) * size * 1.35, 9 * Math.sin(v * Math.PI), R >= LEGEND && !el ? GOLD : '#fff', Math.sin(v * Math.PI)); }

@@ -1,7 +1,7 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CHEST_TITLES, earn, NIVEAUX, TITLES } from './titres.ts';
 import { CLASSICS, COURSES } from './courses.ts';
-import { COMMON_SET as SET, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, type PowerId, type Stat, type StatLevels } from './data.ts';
+import { COMMON_SET as SET, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, PRICE, THEMES, type Ball, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
@@ -111,15 +111,15 @@ export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; ge
 // ------------------------------------------------------------ coffres, améliorations, boutique
 /**
  * Un coffre contient toujours des pièces et deux cartes d'atout, souvent une balle, rarement un titre.
- * `ball` : chance d'y trouver une balle ; `w` : chances (%) de sa rareté, de Commune à Ancestrale.
+ * `ball` : chance d'y trouver une balle ; `w` : chances (%) de sa rareté, de Commune à Ancestrale. Le coffre de cuivre sert de référence.
  */
 export const CHESTS = [
-  { name: 'Coffre en bois', coins: [40, 90], w: [70, 25.4, 4, 0.5, 0.08, 0.02], gems: [0.35, 1, 2], ball: 0.5 },
-  { name: 'Coffre de cuivre', coins: [120, 220], w: [54, 37.2, 7.5, 1.1, 0.15, 0.05], gems: [0.7, 2, 4], ball: 0.65 },
-  { name: 'Coffre d’émeraude', coins: [180, 300], w: [40, 46.9, 11, 1.8, 0.22, 0.08], gems: [0.85, 3, 5], ball: 0.8 },
-  { name: 'Coffre d’améthyste', coins: [240, 400], w: [22, 58.6, 16, 3, 0.3, 0.1], gems: [1, 3, 7], ball: 0.9 },
-  { name: 'Coffre royal', coins: [350, 600], w: [0, 72.2, 22, 5, 0.6, 0.2], gems: [1, 5, 10], ball: 1 },
-  { name: 'Coffre d’obsidienne', coins: [600, 1000], w: [0, 56, 33, 9, 1.5, 0.5], gems: [1, 10, 18], ball: 1 },
+  { name: 'Coffre en bois', coins: [40, 90], w: [62, 27, 8.6, 2, 0.35, 0.05], gems: [0.35, 1, 2], ball: 0.5 },
+  { name: 'Coffre de cuivre', coins: [120, 220], w: [50, 30, 15, 4, 0.9, 0.1], gems: [0.7, 2, 4], ball: 0.65 },
+  { name: 'Coffre d’émeraude', coins: [180, 300], w: [38, 36, 19, 5.5, 1.3, 0.2], gems: [0.85, 3, 5], ball: 0.8 },
+  { name: 'Coffre d’améthyste', coins: [240, 400], w: [22, 42, 25.5, 8.2, 2, 0.3], gems: [1, 3, 7], ball: 0.9 },
+  { name: 'Coffre royal', coins: [350, 600], w: [0, 51, 33.5, 12, 3, 0.5], gems: [1, 5, 10], ball: 1 },
+  { name: 'Coffre d’obsidienne', coins: [600, 1000], w: [0, 32, 42, 19, 6, 1], gems: [1, 10, 18], ball: 1 },
 ];
 /** Cartes d'atout par coffre. */
 export const CARDS = 2;
@@ -142,9 +142,18 @@ function drawCard(p: Profile, type: number, not: PowerId | undefined, rnd: () =>
   const id = pool[Math.floor(rnd() * pool.length)], had = p.stock[id] ?? 0, isNew = !p.cards.includes(id), n = Math.max(0, Math.min(CARD_PACK[r], CARD_CAP[r] - had)), shards = Math.round((RARITIES[r].dup * (CARD_PACK[r] - n)) / CARD_PACK[r]);
   if (isNew) p.cards.push(id); p.stock[id] = had + n; p.shards += shards; return { id, isNew, n, have: had + n, shards };
 }
-/** Donne une balle de cette rareté. Une balle qui manque à la collection a trois fois plus de chances de sortir ; en double, elle se change en éclats. */
+/** Toutes les balles classiques sortent des coffres ; seules l'Atlas du départ et les cadeaux personnels n'y sont pas. */
+export const DROPS = SET.filter((b) => b.id !== 'atlas');
+/** Poids d'une balle parmi celles de sa rareté : la moins chère sort plus souvent que la plus chère, et une balle qui manque à la collection trois fois plus. */
+const heft = (p: Profile, b: Ball) => Math.sqrt(RAR_BASE[b.rar] / PRICE[b.id]) * (p.balls[b.id] ? 1 : 3);
+const RAR_BASE = [0, 1, 2, 3, 4, 5].map((r) => Math.min(...DROPS.filter((b) => b.rar === r).map((b) => PRICE[b.id])));
+/** Chance (0 à 1) qu'un coffre de ce type donne cette balle à ce joueur, hors garanties. */
+export function ballOdds(p: Profile, id: string, type: number): number {
+  const b = DROPS.find((x) => x.id === id), c = CHESTS[type]; if (!b || !c) return 0; const l = DROPS.filter((x) => x.rar === b.rar); return (c.ball * c.w[b.rar] * heft(p, b)) / l.reduce((a, x) => a + heft(p, x), 0) / 100;
+}
+/** Donne une balle de cette rareté ; en double, elle se change en éclats. */
 function takeBall(p: Profile, rar: number, rnd: () => number) {
-  const pool = SET.filter((b) => b.rar === rar && b.id !== 'atlas').flatMap((b) => (p.balls[b.id] ? [b] : [b, b, b])), b = pool[Math.floor(rnd() * pool.length)], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
+  const pool = DROPS.filter((b) => b.rar === rar); let q = rnd() * pool.reduce((a, x) => a + heft(p, x), 0), k = 0; while (k < pool.length - 1 && (q -= heft(p, pool[k])) >= 0) k++; const b = pool[k], isNew = !p.balls[b.id], shards = isNew ? 0 : RARITIES[rar].dup;
   if (isNew) p.balls[b.id] = { lvl: 1 }; p.shards += shards; return { id: b.id, rar, isNew, shards };
 }
 /** Une balle précise, offerte : si le joueur l'a déjà, elle devient des éclats comme un doublon de coffre. */
@@ -154,10 +163,10 @@ export function giveBall(p: Profile, id: string) {
 }
 /** Victoire finale d'un tournoi, en plus des points gagnés à chaque match. `w` : chances (%) de rareté de la balle, de Commune à Ancestrale. */
 export const TOUR_PRIZE = [
-  { chest: 3, coins: 300, gems: 6, w: [0, 84, 14, 1.8, 0.15, 0.05] },
-  { chest: 4, coins: 400, gems: 9, w: [0, 77, 19, 3.5, 0.4, 0.1] },
-  { chest: 4, coins: 550, gems: 13, w: [0, 68, 25, 6, 0.8, 0.2] },
-  { chest: 5, coins: 800, gems: 20, w: [0, 50, 37, 11, 1.5, 0.5] },
+  { chest: 3, coins: 300, gems: 6, w: [0, 58, 31, 9, 1.8, 0.2] },
+  { chest: 4, coins: 400, gems: 9, w: [0, 51, 33.5, 12, 3, 0.5] },
+  { chest: 4, coins: 550, gems: 13, w: [0, 42, 38, 15.2, 4, 0.8] },
+  { chest: 5, coins: 800, gems: 20, w: [0, 32, 42, 19, 6, 1] },
 ];
 /** Prestige d'un tournoi, de 0 à 3 : il monte avec le nombre d'engagés et leur niveau moyen. */
 export const tourTier = (size: number, avg: number) => (size >= 16 ? 1 : 0) + (avg >= 1600 ? 1 : 0) + (avg >= 1850 ? 1 : 0);
@@ -191,7 +200,7 @@ export const AVATAR_PRICE: Record<string, number> = { etoile: 30, couronne: 80 }
 export function buy(p: Profile, kind: string, id: string): string | null {
   // Une carte achetée est une utilisation de plus dans la réserve, rien d'autre.
   if (kind === 'card') { if (!Object.hasOwn(POWERS, id)) return 'Article inconnu.'; const k = id as PowerId, q = POWERS[k], n = p.stock[k] ?? 0; if (n >= CARD_CAP[q.rar]) return 'Ta réserve est pleine pour cette carte.'; if (p.coins < q.price) return 'Il te manque ' + (q.price - p.coins) + ' pièces.'; p.coins -= q.price; p.stock[k] = n + 1; if (!p.cards.includes(k)) p.cards.push(k); return null; }
-  if (kind === 'ball') { const b = SET.find((x) => x.id === id), c = b && RARITIES[b.rar].gems; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
+  if (kind === 'ball') { const b = SET.find((x) => x.id === id), c = b && PRICE[b.id]; if (!c) return 'Article inconnu.'; if (p.balls[id]) return 'Déjà possédée.'; if (p.gems < c) return 'Il te manque ' + (c - p.gems) + ' diamants.'; p.gems -= c; p.balls[id] = { lvl: 1 }; return null; }
   const c = AVATAR_PRICE[id]; if (kind !== 'avatar' || !c) return 'Article inconnu.'; if (p.avatars.includes(id)) return 'Déjà possédé.';
   if (p.gems < c) return 'Pas assez de diamants.'; p.gems -= c; p.avatars.push(id); p.avatar = id; return null;
 }
@@ -259,7 +268,9 @@ export const ACH: Record<string, Achievement> = {
   balls3: { name: 'Premières trouvailles', desc: 'Possède 3 balles', ok: (p) => ownedBalls(p) >= 3, coins: 100 },
   set0: setAch('Les classiques', 'Réunis toutes les balles communes', rare(0), 300, 5), set1: setAch('Belle vitrine', 'Réunis toutes les balles rares', rare(1), 600, 10), set2: setAch('Collection épique', 'Réunis toutes les balles épiques', rare(2), 1200, 20),
   set3: setAch('Salle des légendes', 'Réunis toutes les balles légendaires', rare(3), 2500, 40), set4: setAch('Mythologie', 'Réunis toutes les balles mythiques', rare(4), 5000, 80),
-  nuit: setAch('Maîtrise des ténèbres', 'Réunis les ancestrales des ténèbres', of('nuit'), 3000, 50), glace: setAch('Maîtrise de la glace', 'Réunis les ancestrales de glace', of('glace'), 3000, 50), feu: setAch('Maîtrise du feu', 'Réunis les ancestrales de feu', of('feu'), 3000, 50), mondes: setAch('Bâtisseur de mondes', 'Réunis les six ancestrales des mondes', SET.filter((b) => b.rar === 5 && !ELEMENT[b.id]).map((b) => b.id), 6000, 100),
+  nuit: setAch('Maîtrise des ténèbres', 'Réunis les ancestrales des ténèbres', of('nuit'), 3000, 50), glace: setAch('Maîtrise de la glace', 'Réunis les ancestrales de glace', of('glace'), 3000, 50), feu: setAch('Maîtrise du feu', 'Réunis les ancestrales de feu', of('feu'), 3000, 50), mondes: setAch('Bâtisseur de mondes', 'Réunis les six ancestrales des mondes', ['arbre', 'leviathan', 'sphinx', 'forge', 'architecte', 'roi'], 6000, 100),
+  ateliers: setAch('Maître des ateliers', 'Réunis les six ancestrales de l’atelier', ['jardin', 'epure', 'ombres', 'rosace', 'singularite', 'mondes'], 6000, 100),
+  foot: setAch('Ballon rond', 'Réunis toutes les balles de football', THEMES.foot.ids, 800, 15), pays: setAch('Tour du monde', 'Réunis toutes les balles des pays', THEMES.pays.ids, 2000, 35), cultures: setAch('Trésors du monde', 'Réunis toutes les balles des cultures', THEMES.cultures.ids, 6000, 90), humour: setAch('Rien de sérieux', 'Réunis toutes les balles d’humour', THEMES.humour.ids, 1500, 25), objets: setAch('Cabinet de curiosités', 'Réunis toutes les balles d’objets', THEMES.objets.ids, 6000, 90),
   balls30: { name: 'Collection complète', desc: 'Possède toutes les balles', ok: (p) => ownedBalls(p) >= SET.length, coins: 3000 }, stat20: { name: 'Spécialiste', desc: 'Entraîne la Force ou la Précision au maximum', ok: (p) => STATS.some((s) => p.up[s] >= MAX_STAT), coins: 1000 },
 };
 export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a] of Object.entries(ACH)) if (!p.ach[id] && a.ok(p)) { p.ach[id] = now; g.ach.push(a.name); grant(p, g, { coins: a.coins, gems: a.gems, xp: 25 }); } }
