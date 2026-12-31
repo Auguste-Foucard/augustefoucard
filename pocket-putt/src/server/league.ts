@@ -12,6 +12,7 @@ import { baseId, CLASSICS, COURSES as ALL, EVERY } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
 import { newMatch, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot, type Talk } from '../shared/match.ts';
 import { botTitle, discover } from '../shared/titres.ts';
+import { SWAPS, type Trade } from '../shared/shop.ts';
 import * as pr from '../shared/progress.ts';
 import { VERSION } from '../shared/news.ts';
 import { RIVAL, RIVALS } from '../shared/rivals.ts';
@@ -184,8 +185,16 @@ export class League extends DurableObject<Env> {
   prestige(uid: string): number { const u = this.user(uid), n = pr.checkPrestige(u.p, this.row(uid).peak); if (n) this.save(u); return n; }
   me(uid: string): Msg {
     const u = this.user(uid), now = Date.now(); this.prestige(uid); if (pr.refreshMissions(u.p, now)) this.save(u);
-    const s = pr.seasonOf(now), g = this.sql.exec('SELECT who,ball FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; return { t: 'me', v: VERSION, ...(!g ? {} : ballOf(g.ball as string).solo ? { royal: { who: g.who, to: u.name.charAt(0).toUpperCase() + u.name.slice(1) } } : { gift: g.who }), id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
+    const s = pr.seasonOf(now), g = this.sql.exec('SELECT who,ball FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; return { t: 'me', v: VERSION, ...(!g ? {} : ballOf(g.ball as string).solo ? { royal: { who: g.who, to: u.name.charAt(0).toUpperCase() + u.name.slice(1) } } : { gift: g.who }), ...this.news(uid), id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
   }
+  // Boutique. Ces trois méthodes ne sont appelées que par pay.ts, une fois la commande vérifiée auprès de Stripe.
+  trade(id: string, uid: string, k: Trade['k'], gems: number, coins = 0, cents = 0, seen = 1) { this.sql.exec('INSERT INTO trades VALUES(?,?,?,?,?,?,?,?)', id, uid, k, gems, coins, cents, Date.now(), seen); }
+  credit(uid: string, id: string, gems: number, cents: number): boolean { if (this.sql.exec('SELECT 1 FROM trades WHERE id=?', id).toArray().length) return false; const u = this.user(uid); this.trade(id, uid, 'buy', gems, 0, cents, 0); u.p.gems += gems; this.save(u); this.send(uid, this.me(uid)); return true; }
+  /** Reprend des diamants, sans jamais descendre sous zéro ; rend ce qui a pu être repris. */
+  uncredit(uid: string, id: string, gems: number): number { const u = this.user(uid), n = Math.min(gems, u.p.gems); if (n > 0) { u.p.gems -= n; this.trade(`${id}:${auth.token().slice(0, 8)}`, uid, 'back', -n); this.sql.exec('UPDATE trades SET seen=1 WHERE id=?', id); this.save(u); this.send(uid, this.me(uid)); } return n; }
+  recredit(uid: string, id: string, gems: number) { const u = this.user(uid); u.p.gems += gems; this.trade(`${id}:${auth.token().slice(0, 8)}`, uid, 'again', gems); this.save(u); this.send(uid, this.me(uid)); }
+  /** Achats crédités dont le joueur n'a pas encore vu l'arrivée. */
+  news(uid: string): Msg { const l = this.sql.exec("SELECT id,gems FROM trades WHERE uid=? AND k='buy' AND seen=0 ORDER BY ts LIMIT 5", uid).toArray(); return l.length ? { bought: l } : {}; }
   mini(uid: string) { const u = this.user(uid); return { uid, name: u.name, avatar: u.p.avatar, ...(u.p.photo ? { ph: u.p.photo } : {}), lvl: pr.levelOf(u.p.xp).lvl, title: u.p.title, ...(u.p.pres ? { pres: u.p.pres } : {}) }; }
   friends(uid: string): Msg {
     const rows = this.sql.exec('SELECT a,b,ok FROM friends WHERE a=? OR b=?', uid, uid).toArray(), list: Msg[] = [], asks: Msg[] = [], sent: Msg[] = [];
@@ -749,6 +758,10 @@ export class League extends DurableObject<Env> {
     /** Ouvre le plus ancien cadeau reçu : la balle n'est donnée qu'à cet instant, une seule fois. */
     gift(uid, _m, now) { const u = this.user(uid), r = this.sql.exec('SELECT id,ball,who FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; if (!r) return 'Ce cadeau est déjà ouvert.'; this.sql.exec('DELETE FROM gifts WHERE id=?', r.id); if (BALL.get(r.ball as string)?.solo && !this.owns(uid, r.ball as string)) return 'Ce cadeau n’est pas pour toi.'; const ball = pr.giveBall(u.p, r.ball as string); pr.checkAch(u.p, pr.noGains(), now); this.save(u); this.send(uid, this.me(uid)); return ball ? { ball, who: r.who } : 'Ce cadeau est vide.'; },
     chest(uid, m, now) { const u = this.user(uid), loot = pr.openChest(u.p, clampInt(m.i, 0, 99, 0), Math.random); if (!loot) return 'Coffre introuvable.'; if (loot.title) u.p.fresh = u.p.fresh.filter((t) => t !== loot.title!.t); const g = pr.noGains(); pr.checkAch(u.p, g, now); this.save(u); this.send(uid, this.me(uid)); return { loot, ach: g.ach }; },
+    /** Diamants contre pièces : le client désigne une offre, le serveur décide de tout le reste. */
+    swap(uid, m) { const o = SWAPS.find((x) => x.gems === m.g), u = this.user(uid); if (!o) return 'Article inconnu.'; if (u.p.gems < o.gems) return `Il te manque ${o.gems - u.p.gems} diamants.`; u.p.gems -= o.gems; u.p.coins += o.coins; this.trade(auth.token().slice(0, 24), uid, 'swap', -o.gems, o.coins); this.save(u); this.send(uid, this.me(uid)); return { coins: o.coins, gems: o.gems }; },
+    thanks(uid, m) { this.sql.exec("UPDATE trades SET seen=1 WHERE id=? AND uid=? AND k='buy'", String(m.of), uid); },
+    trades(uid) { return { list: this.sql.exec('SELECT k,gems,coins,cents,ts FROM trades WHERE uid=? ORDER BY ts DESC LIMIT 60', uid).toArray() }; },
     buy(uid, m) { const u = this.user(uid), e = pr.buy(u.p, String(m.k), String(m.v)); if (e) return e; this.save(u); this.send(uid, this.me(uid)); },
     login(uid, _m, now) { const u = this.user(uid), g = pr.claimLogin(u.p, now); if (!g) return 'Déjà récupéré aujourd’hui.'; this.save(u); this.send(uid, this.me(uid)); return { gains: g, streak: u.p.login.streak }; },
     mission(uid, m, now) { const u = this.user(uid), g = pr.claimMission(u.p, String(m.m), now); if (!g) return 'Mission non terminée.'; pr.checkAch(u.p, g, now); this.save(u); this.send(uid, this.me(uid)); return { gains: g }; },

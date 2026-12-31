@@ -1,5 +1,7 @@
 import { COURSES, course } from '../shared/courses.ts';
 import { ELEMENT, BALLS, BALL, BALL_MAX, DIFFS, MAX_STAT, CARD_CAP, precious, UNIQUE, POWER_IDS, POWERS, RARITIES, STATS, STAT_INFO, TRAITS, statCost, params, ballOf, statsOf, statVal, CAP, TRAIN_ELO, ballBonus, type PowerId, type Stat } from '../shared/data.ts';
+import { fly, loot, receive as shower, roll } from './boutique.ts';
+import { PACKS, SWAPS, euros, extra, type Trade } from '../shared/shop.ts';
 import * as pr from '../shared/progress.ts';
 import { api, net } from './net.ts';
 import { cm, Game, hex, TEAM } from './game.ts';
@@ -33,7 +35,7 @@ type Any = Record<string, any>;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const game = new Game();
-const S: Any = { auth: null, authStep: 'signup', tab: 'play', me: null, fr: { list: [], asks: [], sent: [] }, room: null, queue: null, sheet: null, coll: 'balls', seek: null, join: /salon=([A-Z0-9]{4})/i.exec(location.hash)?.[1]?.toUpperCase() ?? '' };
+const S: Any = { auth: null, authStep: 'signup', tab: 'play', me: null, fr: { list: [], asks: [], sent: [] }, room: null, queue: null, sheet: null, coll: 'balls', seek: null, /** retour de la page de paiement */ back: /[?&]achat=(ok|non)/.exec(location.search)?.[1] ?? '', join: /salon=([A-Z0-9]{4})/i.exec(location.hash)?.[1]?.toUpperCase() ?? '' };
 const MODE: Any = { duel: 'Duel 1v1', duo: 'Duo 2v2', trio: 'Trio 3v3', ffa: 'Chacun pour soi', tour: 'Tournoi', solo: 'Entraînement libre' };
 /** Classement : le nombre seul, toujours à côté de l'emblème. */
 const elo = (n: number) => `<span class="cr num">${fmt(n)}</span>`;
@@ -83,18 +85,22 @@ const online = () => S.fr.list.filter((f: Any) => f.st !== 'off');
 function auth(): string {
   const st = S.authStep, box = (h: string) => `<div class="shell"><div class="scroll gate">${logo()}<form class="pane" data-f="${st}">${h}</form></div></div>`;
   if (S.auth === null) return `<div class="shell load">${logo()}<div class="roll"><i></i></div></div>`;
+  if (S.back && S.auth === false) return box(`<h2>${S.back === 'ok' ? 'Merci !' : 'Paiement annulé'}</h2><p>${S.back === 'ok' ? 'Tes diamants t’attendent dans le jeu. Ferme cette page pour y revenir.' : 'Rien n’a été débité. Ferme cette page pour revenir au jeu.'}</p>`);
   if (st === 'key') return box(`<h2>Garde cette clé</h2><p>Elle te redonne accès à ton compte si tu oublies ton mot de passe. Fais une capture d’écran.</p><div class="bigcode sel" style="font-size:25px">${((S.rec ?? "").match(/.{4}/g) ?? []).join('-')}</div><button class="btn big sun"><span>C’est noté</span></button>`);
   if (st === 'login') return box(`<h2>Te revoilà !</h2>${field('name', 'Pseudo', 'text', 'autocomplete="username"')}${field('pw', 'Mot de passe', 'password', 'autocomplete="current-password"')}<button class="btn big sun"><span>Se connecter</span></button><p class="row" style="justify-content:space-between"><button type="button" class="lnk" data-a="step:recover">Mot de passe oublié</button><button type="button" class="lnk" data-a="step:signup">Créer un compte</button></p>`);
   if (st === 'recover') return box(`<h2>Nouveau mot de passe</h2>${field('name', 'Pseudo')}${field('rec', 'Clé de secours')}${field('pw', 'Nouveau mot de passe', 'password', 'autocomplete="new-password"')}<button class="btn big sun"><span>Changer</span></button><p class="c"><button type="button" class="lnk" data-a="step:login">Retour</button></p>`);
   return box(`<h2>Crée ton joueur</h2>${S.join ? `<p>On t’attend dans le salon ${esc(S.join)}.</p>` : ''}${field('name', 'Pseudo', 'text', 'maxlength="14" autocomplete="username"')}${field('pw', 'Mot de passe (6 caractères ou plus)', 'password', 'autocomplete="new-password"')}<button class="btn big sun"><span>Commencer</span></button><p class="c"><button type="button" class="lnk" data-a="step:login">J’ai déjà un compte</button></p>`);
 }
+const purseText = (n: number) => (n >= 1e5 ? Math.floor(n / 1000) + ' k' : fmt(n));
 function shell(body: string): string {
   const me = S.me, p: pr.Profile = me.p, l = pr.levelOf(p.xp), on = online().length, home = S.tab === 'play';
-  const purse = (k: string, n: number, i: string, name: string) => `<div class="purse num" data-r="${k}" aria-label="${fmt(n)} ${name}"><button class="more2" data-a="missions" aria-label="Gagner plus de ${name}">+</button><span>${n >= 1e5 ? Math.floor(n / 1000) + ' k' : fmt(n)}</span>${art(i)}</div>`;
+  const purse = (k: 'coins' | 'gems', q: number, i: string, name: string) => { const n = S.hold?.[k] ?? q; return `<div class="purse num" data-r="${k}" aria-label="${fmt(n)} ${name}"><button class="more2" data-a="boutique:${k}" aria-label="Boutique : ${name}">+</button><span>${purseText(n)}</span>${art(i)}</div>`; };
   const tabs = [['tab:coll', 'Balles', 'wbag', p.chests.length], ['tab:friends', 'Amis', 'wfriends', S.fr.asks.length + unread()], ['tab:comp', 'Classement', 'wpodium', 0], ['settings', 'Réglages', 'wgear', 0]] as const;
   return `<div class="shell ${home ? '' : 'sub'}"><div class="top">${home ? `<div class="wal"><button class="lvl" data-a="tab:profile" aria-label="Niveau ${l.lvl}">${art('wstar')}<span><b>${l.lvl}</b><span class="xp"><i style="width:${(100 * l.into) / l.need}%"></i></span></span></button>` : `<button class="back" data-a="tab:play" aria-label="Accueil">${icon('back')}</button><button class="pic" data-a="tab:profile" aria-label="Profil">${face(self())}<span class="lv">${l.lvl}</span></button><div class="wal">`}${purse('coins', p.coins, 'coin', 'pièces')}${purse('gems', p.gems, 'gem', 'diamants')}</div></div>
   ${home ? body : `<div class="scroll" id="sc">${body}</div>`}<nav>${tabs.map(([a, n, i, d]) => `<button data-a="${a}" class="${a === 'tab:' + S.tab ? 'on' : ''}"><i>${art(i)}${d ? `<span class="dot">${d}</span>` : ''}</i><small>${n}${a === 'tab:friends' && on ? `<span class="live y" aria-label="${pl(on, 'ami connecté', 'amis connectés')}">${on}</span>` : ''}</small></button>`).join('')}</nav></div>`;
 }
+/** Vrais joueurs connectés en ce moment, comptés par le serveur. Rien ne s'affiche tant qu'il n'a pas répondu. */
+const crowd = () => `<p class="onl" id="onl" ${net.up && net.crowd ? '' : 'hidden'}><i></i><span>${pl(net.crowd, 'joueur')} en ligne</span></p>`;
 function play(): string {
   const p: pr.Profile = S.me.p, claim = [...p.missions.d, ...p.missions.w].filter((m) => !m.got && m.n >= pr.MISSIONS[m.id]?.goal).length, e = ev(), on = online(), f = on[0];
   const mode = (a: string, i: string, t: string) => `<button class="disc" data-a="${a}"><span>${art(i)}</span><b>${t}</b></button>`;
@@ -104,13 +110,39 @@ function play(): string {
     <div class="pan me"><button data-a="tab:profile" aria-label="Profil"><b>${esc(S.me.name)}</b><span class="own" data-a="photo" role="button" aria-label="Changer ta photo">${face(self())}<u>${icon('plus', 's')}</u></span><em class="num">${emb(rating)}${elo(rating)}</em></button><button class="ft" data-a="${f ? 'friend:' + f.uid : 'tab:friends'}">${f ? `${face(f)}<span>${esc(f.name)}</span><i class="st ${f.st}"></i>` : `<span>${S.fr.list.length ? 'Amis hors ligne' : 'Ajouter un ami'}</span>`}</button></div>
     <div class="pan ball"><button data-a="ball:${shown}" aria-label="Ta balle : ${BALL.get(shown)!.name}"><small>${BALL.get(shown)!.name}</small>${ballCv(shown, 160).replace('<canvas', '<canvas data-spin')}</button><button class="ft up" data-a="tab:coll"><span>Changer</span></button></div>
     <div class="pan force"><button data-a="goto:stats" aria-label="Force et Précision">${gaugeOf('pow', v.pow)}${gaugeOf('pre', v.pre)}</button><button class="ft ${poor ? '' : 'go'}" data-a="goto:stats"><span>Améliorer</span></button></div></div>
-  <div class="brand">${logo()}${S.me.loginReady ? `<button class="stk gl" data-a="login">${art('gift')}<b>Cadeau</b></button>` : ''}${e ? `<button class="stk ge" data-a="event">${art('sapin')}<b>Noël</b><small>${cdown(e.end, true)}</small></button>` : ''}</div>
+  <div class="brand">${logo()}${crowd()}${S.me.loginReady ? `<button class="stk gl" data-a="login">${art('gift')}<b>Cadeau</b></button>` : ''}${e ? `<button class="stk ge" data-a="event">${art('sapin')}<b>Noël</b><small>${cdown(e.end, true)}</small></button>` : ''}</div>
   <div class="modes">${mode('team', 'wduo', '2v2')}${mode('team:trio', 'wtrio', '3v3')}${ligOpen(net.now()) ? mode('sheet:lig', 'podium', 'Ligue 2v2') : mode('sheet:tour', 'cup', 'Tournoi')}</div>
   <button class="gobtn gt g${pr.tierOf(rating)}" data-a="jouer"><i>${emb(rating)}<b class="num">${fmt(rating)}</b></i><span>Jouer</span></button>
   <div class="low">${card('daily', 'day', 'Défi du jour')}${card('sheet:train', 'target', 'Entraînement')}${card('missions', 'task', 'Missions', claim ? `<span class="dot">${claim}</span>` : '')}</div></div>`;
 }
 /** Action la plus utile selon le statut de l'ami. */
 function quickBtn(f: Any): string { return f.st === 'free' ? btn(`playwith:${f.uid}:duo`, 'Jouer', 'sm sun') : f.st === 'room' && f.code ? btn('accept:' + f.code, 'Rejoindre', 'sm blue') : f.live ? btn('watch:' + f.uid, 'Observer', 'sm blue', 'eye') : ''; }
+// ---------------------------------------------------------------- boutique
+const priced = (img: number, n: number, i: string, bonus: number, a: string, price: string, poor = false) => `<button class="offre ${poor ? 'court' : ''}" data-a="${a}">${bonus > 0 ? `<em>+${bonus} %</em>` : ''}${loot(img)}<b class="num">${art(i)}${fmt(n)}</b><span class="prix num">${price}</span></button>`;
+function shopHtml(): string {
+  const p: pr.Profile = S.me.p, st = S.shop ?? {}, gems = st.on && S.stall !== 'coins';
+  return `${title('gem', 'Boutique', `<button class="btn sm glass" data-a="trades"><span>Historique</span></button>`)}${st.on ? seg('stall', [['gems', 'Diamants'], ['coins', 'Pièces']], gems ? 'gems' : 'coins') : ''}
+  ${gems ? `<div class="offres g">${PACKS.map((o, i) => priced(6 + i, o.gems, 'gem', extra(o.gems, o.cents, PACKS[0].gems, PACKS[0].cents), 'pack:' + o.id, euros(o.cents))).join('')}</div><p class="mute c">${st.test ? 'Mode essai : aucun vrai paiement. ' : ''}Paiement sur la page sécurisée de Stripe. Si tu es mineur, demande d’abord l’accord d’un parent.</p>`
+  : `<div class="offres">${SWAPS.map((o, i) => priced(i, o.coins, 'coin', extra(o.coins, o.gems, SWAPS[0].coins, SWAPS[0].gems), 'swap:' + i, art('gem') + fmt(o.gems), p.gems < o.gems)).join('')}</div>`}`;
+}
+const swapHtml = (i: number) => { const o = SWAPS[i], p: pr.Profile = S.me.p, r = (ic: string, a: number, b: number) => `<div class="row num"><span>${art(ic)}${fmt(a)}</span><i>${icon('back')}</i><b>${fmt(b)}</b></div>`; return `<div class="achat">${loot(i)}<h2>${fmt(o.coins)} pièces</h2><p>contre ${fmt(o.gems)} diamants</p><div class="bilan">${r('gem', p.gems, p.gems - o.gems)}${r('coin', p.coins, p.coins + o.coins)}</div><div class="row">${btn('close', 'Annuler', 'glass grow')}${btn('doswap:' + i, 'Échanger', 'sun grow')}</div><p class="mute">Un échange ne peut pas être annulé.</p></div>`; };
+const packHtml = (s: Any) => { const i = PACKS.findIndex((x) => x.id === s.id), o = PACKS[i]; return `<div class="achat">${loot(6 + i)}<h2>${fmt(o.gems)} diamants</h2><button class="case ${s.ok ? 'on' : ''}" role="checkbox" aria-checked="${!!s.ok}" data-a="accord"><i>${s.ok ? icon('check') : ''}</i><span>Je veux mes diamants tout de suite et je renonce à mon délai de rétractation de 14 jours.</span></button><button class="btn big sun" data-a="payer" ${s.ok && !s.busy ? '' : 'disabled'}><span>${s.busy ? 'Ouverture…' : 'Payer ' + euros(o.cents)}</span></button><p class="mute">Carte bancaire ou Apple Pay, sur la page sécurisée de Stripe.</p></div>`; };
+const tradesHtml = (l: Trade[]) => `${title('clock', 'Historique')}${l.length ? `<div class="trades">${l.map((t) => `<div><span><b>${{ buy: 'Achat', swap: 'Échange', back: 'Remboursement', again: 'Diamants rendus' }[t.k]}</b><small>${new Date(t.ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}, ${new Date(t.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${t.cents ? `, ${euros(t.cents)}` : ''}</small></span><span class="num">${art('gem')}${t.gems > 0 ? '+' : '−'}${fmt(Math.abs(t.gems))}</span>${t.coins ? `<span class="num">${art('coin')}+${fmt(t.coins)}</span>` : ''}</div>`).join('')}</div>` : '<p class="c">Aucun achat ni échange pour l’instant.</p>'}`;
+/** Valeurs affichées dans les compteurs pendant une animation, indépendamment du solde réel. */
+const holdAt = (k: 'coins' | 'gems', n: number) => { if (S.hold) S.hold[k] = n; const e = document.querySelector(`.purse[data-r="${k}"]>span`); if (e) e.textContent = purseText(n); };
+async function openShop() { const r = await net.shop('shop'); if (!r.error) { const was = JSON.stringify(S.shop); S.shop = r; if (S.tab === 'shop' && was !== JSON.stringify(r)) render(); } return r; }
+/** Arrivée des diamants achetés : montrée une seule fois, au menu, jamais pendant une partie. */
+function tellBought() {
+  const b: { id: string; gems: number } | undefined = S.me?.bought?.[0]; if (!b || game.m || S.seek || S.queue || S.opening || S.room || S.hold || document.hidden || $('#unbox') || $('#tfx') || $('#cad') || $('#roy') || $('#recu') || document.body.classList.contains('dming')) return;
+  S.opening = true; S.sheet = null; S.hold = { gems: S.me.p.gems - b.gems }; render(true); const from = S.me.p.gems - b.gems, i = Math.max(0, PACKS.findIndex((x) => x.gems === b.gems));
+  void shower(b.gems, 6 + i, fmt).then(async () => { void net.ask('thanks', { of: b.id }); S.me.bought = S.me.bought.slice(1); await fly('gems', innerWidth / 2, innerHeight * 0.42, 26, (u) => holdAt('gems', Math.round(from + b.gems * u))); S.hold = null; S.opening = false; render(true); });
+}
+/** Retour de la page de paiement : le serveur relit la commande chez Stripe si la confirmation tarde. */
+async function comeBack() {
+  const b = S.back; S.back = ''; history.replaceState(null, '', location.pathname + location.hash); if (b === 'non') { toast('Paiement annulé. Rien n’a été débité.'); return; }
+  for (let k = 0; k < 12; k++) { if (S.me?.bought || $('#recu')) return; const r = await openShop(); if (!r.error && !r.wait) return; if (k === 1) toast('Paiement reçu. Tes diamants arrivent…'); await new Promise((f) => setTimeout(f, 3500)); }
+  toast('Ton paiement est en cours de confirmation. Tes diamants arriveront tout seuls.');
+}
 function sheetHtml(): string {
   const s = S.sheet; if (!s) return ''; let h = '', cls = '';
   if (s.k === 'mode') {
@@ -146,6 +178,9 @@ function sheetHtml(): string {
   else if (s.k === 'event') { cls = 'xmas'; h = eventHtml(); }
   else if (s.k === 'news') h = newsHtml(s.all);
   else if (s.k === 'settings') h = `${title('gear', 'Réglages')}${volumes()}<p class="lab">Vibrations</p>${seg('pref:haptic', [[true, 'Oui'], [false, 'Non']], prefs.haptic)}${notifs()}${ev() ? `<p class="lab">Ambiance festive</p>${seg('pref:fest', [[true, 'Oui'], [false, 'Non']], prefs.fest)}` : ''}<p class="mute">Toutes les recherches te proposent de vrais joueurs s’il y en a, sinon des joueurs virtuels. Leur niveau varie. En tournoi, ils sont tirés au sort. Tes amis sont de vraies personnes.</p>${S.room || S.queue || game.m ? '' : btn('tuto', 'Revoir le tutoriel', 'w')}${btn('news:all', 'Mises à jour du jeu', 'w')}${(navigator as Any).standalone === false ? '<p class="mute">Plein écran sur iPhone : Partager, puis « Sur l’écran d’accueil ».</p>' : ''}${document.fullscreenEnabled ? btn('full', 'Plein écran', 'glass w') : ''}<div style="height:10px"></div>${btn('logout', 'Se déconnecter', 'red w')}`;
+  else if (s.k === 'swap') h = swapHtml(s.i);
+  else if (s.k === 'pack') h = packHtml(s);
+  else if (s.k === 'trades') h = tradesHtml(s.list);
   else if (s.k === 'quit') h = `<h2 class="huge c">Quitter ?</h2><p class="c">Ta partie sera terminée sans toi et comptera comme une défaite.</p><div class="row" style="margin-top:16px">${btn('close', 'Rester', 'sun grow')}${btn('quit', 'Quitter', 'red grow')}</div>`;
   return `<div class="sheet ${cls}" data-a="close"><div data-stop><button class="x" data-a="close" aria-label="Fermer">${icon('close')}</button>${h}</div></div>`;
 }
@@ -382,7 +417,7 @@ function render(force = false) {
   // L'écran est reconstruit à chaque nouvelle : les animations reprennent là où elles en étaient, grâce à un départ dans le passé.
   if (S.page !== page) { S.page = page; S.pageAt = S.page0 ? now : -1e9; S.page0 = true; setTimeout(() => ui.classList.remove('enter'), 320); }
   ui.style.setProperty('--now', `${(-now / 1000).toFixed(2)}s`); ui.style.setProperty('--in', `${Math.round(S.pageAt - now)}ms`); ui.classList.toggle('enter', now - S.pageAt < 300);
-  ui.innerHTML = !S.me ? auth() : (lobby() ? roomHtml() : shell(S.tab === 'play' ? play() : S.tab === 'comp' ? comp() : S.tab === 'coll' ? coll() : S.tab === 'friends' ? friendsHtml() : profileHtml(S.prof, true))) + (document.body.classList.contains('playing') ? '' : sheetHtml()) + (S.room && S.aside && !game.m && S.me ? `<div class="seek row aside"><div class="grow"><b>${TEAMS[S.room.mode] && S.room.opts.comp ? 'Ton équipe t’attend' : S.room.tour && !S.room.tour.done ? (S.room.tour.lig ? 'Ta Ligue continue' : inTour(S.room.tour) ? 'Ton tournoi continue' : 'Le tournoi continue') : 'Ton salon est ouvert'}</b><small>${S.room.seats.filter((s: Any) => s && s.uid !== S.me.id).map((s: Any) => esc(s.name)).join(', ') || 'Personne d’autre pour l’instant'}</small></div>${btn('toroom', 'Rejoindre', 'sun sm')}${`<button class="btn sm glass" data-a="leave" aria-label="Quitter le salon">${icon('close')}</button>`}</div>` : '');
+  ui.innerHTML = !S.me ? auth() : (lobby() ? roomHtml() : shell(S.tab === 'play' ? play() : S.tab === 'comp' ? comp() : S.tab === 'coll' ? coll() : S.tab === 'friends' ? friendsHtml() : S.tab === 'shop' ? shopHtml() : profileHtml(S.prof, true))) + (document.body.classList.contains('playing') ? '' : sheetHtml()) + (S.room && S.aside && !game.m && S.me ? `<div class="seek row aside"><div class="grow"><b>${TEAMS[S.room.mode] && S.room.opts.comp ? 'Ton équipe t’attend' : S.room.tour && !S.room.tour.done ? (S.room.tour.lig ? 'Ta Ligue continue' : inTour(S.room.tour) ? 'Ton tournoi continue' : 'Le tournoi continue') : 'Ton salon est ouvert'}</b><small>${S.room.seats.filter((s: Any) => s && s.uid !== S.me.id).map((s: Any) => esc(s.name)).join(', ') || 'Personne d’autre pour l’instant'}</small></div>${btn('toroom', 'Rejoindre', 'sun sm')}${`<button class="btn sm glass" data-a="leave" aria-label="Quitter le salon">${icon('close')}</button>`}</div>` : '');
   const same = S.key === key; S.key = key; if (same) { if ($('#sc')) $('#sc').scrollTop = top; for (const e of ui.querySelectorAll<HTMLElement>('[data-keep]')) e.scrollLeft = keep.get(e.dataset.keep) ?? 0; for (const e of ui.querySelectorAll<HTMLInputElement>('input:not([type=range])')) if (vals.get(e.id)) e.value = vals.get(e.id)!; const sh = $('.sheet>div'); if (sh && hadSheet) { sh.scrollTop = shTop; sh.style.animation = 'none'; $('.sheet').style.animation = 'none'; } }
   if (document.body.classList.contains('playing') && ['quit', 'card', 'menu'].includes(S.sheet?.k)) {
     const h = S.sheet.k === 'card' && game.m?.phase !== 'done' ? miniHtml(S.sheet.d) : sheetHtml(), old = $('#qs') as (HTMLElement & { h?: string }) | null; // rien de neuf : on ne touche à rien, pour ne pas perdre un geste en cours
@@ -390,6 +425,7 @@ function render(force = false) {
   } else $('#qs')?.remove();
   dot(); chatLayout(); talkLayout();
   if (game.m || S.seek) { $('#cad')?.remove(); if ($('#roy')) { $('#roy').remove(); S.opening = false; } } else if (S.me?.gift || S.me?.royal) { clearTimeout(S.gt); S.gt = setTimeout(tellGift, 400); }
+  if (S.me?.bought) { clearTimeout(S.bt); S.bt = setTimeout(tellBought, 500); }
   paint(document.body); if (S.me?.p.fresh?.length) { clearTimeout(S.ft); S.ft = setTimeout(tellTitles, 450); }
 }
 function paint(root: ParentNode) {
@@ -546,7 +582,7 @@ const receive = (m: Any) => {
   // Recherche annulée : ce que le serveur avait déjà envoyé avant de recevoir l'annulation ne doit plus rien ouvrir.
   if (S.off && (m.t === 'match' || (m.t === 'queue' && m.on) || (m.t === 'room' && m.room && !S.room))) return;
   switch (m.t) {
-    case 'me': S.me = m; notif.sync(m.vk); localStorage.setItem('ppl.known', '1'); if (upgrade()) return; if (S.tab === 'profile') void loadProfile(); if (S.join) { const c = S.join; S.join = ''; history.replaceState(null, '', location.pathname); void ask('join', { code: c }); } render(); clearTimeout(S.nt); S.nt = setTimeout(() => { if (!tellTuto()) tellNews(); }, 700); break;
+    case 'me': S.me = m; notif.sync(m.vk); localStorage.setItem('ppl.known', '1'); if (upgrade()) return; if (S.tab === 'profile') void loadProfile(); if (S.back) void comeBack(); if (S.join) { const c = S.join; S.join = ''; history.replaceState(null, '', location.pathname); void ask('join', { code: c }); } render(); clearTimeout(S.nt); S.nt = setTimeout(() => { if (!tellTuto()) tellNews(); }, 700); break;
     case 'friends': S.fr = m; notif.badge(unread()); if (S.go) { const g = S.go; S.go = ''; reach(g); } render(); chatRefresh(); break; case 'dm': onDm(m); break;
     case 'events': applyEvents(m.events); render(); break;
     case 'friendOn': sfx('friend'); toast('', false, `${face(m.who, '', 'sm')}<span><b>${esc(m.who.name)}</b> vient de se connecter</span>${game.m || S.room ? '' : `<button class="btn sm sun" data-a="playwith:${m.who.uid}:duo"><span>Jouer</span></button>`}`, 5000); break;
@@ -571,6 +607,7 @@ const receive = (m: Any) => {
   }
 };
 net.state = (up) => { $('#net').hidden = up; if (!up) { notif.offline(); return; } render(); chatReload(); if (game.m && game.me < 0 && !S.more) void net.ask('sync').then((r) => { if (!r.error && !r.match && game.m && game.me < 0 && !$('.board')) { toMenu(); toast('La partie que tu observais est terminée.'); } }); };
+net.onCrowd = () => { const e = $('#onl'); if (e) e.outerHTML = crowd(); };
 net.denied = () => { closeChat(); notif.badge(0, true); S.me = null; S.auth = false; S.authStep = 'login'; S.room = null; game.close(); clearOver(); render(true); };
 async function loadProfile() { const d = await net.ask('profile'); if (!d.error) { S.prof = d; if (S.tab === 'profile') render(); } }
 /** Prix d'un tournoi. La balle du vainqueur se dévoile d'abord, le reste s'affiche ensuite. */
@@ -589,6 +626,16 @@ const val = (v: string): any => (v === 'true' ? true : v === 'false' ? false : v
 // ================================================================ actions
 const act: Record<string, (a: string, b: string) => unknown> = {
   lad(a) { S.lad = a; render(true); }, nofind() { S.found = null; S.fq = ''; render(true); },
+  boutique(a) { S.stall = a; void openShop().then((r) => { if (a === 'gems' && !r.on && S.tab === 'shop') render(true); }); act.tab('shop', ''); }, stall(a) { S.stall = a; render(true); },
+  async trades() { const r = await ask('trades'); if (r) { S.sheet = { k: 'trades', list: r.list }; render(true); } },
+  swap(a) { const o = SWAPS[Number(a)], miss = o.gems - S.me.p.gems; if (S.hold) return; if (miss > 0) { sfx('error'); toast(`Il te manque ${pl(miss, 'diamant')}.`, true); return; } S.sheet = { k: 'swap', i: Number(a) }; render(true); },
+  async doswap(a) {
+    const i = Number(a), o = SWAPS[i], p: pr.Profile = S.me.p, c0 = p.coins, g0 = p.gems; if (S.hold) return; S.hold = { coins: c0, gems: g0 }; S.opening = true; const r = await ask('swap', { g: o.gems }); S.sheet = null; if (!r) { S.hold = null; S.opening = false; render(true); return; }
+    render(true); const e = document.querySelectorAll('.offre .tre')[i], q = e?.getBoundingClientRect(), x = q ? q.left + q.width / 2 : innerWidth / 2, y = q ? Math.max(130, Math.min(innerHeight - 130, q.top + q.height / 2)) : innerHeight / 2; e?.closest('.offre')?.classList.add('part'); sfx('chest'); buzz(25);
+    await Promise.all([roll(g0, g0 - r.gems, 2000, (n) => holdAt('gems', n)), fly('coins', x, y, [16, 20, 24, 30, 36, 44][i], (u) => holdAt('coins', Math.round(c0 + r.coins * u)))]); S.hold = null; S.opening = false; render(true);
+  },
+  pack(a) { S.sheet = { k: 'pack', id: a }; render(true); }, accord() { S.sheet.ok = !S.sheet.ok; buzz(10); render(true); },
+  async payer() { const s = S.sheet; if (!s?.ok || s.busy) return; s.busy = true; render(true); const r = await net.shop('pay', { pack: s.id, ok: 1 }); if (r.url && /^https:\/\/|^http:\/\/localhost/.test(r.url)) { location.href = r.url; setTimeout(() => { if (S.sheet === s) { S.sheet = null; render(true); } }, 4000); return; } s.busy = false; toast(r.error ?? 'La page de paiement n’a pas pu s’ouvrir.', true); render(true); },
   tab(a) { S.tab = a; S.found = null; S.fq = ''; S.sheet = null; if (a === 'profile') void loadProfile(); if (a === 'comp') void loadLadder(); render(true); if ($('#sc')) $('#sc').scrollTop = 0; }, step(a) { S.authStep = a; render(true); }, close() { S.sheet = null; render(true); }, settings() { S.sheet = { k: 'settings' }; render(true); },
   jouer() { void act.quick('duel', ''); }, async quick(a, b) { seek(a); if (!(await ask('quick', { mode: a, ...(b ? { pool: 'event', course: b === 'x' ? null : b } : {}) }))) { S.seek = null; clearOver(); } }, team(a) { void ask('create', { mode: a || 'duo', team2: true }); }, amis() { S.sheet = { k: 'amis' }; render(true); }, goto(a) { S.coll = a; S.tab = 'coll'; S.sheet = null; render(true); }, look() { S.sheet = { k: 'look' }; render(true); }, feats() { S.sheet = { k: 'feats' }; render(true); }, odds() { S.sheet = { k: 'odds' }; render(true); }, missions() { S.sheet = { k: 'missions' }; render(true); }, mt(a) { S.sheet.t = a; render(true); }, ropts() { S.sheet = { k: 'ropts' }; render(true); }, ptab(a) { S.ptab = a; if (a === 'films') void loadFilms(S.sheet?.k === 'profile' ? S.sheet.d?.uid : undefined); render(true); }, async film(a) { const q = await net.ask('film', { f: a }); if (q.error || !q.film) return toast(q.error ?? 'Ce replay n’est plus disponible.'); if (game.m) return; back = S.sheet?.k === 'card' ? S.sheet.d.uid : ''; if (back) S.sheet = null; document.body.classList.add('watch', 'film'); $('[data-a=pause]').innerHTML = icon('close'); fast = 1; reel = new Replay(game, q.film, SHOW); reelBar(); render(true); }, rplay() { if (reel) { reel.rate = reel.rate ? 0 : fast; reelBar(); } }, rfast(a) { if (reel) { fast = fast === Number(a) ? 1 : Number(a); reel.rate = fast; reelBar(); } }, reelend() { endReel(); }, tuto() { if (game.m || S.room || S.queue) return; S.sheet = null; learn(); }, tutoend() { endTuto(); }, tutojouer() { endTuto(); void act.quick('duel', ''); },
   event() { S.sheet = { k: 'event' }; render(true); }, evt(a) { S.sheet.t = a; if (a === 'rank') void loadEv(); render(true); }, evrank() { S.sheet = { k: 'event', t: 'rank' }; void loadEv(); }, evgo(a) { if (a !== 'tour') return act.quick(a, 'x'); act.sheet(a, ''); S.sheet.pool = 'event'; render(true); }, evcourse(a) { void act.quick('duel', a); },

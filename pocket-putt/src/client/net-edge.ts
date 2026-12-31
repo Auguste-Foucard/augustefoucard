@@ -1,7 +1,7 @@
 /** Variante de net.ts pour l'hébergement Supabase : envoi par HTTP, réception par Supabase Realtime. Même interface. */
 declare const __EDGE__: { fn: string; rt: string; key: string };
 type Msg = Record<string, any>;
-interface Pack { q: number; m: Msg[]; w: number | null; r?: number; gone?: boolean; denied?: boolean; error?: string; n: number; d: number }
+interface Pack { q: number; m: Msg[]; w: number | null; r?: number; o?: number; gone?: boolean; denied?: boolean; error?: string; n: number; d: number }
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('');
 let tk = localStorage.getItem('ppl.tk') ?? '';
 async function post(b: Msg, keep = false): Promise<Msg> { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch(__EDGE__.fn, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: c.signal, keepalive: keep }); return await r.json(); } finally { clearTimeout(t); } }
@@ -10,7 +10,7 @@ export const api = async (path: string, body?: Msg): Promise<Msg> => {
   catch { if (k < 1) continue; return { error: 'Pas de connexion au serveur.' }; }
 };
 export class Net {
-  ws: { close(): void } | null = null; up = false; rtt = 0; stopped = true; on: (m: Msg) => void = () => {}; state: (up: boolean) => void = () => {}; denied: () => void = () => {};
+  ws: { close(): void } | null = null; up = false; rtt = 0; /** vrais joueurs connectés, selon le serveur */ crowd = 0; onCrowd: () => void = () => {}; stopped = true; on: (m: Msg) => void = () => {}; state: (up: boolean) => void = () => {}; denied: () => void = () => {};
   private rt: WebSocket | null = null; private c = ''; private old = ''; private off = Date.now() - performance.now(); private best = 1e9; private n = 0; private wait = new Map<number, (m: Msg) => void>(); private box: Msg[] = []; private busy = false;
   private seq = 0; private late = new Map<number, Pack>(); private gap = 0; private tries = 0; private timer = 0; private tickT = 0; private wakeAt: number | null = null; private rank = 0; private lastBeat = 0; private lastIn = 0; private ref = 0; private opening = false; private bad = 0;
   now() { return performance.now() + this.off; }
@@ -41,7 +41,7 @@ export class Net {
   private clock(r: Msg, t: number) { const rtt = Math.max(1, performance.now() - t - (r.d ?? 0)); this.rtt = rtt; this.best += 4; if (rtt <= this.best) { this.best = rtt; this.off = r.n + rtt / 2 - performance.now(); } }
   /** Remet les paquets dans l'ordre. Un trou qui dure signifie un message perdu : on se resynchronise entièrement. */
   private take(p: Pack) {
-    if (p.r !== undefined) this.rank = p.r; if (p.w !== undefined) this.plan(p.w); if (p.m?.length) { if (p.q < this.seq) return; this.late.set(p.q, p); }
+    if (p.o !== undefined && p.o !== this.crowd) { this.crowd = p.o; this.onCrowd(); } if (p.r !== undefined) this.rank = p.r; if (p.w !== undefined) this.plan(p.w); if (p.m?.length) { if (p.q < this.seq) return; this.late.set(p.q, p); }
     for (let x; (x = this.late.get(this.seq)); ) { this.late.delete(this.seq); this.seq += x.m.length; for (const m of x.m) if (m.t === 're') { this.wait.get(m.id)?.(m); this.wait.delete(m.id); } else if (m.t !== 'pong') this.on(m); }
     if (!this.late.size && !(p.q > this.seq)) { clearTimeout(this.gap); this.gap = 0; } else if (!this.gap) this.gap = window.setTimeout(() => { this.gap = 0; this.drop(); }, 2500);
   }
@@ -65,6 +65,8 @@ export class Net {
   aim(s: number, d: number[] | null) { if (this.room && this.up && this.rt?.readyState === 1) this.rt.send(JSON.stringify({ topic: 'realtime:ppl-v-' + this.room, event: 'broadcast', payload: { type: 'broadcast', event: 'a', payload: { s, d } }, ref: 'v2', join_ref: 'v1' })); }
   send(t: string, m: Msg = {}) { if (!this.up) return; if (t === 'bye') { void post({ op: 'bye', c: this.c }, true).catch(() => {}); this.drop(false); return; } this.box.push({ t, ...m }); void this.flush(); }
   ask(t: string, m: Msg = {}): Promise<Msg> { return new Promise((ok) => { if (!this.up) return ok({ error: 'Connexion en cours…' }); const id = ++this.n; this.wait.set(id, ok); this.box.push({ t, id, ...m }); void this.flush(); }); }
+  /** Boutique : ces demandes passent hors de la file du jeu, car elles attendent Stripe. */
+  async shop(op: 'shop' | 'pay', m: Msg = {}): Promise<Msg> { if (!this.up) return { error: 'Connexion en cours…' }; try { return await post({ op, c: this.c, ...m }); } catch { return { error: 'Pas de réponse du serveur. Réessaie.' }; } }
   private async flush() {
     if (this.busy) return; this.busy = true;
     try { while (this.box.length && this.up) { const m = this.box.splice(0, 20), c = this.c, b = hex(8); for (let k = 0; ; k++) { const t = performance.now(); try { const r = (await post({ op: 'msg', c, b, m })) as Pack; if (c !== this.c || !this.up) break; if (r.error && k < 3) continue; this.after(r, t); break; } catch { if (c !== this.c) break; if (k >= 2) { this.drop(); break; } } } } }

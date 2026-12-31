@@ -6,6 +6,12 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.13', date: '2026-12-31', title: 'La boutique ouvre',
+    feat: [
+      ['coin', 'Échange tes diamants contre des pièces, de 500 à 40 000. Plus l’échange est grand, plus il est avantageux. Touche le « + » à côté de tes pièces.'],
+      ['clock', 'Un historique garde la trace de tous tes échanges.'],
+    ],
+    play: [['friends', 'Le menu affiche combien de vrais joueurs sont connectés en ce moment. Les joueurs virtuels ne sont jamais comptés.']] },
   { v: '5.12', date: '2026-12-31', title: 'Les vrais joueurs d’abord',
     feat: [['friends', 'Tournois et Ligue 2v2 : ceux qui cherchent en même temps se retrouvent dans le même tableau, même sans se connaître.']],
     play: [

@@ -7,4 +7,7 @@ insert into ppl.state(id) values (1) on conflict do nothing;
 create table if not exists ppl.log (seq bigint primary key, data jsonb not null, at timestamptz not null default now());
 create table if not exists ppl.snaps (seq bigint primary key, data bytea not null, at timestamptz not null default now());
 create table if not exists ppl.conns (id text primary key, uid text not null, seen bigint not null, seq bigint not null default 0, bid text);
+-- Commandes Stripe. `st` : open, paid, expired, refunded, disputed, lost, odd (montant inattendu). `ref` diamants remboursés, `back` repris, `due` restant à reprendre.
+create table if not exists ppl.pay (id text primary key, uid text not null, pack text not null, gems int not null check (gems > 0), cents int not null check (cents > 0), live boolean not null, st text not null default 'open', pi text unique, ref int not null default 0, back int not null default 0, due int not null default 0, at timestamptz not null default now(), paid timestamptz, chk timestamptz);
+create index if not exists pay_uid on ppl.pay(uid, at); alter table ppl.pay enable row level security;
 alter table ppl.conf enable row level security; alter table ppl.state enable row level security; alter table ppl.log enable row level security; alter table ppl.snaps enable row level security; alter table ppl.conns enable row level security;
