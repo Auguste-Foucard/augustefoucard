@@ -6,12 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
-  { v: '5.14', date: '2026-12-31', title: 'Cinq tie-breaks',
-    feat: [
-      ['target', 'Le tie-break change à chaque fois : Précision express (1 tir sur la cible), Double précision (2 tirs), Parcours technique, Longue distance ou Épreuve de maîtrise.'],
-      ['duel', 'Toujours à égalité ? Un tir décisif de plus sur le même terrain, et on en finit.'],
-    ],
-    play: [['friends', 'En 2v2 et en 3v3, toute l’équipe joue le tie-break : les balles rentrées comptent d’abord, puis la distance moyenne au trou.']] },
+  { v: '5.15', date: '2026-12-31', title: 'Tie-breaks variés',
+    play: [['target', 'Le tie-break reste simple : un tir chacun, le plus proche gagne. Mais il ne se joue plus toujours au même endroit : la cible est parfois tout près, parfois très loin, sur 18 terrains différents.']] },
   { v: '5.13', date: '2026-12-31', title: 'La boutique ouvre',
     feat: [
       ['coin', 'Échange tes diamants contre des pièces, de 500 à 40 000. Plus l’échange est grand, plus il est avantageux. Touche le « + » à côté de tes pièces.'],

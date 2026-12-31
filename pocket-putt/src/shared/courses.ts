@@ -1,8 +1,8 @@
-import { mirror, serrer, type Course, type TieKind, type V } from './course.ts';
+import { mirror, serrer, type Course, type V } from './course.ts';
 import { TERRAINS } from './terrains.ts';
 import { TERRAINS2 } from './terrains2.ts';
 import { TERRAINS3 } from './terrains3.ts';
-import { TERRAINS4 } from './terrains4.ts';
+import { oval, rond, TERRAINS4 } from './terrains4.ts';
 import { TERRAINS5 } from './terrains5.ts';
 import { TERRAINS6 } from './terrains6.ts';
 import { TERRAINS7 } from './terrains7.ts';
@@ -163,28 +163,36 @@ const byId = new Map<string, Course>();
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
 EVERY.forEach(addCourse);
 /** Terrains de départage : pas de trou (rangé hors du terrain), une cible. Ils ne font pas partie des parcours. */
-const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, tie: { kind: 'express', shots: 1 }, ...o });
+const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, tie: true, ...o });
 [cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
   cible('cible2', 'plage', [180, 190], { bumps: [{ x: 90, y: 330, r: 15, m: 'rubber' }, { x: 270, y: 330, r: 15, m: 'rubber' }] }),
   cible('cible3', 'montagne', [136, 190], { bars: [{ a: [22, 372], b: [150, 372], r: 6 }] }),
   // Terrain nu ; eau juste derrière la cible ; pan incliné qui oblige à une bande.
   cible('cible4', 'desert', [180, 170], {}),
   cible('cible5', 'plage', [180, 236], { grounds: [{ s: 'water', rect: [22, 40, 316, 84] }] }),
-  cible('cible6', 'chateau', [214, 200], { edge: 'stone', bars: [{ a: [90, 390], b: [270, 350], r: 6, m: 'stone' }] })].forEach((c) => byId.set(c.id, c));
-export const TARGETS = ['cible1', 'cible2', 'cible3', 'cible4', 'cible5', 'cible6'];
-/**
- * Épreuves du tie-break : nom affiché, tirs par joueur, chance d'être tirée (%), terrains. Hors de la cible, ce sont de vrais parcours, avec leur trou,
- * choisis pour qu'un bon joueur puisse rentrer sa balle dans le nombre de tirs donné sans que ce soit acquis.
- */
-export const TIES: Record<TieKind, { name: string; shots: number; odds: number; on: string[] }> = {
-  express: { name: 'Précision express', shots: 1, odds: 20, on: TARGETS },
-  double: { name: 'Double précision', shots: 2, odds: 25, on: ['potager', 'maree', 'lagune', 'nenuphars', 'oasis', 'pas-japonais', 'chapelet'] },
-  tech: { name: 'Parcours technique', shots: 4, odds: 20, on: ['cyclone', 'antichambre', 'balancier', 'volcan', 'herse', 'paravent', 'trefle'] },
-  long: { name: 'Longue distance', shots: 5, odds: 15, on: ['g-flipper', 'l-ruines', 'l-passerelles', 'g-labyrinthe', 'l-cour', 'g-citadelle', 'g-delta', 'l-dedale', 'g-caldeira'] },
-  maitre: { name: 'Épreuve de maîtrise', shots: 4, odds: 20, on: ['archipel', 'dunes', 'versant', 'nautile', 'embranchement', 'l-ricochet'] },
-};
-/** Le terrain garde son identifiant, suivi de l'épreuve : joueurs, spectateurs et replays savent ainsi tous à quoi l'on joue. */
-for (const [k, t] of Object.entries(TIES) as [TieKind, (typeof TIES)[TieKind]][]) if (k !== 'express') t.on = t.on.map((id) => { const c = { ...byId.get(id)!, id: `${id}~tb-${k}`, tie: { kind: k, shots: t.shots } }; byId.set(c.id, c); return c.id; });
+  cible('cible6', 'chateau', [214, 200], { edge: 'stone', bars: [{ a: [90, 390], b: [270, 350], r: 6, m: 'stone' }] }),
+  // Tout près : un geste court et dosé, dans une petite cour ronde ; ou au milieu du sable, qui arrête net.
+  cible('cible7', 'jardin', [180, 330], { outline: oval(180, 360, 158, 220, 36), tee: [128, 496, 104, 44], start: [180, 530] }),
+  cible('cible8', 'desert', [180, 262], { grounds: [{ s: 'sand', circle: [180, 262, 116] }, { s: 'grass', circle: [180, 262, 62] }] }),
+  // Loin : il faut appuyer, et le moindre écart se voit.
+  cible('cible9', 'foret', [180, 330], { size: [360, 840], outline: rond(22, 40, 338, 820, 60), start: [180, 780], tee: [80, 726, 200, 66], bumps: [{ x: 78, y: 560, r: 15, m: 'rubber' }, { x: 282, y: 560, r: 15, m: 'rubber' }] }),
+  // Très loin : les accélérateurs portent la balle, à condition de passer dessus.
+  cible('cible10', 'usine', [180, 226], { size: [360, 960], outline: rond(22, 40, 338, 940, 60), start: [180, 900], tee: [80, 846, 200, 66], forces: [{ k: 'boost', rect: [110, 600, 140, 90], dir: [0, -1], f: 640 }], grounds: [{ s: 'sand', rect: [22, 590, 60, 110] }, { s: 'sand', rect: [278, 590, 60, 110] }] }),
+  // En angle : le pan coupé renvoie la balle vers la cible.
+  cible('cible11', 'chateau', [336, 160], { size: [540, 600], outline: [[122, 40], [518, 40], [518, 280], [222, 280], [222, 580], [22, 580], [22, 140]], start: [122, 480], tee: [44, 430, 156, 100] }),
+  // En diagonale, d'un coin à l'autre d'un grand pré.
+  cible('cible12', 'jardin', [346, 200], { size: [480, 660], outline: rond(22, 40, 458, 640, 70), start: [120, 560], tee: [70, 520, 130, 70], bumps: [{ x: 250, y: 400, r: 20, m: 'stone' }] }),
+  // Glace, pont, dévers, passage entre deux murs, et bloc à contourner par une bande.
+  cible('cible13', 'neige', [180, 170], { grounds: [{ s: 'ice', rect: [22, 280, 316, 130] }] }),
+  cible('cible14', 'plage', [180, 176], { grounds: [{ s: 'water', rect: [22, 306, 316, 110] }, { s: 'grass', look: 'planks', rect: [124, 296, 112, 130] }] }),
+  cible('cible15', 'montagne', [196, 186], { forces: [{ k: 'slope', rect: [22, 300, 316, 130], dir: [1, 0], f: 95 }] }),
+  cible('cible16', 'volcan', [180, 262], { size: [360, 780], outline: rond(22, 40, 338, 760, 60), start: [180, 716], tee: [80, 664, 200, 66], bars: [{ a: [22, 500], b: [118, 470], r: 6, m: 'stone' }, { a: [338, 500], b: [242, 470], r: 6, m: 'stone' }] }),
+  cible('cible17', 'plage', [180, 214], { solids: [{ p: [[142, 356], [218, 356], [218, 384], [142, 384]] }] }),
+  cible('cible18', 'usine', [180, 158], { bumps: [{ x: 180, y: 360, r: 17, m: 'rubber' }, { x: 100, y: 292, r: 15, m: 'rubber' }, { x: 260, y: 292, r: 15, m: 'rubber' }] })].forEach((c) => byId.set(c.id, c));
+export const TARGETS = Array.from({ length: 18 }, (_, i) => 'cible' + (i + 1));
+/** Tie-breaks sur parcours de la version 5.14, retirés : les replays de ces parties retrouvent leur terrain. */
+const OLD_TIES = { double: 'potager maree lagune nenuphars oasis pas-japonais chapelet', tech: 'cyclone antichambre balancier volcan herse paravent trefle', long: 'g-flipper l-ruines l-passerelles g-labyrinthe l-cour g-citadelle g-delta l-dedale g-caldeira', maitre: 'archipel dunes versant nautile embranchement l-ricochet' };
+for (const [k, l] of Object.entries(OLD_TIES)) for (const id of l.split(' ')) byId.set(`${id}~tb-${k}`, { ...byId.get(id)!, id: `${id}~tb-${k}`, tie: true });
 /** Variante décorée d'un parcours classique : même géométrie, même physique, seul l'habillage change. */
 export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of EVERY) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
 /** Identifiant d'origine, sans variante miroir ni décor. */

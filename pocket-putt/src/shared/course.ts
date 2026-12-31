@@ -30,15 +30,12 @@ export type Mover = { look?: MoverLook } & (
   | { k: 'spin'; c: V; len: number; r: number; arms: number; period: number; phase?: number }
   | { k: 'gate'; a: V; b: V; r: number; period: number; open: number; phase?: number });
 
-/** Les cinq épreuves du tie-break. */
-export type TieKind = 'express' | 'double' | 'tech' | 'long' | 'maitre';
-export interface Tie { kind: TieKind; shots: number }
 export interface Course {
   id: string; name: string; theme: Theme; diff: 1 | 2 | 3 | 4 | 5; tip: string;
   /** Temps limite en secondes. */
   limit: number;
   outline: V[]; edge?: Mat; /** grand terrain : dimensions propres, multiples de 60, ramenées au format de l'écran par serrer() */ size?: V;
-  start: V; hole: V; /** zone de départ [x, y, largeur, hauteur], où le centre de la balle peut être posé (voir tee.ts) */ tee?: [number, number, number, number]; /** second trou et seconde zone de départ, au choix du joueur */ hole2?: V; tee2?: [number, number, number, number]; /** épreuve à la cible : pas de trou, voici le centre */ target?: V; /** épreuve de tie-break : son type et ses tirs par joueur */ tie?: Tie;
+  start: V; hole: V; /** zone de départ [x, y, largeur, hauteur], où le centre de la balle peut être posé (voir tee.ts) */ tee?: [number, number, number, number]; /** second trou et seconde zone de départ, au choix du joueur */ hole2?: V; tee2?: [number, number, number, number]; /** départage : pas de trou, une cible dont voici le centre */ target?: V; /** terrain de tie-break */ tie?: boolean;
   grounds?: Ground[]; forces?: Force[]; solids?: Solid[]; bars?: Bar[]; bumps?: Bump[];
   portals?: Portal[]; movers?: Mover[]; pads?: Pad[]; /** gardé, mais plus tiré au sort */ rest?: boolean; /** retiré du jeu : plus jouable, seuls son nom et ses records restent */ old?: boolean;
   /** Murs en brique rouge : visuel seulement. */
