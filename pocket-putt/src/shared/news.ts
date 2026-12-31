@@ -7,7 +7,7 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 export type Line = [string, string];
 export const NOTES: Note[] = [
   { v: '5.23', date: '2026-12-31', title: 'Des obstacles qui poussent vraiment',
-    feat: [['ffa', 'Chacun pour soi : quatre joueurs, un seul gagnant. Le mode est dans « Autres modes », à l’accueil, avec le Tournoi et la Ligue 2v2.']],
+    feat: [['ffa', 'Chacun pour soi : quatre joueurs, chacun joue contre tous. Le mode est dans « Autres modes », à l’accueil, avec le Tournoi et la Ligue 2v2.'], ['podium', 'Chacun pour soi compte pour le classement : les deux premiers prennent des points aux deux derniers, et le dernier perd le plus. Le premier et le deuxième ont 30 % de chances de gagner un coffre, meilleur pour le premier.']],
     play: [['flag', 'Une barrière qui tourne ou qui coulisse pousse maintenant les balles arrêtées, même quand ce n’est pas leur tour. Plus elle va vite, plus la balle part fort.'], ['spark', 'Être poussé par un obstacle ne compte jamais comme un tir. Et si un obstacle s’acharne sur une balle, elle est mise à l’abri à côté.']],
     fix: [['check', 'Les obstacles ne traversent plus les balles posées et ne les coincent plus dans un mur. Les replays montrent ces chocs, même en x2 et x4.']] },
   { v: '5.22', date: '2026-12-31', title: 'Tie-break plus clair',

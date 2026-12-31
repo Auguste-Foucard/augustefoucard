@@ -25,3 +25,11 @@ test('calcul de fin de partie côté serveur : une seule série pour tous les mo
   assert.deepEqual(seen.map((d) => d.b ?? 0), [0, 20, 30, 40, 50, 40, 50, 50, 50, 60]); assert.deepEqual(seen.map((d) => d.d), [30, 80, 110, 70, 110, 120, 80, 80, 80, 120]);
   const r = rows.a.rating; assert.equal(play('duel', -1), undefined); assert.equal(rows.a.rating, r); assert.equal(rows.a.streak, 10, 'une égalité garde la série'); const l = play('duel', 1); assert.ok(l.d < 0 && !l.b); assert.ok(rows.a.streak <= 0); assert.equal(rows.a.best, 10); assert.equal(play('duel', 0).b, undefined);
 });
+test('chacun pour soi : les deux premiers prennent leurs points aux deux derniers, sans en créer', async () => {
+  assert.deepEqual(pr.ffaDeltas([1000, 1000, 1000, 1000]), [40, 20, -20, -40]);
+  for (let k = 0; k < 3000; k++) { const l = [0, 1, 2, 3].map(() => 800 + Math.random() * 2200), d = pr.ffaDeltas(l, [1, 0.6, 0.05][k % 3]); assert.equal(d.reduce((a, b) => a + b), 0); assert.ok(d[0] > d[1] && d[1] > 0 && d[2] < 0 && d[3] < d[2] && d[0] <= pr.MAX_GAIN, d.join()); }
+  const n = [0, 0, 0, 0], t: number[][] = [[], []]; for (let k = 0; k < 40000; k++) for (const p of [0, 1, 2, 3]) { const c = pr.ffaChest(p, Math.random); if (c !== undefined) { n[p]++; t[p].push(c); } } assert.ok(Math.abs(n[0] / 40000 - 0.3) < 0.02 && Math.abs(n[1] / 40000 - 0.3) < 0.02 && !n[2] && !n[3]); assert.ok(Math.min(...t[0]) > Math.max(...t[1]));
+  const { League } = await import('../src/server/league.ts'), L = League.prototype as any, rows: Record<string, pr.LadderRow> = Object.fromEntries(['a', 'b', 'c', 'd'].map((u) => [u, { ...pr.freshRow(), streak: 3 }])), me = { row: (u: string) => ({ ...rows[u] }), putRow: (u: string, r: pr.LadderRow) => { rows[u] = r; }, damp: () => 1, places: L.places }, out: any = {};
+  // « a » a gagné sur le terrain mais a quitté la partie : il passe dernier.
+  L.settle4.call(me, { mode: 'ffa', place: [0, 1, 2, 3], slots: ['a', 'b', 'c', 'd'].map((uid, team) => ({ uid, team, left: uid === 'a' })) }, out); assert.ok(out.a.d < out.d.d && out.d.d < 0 && out.c.d > 0 && out.b.d > out.c.d); assert.equal(rows.b.streak, 4); assert.equal(rows.c.streak, 3); assert.ok(rows.a.streak < 0 && rows.d.streak < 0); assert.equal(out.b.b, pr.bonusFor(4, 40));
+});

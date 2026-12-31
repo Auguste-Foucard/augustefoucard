@@ -466,7 +466,7 @@ export class League extends DurableObject<Env> {
     const deltas: Record<string, Delta> = {}, gains: Record<string, pr.Gains> = {}, played = m.kind !== 'training' && m.kind !== 'daily';
     // Le classement n'évolue qu'ici, une fois la rencontre entière terminée : jamais après une manche.
     // Même calcul partout : 1v1, 2v2, 3v3 et chaque match de tournoi. Parties privées et entraînement ne comptent pas.
-    if ((m.comp || m.kind === 'tour' || m.kind === 'ranked') && m.wins.length === 2) this.settle(m, deltas);
+    if ((m.comp || m.kind === 'tour' || m.kind === 'ranked') && m.wins.length === 2) this.settle(m, deltas); else if (m.mode === 'ffa' && (m.comp || m.kind === 'ranked')) this.settle4(m, deltas);
     let story: Film | undefined;
     for (const { s, i } of humans) {
       const u = this.user(s.uid!), p = u.p, g = pr.noGains(), won = m.winner === s.team, quit = !!s.left || !!s.relay; gains[u.id] = g;
@@ -480,7 +480,7 @@ export class League extends DurableObject<Env> {
         const mates = humans.filter((x) => x.i !== i && x.s.team === s.team); if (mates.length) p.tot.duo++; for (const x of mates) { const q = (p.partners[x.s.uid!] ??= { name: x.s.name, n: 0, w: 0 }); q.name = x.s.name; q.n++; if (won) q.w++; }
         if (!quit) {
           const bots = m.slots.filter((o) => o.team !== s.team && o.bot), k = (bots.length ? 0.75 + 0.16 * bots[0].bot!.diff : 1.3) * (m.mode === 'trio' ? 1.35 : 1), place = m.mode === 'ffa' ? m.place?.[s.team] ?? 3 : won ? 0 : 3;
-          pr.grant(p, g, { xp: Math.round((18 + [32, 16, 8, 0][place] + 5 * fins.length + 20 * hio + (real ? 12 : 0)) * k), coins: Math.round((14 + [30, 15, 8, 0][place] + 4 * fins.length + 15 * hio) * k), chest: won && p.chests.length < MAX_CHESTS && Math.random() < (m.bo > 1 ? 0.6 : 0.35) ? pr.dropChest(Math.random) : undefined });
+          pr.grant(p, g, { xp: Math.round((18 + [32, 16, 8, 0][place] + 5 * fins.length + 20 * hio + (real ? 12 : 0)) * k), coins: Math.round((14 + [30, 15, 8, 0][place] + 4 * fins.length + 15 * hio) * k), chest: m.mode === 'ffa' && (m.comp || m.kind === 'ranked') ? (p.chests.length < MAX_CHESTS ? pr.ffaChest(this.places(m)[i], Math.random) : undefined) : won && p.chests.length < MAX_CHESTS && Math.random() < (m.bo > 1 ? 0.6 : 0.35) ? pr.dropChest(Math.random) : undefined });
           // Butin d'équipe : un coffre de cuivre toutes les trois victoires en 3v3 classé.
           if (m.mode === 'trio' && won && (m.comp || m.kind === 'ranked') && ++p.crew >= pr.CREW) { p.crew = 0; if (p.chests.length < MAX_CHESTS) pr.grant(p, g, { chest: 2 }); else pr.grant(p, g, { gems: 5 }); }
           pr.track(p, now, { play: 1, trio: m.mode === 'trio' ? 1 : 0, trioWin: m.mode === 'trio' && won ? 1 : 0, win: won ? 1 : 0, fin: fins.length, bounce: m.balls[i].bounces, friend: real ? 1 : 0, power: m.balls[i].used, under: fins.filter((o) => o.shots <= 2).length });
@@ -512,6 +512,17 @@ export class League extends DurableObject<Env> {
     });
     // Deux amis ensemble : on retient leurs victoires et leurs défaites communes.
     if (m.mode === 'duo') for (const t of [0, 1]) { const q = m.slots.filter((s) => s.team === t && s.uid); if (q.length !== 2) continue; const p = this.duo(q[0].uid!, q[1].uid!); pr.applyRow(p, 0, m.winner === t); this.putDuo(p); }
+  }
+  /** Places du Chacun pour soi, de 0 à 3 : un joueur parti ou remplacé par un bot passe derrière tous les autres. */
+  places(m: Match): number[] { const n = m.slots.map((s, i) => i).sort((a, b) => Number(!!m.slots[a].left || !!m.slots[a].relay) - Number(!!m.slots[b].left || !!m.slots[b].relay) || (m.place?.[m.slots[a].team] ?? 3) - (m.place?.[m.slots[b].team] ?? 3)); return m.slots.map((_, i) => n.indexOf(i)); }
+  /** Chacun pour soi : les deux premiers prennent leurs points aux deux derniers. Seul le premier fait avancer sa série ; le deuxième garde la sienne. */
+  settle4(m: Match, out: Record<string, Delta>) {
+    const at = this.places(m), rows = m.slots.map((s) => (s.uid ? this.row(s.uid) : null)), l = [0, 1, 2, 3].map((p) => { const i = at.indexOf(p); return rows[i]?.rating ?? ratingOf(m.slots[i].bot!); }), damp = this.damp(m), gain = pr.ffaDeltas(l, damp);
+    m.slots.forEach((s, i) => {
+      const r = rows[i], p = at[i]; if (!r) return; const was = r.rating, d = gain[p], extra = p === 0 ? pr.bonusFor(Math.max(0, r.streak) + 1, d, damp) : 0;
+      if (p === 1) { r.rating += d; r.peak = Math.max(r.peak, r.rating); } else pr.applyRow(r, d + extra, p === 0);
+      this.putRow(s.uid!, r); out[s.uid!] = { d: r.rating - was, r: r.rating, ...(extra ? { b: extra } : {}), ...(p === 0 && r.streak > 1 ? { s: r.streak } : {}) };
+    });
   }
   /** Les mêmes joueurs qui se retrouvent sans cesse face à face jouent pour de moins en moins de points : impossible de s'échanger des victoires. */
   damp(m: Match): number {

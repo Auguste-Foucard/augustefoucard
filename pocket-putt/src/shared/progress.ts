@@ -328,6 +328,17 @@ const STREAKS = [[20, 80], [15, 70], [10, 60], [5, 50], [4, 40], [3, 30], [2, 20
 /** Bonus d'une série de `n` victoires classées de suite, la dernière comprise. Une seule série pour tous les modes. */
 export const streakBonus = (n: number) => STREAKS.find(([k]) => n >= k)?.[1] ?? 0;
 /** Bonus réellement versé, une fois ajouté aux `d` points de la victoire. `damp` le réduit comme eux entre joueurs qui se retrouvent sans cesse. */
+/**
+ * Chacun pour soi : ce que gagnent et perdent les quatre joueurs, du premier au dernier. Le troisième perd 20 points et le dernier 40 entre joueurs de même niveau, plus s'ils étaient
+ * favoris, moins si les autres étaient bien plus forts. Le premier prend les deux tiers de cette mise, le deuxième le reste : rien n'est créé, tout est pris aux deux derniers.
+ */
+export function ffaDeltas(l: number[], damp = 1): number[] {
+  const lose = (i: number, k: number) => { const o = l.filter((_, j) => j !== i); return Math.max(1, Math.round(k * Math.max(0.5, Math.min(1.5, 2 * expected(l[i], teamElo(o)))) * damp)); };
+  const c = lose(2, 20), d = Math.max(c + 1, lose(3, 40)), pot = c + d, b = Math.min(Math.round(pot / 3), Math.ceil(pot / 2) - 1); return [pot - b, b, -c, -d];
+}
+/** Coffre du Chacun pour soi : 30 % de chances pour les deux premiers. Émeraude, améthyste ou royal pour le premier ; bois ou cuivre pour le deuxième. */
+export const FFA_CHEST = 0.3;
+export function ffaChest(place: number, rnd: () => number): number | undefined { if (place > 1 || rnd() >= FFA_CHEST) return undefined; const u = rnd(); return place ? (u < 0.6 ? 0 : 1) : u < 0.65 ? 2 : u < 0.95 ? 3 : 4; }
 export const bonusFor = (n: number, d: number, damp = 1) => Math.max(0, Math.min(Math.round(streakBonus(n) * damp), MAX_GAIN - d));
 export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(MIN_ELO, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
 
