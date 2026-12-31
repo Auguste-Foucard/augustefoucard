@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scored, TIE_SHOTS, INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
-import { CARD_CAP, CARD_PACK, POWERS, POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
+import { priceOf, CARD_CAP, CARD_PACK, POWERS, POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
 import { BALL_R, compile, simulate, spread } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
 import { COURSES, course, TARGETS } from '../src/shared/courses.ts';
@@ -183,8 +183,8 @@ test('un joueur déconnecté est relayé par un bot puis reprend la main', () =>
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0)]); const r = new Runner(m, Math.random, () => {}); r.startRound(0, 0); r.advance(m.t0);
   r.presence('u', false, 4000); r.advance(18000); assert.ok(!m.slots[0].relay); r.advance(19001); assert.ok(m.slots[0].relay); r.presence('u', true, 20000); assert.ok(!m.slots[0].relay);
 });
-test('économie : 65 balles, montée de niveau', () => {
-  assert.equal(BALLS.length, 66); assert.equal(new Set(BALLS.map((b) => b.id)).size, 66); assert.deepEqual(BALLS.filter((b) => b.solo).map((b) => b.id), ['reine']); assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 10, 11, 14, 12, 12, 1]); assert.ok(BALLS.every((b) => b.solo || (b.st.pre ?? 0) < BALLS.find((x) => x.solo)!.st.pre!), 'la meilleure précision du catalogue');
+test('économie : 89 balles, montée de niveau', () => {
+  assert.equal(BALLS.length, 90); assert.equal(new Set(BALLS.map((b) => b.id)).size, 90); assert.deepEqual(BALLS.filter((b) => b.solo).map((b) => b.id), ['reine']); assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((r) => BALLS.filter((b) => b.rar === r).length), [6, 11, 13, 22, 19, 18, 1]); assert.ok(BALLS.every((b) => b.solo || (b.st.pre ?? 0) < BALLS.find((x) => x.solo)!.st.pre!), 'la meilleure précision du catalogue');
   const p = pr.freshProfile(), g = pr.noGains(); pr.grant(p, g, { xp: 5000 }); assert.ok(g.levels.length > 10); assert.equal(pr.levelOf(1e9).lvl, 100);
   assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 63, pre: 33 }); assert.equal(pr.upgradeStat(p, 'pow'), null); assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 66, pre: 33 }); p.coins = 0; assert.ok(pr.upgradeStat(p, 'pow'));
   assert.equal(pr.hydrate({ coins: 7 }).coins, 7);
@@ -205,7 +205,7 @@ test('coffres : pièces, deux cartes, souvent une balle, garanties tenues', () =
     assert.equal(pr.openChest(p, 0, Math.random), null); assert.ok(balls / N >= c.ball - 0.02, `${c.name} : ${balls / N}`); assert.ok(Object.keys(p.balls).length >= (type === 5 ? 32 : type > 2 ? 42 : 38), 'la collection se complète ' + Object.keys(p.balls).length); console.log(c.name, 'balle', (100 * balls / N).toFixed(0) + ' %, titres trouvés', titles); return n.map((x) => (100 * x) / balls);
   });
   console.log('raretés par coffre :', freq.map((f) => f.map((x) => x.toFixed(1)).join('/')).join(' ')); assert.ok(freq[0].slice(0, 4).every((x) => x > 0) && freq[5][4] > freq[1][4] && freq[4][3] > freq[1][3]);
-  const p = pr.freshProfile(); p.gems = 29; assert.ok(pr.buy(p, 'ball', 'comete')); p.gems = 30; assert.equal(pr.buy(p, 'ball', 'comete'), null); assert.equal(p.gems, 0); assert.ok(p.balls.comete); assert.ok(pr.buy(p, 'ball', 'comete')); assert.ok(pr.buy(p, 'ball', 'atlas')); p.shards = 10; p.coins = 180; assert.equal(pr.upgradeBall(p, 'comete'), null); assert.deepEqual([p.shards, p.coins, p.balls.comete.lvl], [0, 0, 2]);
+  const p = pr.freshProfile(); const prix = priceOf('comete'); p.gems = prix - 1; assert.ok(pr.buy(p, 'ball', 'comete')); p.gems = prix; assert.equal(pr.buy(p, 'ball', 'comete'), null); assert.equal(p.gems, 0); assert.ok(p.balls.comete); assert.ok(pr.buy(p, 'ball', 'comete')); assert.ok(pr.buy(p, 'ball', 'atlas')); p.shards = 10; p.coins = 180; assert.equal(pr.upgradeBall(p, 'comete'), null); assert.deepEqual([p.shards, p.coins, p.balls.comete.lvl], [0, 0, 2]);
 });
 test('titres : très rares, et plus rares encore dans les beaux coffres', () => {
   const avg = pr.CHESTS.map((_, type) => { let q = 0, n = 0; for (let i = 0; i < 9000; i++) { const p = pr.freshProfile(); p.chests = [type]; const t = pr.openChest(p, 0, Math.random)!.title; if (t) { n++; q += t.rar; } } assert.ok(Math.abs((100 * n) / 9000 - pr.TITLE_DROP[type]) < 2.2); return q / n; });
@@ -220,7 +220,7 @@ test('six coffres : tables complètes, de plus en plus généreuses, tirage conf
   const p = pr.hydrate({ v: 2, chests: [0, 2, 1] } as never); assert.deepEqual(p.chests, [0, 4, 1], 'un coffre royal reste royal'); assert.deepEqual(pr.hydrate(JSON.parse(JSON.stringify(p))).chests, [0, 4, 1]); assert.deepEqual(pr.hydrate({ v: 3, chests: [2] } as never).chests, [4]);
 });
 test('chances des coffres : le bois suit la table demandée, et chaque tirage la respecte', () => {
-  assert.deepEqual([...pr.CHESTS[0].w], [70, 25.4, 4, 0.5, 0.08, 0.02]); for (let i = 1; i < 6; i++) assert.ok(pr.CHESTS[i].w[5] > pr.CHESTS[i - 1].w[5] && pr.CHESTS[i].w[5] <= 1.2, 'une ancestrale reste exceptionnelle');
+  assert.deepEqual([...pr.CHESTS[0].w], [62, 27, 8.6, 2, 0.35, 0.05]); for (let i = 1; i < 6; i++) assert.ok(pr.CHESTS[i].w[5] > pr.CHESTS[i - 1].w[5] && pr.CHESTS[i].w[5] <= 1.2, 'une ancestrale reste exceptionnelle');
   const n = [0, 0, 0, 0, 0, 0], N = 200000; for (let i = 0; i < N; i++) { const p = { ...pr.freshProfile(), pity: [0, 0] as [number, number], titles: pr.allTitles() }; p.chests = [0]; n[pr.openChest(p, 0, Math.random)!.rar]++; }
   n.forEach((x, i) => { const w = pr.CHESTS[0].w[i] / 100, e = 5 * Math.sqrt((w * (1 - w)) / N) + 1e-9; assert.ok(Math.abs(x / N - w) < e, `${i} : ${x / N}`); });
 });
@@ -236,7 +236,7 @@ test('traînées : tout ce qui a été dépensé est rendu, une seule fois', () 
   assert.deepEqual([p.coins, p.gems, p.ball, p.balls.cerise.lvl], [10 + 300 + 1500, 5 + 70 + 10, 'cerise', 2]); assert.ok(!('trail' in p) && !('trails' in p)); assert.deepEqual(again, p); assert.ok(pr.buy(p, 'trail', 'craie'), 'plus rien à acheter');
 });
 test('adversaires : collections variées, de plus en plus prestigieuses', () => {
-  const rar = new Map(BALLS.map((b) => [b.id, b.rar])), t = RIVALS.length / 4, avg = (i: number) => RIVALS.slice(i * t, (i + 1) * t).reduce((a, q) => a + rar.get(q.ball)!, 0) / t; assert.ok(avg(0) < avg(1) && avg(1) < avg(2) && avg(2) < avg(3)); assert.equal(new Set(RIVALS.map((q) => q.ball)).size, BALLS.filter((b) => !b.solo).length, 'toutes les balles sont portées');
+  const rar = new Map(BALLS.map((b) => [b.id, b.rar])), t = RIVALS.length / 4, avg = (i: number) => RIVALS.slice(i * t, (i + 1) * t).reduce((a, q) => a + rar.get(q.ball)!, 0) / t; assert.ok(avg(0) < avg(1) && avg(1) < avg(2) && avg(2) < avg(3)); assert.equal(new Set(RIVALS.flatMap((q) => [q.ball, ...q.balls])).size, BALLS.filter((b) => !b.solo).length, 'toutes les balles sont représentées');
   for (const q of RIVALS) { assert.ok(q.balls.length && !q.balls.includes(q.ball)); for (const b of q.balls) assert.ok(rar.get(b)! <= rar.get(q.ball)!, q.id); }
 });
 test('anciennes cartes converties en éclats, balles et niveaux conservés', () => {

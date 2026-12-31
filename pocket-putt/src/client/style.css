@@ -239,7 +239,7 @@ nav .dot,nav .live{top:-4px;right:-8px;min-width:20px;height:20px;border-radius:
 @media(max-height:480px) and (orientation:landscape){.shell:has(.home){max-width:none;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}.home{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:8px 16px;align-content:space-evenly}.brand{display:none}nav button{flex-direction:row;justify-content:center;gap:6px}nav{padding-block:3px}.home .disc span{width:44px}.home .disc b{margin-top:5px}.home .gobtn{min-height:50px;justify-self:center}}
 
 /* ================================================================ Collection : balles, éclats, coffres */
-canvas.fx{transform:scale(1.5);pointer-events:none}
+canvas.fx{transform:scale(1.5);pointer-events:none}canvas.fx.wide{transform:scale(2.25)}
 .stage{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px}.stage canvas{width:116px;height:116px;justify-self:center}.stage h2{font-size:26px;text-shadow:var(--out);margin:2px 0 8px;overflow-wrap:anywhere}
 .badge.r{padding:4px 10px 5px;font-size:13px;margin:0 0 4px}.show .badge.r{font-size:15px;padding:6px 12px 7px}
 .chest{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:10px 12px;margin-bottom:14px;border-radius:14px;text-align:left;background:linear-gradient(#ff9d33,#e8640f);box-shadow:0 4px 0 #9c3a00}.chest .art{width:50px;height:50px}.chest small{color:#fff2df}.chest h3{white-space:nowrap}
@@ -656,3 +656,5 @@ nav{background:var(--bar,#2b8a4a);box-shadow:inset 0 1px 0 rgba(170,240,190,.35)
 .trs{display:grid;gap:8px;margin:0 0 12px}.trs>div{background:rgba(7,28,82,.42);border-radius:12px;padding:9px 12px;text-align:left}.trs b{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.trs em{font:900 italic 20px/1.1 var(--disp);color:#8dffb0;white-space:nowrap}.trs span{display:block;font-weight:700;font-size:13.5px}.trs small{display:block;opacity:.85;font-size:12.5px;margin-top:2px}
 .nxt{display:grid;gap:5px;margin:9px 0 4px}.nxt>div{display:grid;grid-template-columns:1fr 62px 14px minmax(62px,auto);align-items:center;gap:6px;text-align:left;font-size:14.5px}.nxt span,.nxt em{text-align:right;white-space:nowrap}.nxt i{opacity:.7;text-align:center;font-style:normal}.nxt em{font-weight:900;font-style:normal;color:#8dffb0}
 .thm{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:4px -14px 6px;padding:4px 14px}.thm::-webkit-scrollbar{display:none}.thm button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:rgba(7,28,82,.5);color:#fff;font-weight:800;font-size:14px}.thm button.on{background:#ffd23c;color:#10285e}
+.show{overflow-x:clip;margin-inline:-14px;padding-inline:14px}
+.stage{overflow-x:clip;margin-inline:-14px;padding-inline:14px}

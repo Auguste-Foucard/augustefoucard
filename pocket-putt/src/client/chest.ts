@@ -130,7 +130,7 @@ export function openChest(l: ChestLoot, info: string, from = -1) {
     // l'arrière-plan s'assombrit, puis le décor de la rareté — ou celui de la balle, pour une ancestrale — se met en place
     if (best && t > OUT) {
       g.globalAlpha = [0, 0, 0, 0.7, 0.82, 0.88][R] * ease((t - OUT) / 0.45) * (open ? 0.75 : 1); g.fillStyle = '#04030f'; g.fillRect(0, 0, w, h);
-      if (t > AURA) { const k = cl((t - AURA) / HOLD[R]), q = { g, w, h, cx, cy, s: size, k, t, v: cl((t - AURA) / 0.2) * (t < GO ? 1 : 1 - 0.55 * cl((t - GO) / 0.3)) * (open ? 0.7 : 1) }; g.save(); if (SCENES[l.ball]) SCENES[l.ball](q); else { (R === LEGEND ? treasure : vortex)(q); g.restore(); g.save(); own(b)(q); } g.restore(); }
+      if (t > AURA) { const k = cl((t - AURA) / HOLD[R]), q = { g, w, h, cx, cy, s: size, k, t, v: cl((t - AURA) / 0.2) * (t < GO ? 1 : 1 - 0.55 * cl((t - GO) / 0.3)) * (open ? 0.7 : 1) }; g.save(); if (SCENES[l.ball]) SCENES[l.ball](q); else { if (R === LEGEND) treasure(q); else vortex(q, b); g.restore(); g.save(); own(b)(q); } g.restore(); }
     }
     if (t < BOOM + 0.15) { if (!best || t < AURA) spot(glowing, cx, cy + 20, 130 + 60 * cl(t / (LID || 1)), 0.5); if (t < BOOM) { over(); if (t >= AURA) aura(fresh ? cl((t - AURA) / HOLD[R]) : 1, t); if (l.type > 0 && t > LAND && t < AURA) rays((0.1 + 0.05 * l.type) * cl((t - LAND) * 6), t * 2, 1.5 + 0.12 * l.type); if (!bought) chest(t); } }
     if (t > LID && t < LID + 2) pour(t);

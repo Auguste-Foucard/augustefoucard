@@ -165,7 +165,7 @@ export const BALLS: Ball[] = [
 export const PRICE: Record<string, number> = {
   marine: 8, cerise: 10, citron: 10, coquille: 12, noisette: 14,
   boussole: 24, sillage: 26, brume: 28, comete: 28, fougere: 30, pixel: 30, vinyle: 32, origami: 34, quartz: 36, flocon: 40, donut: 45,
-  lagon: 65, orage: 70, encre: 75, rouage: 80, kintsugi: 80, illusion: 85, meduse: 90, givre: 100, circuit: 105, buteur: 110, lotus: 115, fennec: 120,
+  lagon: 65, braise: 95, orage: 70, encre: 75, rouage: 80, kintsugi: 80, illusion: 85, meduse: 90, givre: 100, circuit: 105, buteur: 110, lotus: 115, fennec: 120,
   eclipse: 180, monarque: 190, couronne: 200, horloge: 215, boreale: 230, aurore: 240, ruche: 255, koi: 270, carillon: 285, mycelium: 310, opale: 330, vitrail: 350, titan: 380, magnetite: 420,
   zellige: 460, sables: 490, monarch: 550, ariane: 600, porcelaine: 650, onze: 720, grues: 800, mirage: 950,
   infini: 750, totale: 780, songe: 820, recif: 850, polaire: 880, marionnette: 900, genese: 920, dragon: 960, cartographe: 1000, miroir: 1050, foudre: 1100, trounoir: 1150,

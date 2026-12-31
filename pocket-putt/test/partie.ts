@@ -2,14 +2,14 @@
 import { COURSES, course } from '../src/shared/courses.ts';
 import { compile, simulate, spread, HZ } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
-import { params, STANDARD, statsOf } from '../src/shared/data.ts';
+import { params, passives, STANDARD, statsOf } from '../src/shared/data.ts';
 import { think } from '../src/shared/ai.ts';
 
 export const rng = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Dispersion au départ du tir, comme le fait le serveur. */
 export const scatter = (s: { tick: number; dx: number; dy: number; mods: number }, P: typeof STANDARD, r: () => number) => { const a = (r() + r() - 1) * spread(P, Math.hypot(s.dx, s.dy) / 1000), c = Math.cos(a), n = Math.sin(a); return { ...s, dx: Math.trunc(s.dx * c - s.dy * n), dy: Math.trunc(s.dx * n + s.dy * c) }; };
 /** Caractéristiques des vrais adversaires virtuels de ce niveau. */
-export const own = (r: number, k: number) => { const q = RIVALS.map((x) => ({ x, d: Math.abs(x.r - r) })).sort((a, b) => a.d - b.d)[k].x; return params(statsOf(q.up, q.ball, q.blvl)); };
+export const own = (r: number, k: number) => { const q = RIVALS.map((x) => ({ x, d: Math.abs(x.r - r) })).sort((a, b) => a.d - b.d)[k].x; return params(statsOf(q.up, q.ball, q.blvl), passives(q.ball, q.blvl)); };
 export function play(id: string, rating: number, seed: number, profile = 0) {
   const c = course(id), cc = compile(c), r = rng(seed), P = own(rating, profile);
   let x = c.start[0], y = c.start[1], from = 0, shots = 0, water = 0, wet = 0;

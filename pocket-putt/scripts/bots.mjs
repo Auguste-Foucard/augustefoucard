@@ -3,10 +3,10 @@
  * Usage : node scripts/bots.mjs [secondes par niveau] ; NIVEAUX=1500,2500 pour n'en mesurer que certains. N'écrit rien.
  */
 import { fork } from 'node:child_process'; import { availableParallelism } from 'node:os';
-import { RIVALS } from '../src/shared/rivals.ts'; import { BALL, params, statsOf } from '../src/shared/data.ts'; import { newMatch, pickCourses, playOut, ROUNDS } from '../src/shared/match.ts'; import { facts, filmOf } from '../src/shared/film.ts'; import { distAt, nav } from '../src/shared/ai.ts';
+import { RIVALS } from '../src/shared/rivals.ts'; import { passives, BALL, params, statsOf } from '../src/shared/data.ts'; import { newMatch, pickCourses, playOut, ROUNDS } from '../src/shared/match.ts'; import { facts, filmOf } from '../src/shared/film.ts'; import { distAt, nav } from '../src/shared/ai.ts';
 import { course } from '../src/shared/courses.ts'; import { compile, spread } from '../src/shared/physics.ts'; import { clear } from '../src/shared/ai.ts';
 const LEVELS = (process.env.NIVEAUX ?? '900,1200,1500,1800,2100,2500,3000').split(',').map(Number), SEC = Number(process.argv[2] ?? 60);
-const near = (r) => [...RIVALS].sort((a, b) => Math.abs(a.r - r) - Math.abs(b.r - r)).slice(0, 8), P = (q) => params(statsOf(q.up, q.ball, q.blvl), BALL.get(q.ball).special);
+const near = (r) => [...RIVALS].sort((a, b) => Math.abs(a.r - r) - Math.abs(b.r - r)).slice(0, 8), P = (q) => params(statsOf(q.up, q.ball, q.blvl), passives(q.ball, q.blvl));
 const slot = (q, team) => ({ uid: null, name: q.name, avatar: '', ball: q.ball, lvl: q.blvl, team, P: P(q), powers: [], bot: { diff: 1, profile: q.profile, r: q.r, id: q.id } });
 /** Une rencontre : les tirs de chacun, ses résultats par trou, et l'écart du départage. */
 function game(a, b) {

@@ -216,6 +216,31 @@ const FIN: Record<string, string> = {
   architecte: 't196,0,4,5,26 t247,0,11,5,26 t294,0,19,5,26 t370,0,26,5,26 t440,0,34,5,26 t554,0,41,5,26 t659,0,49,6,26 t880,0,56,8,26 b880,0,58,80,14 b1319,0,60,75,12 b1661,0,62,75,11 s110,0,56,85,28 q220,440,0,56,3',
   roi: 'n900,0,4,3,34 t330,0,4,5,28 n900,0,14,3,34 t392,0,14,5,28 n900,0,24,3,34 t494,0,24,5,28 s65,40,30,50,50 w262,0,54,60,8 w330,0,54,60,7 w392,0,54,60,7 p523,0,54,60,18 p659,0,56,60,16 p784,0,58,60,16 b1047,0,62,75,14 b2093,0,66,60,7',
   reine: 'n900,0,2,3,34 t330,0,2,5,30 s55,38,12,60,50 n700,5200,12,40,20 p523,0,14,30,14 p659,0,19,30,14 p784,0,24,30,14 p1047,0,29,34,15 p1319,0,34,40,14 w262,0,30,95,9 w392,0,30,95,8 w523,0,30,95,7 w659,0,30,95,6 b1568,0,50,60,10 b2093,0,66,70,12 b2637,0,82,60,7 p2093,0,104,20,6 p2637,0,110,20,6 p3136,0,116,24,5 p4186,0,122,26,4',
+  // Football, cultures et collections de la 5.25
+  buteur: 'n1200,300,0,14,40 t110,60,0,14,34 n2600,3400,14,70,14 n1500,2100,18,80,14 t784,0,20,8,14 t784,0,30,8,14 t1047,0,40,40,16',
+  onze: 't523,0,0,14,18 t523,0,16,8,16 t659,0,26,14,18 t784,0,42,60,20 w392,0,42,70,6 b1568,0,60,70,10 b2093,0,80,60,8 n4200,2600,42,90,8',
+  fennec: 'n900,2200,0,18,18 n1800,900,22,14,16 p587,0,10,22,16 p622,0,22,22,16 p740,0,34,30,16 p880,0,48,40,15 s1175,1480,60,24,8',
+  zellige: 'p988,0,0,14,14 p1175,0,9,14,14 p1319,0,18,14,14 p1568,0,27,14,14 p1760,0,36,14,14 p1976,0,45,14,14 b1319,0,58,80,14 n5200,2600,56,40,12',
+  sables: 'n1300,3000,0,60,18 n2600,900,40,90,14 p440,0,14,50,14 p466,0,30,50,13 p554,0,46,60,14 s220,0,10,120,12 b1109,0,70,60,8',
+  donut: 'w392,196,0,12,8 t659,0,10,8,18 t784,0,19,8,18 t988,0,28,8,18 t1319,0,37,24,18 n3000,900,37,10,22',
+  comores: 'n420,1500,0,60,20 t62,44,28,80,30 n240,90,28,60,24 p659,0,60,50,15 p784,0,72,50,15 p988,0,84,60,15 b1319,0,100,70,9 b1568,0,108,70,9 b1976,0,116,70,8 b2637,0,124,60,7 n1600,500,110,70,10',
+  monarch: 'n1100,2800,0,10,22 n1100,3000,16,10,18 s587,1175,4,40,12 p784,0,20,45,14 p988,0,36,45,13 b1319,0,54,60,9 b1976,0,72,60,7',
+  ariane: 's440,880,0,70,14 p659,0,10,20,14 p740,0,24,20,14 p880,0,38,20,14 p988,0,52,20,14 p1319,0,66,60,16 b2637,0,96,50,10',
+  porcelaine: 'b2637,0,0,18,12 b3136,0,9,16,11 b2349,0,18,18,11 b2794,0,27,16,10 b3520,0,36,18,10 s784,1175,40,60,12 b1568,0,66,90,16 w196,0,66,50,5',
+  grues: 'n4600,2000,0,7,24 n5200,2400,12,6,22 n3800,1700,24,7,20 p587,0,30,40,15 p784,0,44,40,15 p880,0,58,50,15 n800,2000,40,16,14 n800,2200,62,16,12 n800,2400,84,16,10',
+  mirage: 's880,1760,0,50,11 s886,1772,8,50,10 s1109,2217,16,50,10 s1319,2637,24,60,9 b2093,0,50,50,9 s2637,660,70,50,8 n6000,1800,70,40,10',
+  bulle: 's330,784,0,12,18 s440,988,16,11,17 s554,1319,32,10,16 s262,659,48,22,18 s659,0,60,110,9 s831,0,68,110,8 s988,0,76,110,8 n6800,0,150,2,20 s1760,2637,150,8,12',
+  koiceleste: 'n1200,450,0,26,24 s294,587,0,60,12 p587,0,12,60,15 p880,0,30,60,14 p784,0,50,60,14 p1175,0,72,80,15 n700,1300,60,40,12 b1760,0,100,80,8 b2349,0,118,70,6',
+  marees: 'n260,1300,0,70,34 n1500,300,60,110,28 s98,65,0,110,26 w147,0,50,90,7 s587,0,56,110,12 s880,0,70,100,11 b1175,0,92,90,10',
+  astrale: 't2200,0,0,3,22 t1700,0,14,3,22 t2200,0,28,3,22 t1700,0,42,3,22 t2200,0,56,3,22 t1700,0,70,3,22 s262,523,0,110,12 b1047,0,120,80,20 b1568,0,122,80,14 w131,0,120,60,8 n3000,7000,118,50,14',
+  aurora: 's294,392,0,150,14 s440,587,14,150,12 s659,880,34,140,10 s988,1319,60,120,8 n2200,5600,0,150,7 b1760,0,90,80,7 b2637,0,116,70,6',
+  ames: 'n600,1500,0,34,18 b784,0,14,90,12 b988,0,40,90,11 b1175,0,66,90,11 b1568,0,94,90,9 s392,0,10,170,11 s587,0,30,150,9 n900,1700,70,60,8',
+  jardin: 't131,196,0,30,18 n500,1500,0,60,12 p523,0,20,50,15 p659,0,38,50,15 p784,0,56,50,15 p988,0,74,60,15 p1319,0,94,80,16 b1568,0,116,90,8 b2349,0,136,80,7 n4800,2600,110,90,7 s262,0,60,150,12',
+  epure: 'n4200,0,0,3,24 n4200,0,18,3,24 n4200,0,36,3,24 q440,0,4,6,7 q660,0,22,6,7 q880,0,40,6,7 t220,0,60,30,26 t330,0,72,30,24 t440,0,84,30,22 s110,0,60,120,26 b880,0,108,110,15 b1319,0,114,110,13 b1760,0,120,110,11',
+  ombres: 'n2400,900,8,44,16 t98,0,0,16,32 t98,0,20,16,32 t98,0,40,30,34 w220,0,60,80,9 w262,0,60,80,8 w330,0,60,80,8 p880,0,74,40,16 p1047,0,90,40,16 p831,0,106,90,17 n3600,5200,110,80,8',
+  rosace: 'b523,0,0,150,16 b784,0,20,140,14 b988,0,40,130,13 b1175,0,60,130,12 b1568,0,80,120,11 b2093,0,100,120,9 s262,0,30,190,14 s392,0,60,170,11 n6200,3000,96,60,12 b2637,0,130,90,7',
+  singularite: 's140,32,0,170,40 n900,70,0,165,30 w70,36,20,140,14 s880,55,60,110,10 n200,60,168,8,30 s60,30,176,70,60 n5200,300,176,60,34 b2637,0,178,60,10 b3951,0,184,50,7',
+  mondes: 'n3800,1500,0,14,22 n3400,1300,14,12,20 n4200,1700,28,14,18 t147,0,30,40,24 p440,0,46,60,16 p554,0,62,60,16 p659,0,78,70,16 w220,0,96,100,8 w277,0,96,100,7 w330,0,96,100,7 b1319,0,140,95,15 b1760,0,144,90,12 b2637,0,150,80,8',
   // Noël
   xneige: 'n900,420,0,20,34 s1568,0,8,30,9', xnoel: 's1319,0,0,45,14 s2637,0,0,30,7 s1760,0,14,50,12', xepices: 'n2600,900,0,8,30 t784,0,8,10,16 t988,0,18,24,16', xrenne: 's2093,0,0,14,10 s2093,0,14,14,10 s2093,0,28,14,10 s2489,0,42,34,10', xpere: 't523,0,0,12,18 t523,0,14,12,18 t659,0,28,12,18 t784,0,42,44,18', xetoile: 's1047,0,0,50,13 s1568,0,10,50,12 s2093,0,20,60,11 s3136,0,30,60,7', xcadeau: 'n500,3000,0,22,26 t784,0,20,9,18 t1047,0,30,9,18 t1319,0,40,44,18',
 };
@@ -223,22 +248,24 @@ export const hasSound = (id: string) => id in FIN;
 const WAVE: Record<string, OscillatorType> = { s: 'sine', t: 'triangle', q: 'square', w: 'sawtooth' };
 /** Réglage de volume par balle, mesuré : à rareté égale toutes s'entendent aussi bien, et plus c'est rare, plus c'est ample. */
 const MIX: Record<string, number> = { atlas: 1.04, marine: 1.89, cerise: 1.48, citron: 1.94, coquille: 0.97, boussole: 1.36, noisette: 0.79, sillage: 2.2, brume: 0.94, quartz: 1.39, comete: 2.07, flocon: 1.41, vinyle: 2.2, origami: 2.08, fougere: 1.11, pixel: 1.88, lagon: 1.7, givre: 1.59, braise: 1.45, orage: 1.24, rouage: 1.05, kintsugi: 2.01, circuit: 2.2, meduse: 1.28, lotus: 1.0, illusion: 1.2, encre: 2.11, couronne: 1.41, aurore: 1.06, eclipse: 1.28, titan: 1.19, horloge: 1.16, vitrail: 1.35, opale: 1.18, trounoir: 1.01, boreale: 1.11, foudre: 1.07, totale: 1.06, polaire: 1.02, dragon: 1.78, infini: 1.38, neant: 1.04, funeste: 1.12, glacier: 1.45, blizzard: 1.47, lave: 1.09, phenix: 1.42, ruche: 1.26, carillon: 0.75, koi: 1.07, monarque: 1.25, mycelium: 1.55, magnetite: 1.33, genese: 1.21, cartographe: 1.26, recif: 1.61, miroir: 1.32, songe: 1.15, marionnette: 1.5, leviathan: 1.33, arbre: 1.22, sphinx: 0.94, forge: 0.87, roi: 1.14, reine: 1.06, xneige: 1.95, architecte: 1.21, xnoel: 1.03, xepices: 1.45, xrenne: 1.79, xpere: 1.58, xetoile: 1.21, xcadeau: 1.95 };
+/** Les finitions des anciennes balles ont été rallongées en 5.25 : leurs notes s'étirent d'autant pour tomber sur les images. */
+const ETIRE = [1.67, 1.4, 1.26, 1.39, 1.48, 1.6, 1.6], RECENT = new Set('buteur onze fennec zellige sables donut comores monarch ariane porcelaine grues mirage bulle koiceleste marees astrale aurora ames jardin epure ombres rosace singularite mondes'.split(' '));
 /** Ampleur par rareté : écho (part et retour) et coup grave sous l'entrée dans le trou. */
 const ROOM = [[0, 0, 0], [0.05, 0.1, 0], [0.12, 0.18, 0], [0.18, 0.24, 0.3], [0.24, 0.3, 0.4], [0.3, 0.36, 0.5], [0.34, 0.4, 0.55]];
 let echo: { in: GainNode; back: GainNode } | null = null;
 export function finishSound(id: string, far = 1) {
-  if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.09, R = BALL.get(id)?.rar ?? 0, [wet, back, sub] = ROOM[R], out = ctx.createGain(); out.gain.value = far * (MIX[id] ?? 1); out.connect(bus.ball);
+  if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.09, B = BALL.get(id), R = B?.rar ?? 0, K = RECENT.has(id) || B?.skin ? 1 : ETIRE[R], [wet, back, sub] = ROOM[R], out = ctx.createGain(); out.gain.value = far * (MIX[id] ?? 1); out.connect(bus.ball);
   if (wet) { // un seul écho pour tout le jeu : il s'éteint tout seul
     if (!echo) { const a = ctx.createGain(), d = ctx.createDelay(0.5), f = ctx.createBiquadFilter(), k = ctx.createGain(); d.delayTime.value = 0.17; f.type = 'lowpass'; f.frequency.value = 2600; a.connect(d).connect(f).connect(bus.ball); f.connect(k).connect(d); echo = { in: a, back: k }; }
     echo.back.gain.value = back; const w = ctx.createGain(); w.gain.value = wet; out.connect(w).connect(echo.in);
   }
   if (sub) tone('ball', 105, t - 0.05, { v: sub, d: 0.24 + 0.06 * R, to: 38, out });
   for (const q of (FIN[id] ?? FIN.atlas).split(' ')) {
-    const [f, to, a, d, v] = q.slice(1).split(',').map(Number), s = t + a / 100, L = d / 100, V = v / 100;
+    const [f, to, a, d, v] = q.slice(1).split(',').map(Number), s = t + (a * K) / 100, L = (d > 12 ? d * Math.sqrt(K) : d) / 100, V = v / 100;
     if (q[0] === 'n') noise('ball', s, { v: V, d: L, to: to || undefined, f, q: 0.9, out });
     else if (q[0] === 'b') for (const [m, k, l] of [[1, 1, 1], [2, 0.5, 0.75], [2.76, 0.32, 0.5], [5.4, 0.14, 0.25]]) tone('ball', f * m, s, { v: V * k, d: L * l, out });
     else if (q[0] === 'p') { tone('ball', f, s, { v: V, d: L, type: 'triangle', out }); tone('ball', f * 2, s, { v: V * 0.35, d: L * 0.5, out }); noise('ball', s, { v: V * 0.35, d: 0.012, f: Math.min(9000, f * 5), out }); }
     else { tone('ball', f, s, { v: V, d: L, to: to || undefined, type: WAVE[q[0]], a: d > 40 ? 0.02 : 0.003, out }); if (!to && d >= 20 && f > 180 && q[0] !== 'w') tone('ball', f * 2, s, { v: V * 0.16, d: L * 0.55, out }); } // une octave discrète : la note brille
   }
-  setTimeout(() => out.disconnect(), 3000);
+  setTimeout(() => out.disconnect(), 5000);
 }

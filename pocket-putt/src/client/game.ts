@@ -120,7 +120,7 @@ export class Game {
     // Un autre est en train de placer sa balle : une remise à jour ne la fait pas disparaître.
     if (same && old) m.balls.forEach((b, i) => { const o = old.balls[i] as Ball; if (i !== mine && b.place && o?.place && o.set) Object.assign(b, { x: o.x, y: o.y, set: true }); });
     this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
-    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; }
+    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; this.hops = []; }
     const was = this.play, seg = m.balls.find((b) => b.seg)?.seg; // dernier tir : s'il était déjà à l'écran, il reprend là où il en était
     const again = !!same && !!was && !was.pend && !!seg && was.seg.shot.tick === seg.shot.tick && was.seg.x === seg.x && was.seg.y === seg.y; if (same && was && !again) this.flush(was);
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
