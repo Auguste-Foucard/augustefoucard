@@ -372,7 +372,7 @@ const newer = (a: string, b: string) => { const [x, y] = a.split('.').map(Number
 function upgrade() { const v = S.me?.v; if (!v || !newer(v, VERSION) || game.m || S.room || S.seek || S.sheet || sessionStorage.getItem('ppl.v') === v || document.activeElement?.tagName === 'INPUT') return false; sessionStorage.setItem('ppl.v', v); location.reload(); return true; }
 const lobby = () => !!S.room && !S.aside && !['daily', 'training'].includes(S.room.kind) && !(S.room.opts.comp && !TEAMS[S.room.mode]);
 /** La musique du jeu partout ; le thème de Noël seulement pendant une rencontre jouée sur les parcours de l'événement. */
-function music() { const m = game.m; setTrack(prefs.fest && !!m && m.phase !== 'done' && m.courses.slice(0, 2).every((c) => ownerOf(c)?.music === 'noel') ? 'noel' : 'base'); }
+function music() { const m = game.m; setTrack(prefs.fest && !!m && m.phase !== 'done' && m.courses.slice(0, 2).every((c) => ownerOf(c)?.music === 'noel') ? 'noel' : m && m.phase !== 'done' ? 'jeu' : 'base'); }
 setInterval(music, 1000);
 function render(force = false) {
   const fx = fest(); document.body.classList.toggle('festive', fx); const deep = !!S.me && S.tab !== 'play' && !lobby(), flag = $('#world .flg') as unknown as SVGSVGElement | null; document.body.classList.toggle('deep', deep); if (deep) flag?.pauseAnimations(); else flag?.unpauseAnimations(); music();

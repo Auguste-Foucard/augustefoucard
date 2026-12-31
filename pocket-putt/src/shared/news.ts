@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.11', date: '2026-12-31', title: 'De la musique en partie',
+    play: [['music', 'Deux nouveaux morceaux accompagnent tes parties, chacun son tour. Celui du menu ne change pas, et le volume se règle toujours dans les Réglages.']] },
   { v: '5.10', date: '2026-12-30', title: 'Un tutoriel très rapide',
     play: [['flag', 'Les nouveaux joueurs apprennent à jouer en une vingtaine de secondes : poser sa balle, tirer, puis les règles en trois lignes. Il se passe en un toucher, et tu peux le revoir dans les Réglages.']] },
   { v: '5.9.3', date: '2026-12-30', title: 'Une balle rare encore plus belle',
