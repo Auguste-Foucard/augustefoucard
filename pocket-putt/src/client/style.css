@@ -624,3 +624,4 @@ nav{background:var(--bar,#2b8a4a);box-shadow:inset 0 1px 0 rgba(170,240,190,.35)
 @media(prefers-reduced-motion:reduce){.onl i::after,#recu .ray,#recu .chute,.purse.bump .art{animation:none}}
 @media(max-height:480px) and (orientation:landscape){.home .brand{display:block;position:absolute;left:50%;top:auto;bottom:4px;width:auto;margin:0;transform:translateX(-50%)}.home{position:relative}.home .brand>:not(.onl){display:none}.home .brand .onl{margin:0}}
 .legal{text-align:left}.legal h3{margin:16px 0 4px;font-size:17px}.legal p{margin:0 0 7px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.legal a{color:#ffe27a}.achat .lnk{padding:6px 0;font-size:inherit}
+.legal h3{font-size:15px}.legal p{font-size:13px;color:var(--mute)}.legal summary{margin:14px 0 6px;font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:4px}.legl{margin:10px 0 0}.legl .lnk{font-size:12.5px;opacity:.65;text-decoration:none}

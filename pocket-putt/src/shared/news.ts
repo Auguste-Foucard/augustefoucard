@@ -6,8 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
-  { v: '5.18', date: '2026-12-31', title: 'Mentions légales',
-    more: [['task', 'Les mentions légales et l’utilisation de tes données sont maintenant dans les Réglages.']] },
+  { v: '5.19', date: '2026-12-31', title: 'Nouvelle adresse',
+    more: [['flag', 'Le jeu a une nouvelle adresse, plus courte. L’ancien lien t’y emmène tout seul et ton compte te suit.']] },
   { v: '5.17', date: '2026-12-31', title: 'Ton cadre partout',
     more: [['spark', 'Ton cadre de prestige s’affiche maintenant en entier sur ta photo en haut de l’écran et à l’accueil, comme sur ton profil.']] },
   { v: '5.16', date: '2026-12-31', title: '25 nouveaux terrains',

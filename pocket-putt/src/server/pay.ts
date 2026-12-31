@@ -68,8 +68,8 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
     for (const { id, live } of await pg`update ppl.pay set chk = now() where id in (select id from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '25 hours' and (chk is null or chk < now() - interval '3 seconds') order by at desc limit 4) returning id, live`) if (keyOf(live)) try { const s = await call(live, 'GET', '/v1/checkout/sessions/' + id); if (s.payment_status === 'paid') await credit(s); else if (s.status === 'expired') await pg`update ppl.pay set st = 'expired' where id = ${id} and st = 'open'`; } catch (e) { console.error('relecture', e.message); }
   }
   return {
-    /** Coordonnées du vendeur, publiques : mentions légales et conditions de vente. */
-    async legal() { const v = (await pg`select v from ppl.conf where k = 'SELLER'`)[0]?.v; return v ? { seller: JSON.parse(v) } : { error: 'Mentions légales indisponibles. Réessaie plus tard.' }; },
+    /** Mentions légales. Adresse, téléphone et SIRET ne sortent du serveur que si la vente réelle est ouverte : la loi les exige alors. */
+    async legal() { const c = Object.fromEntries((await pg`select k, v from ppl.conf where k in ('SHOP', 'SELLER')`).map((r) => [r.k, r.v])), v = c.SELLER && JSON.parse(c.SELLER), open = c.SHOP === 'live' && whole(c.SELLER); return v ? { seller: open ? v : { name: v.name, mail: v.mail, vat: v.vat } } : { error: 'Mentions légales indisponibles. Réessaie plus tard.' }; },
     async state(uid) { await catchUp(uid); const m = await modeOf(uid); return { on: !!m, test: m === 'test', wait: (await pg`select count(*)::int as n from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '1 hour'`)[0].n }; },
     async buy(uid, b, origin) {
       const p = PACKS.find((x) => x.id === b.pack), base = page(origin); if (!p || !base) return { error: 'Article inconnu.' }; if (b.ok !== 1) return { error: 'Coche d’abord la case.' };
