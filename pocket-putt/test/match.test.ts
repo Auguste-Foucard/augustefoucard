@@ -362,3 +362,7 @@ test('réflexion reprise : même coupé sans cesse, un très bon bot finit par p
   while (!plan && n++ < 30) { const g = think(v, rnd, memo); for (let k = 0; k < 90 && !plan; k++) { const s = g.next(); if (s.done) plan = s.value; } memo = JSON.parse(JSON.stringify(memo)); }
   assert.ok(plan?.at && n > 1 && n < 12, 'terminée en ' + n + ' processus'); assert.ok(JSON.stringify(memo).length < 4000, 'note légère');
 });
+test('tie-break : toucher le bord de la cible suffit, à un cheveu près non', () => {
+  const { m, r } = toTie('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 'cible19'), [x, y] = r.course.target!, b = m.balls[0]; delete b.place; delete b.out; b.prev = [180, 800]; b.shots = 3;
+  b.x = x + 35; b.y = y - 98; assert.ok(scored(r.course, b), 'partie Devdas – Karim.T du 31 décembre'); assert.equal(r.cap(), 3); b.x = x + 102 + BALL_R + 1; b.y = y; assert.ok(!scored(r.course, b)); assert.equal(r.cap(), 10); b.x = x; b.wet = 50; assert.ok(!scored(r.course, b));
+});

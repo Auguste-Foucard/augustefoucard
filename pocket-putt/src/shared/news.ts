@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.22', date: '2026-12-31', title: 'Tie-break plus clair',
+    play: [['target', 'Les distances ne s’affichent que lorsqu’une balle est sur la cible. Avant, on joue sans mesure.'], ['flag', 'Si personne n’atteint la cible en dix tirs chacun, la balle la plus proche gagne.']],
+    fix: [['check', 'Une balle qui touche le bord de la cible compte maintenant comme posée dessus.']] },
   { v: '5.21', date: '2026-12-31', title: 'Tie-breaks en plusieurs tirs',
     play: [['target', 'Le tie-break ne s’arrête plus au premier tir. On joue chacun son tour ; dès qu’une balle s’arrête sur la cible, les autres terminent le même tour, et la plus proche du centre gagne.'], ['flag', 'Six nouveaux terrains de tie-break, plus longs, où il faut plusieurs tirs pour atteindre la cible.']] },
   { v: '5.20', date: '2026-12-31', title: 'Des adversaires plus humains',

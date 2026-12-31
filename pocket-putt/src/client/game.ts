@@ -431,8 +431,8 @@ export class Game {
     if (this.oily(o.i)) { for (let k = 0; k < 5; k++) { const u = (time * 0.8 + k * 0.2) % 1, a = k * 1.257 + time * 1.3, q = r + 2.5 + u * 5, x = o.x + Math.cos(a) * q, y = o.y + Math.sin(a) * q + u * u * 5, s = 1.9 * (1 - u * 0.5); g.globalAlpha = Math.sin(u * Math.PI) * 0.9; g.fillStyle = '#e8a71c'; g.beginPath(); g.moveTo(x, y - s * 1.9); g.quadraticCurveTo(x + s * 1.3, y, x, y + s); g.quadraticCurveTo(x - s * 1.3, y, x, y - s * 1.9); g.fill(); g.fillStyle = '#fff6cf'; g.beginPath(); g.arc(x - s * 0.25, y - s * 0.1, s * 0.3, 0, 7); g.fill(); } g.globalAlpha = 1; }
     if (m.turn ? m.turn.i === o.i && this.still && m.phase === 'play' && this.tick() >= m.turn.at && !m.balls[o.i].place && !this.aim && !this.sent : mine && !m.balls[o.i].place && this.canShoot() && !this.aim) { const u = (time * 0.9) % 1; g.strokeStyle = mine ? '#fff' : c; g.globalAlpha = 1 - u; g.lineWidth = 2.5; g.beginPath(); g.arc(o.x, o.y, 11 + u * 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     // Tie-break : chaque balle porte le nom de son joueur et sa distance, du côté opposé à la cible pour ne pas passer pour la balle du centre.
-    const b = m.balls[o.i]; if (this.c.target && b.prev && !b.out && this.still) {
-      const [tx, ty] = this.c.target, d = Math.hypot(o.x - tx, o.y - ty), wet = b.wet !== undefined, t = `${mine ? 'Toi' : s.name} : ${cm(wet ? IN_WATER : d)}`; if (!wet) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); }
+    const b = m.balls[o.i]; if (this.gauged(o.i)) {
+      const [tx, ty] = this.c.target!, d = Math.hypot(o.x - tx, o.y - ty), wet = b.wet !== undefined, t = `${mine ? 'Toi' : s.name} : ${cm(wet ? IN_WATER : d)}`; if (!wet) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]); }
       g.font = 'italic 900 14px Kanit, sans-serif'; const w = g.measureText(t).width / 2 + 6, x = Math.max(this.see[0] + 8 + w, Math.min(this.see[2] - 8 - w, o.x)), dir = o.y < ty ? -1 : 1; let y = o.y + dir * 22; while (this.tags.some((q) => Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < 21)) y += dir * 21; this.tags.push({ x, y, w });
       g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - w - 1.5, y - 11.5, w * 2 + 3, 23, 9); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(x - w, y - 10, w * 2, 20, 7.5); g.fill(); g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(t, x, y + 5);
     }
@@ -445,7 +445,7 @@ export class Game {
     const m = this.m!, [x0, y0, X0, Y0] = this.see, z = this.u, H2 = 5.5 * z, done: number[][] = [], out = items.filter((o) => o.vis && o.q.sunk < 0.4).sort((a, b) => a.i - b.i); g.font = 800 + ` ${9.5 * z}px ` + 'Nunito Variable, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
     const hit = (a: number[], b: number[]) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), R = BALL_R + 3.5;
     for (const o of out) {
-      const b = m.balls[o.i]; if (this.c.target && b.prev && !b.out && this.still) { delete o.q.lab; continue; } // le tie-break affiche déjà nom et distance
+      if (this.gauged(o.i)) { delete o.q.lab; continue; } // le tie-break affiche déjà nom et distance
       const s = m.slots[o.i], w = g.measureText(s.name).width / 2 + 2, side = R + w, L: [number, number][] = [[0, -16 * z], [0, 17 * z], [side, 0], [-side, 0], [w * 0.8, -15 * z], [-w * 0.8, -15 * z], [w * 0.8, 16 * z], [-w * 0.8, 16 * z], [0, -28 * z], [0, 29 * z], [side, -12 * z], [-side, -12 * z], [side, 12 * z], [-side, 12 * z], [0, -40 * z], [0, 41 * z]];
       let best = 0, low = Infinity; L.forEach(([dx, dy], k) => {
         const e = [o.x + dx - w, o.y + dy - H2, o.x + dx + w, o.y + dy + H2]; let v = k * 1.5 - (o.q.lab?.k === k ? 9 : 0); if (e[0] < x0 + 2 || e[2] > X0 - 2 || e[1] < y0 + 2 || e[3] > Y0 - 2) v += 400;
@@ -549,6 +549,8 @@ export class Game {
     const k = m.balls.map((b, i) => (this.holed(i) ? 1 : 0)).join('') + (this.still ? 'r' : 'm') + (this.canPlace() ? 'p' : '') + (m.turn ? 0 : tick >= m.balls[Math.max(0, this.me)].rest); if (k !== this.hudKey) { this.hudKey = k; this.drawHud(); }
   }
   /** La balle est-elle visiblement dans le trou ? On n'annonce rien avant que le joueur l'ait vu. */
+  /** Tie-break : les distances ne s'affichent qu'une fois la cible touchée par quelqu'un, ou après le tout dernier tir. */
+  private gauged(i: number) { const m = this.m!, b = m.balls[i]; return !!this.c.target && !!b.prev && !b.out && this.still && (this.decisive() || (!!m.turn && m.turn.i < 0)); }
   /** Une balle est rentrée, ou au tie-break posée sur la cible : chacun joue son dernier tir. */
   private decisive() { const m = this.m!; return m.balls.some((b) => (m.tb ? this.still && scored(this.c, b) : b.fin !== null)); }
   private holed(i: number) { const b = this.m!.balls[i], p = this.play; return b.fin !== null && (!p || !this.gh[i].tr || p.view >= b.fin); }

@@ -58,9 +58,9 @@ export const COUNTDOWN = 600, BETWEEN = 4200, EARLY = 8, RELAY_AFTER = 15000;
 /** Présentation des adversaires, puis départ dès que tout le monde est prêt, sans décompte (ms). */
 export const INTRO = 8000, READY = 500;
 /** Tour par tour : durée d'un tour, tour d'un joueur inactif, pause entre deux tours (ticks), tirs au maximum par parcours, temps garanti pour viser après avoir posé sa balle. */
-/** Tie-break : tirs permis si aucune balle n'atteint la cible. */ export const TIE_SHOTS = 5;
-/** Balle arrêtée sur la cible du tie-break : dès la première, chacun termine le même tour et le plus proche gagne. */
-export const scored = (c: Course, b: BallState) => !!c.target && b.prev !== null && !b.place && !b.out && b.wet === undefined && (b.x - c.target[0]) ** 2 + (b.y - c.target[1]) ** 2 <= TARGET_R ** 2;
+/** Tie-break : tirs permis si aucune balle n'atteint la cible. */ export const TIE_SHOTS = 10;
+/** Balle arrêtée sur la cible du tie-break, même si elle n'en touche que le bord : dès la première, chacun termine le même tour et le plus proche gagne. */
+export const scored = (c: Course, b: BallState) => !!c.target && b.prev !== null && !b.place && !b.out && b.wet === undefined && (b.x - c.target[0]) ** 2 + (b.y - c.target[1]) ** 2 <= (TARGET_R + BALL_R) ** 2;
 /** Tirs permis : davantage sur un grand terrain. */ export const maxShots = (c: Course) => (c.size ? BIG_SHOTS : MAX_SHOTS);
 export const TURN = 20 * HZ, TURN_IDLE = 8 * HZ, PAUSE = 54, MAX_SHOTS = 10, BIG_SHOTS = 14, AFTER_PLACE = 15 * HZ, PLACING = 10 * HZ;
 /**

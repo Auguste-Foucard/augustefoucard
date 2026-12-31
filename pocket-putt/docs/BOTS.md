@@ -68,7 +68,7 @@ Une seule série pour tous les modes classés (`ladders.streak`). Bonus à la vi
 - **Entraînement :** seul endroit où l'on choisit le niveau.
 
 ## Départage
-Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart médian : voir le tableau plus haut. Au départage, on joue tour par tour (cinq tirs au plus, `TIE_SHOTS`). Dès qu'une balle s'arrête sur la cible (`scored`), chacun termine le même tour et la plus proche du centre gagne. Les balles ne se touchent pas et aucune carte ne sert. Un bot contourne les murs comme sur un parcours normal.
+Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart médian : voir le tableau plus haut. Au départage, on joue tour par tour (dix tirs au plus, `TIE_SHOTS`). Dès qu'une balle s'arrête sur la cible, même au bord (`scored`), chacun termine le même tour et la plus proche du centre gagne. Les balles ne se touchent pas et aucune carte ne sert. Les distances ne s'affichent qu'à partir de là, ou après le dixième tir. Un bot contourne les murs comme sur un parcours normal.
 
 ## Tour par tour et chocs
 Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte trois manches au plus : deux manches classiques sur deux parcours différents, puis un tie-break seulement à égalité. Dès qu'une balle rentre, les autres jouent jusqu'au même nombre de tirs, puis la manche est jugée. **En 2v2 et 3v3, dès que chaque équipe a rentré une balle, la manche s'arrête aussitôt : elle est nulle.** Sinon, on compare les balles rentrées, puis les tirs, puis les distances. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.

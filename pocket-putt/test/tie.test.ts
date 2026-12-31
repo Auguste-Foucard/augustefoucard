@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { RIVALS } from '../src/shared/rivals.ts'; import { newMatch, playOut } from '../src/shared/match.ts'; import { BALL } from '../src/shared/data.ts'; import { sizeOf, inPoly } from '../src/shared/course.ts';
 import { course, TARGETS } from '../src/shared/courses.ts';
 import { params, statsOf } from '../src/shared/data.ts';
-import { compile, simulate } from '../src/shared/physics.ts';
+import { BALL_R, compile, simulate } from '../src/shared/physics.ts';
 
 /** Balle de départ, aucune amélioration. */
 const NEW = params(statsOf({ pow: 0, pre: 0 }, 'atlas', 1));
@@ -21,8 +21,8 @@ test('longs tie-breaks : cible entière sur le terrain, atteinte en quelques tir
     const n: Record<number, number[]> = {}; for (const lv of [950, 1500, 2300]) for (let g = 0; g < 8; g++) {
       const q = near(lv), slots = [0, 1].map((t) => { const s = q[(g + t) % 6]; return { uid: null, name: s.name, avatar: '', ball: s.ball, lvl: s.blvl, team: t, P: params(statsOf(s.up, s.ball, s.blvl), BALL.get(s.ball)!.special), powers: [], bot: { diff: 1, profile: s.profile, r: s.r, id: s.id } }; });
       const m = newMatch({ id: id + lv + g, room: '', mode: 'duel', kind: 'friendly', std: false, bo: 0, mort: true, slots, courses: [id] } as never); m.tb = [0, 1]; m.results = [{ course: '', order: [0, 1].map((s) => ({ s, t: null, pts: 0, shots: 1, pen: 0 })), teams: [1, 1], win: 0 }];
-      const p = playOut(m, Math.random); while (!p.next().done); assert.ok(m.winner >= 0); const o = m.tie!.order; assert.equal(o[0].shots, o[1].shots); (n[lv] ??= []).push(o[0].d! <= 102 ? o[0].shots : 9);
+      const p = playOut(m, Math.random); while (!p.next().done); assert.ok(m.winner >= 0); const o = m.tie!.order; assert.equal(o[0].shots, o[1].shots); (n[lv] ??= []).push(o[0].d! <= 102 + BALL_R ? o[0].shots : 99);
     }
-    console.log(id, JSON.stringify(n)); assert.ok(Object.values(n).flat().filter((x) => x < 6).length >= 18, id); assert.ok(Object.values(n).flat().some((x) => x > 1), id + ' : trop court');
+    console.log(id, JSON.stringify(n)); assert.ok(Object.values(n).flat().filter((x) => x < 11).length >= 18, id); assert.ok(Object.values(n).flat().some((x) => x > 1), id + ' : trop court');
   }
 });

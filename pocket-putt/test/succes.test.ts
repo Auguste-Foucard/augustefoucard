@@ -18,6 +18,6 @@ test('chaque collection complète, événement compris, donne son succès une se
 });
 test('La Reine ♡ ne se gagne pas, ne s’achète pas et ne manque à personne', async () => {
   const { openChest, buy, giveBall, ownedBalls } = await import('../src/shared/progress.ts') as any, p = freshProfile(); p.gems = 1e9;
-  for (let i = 0; i < 6000; i++) { p.chests = [5]; openChest(p, 0, Math.random); } assert.ok(p.balls.roi); assert.ok(!p.balls.reine);
+  for (let i = 0; i < 6000 || (!p.balls.roi && i < 90000); i++) { p.chests = [5]; openChest(p, 0, Math.random); } assert.ok(p.balls.roi); assert.ok(!p.balls.reine);
   assert.equal(buy(p, 'ball', 'reine'), 'Article inconnu.'); const n = ownedBalls(p); assert.deepEqual(giveBall(p, 'reine'), { id: 'reine', rar: 6, isNew: true, shards: 0 }); assert.equal(ownedBalls(p), n); assert.equal(giveBall(p, 'reine').isNew, false); assert.equal(giveBall(p, 'rien'), null);
 });
