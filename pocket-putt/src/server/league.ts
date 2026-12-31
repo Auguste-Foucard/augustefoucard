@@ -167,14 +167,24 @@ export class League extends DurableObject<Env> {
   save(u: User) { discover(u.p); this.sql.exec('UPDATE users SET data=?, seen=? WHERE id=?', JSON.stringify(u.p), Date.now(), u.id); }
   online(uid: string) { return this.ctx.getWebSockets(uid).some((w) => w.readyState === 1); }
   send(uid: string, m: Msg) { const s = JSON.stringify(m); for (const w of this.ctx.getWebSockets(uid)) try { w.send(s); } catch { /* fermé */ } }
+  /** Dernière saison ouverte. Au premier geste d'une nouvelle saison, la place mondiale de chacun est relevée, avant que quiconque ne rejoue. */
+  sn = 0;
+  roll(cur: number) {
+    if (this.sn === cur) return; const was = (this.sql.exec('SELECT v FROM meta WHERE k=?', 'saison').toArray()[0]?.v as number) ?? 0; this.sn = cur; if (was >= cur) return;
+    if (was) this.sql.exec(`INSERT OR IGNORE INTO sfin(uid,n,place,tot) SELECT r.uid,${was},r.n,r.t FROM (SELECT u.id AS uid, l.season AS s, ROW_NUMBER() OVER (ORDER BY COALESCE(l.rating,${pr.START_ELO}) DESC, COALESCE(l.w,0) DESC, u.created, u.id) AS n, COUNT(*) OVER () AS t FROM users u LEFT JOIN ladders l ON l.uid=u.id AND l.l='${pr.LADDER}') AS r WHERE r.s IS NOT NULL`);
+    this.sql.exec('INSERT OR REPLACE INTO meta VALUES(?,?)', 'saison', cur);
+  }
+  /** Retient le meilleur rang de la saison après une partie classée. */
+  track(uid: string, r: pr.LadderRow) { const u = this.user(uid), had = u.p.sp?.peak, n = pr.seasonOf(Date.now()), was = u.p.sp?.n; pr.seasonTrack(u.p, n, r); if (u.p.sp!.peak !== had || was !== n) this.save(u); }
   row(uid: string): pr.LadderRow {
     const l = pr.LADDER;
-    const cur = pr.seasonOf(Date.now()), r = this.sql.exec('SELECT * FROM ladders WHERE uid=? AND l=?', uid, l).toArray()[0];
+    const cur = pr.seasonOf(Date.now()); this.roll(cur); const r = this.sql.exec('SELECT * FROM ladders WHERE uid=? AND l=?', uid, l).toArray()[0];
     if (!r) return pr.freshRow();
     const o: pr.LadderRow = { rating: r.rating as number, peak: r.peak as number, w: r.w as number, l: r.x as number, streak: r.streak as number, best: r.best as number };
-    if ((r.season as number) < cur) { // nouvelle saison : archive et récompense. Ni le classement ni le record ne bougent.
-      const u = this.user(uid), past = u.p.seasons.filter((s) => s.ladder === l), w = o.w - past.reduce((a, s) => a + s.w, 0), x = o.l - past.reduce((a, s) => a + s.l, 0);
-      if (w + x > 0) { u.p.seasons.unshift({ season: r.season as number, ladder: l, rating: o.rating, peak: o.peak, w, l: x }); const g = pr.noGains(); pr.grant(u.p, g, pr.seasonReward(o.rating)); this.save(u); this.send(uid, { t: 'season', season: r.season, rating: o.rating, gains: g }); }
+    if ((r.season as number) < cur) { // nouvelle saison : bilan et récompenses. Ni le classement ni le record ne bougent.
+      const n = r.season as number, u = this.user(uid), past = u.p.seasons.filter((s) => s.ladder === l), w = o.w - past.reduce((a, s) => a + s.w, 0), x = o.l - past.reduce((a, s) => a + s.l, 0);
+      if (w + x > 0) { const f = this.sql.exec('SELECT place,tot FROM sfin WHERE uid=? AND n=?', uid, n).toArray()[0], peak = pr.seasonTrack(u.p, n, o); pr.closeSeason(u.p, { season: n, ladder: l, rating: o.rating, peak, w, l: x, ...(f ? { n: f.place as number, tot: f.tot as number } : {}) }); }
+      delete u.p.sp; this.save(u);
       this.putRow(uid, o);
     }
     return o;
@@ -513,7 +523,7 @@ export class League extends DurableObject<Env> {
       const won = !quit(s) && (m.winner === s.team || m.slots.filter((o) => o.team !== s.team).every(quit)), was = r.rating;
       if (m.winner < 0 && !quit(s) && !won) return; // égalité : ni points, ni série perdue
       const d = pr.eloDelta(m.mode, a, b, won, damp), extra = won ? pr.bonusFor(Math.max(0, r.streak) + 1, d, damp) : 0;
-      pr.applyRow(r, d + extra, won); this.putRow(s.uid!, r); out[s.uid!] = { d: r.rating - was, r: r.rating, ...(extra ? { b: extra } : {}), ...(r.streak > 1 ? { s: r.streak } : {}), ...(won && damp === 1 && pr.upset(a, b) ? { x: 1 } : {}) };
+      pr.applyRow(r, d + extra, won); this.putRow(s.uid!, r); this.track(s.uid!, r); out[s.uid!] = { d: r.rating - was, r: r.rating, ...(extra ? { b: extra } : {}), ...(r.streak > 1 ? { s: r.streak } : {}), ...(won && damp === 1 && pr.upset(a, b) ? { x: 1 } : {}) };
     });
     // Deux amis ensemble : on retient leurs victoires et leurs défaites communes.
     if (m.mode === 'duo') for (const t of [0, 1]) { const q = m.slots.filter((s) => s.team === t && s.uid); if (q.length !== 2) continue; const p = this.duo(q[0].uid!, q[1].uid!); pr.applyRow(p, 0, m.winner === t); this.putDuo(p); }
@@ -526,7 +536,7 @@ export class League extends DurableObject<Env> {
     m.slots.forEach((s, i) => {
       const r = rows[i], p = at[i]; if (!r) return; const was = r.rating, d = gain[p], extra = p === 0 ? pr.bonusFor(Math.max(0, r.streak) + 1, d, damp) : 0;
       if (p === 1) { r.rating += d; r.peak = Math.max(r.peak, r.rating); } else pr.applyRow(r, d + extra, p === 0);
-      this.putRow(s.uid!, r); out[s.uid!] = { d: r.rating - was, r: r.rating, ...(extra ? { b: extra } : {}), ...(p === 0 && r.streak > 1 ? { s: r.streak } : {}) };
+      this.putRow(s.uid!, r); this.track(s.uid!, r); out[s.uid!] = { d: r.rating - was, r: r.rating, ...(extra ? { b: extra } : {}), ...(p === 0 && r.streak > 1 ? { s: r.streak } : {}) };
     });
   }
   /** Les mêmes joueurs qui se retrouvent sans cesse face à face jouent pour de moins en moins de points : impossible de s'échanger des victoires. */
@@ -788,6 +798,8 @@ export class League extends DurableObject<Env> {
     },
     stat(uid, m) { const u = this.user(uid), e = pr.upgradeStat(u.p, m.s as Stat); if (e) return e; const g = pr.noGains(); pr.checkAch(u.p, g, Date.now()); this.save(u); this.send(uid, this.me(uid)); return { s: STATS.indexOf(m.s as Stat) }; },
     ballup(uid, m) { const u = this.user(uid), e = pr.upgradeBall(u.p, String(m.b)); if (e) return e; this.save(u); this.send(uid, this.me(uid)); },
+    /** Le joueur a vu le bilan de sa saison. */
+    saisonvue(uid) { const u = this.user(uid); for (const s of u.p.seasons) delete s.g; this.save(u); return { ok: true }; },
     /** Ouvre le plus ancien cadeau reçu : la balle n'est donnée qu'à cet instant, une seule fois. */
     gift(uid, _m, now) { const u = this.user(uid), r = this.sql.exec('SELECT id,ball,who FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; if (!r) return 'Ce cadeau est déjà ouvert.'; this.sql.exec('DELETE FROM gifts WHERE id=?', r.id); if (BALL.get(r.ball as string)?.solo && !this.owns(uid, r.ball as string)) return 'Ce cadeau n’est pas pour toi.'; const ball = pr.giveBall(u.p, r.ball as string); pr.checkAch(u.p, pr.noGains(), now); this.save(u); this.send(uid, this.me(uid)); return ball ? { ball, who: r.who } : 'Ce cadeau est vide.'; },
     /** Cadeau de fête : la date et la remise unique sont vérifiées ici, à l'heure du serveur. */
@@ -814,7 +826,7 @@ export class League extends DurableObject<Env> {
     profile(uid, m) {
       const f = String(m.uid ?? uid); if (f !== uid && !this.friendIds(uid).includes(f)) return 'Profil réservé à ses amis.'; const u = this.user(f), p = u.p;
       const hist = this.sql.exec('SELECT m.data FROM mp JOIN matches m ON m.id=mp.id WHERE mp.uid=? ORDER BY mp.ts DESC LIMIT 25', f).toArray().map((r) => JSON.parse(r.data as string)), tours = this.sql.exec('SELECT tp.place,tp.ts,t.data FROM tp JOIN tours t ON t.id=tp.id WHERE tp.uid=? ORDER BY tp.ts DESC LIMIT 15', f).toArray().map((r) => { const d = JSON.parse(r.data as string); return { place: r.place, ts: r.ts, lig: !!d.lig, size: d.size, team: d.team, diff: d.diff, r: d.r }; });
-      const duos = this.sql.exec('SELECT * FROM duos WHERE (a=? OR b=?) AND w+x>0 ORDER BY w+x DESC LIMIT 8', f, f).toArray().map((r) => ({ w: r.w, l: r.x, mate: this.mini((r.a === f ? r.b : r.a) as string) })); return { ...this.mini(f), code: f === uid ? u.code : null, created: u.created, tot: p.tot, best: p.best, balls: pr.ownedBalls(p), ach: p.ach, seasons: p.seasons, rank: this.row(f), hist, tours, duos, st: statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1) };
+      const duos = this.sql.exec('SELECT * FROM duos WHERE (a=? OR b=?) AND w+x>0 ORDER BY w+x DESC LIMIT 8', f, f).toArray().map((r) => ({ w: r.w, l: r.x, mate: this.mini((r.a === f ? r.b : r.a) as string) })); return { ...this.mini(f), code: f === uid ? u.code : null, created: u.created, tot: p.tot, best: p.best, balls: pr.ownedBalls(p), ach: p.ach, rank: this.row(f), seasons: p.seasons.map(({ g: _g, ...s }) => s), ...(p.sp ? { season: { season: p.sp.n, peak: p.sp.peak } } : {}), hist, tours, duos, st: statsOf(p.up, p.ball, p.balls[p.ball]?.lvl ?? 1) };
     },
     films(uid, m) {
       const f = String(m.uid ?? uid); if (f !== uid && !this.friendIds(uid).includes(f)) return 'Profil réservé à ses amis.';

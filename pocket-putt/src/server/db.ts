@@ -40,6 +40,8 @@ export const MIGRATIONS = [
   `CREATE TABLE solo(ball TEXT PRIMARY KEY, uid TEXT NOT NULL);`,
   // Boutique : achats et échanges de chaque joueur. Pour un achat, `id` est la commande Stripe : la clé interdit de la créditer deux fois. `seen` : réception déjà montrée.
   `CREATE TABLE trades(id TEXT PRIMARY KEY, uid TEXT NOT NULL, k TEXT, gems INTEGER, coins INTEGER, cents INTEGER, ts INTEGER, seen INTEGER); CREATE INDEX tr_u ON trades(uid,ts);`,
+  // Saisons : la place mondiale de chacun, relevée une seule fois au moment où la saison se termine.
+  `CREATE TABLE sfin(uid TEXT, n INTEGER, place INTEGER, tot INTEGER, PRIMARY KEY(uid,n));`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

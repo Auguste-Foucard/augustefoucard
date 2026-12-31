@@ -3,7 +3,7 @@
  * Rien n'est simulé : la balle sème des repères sur sa route et chaque motif se calcule à partir de leur âge. Tout s'efface seul, le terrain n'est jamais modifié.
  * Vitesse : lente = légère, rapide = intense. Arrêt : plus rien n'est semé, le reste s'éteint.
  */
-import { ANCIENT, type Ball } from '../shared/data.ts';
+import { bare, ANCIENT, type Ball } from '../shared/data.ts';
 import { glow } from './balls.ts';
 type Ctx = CanvasRenderingContext2D;
 /** Repère : position, direction de la balle, instant, intensité (0 à 1), numéro. */
@@ -131,7 +131,7 @@ export const hasFx = (id: string) => id in FX;
 /** Durée de vie d'un repère, en secondes : la traînée s'allonge avec la rareté. */
 const LIFE = [0.34, 0.46, 0.6, 0.72, 0.85, 1, 0.85];
 export function drawTrail(g: Ctx, b: Ball, p: Path, r: number, t: number) {
-  const L = b.skin ? 0.5 : LIFE[b.rar]; while (p.l.length && t - p.l[0].t > L) p.l.shift(); if (p.l.length < 2) return; const c = { g, l: p.l, r, t, L, b }; g.save(); if (b.rar < 2 && !b.skin) { ribbon(c, '#ffffff', 0.95, 0.2); ribbon(c, b.c2, 0.7, 0.42); } // sous le motif des plus simples, un sillage à leur couleur
+  const L = bare(b) ? 0.5 : LIFE[b.rar]; while (p.l.length && t - p.l[0].t > L) p.l.shift(); if (p.l.length < 2) return; const c = { g, l: p.l, r, t, L, b }; g.save(); if (b.rar < 2 && !b.skin) { ribbon(c, '#ffffff', 0.95, 0.2); ribbon(c, b.c2, 0.7, 0.42); } // sous le motif des plus simples, un sillage à leur couleur
   (FX[b.id] ?? (b.skin ? SKIN : FX.atlas))(c); g.restore();
 }
 /** Couleurs des éclats au rebond, propres à chaque balle. */

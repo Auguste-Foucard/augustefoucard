@@ -3,13 +3,13 @@
  * Purement visuel. Chaque image se calcule à partir du temps écoulé et du tick où la balle est tombée : tous les joueurs et spectateurs voient exactement les mêmes éclats.
  * Aucun flou, aucune particule à simuler : seulement des tracés, et pour les dix-huit balles de nouvelles.ts des figures découpées dans une seule planche.
  */
-import { type Ball } from '../shared/data.ts';
+import { bare, type Ball } from '../shared/data.ts';
 import { glow } from './balls.ts';
 import { bubble, circ, clock, crown, feather, fill, flake, flame, flower, leaf, line, moon, petal, poly, RAIN, shard, skull, star } from './trails.ts';
 type Ctx = CanvasRenderingContext2D;
 /** Durée selon la rareté, en secondes. */
 const LAST = [1, 1.05, 1.2, 1.6, 2, 2.4, 2.4];
-export const lasts = (b: Ball) => (b.skin ? 1.1 : LAST[b.rar]);
+export const lasts = (b: Ball) => (bare(b) ? 1.1 : LAST[b.rar]);
 /** g : origine au centre du trou, un rayon de trou par unité. u : avancement de 0 à 1. s : graine commune à tous les écrans. */
 export interface F { g: Ctx; u: number; s: number; /** place libre au-dessus du trou */ top: number }
 export type Draw = (g: Ctx, h: number, i: number) => void;

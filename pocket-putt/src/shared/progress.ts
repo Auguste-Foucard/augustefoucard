@@ -1,10 +1,11 @@
 /** Progression, économie et classement. Fonctions pures, appelées uniquement par le serveur (le client s'en sert pour afficher). */
 import { CHEST_TITLES, earn, NIVEAUX, TITLES } from './titres.ts';
+import { BALL_A, BALL_B, saison, TITLE_AT } from './saisons.ts';
 import { CLASSICS, COURSES } from './courses.ts';
 import { COMMON_SET as SET, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOVED, POWER_IDS, CARD_CAP, CARD_PACK, POWERS, precious, RARITIES, STATS, statCost, PRICE, THEMES, type Ball, type PowerId, type Stat, type StatLevels } from './data.ts';
 
 export interface MissionState { id: string; n: number; got: boolean }
-export interface SeasonRow { season: number; ladder: string; rating: number; peak: number; w: number; l: number }
+export interface SeasonRow { season: number; ladder: string; rating: number; /** meilleur rang de la saison */ peak: number; w: number; l: number; /** place mondiale à la fin, et nombre de joueurs */ n?: number; tot?: number; /** balles et titre gagnés */ won?: string[]; title?: string; /** gains, tant que le joueur n'a pas vu son bilan */ g?: Gains }
 export interface Profile { /** dernière note de mise à jour lue */ news?: string; /** cadeaux de fête déjà reçus */ fetes?: string[];
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
@@ -15,7 +16,7 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
   tot: { games: number; wins: number; losses: number; rounds: number; fins: number; time: number; shots: number; hio: number; water: number; bounces: number; tours: number; tourWins: number; duo: number; dailies: number; streak: number; best: number; quits: number };
   best: Record<string, { t: number; s: number }>;
   partners: Record<string, { name: string; n: number; w: number }>;
-  seasons: SeasonRow[];
+  seasons: SeasonRow[]; /** meilleur rang de la saison en cours */ sp?: { n: number; peak: number };
   /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string; /** a commencé sa dernière partie : l'autre commencera la suivante */ led?: boolean;
   victory: string; victories: string[];
   /** prestige : rang permanent, 0 à 6 */ pres: number;
@@ -353,8 +354,14 @@ export function ffaChest(place: number, rnd: () => number): number | undefined {
 export const bonusFor = (n: number, d: number, damp = 1) => Math.max(0, Math.min(Math.round(streakBonus(n) * damp), MAX_GAIN - d));
 export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(MIN_ELO, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
 
-export const SEASON_MS = 28 * 864e5, SEASON_0 = Date.UTC(2026, 11, 27, 23);
-export const seasonOf = (now: number) => Math.max(1, Math.floor((now - SEASON_0) / SEASON_MS) + 1);
-export const seasonEnd = (s: number) => SEASON_0 + s * SEASON_MS;
-/** Récompense de fin de saison selon l'emblème porté. Le classement, lui, continue sans être remis à zéro. */
-export const seasonReward = (rating: number) => { const t = Math.max(0, tierOf(rating) - 1); return { coins: 150 + 150 * t, gems: 3 * t, chest: t >= 6 ? 5 : t >= 4 ? 4 : t >= 2 ? 2 : 1 }; };
+export { SEASON_MS, SEASON_0, seasonOf, seasonEnd } from './saisons.ts';
+/** Pièces, diamants et coffre de fin de saison, selon le meilleur rang atteint pendant la saison. Le classement, lui, continue sans être remis à zéro. */
+export const seasonReward = (peak: number) => { const t = Math.max(0, tierOf(peak) - 1); return { coins: 150 + 150 * t, gems: 3 * t, chest: t >= 6 ? 5 : t >= 4 ? 4 : t >= 2 ? 2 : 1 }; };
+/** Meilleur rang de la saison en cours. La saison 1 avait commencé avant ce suivi : elle part du record du joueur. */
+export function seasonTrack(p: Profile, n: number, r: LadderRow): number { const now = p.sp?.n === n ? p.sp.peak : n === 1 ? r.peak : r.rating, peak = Math.max(now, r.rating); if (p.sp?.n !== n || p.sp.peak !== peak) p.sp = { n, peak }; return peak; }
+/** Clôt une saison jouée : range son bilan dans le profil et donne ses récompenses. Rien n'est retiré. */
+export function closeSeason(p: Profile, row: SeasonRow): Gains {
+  const g = noGains(), d = saison(row.season); grant(p, g, seasonReward(row.peak));
+  if (d) { for (const [id, at] of [[d.balls[0], BALL_A], [d.balls[1], BALL_B]] as const) if (row.peak >= at && !p.balls[id]) { p.balls[id] = { lvl: 1 }; (row.won ??= []).push(id); } if (row.peak >= TITLE_AT && earn(p, d.title)) row.title = d.title; }
+  row.g = g; p.seasons.unshift(row); return g;
+}

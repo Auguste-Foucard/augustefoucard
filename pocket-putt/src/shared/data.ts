@@ -61,9 +61,11 @@ export const EPIC = 2, LEGEND = 3, MYTHIC = 4, ANCIENT = 5, UNIQUE = 6;
 /** Élément d'une balle ancestrale : il décide de son aura et de son apparition. */
 export const ELEMENT: Record<string, 'nuit' | 'glace' | 'feu'> = { neant: 'nuit', funeste: 'nuit', glacier: 'glace', blizzard: 'glace', lave: 'feu', phenix: 'feu' };
 export const BALL_MAX = 5;
-export type Pattern = 'bauble' | 'snow' | 'ginger' | 'deer' | 'santa' | 'gold' | 'gift' | 'plain' | 'img';
+export type Pattern = 'bauble' | 'snow' | 'ginger' | 'deer' | 'santa' | 'gold' | 'gift' | 'plain' | 'img' | 'saison';
 /** `img` : case de l'illustration dans les planches. */
 export interface Ball { id: string; name: string; rar: number; c1: string; c2: string; pat: Pattern; st: Partial<StatLevels>; /** atouts passifs au niveau 1, en % */ at?: Passives; desc: string; img?: number; /** jamais dans les coffres ni la boutique : seulement offerte, et comptée nulle part comme manquante */ solo?: boolean; /** apparence d'événement, sans aucun bonus */ skin?: boolean }
+/** Apparence d'événement, aux effets simples ; celles des saisons ont les leurs, comme les autres balles. */
+export const bare = (b: Ball) => !!b.skin && b.pat !== 'saison';
 const b = (id: string, name: string, rar: number, img: number, c1: string, c2: string, st: Partial<StatLevels>, desc: string, at: Passives = {}): Ball => ({ id, name, rar, pat: img < 0 ? 'plain' : 'img', img: img < 0 ? undefined : img, c1, c2, st, desc, at });
 /** Bonus au niveau 1 de la balle ; chaque niveau suivant ajoute 25 %. Chaque balle a son rôle : c1 est sa couleur dominante, c2 celle de ses effets. */
 export const BALLS: Ball[] = [

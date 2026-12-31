@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.27', date: '2027-01-01', title: 'Les saisons',
+    feat: [['crown', 'Une saison dure 30 jours. Touche « Saison 1 » dans le Classement pour voir tout ce qu’elle rapporte.'], ['gift', 'Ton meilleur rang de la saison compte : pièces, diamants, coffre, une médaille, un titre et deux balles exclusives, « Étincelle » et « Bouquet final ».'], ['podium', 'Ton profil garde l’historique de tes saisons : médaille, place mondiale, victoires et défaites.']],
+    more: [['check', 'À la fin d’une saison, rien n’est remis à zéro : tes points, tes balles et tes achats restent à toi.']] },
   { v: '5.26', date: '2026-12-31', title: 'Un événement chaque semaine',
     feat: [['spark', 'Chaque lundi, un nouvel événement, à droite de l’accueil : Pleine puissance, Maître des rebonds, Chaos, Puriste, Précision absolue, Survie, puis Coupe royale.'], ['crown', 'Marque des points en jouant et débloque quatre étapes : pièces, diamants, coffres et un titre exclusif à chaque événement.'], ['ffa', 'Les vrais joueurs y sont réunis en premier. Ton classement ne bouge pas, sauf pendant la Coupe royale, qui est un vrai tournoi.']],
     more: [['sapin', 'L’événement de Noël est au même endroit, dans l’onglet « Noël », jusqu’au 17 janvier.']],

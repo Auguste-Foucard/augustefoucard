@@ -3,7 +3,7 @@
  * Même principe que les finitions (finish.ts) : tout se déduit du temps écoulé et d'une graine commune, donc chaque écran montre la même chose.
  * Unité : le rayon de la balle. Les dix-sept balles de la nouvelle collection ont le leur dans collection.ts.
  */
-import type { Ball } from '../shared/data.ts';
+import { bare, type Ball } from '../shared/data.ts';
 import { fig } from './balls.ts';
 import { at, back, blades, cl, cobra, crack, dot, drop, ease, eye, type F, fly, gear, gem, halo, hash, jelly, lotus, puff, rays, ribbon, ring, rise, rock, show, span, sq, st, suck, sun, TAU, wings } from './finish.ts';
 import { bubble, circ, crown, fill, flake, flame, flower, leaf, line, moon, petal, pick, poly, RAIN, shard, skull, star } from './trails.ts';
@@ -11,7 +11,7 @@ type Ctx = CanvasRenderingContext2D;
 const { sin, cos, PI, floor, max, min } = Math;
 /** Durée selon la rareté, en secondes. */
 const LAST = [0.5, 0.55, 0.62, 0.72, 0.82, 0.95, 0.95];
-export const bounceLasts = (b: Ball) => (b.skin ? 0.6 : LAST[b.rar]);
+export const bounceLasts = (b: Ball) => (bare(b) ? 0.6 : LAST[b.rar]);
 const cen = (f: F, r: number, k: number, a: number, d: (g: Ctx) => void) => at(f.g, 0, 0, r, k, a, () => d(f.g));
 /** Une chose qui surgit au point de contact, grossit d'un bond puis s'efface. */
 const pop = (f: F, k: number, d: (g: Ctx, x: number) => void, o: { x?: number; y?: number; a?: number; b?: number; r?: number } = {}) => { const x = span(f, o.a ?? 0, o.b ?? 1); at(f.g, o.x ?? 0, o.y ?? 0, o.r ?? 0, k * back(x / 0.35), show(x, 0.08, 0.45), () => d(f.g, x)); };

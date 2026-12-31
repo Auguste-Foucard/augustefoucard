@@ -1,4 +1,5 @@
 /** Rendu Canvas 2D. Le décor fixe est peint une seule fois sur un calque ; seul le vivant est redessiné à chaque image. */
+import { SAISON_ART } from './saisons.ts';
 import { type Bump, inPoly, inShape, sizeOf, type Course, type Force, type Shape, type Theme, type V } from '../shared/course.ts';
 import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BALL_R, PAD_R } from '../shared/physics.ts';
 import { teesOf } from '../shared/tee.ts';
@@ -360,6 +361,7 @@ function pattern(g: Ctx, b: Ball, r: number) {
   else if (b.pat === 'santa') { g.fillStyle = '#f6c9a4'; g.fillRect(-r, -r * 0.22, 2 * r, r * 0.6); g.fillStyle = b.c2; g.fillRect(-r, -r * 0.42, 2 * r, r * 0.26); g.beginPath(); g.moveTo(-r, r * 0.05); g.quadraticCurveTo(0, r * 0.55, r, r * 0.05); g.lineTo(r, r); g.lineTo(-r, r); g.fill(); for (const s of [-1, 1]) disc(g, s * r * 0.26, r * 0.0, r * 0.09, '#2b1a12'); disc(g, 0, r * 0.18, r * 0.13, '#ef9a86'); }
   else if (b.pat === 'gold') { const q = g.createLinearGradient(-r, -r, r, r); q.addColorStop(0, '#fff0a8'); q.addColorStop(0.5, '#f2b92e'); q.addColorStop(1, '#b87412'); g.fillStyle = q; g.fillRect(-r, -r, 2 * r, 2 * r); star(g, 0, 0, r * 0.8, r * 0.36, 5, '#fff6cf'); g.strokeStyle = '#c98518'; g.lineWidth = r * 0.07; g.stroke(); }
   else if (b.pat === 'gift') { g.fillRect(-r * 0.17, -r, r * 0.34, 2 * r); g.fillRect(-r, -r * 0.17, 2 * r, r * 0.34); for (const s of [-1, 1]) { g.save(); g.rotate(s * 0.7); g.beginPath(); g.ellipse(0, -r * 0.42, r * 0.17, r * 0.32, 0, 0, 7); g.fill(); g.restore(); } disc(g, 0, 0, r * 0.18, '#fff6cf'); }
+  else if (b.pat === 'saison') { g.save(); g.scale(r, r); g.lineCap = g.lineJoin = 'round'; SAISON_ART[b.id]?.(g); g.restore(); }
   else if (b.pat === 'img') { g.globalAlpha = 0.5; g.beginPath(); g.arc(0, 0, r * 0.5, 0, 7); g.fill(); g.globalAlpha = 1; } // le temps que l'illustration arrive
 }
 /** Dessin d'une balle immobile, dans les menus. `turn` incline le motif. */

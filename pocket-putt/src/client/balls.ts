@@ -1,5 +1,5 @@
 /** Illustrations des balles et effets par rareté : lueur, éclats, aura et éclairs. Aucun flou calculé en direct : tout reste fluide sur téléphone. */
-import { ANCIENT, ELEMENT, LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
+import { bare, ANCIENT, ELEMENT, LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
 /** Adresses des trois planches, remplacées par la fabrication (scripts/build.mjs). */
 declare const __IMG__: { balls: string; aura: string; roll: string; crest: string; fins: string; reine: string };
 type Ctx = CanvasRenderingContext2D;
@@ -48,7 +48,7 @@ export function bolt(g: Ctx, r: number, a0: number, len: number, seed: number, w
  * `back` : derrière la balle ; sinon, devant.
  */
 export function effect(g: Ctx, b: Ball, r: number, t: number, k: number, back: boolean) {
-  if (b.skin || b.rar < 2) return; const own = AURAS[b.id]; if (own) { g.save(); g.scale(r, r); g.globalAlpha *= Math.min(1, k); g.lineCap = g.lineJoin = 'round'; own(g, t, back); g.restore(); return; } const o = g.globalCompositeOperation, al = g.globalAlpha; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (bare(b) || b.rar < 2) return; const own = AURAS[b.id]; if (own) { g.save(); g.scale(r, r); g.globalAlpha *= Math.min(1, k); g.lineCap = g.lineJoin = 'round'; own(g, t, back); g.restore(); return; } const o = g.globalCompositeOperation, al = g.globalAlpha; g.lineCap = 'round'; g.lineJoin = 'round';
   if (b.rar === ANCIENT) ancient(g, b, r, t, k * al, back);
   else if (b.rar === MYTHIC) {
     if (back) {
