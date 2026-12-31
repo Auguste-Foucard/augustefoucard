@@ -30,7 +30,8 @@ function engineSig(): string {
   for (const [x, y, dx, dy, mods] of [[180, 540, 60, -900, 0], [60, 540, -80, -700, 0], [300, 540, 30, -980, MODS.bounce], [180, 540, -250, -800, MODS.oil], [60, 420, 300, -640, MODS.repel]] as const) { const r = simulate(cc, x, y, { tick: 40, dx, dy, mods }, P, { others: [{ k: 1, x: 200, y: 350, P }, { k: 2, x: 120, y: 200, P, rep: true }] }); out.push(r.x, r.y, r.end, r.bounces, ...r.others.flatMap((o) => [o.x, o.y])); }
   return (engine = hash(out.join()));
 }
-export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(course(id)))}`;
+/** Version des obstacles mobiles : seuls les parcours qui en ont changent d'empreinte. */ const MOVERS = 'm2';
+export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(course(id)) + (course(id).movers ? MOVERS : ''))}`;
 /** Le film se rejoue-t-il encore à l'identique ? */
 export const valid = (f: Film) => f.courses.every((id, i) => sigOf(id) === f.sig[i]);
 

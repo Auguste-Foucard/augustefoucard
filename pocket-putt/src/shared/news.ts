@@ -6,6 +6,10 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.23', date: '2026-12-31', title: 'Des obstacles qui poussent vraiment',
+    feat: [['ffa', 'Chacun pour soi : quatre joueurs, un seul gagnant. Le mode est dans « Autres modes », à l’accueil, avec le Tournoi et la Ligue 2v2.']],
+    play: [['flag', 'Une barrière qui tourne ou qui coulisse pousse maintenant les balles arrêtées, même quand ce n’est pas leur tour. Plus elle va vite, plus la balle part fort.'], ['spark', 'Être poussé par un obstacle ne compte jamais comme un tir. Et si un obstacle s’acharne sur une balle, elle est mise à l’abri à côté.']],
+    fix: [['check', 'Les obstacles ne traversent plus les balles posées et ne les coincent plus dans un mur. Les replays montrent ces chocs, même en x2 et x4.']] },
   { v: '5.22', date: '2026-12-31', title: 'Tie-break plus clair',
     play: [['target', 'Les distances ne s’affichent que lorsqu’une balle est sur la cible. Avant, on joue sans mesure.'], ['flag', 'Si personne n’atteint la cible en dix tirs chacun, la balle la plus proche gagne.']],
     fix: [['check', 'Une balle qui touche le bord de la cible compte maintenant comme posée dessus.']] },

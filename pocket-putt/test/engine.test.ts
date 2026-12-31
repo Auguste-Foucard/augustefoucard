@@ -110,7 +110,7 @@ test('chocs entre balles : déterministes, sans jamais traverser un mur ni une a
       const [A, B, C] = [0, 1, 2].map((k) => spots[(i * 7 + k * 13) % 40]), far = [A, B, C].every((p, k, l) => l.every((q, j) => j <= k || Math.hypot(p[0] - q[0], p[1] - q[1]) > 15)); if (!far) continue;
       const a = Math.atan2(B[1] - A[1], B[0] - A[0]) + (r() - 0.5) * 0.12, p = 0.2 + r() * 0.8, s = { tick: i * 50, dx: Math.trunc(Math.cos(a) * p * 1000), dy: Math.trunc(Math.sin(a) * p * 1000), mods: 0 }, others = [{ k: 1, x: B[0], y: B[1], P: STANDARD }, { k: 2, x: C[0], y: C[1], P: STANDARD }];
       const q = simulate(cc, ...A, s, STANDARD, { others, record: true }), z = simulate(cc, ...A, s, STANDARD, { others }); assert.deepEqual([q.x, q.y, q.end, q.others.map((o) => [o.x, o.y, o.holed, o.water])], [z.x, z.y, z.end, z.others.map((o) => [o.x, o.y, o.holed, o.water])]);
-      for (const l of [q.path, ...q.others.map((o) => o.path)]) for (let k = 0; k < l.length; k += 2) assert.ok(inPoly(c.outline, l[k], l[k + 1]), c.id + ' traverse une bordure'); for (const o of q.others) { if (o.hit) hits++; if (o.water) wet++; if (o.holed) holed++; if (!o.hit) assert.deepEqual([o.x, o.y], [o.path[0], o.path[1]]); }
+      for (const l of [q.path, ...q.others.map((o) => o.path)]) for (let k = 0; k < l.length; k += 2) assert.ok(inPoly(c.outline, l[k], l[k + 1]), c.id + ' traverse une bordure'); for (const o of q.others) { if (o.hit) hits++; if (o.water) wet++; if (o.holed) holed++; if (!o.hit && !c.movers) /* un obstacle mobile peut l’avoir poussée */ assert.deepEqual([o.x, o.y], [o.path[0], o.path[1]]); }
     } }
   console.log('chocs', hits, 'poussées dans l’eau', wet, 'poussées dans le trou', holed); assert.ok(hits > 500 && wet > 20 && holed > 5);
 });
