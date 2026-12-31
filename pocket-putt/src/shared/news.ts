@@ -6,12 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
-  { v: '5.27', date: '2027-01-01', title: 'Les saisons',
-    feat: [['crown', 'Une saison dure 30 jours. Touche « Saison 1 » dans le Classement pour voir tout ce qu’elle rapporte.'], ['gift', 'Ton meilleur rang de la saison compte : pièces, diamants, coffre, une médaille, un titre et deux balles exclusives, « Étincelle » et « Bouquet final ».'], ['podium', 'Ton profil garde l’historique de tes saisons : médaille, place mondiale, victoires et défaites.']],
-    more: [['check', 'À la fin d’une saison, rien n’est remis à zéro : tes points, tes balles et tes achats restent à toi.']] },
-  { v: '5.26', date: '2026-12-31', title: 'Un événement chaque semaine',
-    feat: [['spark', 'Chaque lundi, un nouvel événement, à droite de l’accueil : Pleine puissance, Maître des rebonds, Chaos, Puriste, Précision absolue, Survie, puis Coupe royale.'], ['crown', 'Marque des points en jouant et débloque quatre étapes : pièces, diamants, coffres et un titre exclusif à chaque événement.'], ['ffa', 'Les vrais joueurs y sont réunis en premier. Ton classement ne bouge pas, sauf pendant la Coupe royale, qui est un vrai tournoi.']],
-    more: [['sapin', 'L’événement de Noël est au même endroit, dans l’onglet « Noël », jusqu’au 17 janvier.']],
+  { v: '5.26', date: '2026-12-31', title: 'Événements et saisons',
+    feat: [['spark', 'Chaque lundi, un nouvel événement, à droite de l’accueil : Pleine puissance, Maître des rebonds, Chaos, Puriste, Précision absolue, Survie, puis Coupe royale. Quatre étapes à débloquer, dont un titre exclusif.'], ['crown', 'Une saison dure 30 jours. Ton meilleur rang rapporte une médaille, des pièces, un coffre, un titre et deux balles exclusives : « Étincelle » et « Bouquet final ». Touche « Saison 1 » dans le Classement.'], ['podium', 'Ton profil garde l’historique de tes saisons.']],
+    more: [['check', 'À la fin d’une saison, rien n’est remis à zéro : tes points, tes balles et tes achats restent à toi.'], ['sapin', 'L’événement de Noël est au même endroit que celui de la semaine, dans l’onglet « Noël », jusqu’au 17 janvier.']],
     fix: [['podium', 'Ligue 2v2 : une défaite au tie-break rapporte bien son point.'], ['clock', 'Historique et replays : le tie-break apparaît maintenant avec les distances.']] },
   { v: '5.25', date: '2026-12-31', title: '24 nouvelles balles',
     feat: [['wstar', '24 nouvelles balles : Le Buteur, Onze d’or, Fennec, Zellige, Perle des Comores, Kintsugi, Horloge astrale, Singularité, Atlas des mondes… Tu peux les trier par thème : football, pays, cultures, humour, objets.'], ['spark', 'Chaque balle, ancienne ou nouvelle, a ses propres effets : au repos, en roulant, contre un mur, dans le trou et quand tu la gagnes. Tout le monde les voit, spectateurs compris.'], ['target', 'Les atouts des balles sont maintenant des pourcentages qui montent avec leur niveau, jusqu’au double. Dix atouts, dont Aimant, Nomade, Dynamo et Souplesse.']],
