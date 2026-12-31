@@ -8,7 +8,7 @@ export type Line = [string, string];
 export const NOTES: Note[] = [
   { v: '5.27', date: '2026-12-31', title: 'Chacun pour soi : jusqu’à la dernière place',
     play: [['ffa', 'Une balle est rentrée ? La manche continue pour la 2e, puis la 3e place. En haut de l’écran, tu vois quelle place est en jeu.']],
-    more: [['podium', 'À la fin de chaque manche et de la partie, un classement clair : 1, 2, 3, 4.']] },
+    more: [['podium', 'À la fin de chaque manche et de la partie, un classement clair : 1, 2, 3, 4.'], ['mail', 'Après une partie, le jeu te propose d’activer les notifications : messages, invitations et demandes d’ami. Tu acceptes ou non.']] },
   { v: '5.26', date: '2026-12-31', title: 'Événements et saisons',
     feat: [['spark', 'Chaque lundi, un nouvel événement, à droite de l’accueil : Pleine puissance, Maître des rebonds, Chaos, Puriste, Précision absolue, Survie, puis Coupe royale. Quatre étapes à débloquer, dont un titre exclusif.'], ['crown', 'Une saison dure 30 jours. Ton meilleur rang rapporte une médaille, des pièces, un coffre, un titre et deux balles exclusives : « Étincelle » et « Bouquet final ». Touche « Saison 1 » dans le Classement.'], ['podium', 'Ton profil garde l’historique de tes saisons.']],
     more: [['check', 'À la fin d’une saison, rien n’est remis à zéro : tes points, tes balles et tes achats restent à toi.'], ['sapin', 'L’événement de Noël est au même endroit que celui de la semaine, dans l’onglet « Noël », jusqu’au 17 janvier.']],
