@@ -20,11 +20,11 @@ export class Replay {
   /** Le lecteur s'efface dès qu'une vraie partie prend l'écran. */
   get on() { return this.g.m?.id === this.mine; }
   /** Résultats de chaque manche. Les replays d'avant la 5.3 ne gardaient que l'équipe gagnante. */
-  private get res(): RoundRes[] { return this.f.rs?.length ? this.f.rs : this.f.res.map((win, i) => ({ course: this.f.courses[i], order: [], teams: [], win, ...(course(this.f.courses[i]).target ? { tie: true } : {}) })); }
+  private get res(): RoundRes[] { return this.f.rs?.length ? this.f.rs : this.f.res.map((win, i) => ({ course: this.f.courses[i], order: [], teams: [], win, ...(course(this.f.courses[i]).tie ? { tie: true } : {}) })); }
   private round(r: number) {
     const f = this.f, c = course(f.courses[r]), res = this.res.slice(0, r);
     const wins = f.wins.map((_, t) => res.filter((x) => x.win === t).length);
-    this.m = { id: this.mine, room: '', mode: f.mode, kind: f.kind, std: false, bo: f.courses.length, v: 4, slots: f.slots.map((s) => ({ ...s, bot: undefined })), courses: f.courses, ...(f.look ? { look: f.look } : {}), ...(f.tour ? { tour: f.tour, leg: f.leg } : {}), round: r, phase: 'play', results: res, wins, winner: -1, film: [], t0: clk.now(), until: 0, turn: { i: 0, at: 0, end: 1e9 }, ...(c.target ? { tb: f.wins.map((_, t) => t) } : {}),
+    this.m = { id: this.mine, room: '', mode: f.mode, kind: f.kind, std: false, bo: f.courses.length, v: 4, slots: f.slots.map((s) => ({ ...s, bot: undefined })), courses: f.courses, ...(f.look ? { look: f.look } : {}), ...(f.tour ? { tour: f.tour, leg: f.leg } : {}), round: r, phase: 'play', results: res, wins, winner: -1, film: [], t0: clk.now(), until: 0, turn: { i: 0, at: 0, end: 1e9 }, ...(c.tie ? { tb: f.wins.map((_, t) => t) } : {}),
       balls: f.slots.map((s) => ({ x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: s.powers.map(() => 1), prev: null, seg: null, bounces: 0, used: 0, place: true, out: true })) } as unknown as Match;
     this.g.setMatch(this.m, '');
   }

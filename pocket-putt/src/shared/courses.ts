@@ -1,4 +1,4 @@
-import { mirror, serrer, type Course, type V } from './course.ts';
+import { mirror, serrer, type Course, type TieKind, type V } from './course.ts';
 import { TERRAINS } from './terrains.ts';
 import { TERRAINS2 } from './terrains2.ts';
 import { TERRAINS3 } from './terrains3.ts';
@@ -163,7 +163,7 @@ const byId = new Map<string, Course>();
 export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); byId.set(m.id, m); }
 EVERY.forEach(addCourse);
 /** Terrains de départage : pas de trou (rangé hors du terrain), une cible. Ils ne font pas partie des parcours. */
-const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, ...o });
+const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, tie: { kind: 'express', shots: 1 }, ...o });
 [cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
   cible('cible2', 'plage', [180, 190], { bumps: [{ x: 90, y: 330, r: 15, m: 'rubber' }, { x: 270, y: 330, r: 15, m: 'rubber' }] }),
   cible('cible3', 'montagne', [136, 190], { bars: [{ a: [22, 372], b: [150, 372], r: 6 }] }),
@@ -172,6 +172,19 @@ const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], ta
   cible('cible5', 'plage', [180, 236], { grounds: [{ s: 'water', rect: [22, 40, 316, 84] }] }),
   cible('cible6', 'chateau', [214, 200], { edge: 'stone', bars: [{ a: [90, 390], b: [270, 350], r: 6, m: 'stone' }] })].forEach((c) => byId.set(c.id, c));
 export const TARGETS = ['cible1', 'cible2', 'cible3', 'cible4', 'cible5', 'cible6'];
+/**
+ * Épreuves du tie-break : nom affiché, tirs par joueur, chance d'être tirée (%), terrains. Hors de la cible, ce sont de vrais parcours, avec leur trou,
+ * choisis pour qu'un bon joueur puisse rentrer sa balle dans le nombre de tirs donné sans que ce soit acquis.
+ */
+export const TIES: Record<TieKind, { name: string; shots: number; odds: number; on: string[] }> = {
+  express: { name: 'Précision express', shots: 1, odds: 20, on: TARGETS },
+  double: { name: 'Double précision', shots: 2, odds: 25, on: ['potager', 'maree', 'lagune', 'nenuphars', 'oasis', 'pas-japonais', 'chapelet'] },
+  tech: { name: 'Parcours technique', shots: 4, odds: 20, on: ['cyclone', 'antichambre', 'balancier', 'volcan', 'herse', 'paravent', 'trefle'] },
+  long: { name: 'Longue distance', shots: 5, odds: 15, on: ['g-flipper', 'l-ruines', 'l-passerelles', 'g-labyrinthe', 'l-cour', 'g-citadelle', 'g-delta', 'l-dedale', 'g-caldeira'] },
+  maitre: { name: 'Épreuve de maîtrise', shots: 4, odds: 20, on: ['archipel', 'dunes', 'versant', 'nautile', 'embranchement', 'l-ricochet'] },
+};
+/** Le terrain garde son identifiant, suivi de l'épreuve : joueurs, spectateurs et replays savent ainsi tous à quoi l'on joue. */
+for (const [k, t] of Object.entries(TIES) as [TieKind, (typeof TIES)[TieKind]][]) if (k !== 'express') t.on = t.on.map((id) => { const c = { ...byId.get(id)!, id: `${id}~tb-${k}`, tie: { kind: k, shots: t.shots } }; byId.set(c.id, c); return c.id; });
 /** Variante décorée d'un parcours classique : même géométrie, même physique, seul l'habillage change. */
 export function addDecorated(ev: string, deco: NonNullable<Course['deco']>) { for (const c of EVERY) byId.set(`${c.id}~${ev}`, { ...c, id: `${c.id}~${ev}`, deco }); }
 /** Identifiant d'origine, sans variante miroir ni décor. */

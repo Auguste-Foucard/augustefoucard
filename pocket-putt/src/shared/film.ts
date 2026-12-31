@@ -46,7 +46,7 @@ export function facts(f: Film, i: number, o: { win: boolean; used: number; gap: 
   const me = f.slots[i], foe = (k: number) => f.slots[k].team !== me.team, shots: Coup[] = [], n = new Map<number, number>(); let victim = 0, gifted = 0;
   for (const t of f.takes) {
     const c = course(f.courses[t[0]]), s = t[1], r = once(f, t); if (s !== i) { const q = r.others.find((x) => x.k === i); if (q && foe(s)) { if (q.killed || q.water) victim++; if (q.holed) gifted++; } continue; }
-    const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); if (c.target) continue; const h = [c.hole, ...(c.hole2 ? [c.hole2] : [])], to = (x: number, y: number) => Math.min(...h.map((q) => Math.hypot(q[0] - x, q[1] - y))), on = r.holed || r.water ? '' : surfaceAt(c, r.x, r.y), l = (g: (x: SimResult['others'][number]) => boolean) => r.others.filter(g).length;
+    const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); if (c.tie) continue; const h = [c.hole, ...(c.hole2 ? [c.hole2] : [])], to = (x: number, y: number) => Math.min(...h.map((q) => Math.hypot(q[0] - x, q[1] - y))), on = r.holed || r.water ? '' : surfaceAt(c, r.x, r.y), l = (g: (x: SimResult['others'][number]) => boolean) => r.others.filter(g).length;
     shots.push({ p: forceOf((Math.hypot(t[5], t[6]) / 1000) * me.P.vmax), n: k, bounces: r.bounces, wet: r.water, holed: r.holed, lip: r.events.some((e) => e.k === 'lip' && e.b === undefined), d0: to(t[2], t[3]), d1: r.holed ? 0 : to(r.x, r.y), far: Math.hypot(r.x - t[2], r.y - t[3]), sand: on === 'sand', ice: on === 'ice', portal: r.events.some((e) => e.k === 'portal' && e.b === undefined),
       hit: l((x) => x.hit && foe(x.k)), sunk: l((x) => x.water && foe(x.k)), kill: l((x) => !!x.killed && foe(x.k)), gift: l((x) => x.holed && foe(x.k)), oops: l((x) => (x.water || !!x.killed) && !foe(x.k)), help: l((x) => x.holed && !foe(x.k)) });
   }
@@ -60,7 +60,7 @@ export function facts(f: Film, i: number, o: { win: boolean; used: number; gap: 
 export function highlights(f: Film, i: number): { score: number; film: Film }[] {
   const out: { score: number; film: Film }[] = [], n = new Map<number, number>();
   for (const t of f.takes) {
-    if (t[1] !== i) continue; const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); const c = course(f.courses[t[0]]); if (c.target) continue;
+    if (t[1] !== i) continue; const k = (n.get(t[0]) ?? 0) + 1; n.set(t[0], k); const c = course(f.courses[t[0]]); if (c.tie) continue;
     const r = once(f, t), kills = r.others.filter((o) => o.killed && f.slots[o.k].team !== f.slots[i].team).length, wet = r.others.filter((o) => o.water && f.slots[o.k].team !== f.slots[i].team).length, far = Math.hypot(t[2] - c.hole[0], t[3] - c.hole[1]);
     if (!r.holed && !kills && !wet) continue;
     const score = Math.round((r.holed ? 10 + (k === 1 ? 45 : 0) + Math.min(6, r.bounces) * 7 + far / 14 : 0) + kills * 38 + wet * 34 + (c.size && r.holed ? 6 : 0)); if (score < 36) continue;
