@@ -4,15 +4,15 @@ import { crews, gather, next, QMODES, reach, SEARCH, seatsOf, split, type QEntry
 const R = new Map<string, number>(), rate = (u: string) => R.get(u) ?? 1000, rnd = Math.random; let k = 0;
 const E = (mode: QMode, n = 1, ts = 0, elo = 1000, x: Partial<QEntry> = {}): QEntry => { const uids = Array.from({ length: n }, () => { const u = 'u' + ++k; R.set(u, elo); return u; }); return { mode, uids, ts, room: null, ...x }; }, humans = (g: QEntry[] | null) => g?.flatMap((e) => e.uids).length ?? 0;
 
-test('deux joueurs proches se trouvent tout de suite, deux joueurs éloignés en moins de cinq secondes', () => {
-  for (let i = 0; i < 300; i++) { const a = E('duel', 1, 0, 1000), b = E('duel', 1, 0, 1140); assert.equal(humans(next([a, b], 0, SEARCH, rate, rnd)), 2); const c = E('duel', 1, 0, 2600); assert.equal(next([a, c], 0, SEARCH, rate, rnd), null); assert.equal(next([a, c], 2000, SEARCH, rate, rnd), null); assert.equal(humans(next([a, c], 5000, SEARCH, rate, rnd)), 2); }
-  assert.ok(reach(0) < reach(1000) && reach(1000) < reach(4000) && reach(4000) < reach(5000));
+test('deux joueurs proches se trouvent tout de suite, deux joueurs éloignés en deux secondes', () => {
+  for (let i = 0; i < 300; i++) { const a = E('duel', 1, 0, 1000), b = E('duel', 1, 0, 1140); assert.equal(humans(next([a, b], 0, SEARCH, rate, rnd)), 2); const c = E('duel', 1, 0, 2600); assert.equal(next([a, c], 0, SEARCH, rate, rnd), null); assert.equal(next([a, c], 1000, SEARCH, rate, rnd), null); assert.equal(humans(next([a, c], 2000, SEARCH, rate, rnd)), 2); }
+  assert.ok(reach(0) < reach(1000) && reach(1000) < reach(1900) && reach(1900) < reach(2000)); assert.ok(SEARCH <= 3000 && SEARCH > 2000, 'trois secondes au plus, et le temps de s’ouvrir à tous');
 });
 test('un joueur seul attend la fin de la recherche, dans tous les modes', () => { for (const m of QMODES) { const a = E(m); assert.equal(next([a], SEARCH - 1, SEARCH, rate, rnd), null, m); assert.equal(humans(next([a], SEARCH, SEARCH, rate, rnd)), 1, m); } });
 test('jamais deux parties avec des virtuels quand une seule suffit', () => {
   for (const m of QMODES) for (let i = 0; i < 400; i++) {
     const big = m === 'duel' || m === 'ffa' ? 1 : m === 'trio' ? 3 : 2, q = Array.from({ length: 1 + Math.floor(rnd() * 5) }, () => { const n = 1 + Math.floor(rnd() * big); return E(m, n, Math.floor(rnd() * 9000), 600 + rnd() * 2000, n === 2 && (m === 'tour2' || m === 'lig') ? { duos: 1 } : {}); });
-    let l = [...q]; const parts: QEntry[][] = []; for (let t = 0; t <= 30000 && l.length; t += 1000) for (let g; (g = next(l.filter((e) => e.ts <= t), t, SEARCH, rate, rnd)); ) { parts.push(g); l = l.filter((e) => !g!.includes(e)); }
+    let l = [...q]; const parts: QEntry[][] = []; for (let t = 0; t <= 30000 && l.length; t += 1000) for (let g; (g = next(l.filter((e) => e.ts <= t), t, 15000, rate, rnd)); ) { parts.push(g); l = l.filter((e) => !g!.includes(e)); }
     assert.equal(l.length, 0, 'tout le monde joue'); const open = parts.filter((g) => humans(g) < seatsOf(g)); if (open.length > 1 && (m === 'duel' || m === 'ffa' || m === 'tour')) assert.fail(m);
     for (const a of open) for (const b of open) if (a !== b) assert.ok(gather(a[0], [...a, ...b], 1e9, rate, rnd).length < a.length + b.length, m + ' : ces deux parties tenaient en une');
   }

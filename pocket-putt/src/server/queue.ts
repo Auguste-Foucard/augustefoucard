@@ -7,10 +7,10 @@ export type QMode = 'duel' | 'duo' | 'trio' | 'ffa' | 'tour' | 'tour2' | 'lig';
 /** Un joueur seul, une équipe, ou tout un salon de tournoi. */
 export interface QEntry { mode: QMode; uids: string[]; ts: number; room: string | null; /** parcours d'événement demandé */ ev?: { course: string | null }; /** tournoi : taille voulue */ size?: number; /** tournoi à deux : équipes déjà complètes */ duos?: number; /** autres joueurs déjà trouvés, tel qu'affiché */ o?: number }
 export const QMODES: QMode[] = ['duel', 'duo', 'trio', 'ffa', 'tour', 'tour2', 'lig'];
-/** Temps de recherche avant les adversaires virtuels : 15 s ; les deux tiers si tous les autres joueurs connectés sont en partie ; 3,5 s si personne d'autre n'est en ligne. */
-export const SEARCH = 15000, ALONE = 2 / 3, EMPTY = 3500 / 15000;
-/** Écart de classement accepté après `ms` de recherche ; sans limite au bout de cinq secondes. */
-export const reach = (ms: number) => (ms >= 5000 ? Infinity : 150 + ms * 0.15);
+/** Temps de recherche avant les adversaires virtuels : 3 s si un autre joueur est libre ; 2,5 s s'ils sont tous en partie ou s'il n'y a personne. */
+export const SEARCH = 3000, ALONE = 2500 / 3000, EMPTY = 2500 / 3000;
+/** Écart de classement accepté après `ms` de recherche ; sans limite au bout de deux secondes : un vrai joueur, même éloigné, vaut mieux qu'un virtuel. */
+export const reach = (ms: number) => (ms >= 2000 ? Infinity : 150 + ms * 0.4);
 const TEAMSIZE: Partial<Record<QMode, number>> = { duel: 1, duo: 2, trio: 3 }, isTour = (m: QMode) => m === 'tour' || m === 'tour2' || m === 'lig';
 const sizeOf = (l: QEntry[]) => (l[0].mode === 'lig' ? 4 : l[0].mode === 'tour2' ? 8 : Math.max(...l.map((e) => e.size ?? 8)));
 const count = (l: QEntry[]) => l.reduce((a, e) => a + e.uids.length, 0), mean = (l: number[]) => l.reduce((a, x) => a + x, 0) / Math.max(1, l.length);
