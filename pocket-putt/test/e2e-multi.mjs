@@ -3,7 +3,7 @@
  * (balle, joueur, durée réellement montrée). On compare ensuite les écrans entre eux. MODE = duel, duo ou trio.
  */
 import assert from 'node:assert/strict'; import postgres from 'postgres'; import { chromium, log, player, sleep, uniq } from './e2e-lib.mjs';
-import { BALL, BALLS, ballOf, statsOf, params } from '../src/shared/data.ts';
+import { BALL, BALLS, passives, statsOf, params } from '../src/shared/data.ts';
 const LAST = JSON.parse(/LAST = (\[.*?\])/.exec((await import('node:fs')).readFileSync('src/client/finish.ts', 'utf8'))[1]), lasts = (b) => (b.skin ? 0.9 : LAST[b.rar]);
 const MODE = process.env.MODE ?? 'duel', N = { duel: 2, duo: 4, trio: 6 }[MODE], H = Math.min(N, Number(process.env.HUMANS ?? N)), IDS = [process.env.BALLE ?? 'roi', 'sphinx', 'miroir', 'arbre', 'forge', 'carillon'], VISE = 'leviathan';
 const b = await chromium.launch(), P = await Promise.all([...Array(H + 1)].map((_, i) => player(b, uniq(['Ana', 'Bob', 'Cle', 'Dan', 'Eva', 'Fil', 'Gus'][i])))), W = P[H], J = P.slice(0, H); await Promise.all(P.map((p) => p.signup()));
@@ -25,7 +25,7 @@ try {
   const st = await J[0].state(() => __ppl.net.ask('start')); assert.ok(!st.error, st.error); await Promise.all(J.map((p) => p.wait(() => !!__ppl.game.m))); await Promise.all(J.map((p) => p.ready())); await Promise.all(J.map(spy));
   // chacun voit la vraie balle, le vrai niveau et les vraies statistiques de tous
   const ref = await balles(J[0]); log(ref.map((x) => x.slice(0, 2).join(':')).join('  ')); assert.equal(ref.length, N); for (const p of J) assert.deepEqual(await balles(p), ref, 'mêmes balles partout');
-  for (let i = 0; i < H; i++) { const me = await J[i].state(() => { const G = __ppl.game; return [G.m.slots[G.me].ball, JSON.stringify(Object.entries(G.m.slots[G.me].P).sort())]; }); assert.equal(me[0], IDS[i], 'ma balle équipée'); assert.equal(me[1], JSON.stringify(Object.entries(params(statsOf({ pow: i * 2, pre: 12 - i * 2 }, IDS[i], 1), ballOf(IDS[i]).special)).sort()), 'mes statistiques'); }
+  for (let i = 0; i < H; i++) { const me = await J[i].state(() => { const G = __ppl.game; return [G.m.slots[G.me].ball, JSON.stringify(Object.entries(G.m.slots[G.me].P).sort())]; }); assert.equal(me[0], IDS[i], 'ma balle équipée'); assert.equal(me[1], JSON.stringify(Object.entries(params(statsOf({ pow: i * 2, pre: 12 - i * 2 }, IDS[i], 1), passives(IDS[i], 1))).sort()), 'mes statistiques'); }
   const human = ref.filter((x) => J.some((p) => p.name === x[0])).map((x) => x[1]); for (const x of ref) if (!J.some((p) => p.name === x[0])) assert.ok(!human.includes(x[1]), 'un adversaire virtuel ne copie pas la balle d’un joueur');
   // toucher la ligne d'un joueur, n'importe où sur son nom, ouvre son classement et ses statistiques ; la retoucher les referme
   for (const p of J.slice(0, 2)) for (let k = 0; k < 2; k++) { const row = p.page.locator('#board .sr b').nth(k); await row.tap(); await p.page.waitForSelector('#qs .mini .mt'); await sleep(350); const x = await p.page.textContent('#qs .mini'); assert.match(x, /Force/); assert.match(x, /Précision/); if (p === J[0]) await p.shot(`${MODE}-fiche${k}`); await row.tap(); await p.page.waitForSelector('#qs .mini', { state: 'detached' }); } log('fiches ouvertes depuis le tableau');

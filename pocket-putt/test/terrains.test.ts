@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { COURSES } from '../src/shared/courses.ts';
 import { inPoly } from '../src/shared/course.ts';
 import { compile, HZ, MODS, simulate, spread, surfaceAt } from '../src/shared/physics.ts';
-import { params, statsOf, ballOf } from '../src/shared/data.ts';
+import { params, statsOf, passives } from '../src/shared/data.ts';
 import { teeFree, teeSpots, teesOf } from '../src/shared/tee.ts';
 import { think } from '../src/shared/ai.ts';
 
 const rng = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Balle de départ, aucune amélioration. */
-const NEW = params(statsOf({ pow: 0, pre: 0 }, 'atlas', 1), ballOf('atlas').special);
+const NEW = params(statsOf({ pow: 0, pre: 0 }, 'atlas', 1), passives('atlas', 1));
 
 test('balle de départ : trou accessible partout, sans tir parfait', () => {
   let line = '';

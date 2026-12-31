@@ -10,6 +10,7 @@ import { biomeOf, pickBiome, skin } from './skins.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
 import { drawFinish, idle, lasts } from './finish.ts';
+import { bounceLasts, drawBounce } from './rebonds.ts';
 import { drawTrail, feed, newPath, sparks, type Path } from './trails.ts';
 import { icon } from './icons.ts';
 import { face as pic } from './photo.ts';
@@ -62,6 +63,7 @@ export class Game {
   /** visée d'un autre joueur, reçue en direct */ private far: { s: number; x: number; y: number; tx: number; ty: number; mods: number; t: number } | null = null; private sentAim = { t: 0, x: 0, y: 0, m: 0, on: false };
   /** visée d'un adversaire virtuel : son tir est décidé, il l'ajuste jusqu'au moment de frapper */ private bot: { s: number; shot: Shot; from: number; side: number } | null = null;
   /** balles en train de tomber : leur finition, avec le tick de l'événement pour graine commune à tous les écrans */ private fins: { id: string; x: number; y: number; s: number; t: number }[] = []; /** une seule finition par balle et par manche, quoi que renvoie le réseau */ private feted = new Set<string>();
+  /** petites scènes de contact avec un mur, une par choc */ private hops: { id: string; x: number; y: number; t: number; p: number; s: number }[] = [];
   private pvKey = ''; private pv: SimResult | null = null; /** tick de départ de ce calcul */ private pvAt = 0; private tags: { x: number; y: number; w: number }[] = []; /** recul du terrain après un choc, en pixels */ private jolt: [number, number] = [0, 0]; /** l'image se fige un instant sur un gros choc */ private hold = 0; /** éclair de départ d'un tir */ private dash: { x: number; y: number; t: number; p: number; k: number } | null = null; private rings: { x: number; y: number; t: number; p: number }[] = [];
   constructor() {
     addEventListener('resize', () => this.layout()); visualViewport?.addEventListener('resize', () => this.layout());
@@ -343,6 +345,7 @@ export class Game {
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (clk.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
+    this.hops = this.hops.filter((h) => { const u = (clk.now() - h.t) / 1000; if (u < 0 || u >= bounceLasts(ballOf(h.id))) return false; return drawBounce(g, ballOf(h.id), h.x, h.y, BALL_R, u, h.s, h.p); }); g.globalAlpha = 1;
     this.powers(g, items, time, dt); this.streak(g); for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, clk.now() / 1000); // sous toutes les balles
     this.scene.sky(g, time, this.see);
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
@@ -429,7 +432,7 @@ export class Game {
   get quiet() { return !this.m || document.hidden || (this.still && this.fins.every((f) => clk.now() - f.t >= lasts(ballOf(f.id)) * 1000)); }
   private event(e: { k: string; t: number; x: number; y: number; v: number; b?: number }, i: number) {
     const far = i === this.me ? 1 : 0.6; if (e.b !== undefined) i = e.b; const p = Math.min(1, (e.v / 1500) ** 0.7); if (SHOCK.includes(e.k)) { if (!this.still || !this.world) this.squash(i, e.t, p); const a = this.gh[i].hit?.a ?? 0; if (e.k !== 'hit') this.push(-Math.cos(a), -Math.sin(a), p); } const s = this.scene, vol = this.c.theme === 'volcan' || biomeOf(this.c) === 'volcanique'; sfx(e.k, p, far);
-    if (p > 0.12 && SHOCK.includes(e.k)) { this.rings.push({ x: e.x, y: e.y, t: clk.now(), p }); if (this.rings.length > 12) this.rings.shift(); s.burst(e.x, e.y, Math.round(2 + p * 6), sparks(ballOf(this.m!.slots[i].ball)), 70 + 110 * p, 1.9, 0.4); }
+    if (p > 0.12 && SHOCK.includes(e.k)) { const id = this.m!.slots[i].ball; if (p > 0.3 && !CALM.matches) { this.hops.push({ id, x: e.x, y: e.y, t: clk.now(), p, s: Math.round(e.t) }); if (this.hops.length > 6) this.hops.shift(); } else { this.rings.push({ x: e.x, y: e.y, t: clk.now(), p }); if (this.rings.length > 12) this.rings.shift(); } s.burst(e.x, e.y, Math.round(2 + p * 4), sparks(ballOf(id)), 70 + 110 * p, 1.9, 0.4); }
     if (e.k === 'wall' || e.k === 'stone' || e.k === 'mover') s.burst(e.x, e.y, Math.round(3 + p * 6), '#fff6dc', 60 + 90 * p, 1.8, 0.35); else if (e.k === 'rubber') s.burst(e.x, e.y, 10, ['#e23f45', '#fff'], 120, 2.4, 0.4); else if (e.k === 'spring') { s.ping(e.x, e.y); s.burst(e.x, e.y, 12, ['#ffd257', '#ff3f8e', '#ffffff'], 170, 2.6, 0.45); } else if (e.k === 'leap') s.burst(e.x, e.y, 14, ['#9fd0ff', '#ffffff'], 130, 2.4, 0.4); else if (e.k === 'sand') s.burst(e.x, e.y, 12, '#f3dd98', 70, 2.2, 0.5); else if (e.k === 'tape') s.burst(e.x, e.y, 9, ['#ffb347', '#fff0c8'], 55, 2, 0.4); else if (e.k === 'snow') s.burst(e.x, e.y, 14, ['#fff', '#cfe3f0'], 80, 2.6, 0.55); else if (e.k === 'candy') s.burst(e.x, e.y, 9, ['#e6464c', '#fff'], 100, 2.1, 0.4); else if (e.k === 'mud') s.burst(e.x, e.y, 9, '#7b5b39', 60, 2.4, 0.5);
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(Math.round(10 + 20 * p)); }
     else if (e.k === 'float') s.burst(e.x, e.y, 14, ['#bfefff', '#ffffff', '#5cc8ee'], 80, 2.4, 0.6, 40); else if (e.k === 'wave') { this.waves.push({ x: e.x, y: e.y, t: clk.now() }); buzz(24); }

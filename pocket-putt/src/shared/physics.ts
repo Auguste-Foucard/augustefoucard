@@ -51,7 +51,9 @@ export const PAD_R = 17; const FLY = 400, KEEP = 0.55;
 export const flight = (p: { a: readonly number[]; b: readonly number[] }) => { const dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1]; return Math.max(48, Math.round((Math.sqrt(dx * dx + dy * dy) / FLY) * HZ)); };
 
 /** Caractéristiques effectives d'une balle pendant une manche. */
-export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** Précision : pourcentage de force jusqu'auquel la balle part exactement où l'on vise ; absent = tir toujours exact */ sure?: number; /** Confusion : demi-angle ajouté à tous les tirs (rad) */ wob?: number }
+export interface Params { vmax: number; brake: number; bounce: number; resist: number; capture: number; grip: number; aim: number; /** Précision : pourcentage de force jusqu'auquel la balle part exactement où l'on vise ; absent = tir toujours exact */ sure?: number; /** Confusion : demi-angle ajouté à tous les tirs (rad) */ wob?: number;
+  /** Atouts passifs de la balle, en part de 1 ; absents = aucun effet. `keep` : vitesse gardée au rebond ; `firm` : poussée adverse absorbée au repos ; `dyn` : accélérateurs ; `near` : trou plus accueillant sur un petit tir ; `port` : élan à la sortie d'un portail ; `soft` : recul absorbé quand elle percute, et choc des obstacles mobiles ; `flex` : dispersion en moins au-delà de la Précision */
+  keep?: number; firm?: number; dyn?: number; near?: number; port?: number; soft?: number; flex?: number }
 /**
  * Vitesse de départ (u/s) d'un tir à `n` % de force. Sur l'herbe, la distance suit à peu près la puissance 1,7 du pourcentage : 10 % effleure la balle, 30 % se dose sans crainte,
  * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
@@ -63,7 +65,7 @@ export function forceOf(v: number): number { let lo = 0, hi = 150; for (let i = 
 /** Demi-angle maximal (rad) `e` points de force au-dessus de la Précision : nul au seuil, puis de plus en plus ouvert, sans marche. */
 export const fan = (e: number) => (e <= 0 ? 0 : (Math.min(14, e * (0.04 + 0.004 * e)) * Math.PI) / 180);
 /** Demi-angle de la zone de tir pour une puissance p (0 à 1). Jusqu'à sa Précision, un joueur tire exactement où il vise ; la vitesse, elle, n'en dépend jamais. */
-export const spread = (P: Params, p: number) => (P.sure === undefined ? 0 : fan(forceOf(p * P.vmax) - P.sure) + (P.wob ?? 0));
+export const spread = (P: Params, p: number) => (P.sure === undefined ? 0 : fan(forceOf(p * P.vmax) - P.sure) * (1 - (P.flex ?? 0)) + (P.wob ?? 0));
 /** Sous Confusion : la Précision fond, et même le tir le plus doux n'est plus exact. La vitesse de la balle, elle, ne change pas. */
 export const dazed = (P: Params): Params => ({ ...P, sure: (P.sure ?? 0) * 0.55, wob: 0.075 });
 /** Composante d'un tir : au 1/64, valeur exacte en binaire. Un tout petit tir garde ainsi sa direction, identique partout. */
@@ -212,11 +214,14 @@ const body = (k: number, x: number, y: number, P: Params, mods: number, c: Cours
   mods, cap: P.capture * (mods & MODS.assist ? 1.55 : 1), anchor: Infinity, gate: portalAt(c, x, y), wx: 0, wy: 0, wt: 0, strong: !!(mods & MODS.bounce), onBoost: false, lip: false, last: surfaceAt(c, x, y), nudge: false, risk: -1, knocks: 0, nx: x, ny: y, back: 0, glide: 0, inn: 0, flow: 0, rx: x, ry: y, rt: 0, esc: false, thru: false, air: 0, pad: -1, kicks: 0, rep: false, inv: false, anc: false, fld: 0, killed: false, wade: surfaceAt(c, x, y) === 'water' ? 2 : 0, im: 1, miss2: 1e9, bounces: 0, hits: 0, path: [],
 });
 
+/** Force (%) jusqu'à laquelle un tir est un petit tir. */
+export const SHORT = 40;
 /** Calcule un tir complet, du départ jusqu'à l'arrêt de toutes les balles touchées. */
 export function simulate(cc: Compiled, sx: number, sy: number, shot: Shot, P: Params, o: SimOpts = {}): SimResult {
   const c = cc.c, rec = !!o.record, lim = o.maxTicks ?? MAX_TICKS, mods = shot.mods | 0, all = c.movers ?? NONE;
   const events: SimEvent[] = [], ev: Ev = rec ? (b, k, t, x, y, v) => { events.push(b.k < 0 ? { k, t, x, y, v } : { k, t, x, y, v, b: b.k }); } : null;
   const me = body(-1, sx, sy, P, mods, c), vm = (P.vmax * (mods & MODS.boost ? 1.25 : 1)) / 1000;
+  if (P.near && forceOf(vm * Math.sqrt(shot.dx * shot.dx + shot.dy * shot.dy)) <= SHORT) me.cap *= 1 + P.near;
   me.vx = shot.dx * vm; me.vy = shot.dy * vm; me.on = true; if (shot.anchor !== undefined) me.anchor = shot.anchor;
   me.t = o.t; if (me.wade) me.wade = 1; if (mods & MODS.ghost) me.thru = true; if (mods & MODS.heavy) me.im = 0.3;
   const bodies = [me]; if (o.others) for (const q of o.others) bodies.push(other(q, c));
@@ -263,6 +268,8 @@ function burst(bodies: Body[], tick: number, c: Course, ev: Ev): boolean {
   if (wave) { me.rep = true; me.im = 0; ev?.(me, 'wave', tick, me.x, me.y, 0); } return woke;
 }
 
+/** Part du choc qu'une balle encaisse : posée et poussée par un adversaire, son Ancrage en absorbe ; quand c'est elle qui percute, son Amortisseur limite le recul. */
+const give = (b: Body, by: Body) => (!b.on ? (b.t !== by.t ? 1 - (b.P.firm ?? 0) : 1) : !by.on ? 1 - (b.P.soft ?? 0) : 1);
 /** Chocs entre balles pendant un tick. Le point de contact est retrouvé sur le trajet : à pleine vitesse, rien n'est traversé. */
 function collide(bodies: Body[], tick: number, c: Course, ev: Ev): boolean {
   const R = 2 * BALL_R; let woke = false;
@@ -280,7 +287,8 @@ function collide(bodies: Body[], tick: number, c: Course, ev: Ev): boolean {
     if (a.mods & MODS.kill && a.t !== b.t && b.inv && shot) a.mods &= ~MODS.kill; // invincible : un simple choc
     else if (a.mods & MODS.kill && a.t !== b.t && shot) { a.mods &= ~MODS.kill; b.killed = b.hit = b.dead = true; b.on = false; b.at = tick; b.vx = b.vy = 0; a.hits++; ev?.(b, 'kill', tick, b.x, b.y, -vn); continue; }
     const J = ((1 + HIT_E) / (a.im + b.im)) * vn;
-    a.vx -= J * a.im * nx; a.vy -= J * a.im * ny; b.vx += J * b.im * nx; b.vy += J * b.im * ny; if (shot) { a.hits++; b.hits++; a.hit = b.hit = true; }
+    const ka = J * a.im * give(a, b), kb = J * b.im * give(b, a);
+    a.vx -= ka * nx; a.vy -= ka * ny; b.vx += kb * nx; b.vy += kb * ny; if (shot) { a.hits++; b.hits++; a.hit = b.hit = true; }
     for (const q of [a, b]) if (q.im || q.on) { if (!q.on) { q.on = true; q.last = surfaceAt(c, q.x, q.y); if (!shot) { q.nx = q.x; q.ny = q.y; } } q.glide = 0; q.nudge = !shot; if (shot) woke = true; }
     if (vn < -6) ev?.(a, 'hit', tick, a.x, a.y, -vn);
   }
@@ -349,6 +357,7 @@ function strike(cc: Compiled, bodies: Body[], tick: number, ev: Ev) {
     const q = squeezed(cc, movers, x, y, tick + 1); if (q) { [x, y] = q; const v = Math.max(60, Math.sqrt(vx * vx + vy * vy)); vx = q[2] * v; vy = q[3] * v; }
     if (!b.knocks++) { b.nx = b.x; b.ny = b.y; } b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.on = b.nudge = true; b.risk = -1; b.gate = portalAt(cc.c, x, y); b.kicks = 0; b.flow = b.inn = 0; b.last = surfaceAt(cc.c, x, y);
     if (b.anc) { b.vx *= 0.45; b.vy *= 0.45; } // ancrée : elle ne cède que ce qu'il faut
+    else if (b.P.soft) { b.vx *= 1 - b.P.soft; b.vy *= 1 - b.P.soft; }
     if (b.knocks > KNOCKS) { [b.ox, b.oy] = haven(cc, x, y, bodies, b); b.glide = Math.max(20, Math.ceil((Math.sqrt((b.ox - x) * (b.ox - x) + (b.oy - y) * (b.oy - y)) / 240) * HZ)); b.knocks = 0; }
     ev?.(b, 'mover', tick, x, y, Math.max(20, hard));
   }
@@ -387,8 +396,8 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     } else {
       const fr = wet ? AFLOAT : FRICTION[surf as Exclude<Surface, 'water'>], ease = Math.min(1, b.inn / EASE), lat = 1.6 * Math.max(0, Math.min(1, (400 - v0) / 240)); // une balle vive traverse et dévie ; lente, elle s'aligne sur le courant
       for (const f of flowsAt(cc, x, y)) if (inShape(f, x, y)) {
-        const [dx, dy] = f.dir, al = vx * dx + vy * dy; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f * GUST : 0;
-        if (al < 0) g += 80; else if (al < drift(f)) g += fr.a + fr.k * v0 + 240;
+        const [dx, dy] = f.dir, al = vx * dx + vy * dy, up = f.k === 'boost' ? 1 + (P.dyn ?? 0) : 1; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f * GUST * up : 0;
+        if (al < 0) g += 80; else if (al < drift(f) * up) g += fr.a + fr.k * v0 + 240;
         let ax = (dx * g - (vx - al * dx) * lat) * ease, ay = (dy * g - (vy - al * dy) * lat) * ease;
         // Tout près d'un mur, il ne pousse plus dedans : la balle rebondit et file au lieu d'y rester plaquée. Un mur presque en face garde sa poussée, elle doit pouvoir le contourner.
         if (b.wt > 0 && dx * b.wx + dy * b.wy > -0.85) { const q = ax * b.wx + ay * b.wy; if (q < 0) { ax -= q * b.wx; ay -= q * b.wy; } }
@@ -442,7 +451,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
       if (vn >= 0) continue;
       // Un choc violent rend un peu moins d'énergie qu'une touche légère.
       if (s.k === 'spring') { const k = Math.max(-vn * 1.02, KICK - FADE * b.kicks); b.kicks++; vx += (k - vn) * nx; vy += (k - vn) * ny; b.bounces++; ev?.(b, 'spring', tick, x, y, k); continue; }
-      let e = s.e >= 1 ? s.e : Math.min(0.97, s.e + P.bounce + SOFT - HARD * -vn);
+      let e = s.e >= 1 ? s.e : Math.min(0.97, (s.e + P.bounce + SOFT - HARD * -vn) * (1 + (P.keep ?? 0)));
       if (b.strong && vn < -30) { e = 1.25; b.strong = false; }
       vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
       if (s.e < 1) { const tvn = vx * nx + vy * ny; vx = (vx - tvn * nx) * SKIM + tvn * nx; vy = (vy - tvn * ny) * SKIM + tvn * ny; }
@@ -479,7 +488,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev) {
     if (!q) b.gate = 0;
     else if (b.gate !== q) {
       const p = c.portals[(q - 1) >> 1], from = q & 1 ? p.a : p.b, to = q & 1 ? p.b : p.a;
-      if (q & 1 || p.twoWay) { ev?.(b, 'portal', tick, x, y, 0); x += to[0] - from[0]; y += to[1] - from[1]; b.px = x; b.py = y; b.gate = q & 1 ? q + 1 : q - 1; ev?.(b, 'portal', tick, x, y, 1); } else b.gate = q;
+      if (q & 1 || p.twoWay) { ev?.(b, 'portal', tick, x, y, 0); x += to[0] - from[0]; y += to[1] - from[1]; b.px = x; b.py = y; b.gate = q & 1 ? q + 1 : q - 1; if (P.port) { vx *= 1 + P.port; vy *= 1 + P.port; } ev?.(b, 'portal', tick, x, y, 1); } else b.gate = q;
     }
   }
   b.x = x; b.y = y; b.vx = vx; b.vy = vy;

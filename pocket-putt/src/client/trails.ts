@@ -136,10 +136,11 @@ export function drawTrail(g: Ctx, b: Ball, p: Path, r: number, t: number) {
 }
 /** Couleurs des éclats au rebond, propres à chaque balle. */
 export const sparks = (b: Ball) => (b.rar >= ANCIENT ? [b.c2, '#ffffff', b.c1] : [b.c2, '#ffffff']);
-/** Démonstration en boucle pour la fiche d'une balle : elle attend, roule jusqu'au trou, puis y tombe. Renvoie sa position, sa vitesse et le temps écoulé depuis la chute (négatif avant). */
-export const DEMO = { idle: 1.1, roll: 1.15, all: 4 };
-export function demo(p: Path, w: number, h: number, t: number, fresh: boolean): { x: number; y: number; v: number; fall: number; hole: [number, number] } {
-  const at = (q: number): [number, number] => { const e = Math.max(0, Math.min(1, (q - DEMO.idle) / DEMO.roll)), k = 1 - (1 - e) ** 1.7; return [w * (0.1 + 0.55 * k), h * (0.6 - 0.24 * Math.sin(k * 3.14))]; };
-  const c = t % DEMO.all, [x, y] = at(c), [X, Y] = at(c - 0.016), v = Math.hypot(x - X, y - Y) / 0.016, fall = c - DEMO.idle - DEMO.roll; if (fresh || c < DEMO.idle) p.on = false;
-  if (fall < 0) feed(p, x, y, v * 1.4, t); return { x, y, v, fall, hole: at(9) };
+/** Démonstration pour la fiche d'une balle : elle attend, roule, tape le mur de droite, revient et tombe dans le trou. `c` : temps écoulé depuis le départ. Rend sa position, sa vitesse, le temps depuis la chute (négatif avant) et le contact avec le mur. */
+export const DEMO = { idle: 1.1, roll: 1.7, rest: 0.9, /** épaisseur du mur */ wall: 9 };
+export function demo(p: Path, w: number, h: number, c: number, r: number): { x: number; y: number; v: number; fall: number; hole: [number, number]; hit: { x: number; y: number; t: number } } {
+  const A = [w * 0.09, h * 0.36], B = [w - DEMO.wall - r, h * 0.55], H: [number, number] = [w * 0.5, h * 0.76], l1 = Math.hypot(B[0] - A[0], B[1] - A[1]), L = l1 + Math.hypot(H[0] - B[0], H[1] - B[1]);
+  const at = (q: number): [number, number] => { const e = Math.max(0, Math.min(1, (q - DEMO.idle) / DEMO.roll)), s = L * (1 - (1 - e) ** 1.7); if (s <= l1) { const k = s / l1; return [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k]; } const k = (s - l1) / (L - l1); return [B[0] + (H[0] - B[0]) * k, B[1] + (H[1] - B[1]) * k]; };
+  const [x, y] = at(c), [X, Y] = at(c - 0.016), v = Math.hypot(x - X, y - Y) / 0.016, fall = c - DEMO.idle - DEMO.roll; if (c < DEMO.idle) { p.on = false; p.l.length = 0; }
+  if (fall < 0) feed(p, x, y, v * 1.4, c); return { x, y, v, fall, hole: H, hit: { x: B[0] + r, y: B[1], t: c - DEMO.idle - DEMO.roll * (1 - (1 - l1 / L) ** (1 / 1.7)) } };
 }
