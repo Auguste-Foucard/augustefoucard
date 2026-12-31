@@ -38,6 +38,9 @@ export async function set(kinds: string, yes: boolean): Promise<string> {
 /** Adresse de l'abonnement, pour l'oublier à la déconnexion : le prochain joueur de ce téléphone ne doit pas recevoir les messages du précédent. */
 export async function endpoint(): Promise<string | undefined> { if (!able || !want()) return; try { return (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint; } catch { return; } }
 
+/** Envoie un essai à cet appareil. Renvoie un message en cas d'échec. */
+export async function test(): Promise<string> { const s = await subscribe(); if (s) return s; const ep = await endpoint(); return ep ? ((await net.ask('pushtest', { ep })).error ?? '') : 'Cet appareil n’est pas encore inscrit.'; }
+
 let shown = -1;
 /** Messages non lus sur l'icône de l'application, quand le téléphone sait l'afficher. */
 export function badge(n: number, force = false) { if (n === shown && !force) return; shown = n; try { void (n ? N.setAppBadge?.(n) : N.clearAppBadge?.())?.catch(() => {}); } catch { /* non pris en charge */ } }

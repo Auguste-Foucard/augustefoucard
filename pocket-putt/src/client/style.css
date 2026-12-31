@@ -658,3 +658,6 @@ nav{background:var(--bar,#2b8a4a);box-shadow:inset 0 1px 0 rgba(170,240,190,.35)
 .thm{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:4px -14px 6px;padding:4px 14px}.thm::-webkit-scrollbar{display:none}.thm button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:rgba(7,28,82,.5);color:#fff;font-weight:800;font-size:14px}.thm button.on{background:#ffd23c;color:#10285e}
 .show{overflow-x:clip;margin-inline:-14px;padding-inline:14px}
 .stage{overflow-x:clip;margin-inline:-14px;padding-inline:14px}
+.liens{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px}.achat .pane2{margin-bottom:12px}.achat .pane2 b{font-size:20px}.achat .pane2 p{margin:5px 0 0}.achat input{display:block;width:100%;height:48px;margin:0 0 14px;padding:0 16px;border:0;border-radius:14px;background:#fff;color:#12305f;font:700 16px "Nunito Variable";user-select:text;-webkit-user-select:text}.reno h2{padding:0 46px}.reno .btn.big span{font-size:23px}.trades>div>small{text-align:right}
+.sheet [data-a=essai]{margin:4px 0 12px}
+.encadre{padding:10px 12px;border:1.5px solid rgba(170,212,255,.5);border-radius:12px}.encadre p:last-child{margin:0}

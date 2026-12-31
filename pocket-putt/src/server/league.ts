@@ -724,6 +724,12 @@ export class League extends DurableObject<Env> {
     /** Titres révélés : ils ne seront plus annoncés. */
     vu(uid) { const u = this.user(uid); if (!u.p.fresh.length) return; u.p.fresh = []; this.save(u); },
     /** Abonnement de cet appareil aux notifications. `w` vide : il n'en veut plus. */
+    /** Essai demandé depuis les réglages : une vraie notification, vers ce seul appareil, le temps de fermer le jeu. */
+    pushtest(uid, m, now) {
+      const s = this.sql.exec('SELECT ep,k,a FROM push WHERE ep=? AND uid=?', String(m.ep ?? ''), uid).toArray()[0]; if (!s || !this.env.VAPID_PUB) return 'Cet appareil n’est pas encore inscrit. Active un type de notification.';
+      if (now - (this.rung.get('t|' + uid) ?? 0) < 2e4) return 'Un essai est déjà en route.'; this.rung.set('t|' + uid, now);
+      this.outbox.push({ sub: s as never, wait: 8000, ttl: 600, topic: 'essai', body: { id: 'essai:' + now, t: 'Ça marche !', b: 'Les notifications arrivent bien sur ce téléphone.', tag: 'essai', go: '', test: 1, exp: now + 6e5 } }); return {};
+    },
     push(uid, m, now) {
       const ep = String(m.ep ?? ''), w = ['m', 'i', 'f'].filter((k) => String(m.w ?? '').includes(k)).join(''); if (!w) { this.sql.exec('DELETE FROM push WHERE ep=? AND uid=?', ep, uid); this.tellFriends(uid); return {}; }
       if (!this.env.VAPID_PUB || !pushHost(ep, !!this.env.PUSH_ANY) || !/^[\w-]{87}$/.test(String(m.k)) || !/^[\w-]{22}$/.test(String(m.a))) return 'Cet appareil ne peut pas recevoir de notifications.';

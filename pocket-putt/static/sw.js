@@ -13,7 +13,7 @@ const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolle
 self.addEventListener('push', (e) => e.waitUntil((async () => {
   let m = {}; try { m = e.data.json(); } catch { /* message vide */ }
   if (typeof m.n === 'number' && self.navigator.setAppBadge) await (m.n ? self.navigator.setAppBadge(m.n) : self.navigator.clearAppBadge()).catch(() => {});
-  const seen = (await windows()).some((c) => c.visibilityState === 'visible'), late = m.exp && Date.now() > m.exp, old = m.tag ? await self.registration.getNotifications({ tag: m.tag }) : [];
+  const seen = !m.test && (await windows()).some((c) => c.visibilityState === 'visible'), late = m.exp && Date.now() > m.exp, old = m.tag ? await self.registration.getNotifications({ tag: m.tag }) : [];
   if (old.some((o) => o.data && o.data.id === m.id)) return;
   if ((seen || late) && !APPLE) return; // le jeu est à l'écran : il prévient lui-même
   await self.registration.showNotification(late ? 'Invitation expirée' : m.t || 'Pocket Putt League', { body: late ? '' : m.b || '', tag: m.tag || 'jeu', renotify: !seen && !late, silent: !!(seen || late), icon: './icons/icon-192.png?v=3', badge: './icons/badge-96.png', data: { go: m.go || '', id: m.id, exp: m.exp } });

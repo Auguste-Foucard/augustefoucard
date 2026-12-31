@@ -24,8 +24,8 @@ export const fits = (s, row) => s.payment_status === 'paid' && s.mode === 'payme
 const whole = (v) => { try { const s = JSON.parse(v); return ['name', 'status', 'siret', 'address', 'mail', 'tel', 'vat'].every((k) => s[k]) && ['name', 'address', 'url'].every((k) => s.med?.[k]); } catch { return false; } };
 export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', page }) {
   const keyOf = (live) => { const k = (env(live ? 'STRIPE_KEY' : 'STRIPE_KEY_TEST') ?? '').trim(); return (live ? /^[sr]k_live_/ : /^[sr]k_test_/).test(k) ? k : ''; };
-  const call = async (live, method, path, body) => {
-    const r = await fetch(api + path, { method, signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + keyOf(live), 'Stripe-Version': API, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, ...(body ? { body: form(body).join('&') } : {}) }), j = await r.json();
+  const call = async (live, method, path, body, idem) => {
+    const r = await fetch(api + path, { method, signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + keyOf(live), 'Stripe-Version': API, ...(idem ? { 'Idempotency-Key': idem } : {}), ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, ...(body ? { body: form(body).join('&') } : {}) }), j = await r.json();
     if (!r.ok) throw new Error(`Stripe ${method} ${path.split('?')[0]} : ${r.status} ${j.error?.type ?? ''} ${j.error?.code ?? ''} ${j.error?.param ?? ''}`); return j;
   };
   const known = {}; // réglages Stripe par mode, gardés par ce processus
@@ -63,20 +63,60 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
     if (want > back + due) { const k = l.uncredit(row.uid, row.id, want - back - due); due += want - back - due - k; back += k; } else if (want < back + due) { let d = back + due - want; const q = Math.min(due, d); due -= q; d -= q; if (d) { l.recredit(row.uid, row.id, d); back -= d; } }
     await tx`update ppl.pay set st = ${n.st}, ref = ${n.ref}, back = ${back}, due = ${due} where id = ${row.id}`; return { done: n.st };
   });
+  /** Page de paiement d'un pack. */
+  const checkout = (c, live, p, uid, base) => call(live, 'POST', '/v1/checkout/sessions', { mode: 'payment', line_items: { 0: { price: c.prices[lk(p)], quantity: 1 } }, allowed_payment_method_types: { 0: 'card' }, adaptive_pricing: { enabled: false }, locale: 'fr', submit_type: 'pay', client_reference_id: uid, metadata: { game: 'ppl', pack: p.id }, payment_intent_data: { description: `Pocket Putt League : ${p.gems} diamants, livrés aussitôt à ta demande expresse. Pendant 14 jours, tu peux renoncer au contrat dans la boutique du jeu : les diamants non dépensés te sont remboursés. Ceux que tu dépenses ne le sont plus. Confirmation complète et conditions de vente à enregistrer dans la boutique, « Mes achats ».`, metadata: { game: 'ppl', pack: p.id } }, custom_text: { submit: { message: 'Diamants crédités aussitôt sur ton compte de jeu, comme tu l’as demandé. Pendant 14 jours, tu peux te faire rembourser ceux que tu n’as pas dépensés.' } }, expires_at: Math.floor(Date.now() / 1000) + 3600, success_url: base + '?achat=ok', cancel_url: base + '?achat=non' });
+  /** Remboursement d'une rétractation chez Stripe. Rejouable sans risque : un remboursement déjà fait pour cette commande est retrouvé, jamais refait. */
+  async function giveBack(row) {
+    try {
+      const l = await call(row.live, 'GET', `/v1/refunds?payment_intent=${row.pi}&limit=100`), old = l.data.find((x) => x.metadata?.wd === row.id && x.status !== 'failed' && x.status !== 'canceled');
+      const r = old ?? (await call(row.live, 'POST', '/v1/refunds', { payment_intent: row.pi, amount: row.wd.c, reason: 'requested_by_customer', metadata: { game: 'ppl', wd: row.id } }, 'ppl-wd-' + row.id));
+      await pg`update ppl.pay set wd = wd || ${pg.json({ s: 'done', r: r.id })} where id = ${row.id}`; return true;
+    } catch (e) { console.error('rétractation à relancer', row.id, e.message); return false; }
+  }
+  const LATE = 17; // la loi donne 14 jours, prolongés si le dernier tombe un jour non ouvrable : trois jours de marge
+  /** Renonciation à un achat : les diamants non dépensés sont repris et remboursés au prix payé. Les diamants achetés sont comptés comme dépensés en dernier, à l'avantage du joueur. */
+  async function renounce(uid, b) {
+    const name = String(b.n ?? '').replace(/\s+/g, ' ').trim().slice(0, 80); if (typeof b.id !== 'string' || b.ok !== 1) return { error: 'Demande incomplète.' }; if (name.length < 2) return { error: 'Écris ton nom.' };
+    const r = await locked(async (l, _c, tx) => {
+      const row = (await tx`select *, paid > now() - make_interval(days => ${LATE}) as fresh from ppl.pay where id = ${b.id} and uid = ${uid} for update`)[0]; if (!row) return { error: 'Achat introuvable.' }; if (row.wd) return { row }; if (row.st !== 'paid') return { error: 'Cet achat est déjà remboursé ou contesté.' }; if (!row.fresh) return { error: 'Le délai de 14 jours est passé.' };
+      const k = l.uncredit(uid, row.id, row.gems - row.back - row.due); if (k <= 0) return { error: 'Les diamants de cet achat sont déjà dépensés.' };
+      const wd = { n: name, at: Date.now(), k, c: Math.round((row.cents * k) / row.gems), s: 'todo' }; await tx`update ppl.pay set wd = ${tx.json(wd)}, back = back + ${k}, ref = least(gems, ref + ${k}) where id = ${row.id}`; return { row: { ...row, wd } };
+    });
+    if (r.error) return { error: r.error }; if (r.row.wd.s === 'todo') await giveBack(r.row); return this.orders(uid);
+  }
+  /** Le reçu de Stripe part à l'adresse donnée au paiement : il confirme l'achat et ses conditions sur un support durable. */
+  async function receipt(s) {
+    const to = s.customer_details?.email, pi = typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id; if (!to || !pi) return;
+    try { const ch = (await call(s.livemode, 'GET', '/v1/payment_intents/' + pi)).latest_charge, id = typeof ch === 'string' ? ch : ch?.id; if (id) await call(s.livemode, 'POST', '/v1/charges/' + id, { receipt_email: to }); } catch (e) { console.error('reçu', e.message); }
+  }
   /** Relit chez Stripe les commandes restées ouvertes : le joueur a ses diamants même si le webhook n'est jamais arrivé. */
   async function catchUp(uid) {
-    for (const { id, live } of await pg`update ppl.pay set chk = now() where id in (select id from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '25 hours' and (chk is null or chk < now() - interval '3 seconds') order by at desc limit 4) returning id, live`) if (keyOf(live)) try { const s = await call(live, 'GET', '/v1/checkout/sessions/' + id); if (s.payment_status === 'paid') await credit(s); else if (s.status === 'expired') await pg`update ppl.pay set st = 'expired' where id = ${id} and st = 'open'`; } catch (e) { console.error('relecture', e.message); }
+    for (const row of await pg`update ppl.pay set chk = now() where id in (select id from ppl.pay where wd->>'s' = 'todo' and (chk is null or chk < now() - interval '1 minute') limit 2) returning *`) if (keyOf(row.live)) await giveBack(row);
+    for (const { id, live } of await pg`update ppl.pay set chk = now() where id in (select id from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '25 hours' and (chk is null or chk < now() - interval '3 seconds') order by at desc limit 4) returning id, live`) if (keyOf(live)) try { const s = await call(live, 'GET', '/v1/checkout/sessions/' + id); if (s.payment_status === 'paid') { if ((await credit(s)).done === 'credite') await receipt(s); } else if (s.status === 'expired') await pg`update ppl.pay set st = 'expired' where id = ${id} and st = 'open'`; } catch (e) { console.error('relecture', e.message); }
   }
   return {
     /** Mentions légales. Adresse, téléphone et SIRET ne sortent du serveur que si la vente réelle est ouverte : la loi les exige alors. */
     async legal() { const c = Object.fromEntries((await pg`select k, v from ppl.conf where k in ('SHOP', 'SELLER')`).map((r) => [r.k, r.v])), v = c.SELLER && JSON.parse(c.SELLER), open = c.SHOP === 'live' && whole(c.SELLER); return v ? { seller: open ? v : { name: v.name, mail: v.mail, vat: v.vat } } : { error: 'Mentions légales indisponibles. Réessaie plus tard.' }; },
-    async state(uid) { await catchUp(uid); const m = await modeOf(uid); return { on: !!m, test: m === 'test', wait: (await pg`select count(*)::int as n from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '1 hour'`)[0].n }; },
+    async state(uid) { await catchUp(uid); const m = await modeOf(uid); return { on: !!m, test: m === 'test', had: (await pg`select exists(select 1 from ppl.pay where uid = ${uid} and paid is not null) as x`)[0].x, wait: (await pg`select count(*)::int as n from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '1 hour'`)[0].n }; },
+    renounce,
+    /** Achats payés du joueur, avec ce qui a été renoncé. */
+    async orders(uid) { return { list: (await pg`select id, gems, cents, paid, st, back + due as gone, wd, paid > now() - make_interval(days => ${LATE}) as fresh from ppl.pay where uid = ${uid} and paid is not null order by paid desc limit 40`).map((x) => ({ id: x.id, gems: x.gems, cents: x.cents, ts: +new Date(x.paid), st: x.st, left: x.gems - x.gone, open: x.st === 'paid' && !x.wd && x.fresh, wd: x.wd ? { n: x.wd.n, at: x.wd.at, k: x.wd.k, c: x.wd.c, done: x.wd.s === 'done' } : null })) }; },
+    /** Contrôle des appels au vrai Stripe, toujours avec la clé d'essai et sans toucher à aucun joueur. Ne s'exécute que si l'administrateur l'a armé dans la base, une seule fois. */
+    async check() {
+      const go = await pg`update ppl.conf set v = 'en cours' where k = 'STRIPE_CHECK' and v = 'todo' returning k`; if (!go.length || !keyOf(false)) return { error: 'Rien à contrôler.' }; const out = {}, step = async (k, f) => { try { out[k] = (await f()) ?? 'ok'; } catch (e) { out[k] = 'ÉCHEC ' + e.message; } };
+      const base = 'https://augustefoucard.fr/golf-7m2x9qk4vt8r/', id = 'essai_' + Date.now(); let pi;
+      await step('pages', async () => { const c = await ready(false, base), l = []; for (const p of PACKS) { const s = await checkout(c, false, p, 'essai', base); l.push(`${s.amount_total} ${s.currency} ${s.livemode}`); await call(false, 'POST', `/v1/checkout/sessions/${s.id}/expire`, {}); } return l; });
+      await step('paiement', async () => { const r = await call(false, 'POST', '/v1/payment_intents', { amount: 999, currency: 'eur', confirm: true, payment_method: 'pm_card_visa', payment_method_types: { 0: 'card' }, metadata: { essai: '1' } }); pi = r.id; return r.status; });
+      await step('reçu', async () => { await receipt({ livemode: false, payment_intent: pi, customer_details: { email: 'essai@example.com' } }); return (await call(false, 'GET', `/v1/charges?payment_intent=${pi}`)).data[0].receipt_email; });
+      await step('remboursement', async () => { const row = { id, pi, live: false, wd: { c: 293 } }, a = await giveBack(row), b = await giveBack(row), l = (await call(false, 'GET', `/v1/refunds?payment_intent=${pi}&limit=100`)).data; return `${a} ${b} : ${l.length} fois, ${l.map((x) => x.amount + ' ' + x.status)}`; });
+      await pg`update ppl.conf set v = ${JSON.stringify(out)} where k = 'STRIPE_CHECK'`; return out;
+    },
     async buy(uid, b, origin) {
       const p = PACKS.find((x) => x.id === b.pack), base = page(origin); if (!p || !base) return { error: 'Article inconnu.' }; if (b.ok !== 1) return { error: 'Coche d’abord la case.' };
       const m = await modeOf(uid); if (!m) return { error: 'La vente de diamants n’est pas ouverte.' }; const live = m === 'live', q = (await pg`select count(*) filter (where at > now() - interval '1 hour')::int as n, coalesce(sum(due), 0)::int as due, count(*) filter (where st in ('disputed', 'lost', 'odd'))::int as bad from ppl.pay where uid = ${uid}`)[0];
       if (q.bad || q.due) return { error: 'Les achats sont suspendus sur ce compte à cause d’un paiement contesté.' }; if (q.n >= 12) return { error: 'Trop d’essais. Réessaie dans une heure.' };
       try {
-        const c = await ready(live, base), s = await call(live, 'POST', '/v1/checkout/sessions', { mode: 'payment', line_items: { 0: { price: c.prices[lk(p)], quantity: 1 } }, allowed_payment_method_types: { 0: 'card' }, adaptive_pricing: { enabled: false }, locale: 'fr', submit_type: 'pay', client_reference_id: uid, metadata: { game: 'ppl', pack: p.id }, payment_intent_data: { description: `Pocket Putt League : ${p.gems} diamants`, metadata: { game: 'ppl', pack: p.id } }, custom_text: { submit: { message: 'Diamants crédités aussitôt sur ton compte de jeu. Tu as demandé cette livraison immédiate et renoncé au délai de rétractation de 14 jours.' } }, expires_at: Math.floor(Date.now() / 1000) + 3600, success_url: base + '?achat=ok', cancel_url: base + '?achat=non' });
+        const c = await ready(live, base), s = await checkout(c, live, p, uid, base);
         if (s.amount_total !== p.cents || s.currency !== 'eur') throw new Error('prix Stripe différent du catalogue');
         await pg`insert into ppl.pay(id, uid, pack, gems, cents, live) values(${s.id}, ${uid}, ${p.id}, ${p.gems}, ${p.cents}, ${live})`; return { url: s.url };
       } catch (e) { console.error('achat', e.message); return { error: 'La page de paiement n’a pas pu s’ouvrir. Rien n’a été débité.' }; }
@@ -85,7 +125,7 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
     async hook(raw, header) {
       let live = null; for (const m of [true, false]) if (await signed(raw, header, (known[m] ?? (await load(m)))?.sec)) live = m; if (live === null) for (const m of [true, false]) if (await signed(raw, header, (await load(m))?.sec)) live = m;
       if (live === null) return 400; const e = JSON.parse(raw), o = e.data?.object; if (!o || e.livemode !== live) return 400;
-      if (e.type === 'checkout.session.completed' || e.type === 'checkout.session.async_payment_succeeded') { if (o.metadata?.game === 'ppl' && o.payment_status === 'paid') await credit(o); }
+      if (e.type === 'checkout.session.completed' || e.type === 'checkout.session.async_payment_succeeded') { if (o.metadata?.game === 'ppl' && o.payment_status === 'paid' && (await credit(o)).done === 'credite') await receipt(o); }
       else if (e.type === 'checkout.session.expired') await pg`update ppl.pay set st = 'expired' where id = ${o.id} and st = 'open'`;
       else if (e.type === 'charge.refunded') { const r = await settle(o.payment_intent, (x) => ({ st: x.st === 'paid' && o.amount_refunded >= o.amount ? 'refunded' : x.st, ref: Math.max(x.ref, Math.min(x.gems, Math.round((x.gems * o.amount_refunded) / o.amount))) })); if (r.done === 'inconnue' && o.metadata?.game === 'ppl') throw new Error('remboursement reçu avant l’achat'); }
       else if (e.type === 'charge.dispute.created') await settle(o.payment_intent, (x) => ({ st: x.st === 'lost' ? 'lost' : 'disputed', ref: x.ref }));

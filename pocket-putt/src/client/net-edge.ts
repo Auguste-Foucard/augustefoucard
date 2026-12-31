@@ -66,7 +66,7 @@ export class Net {
   send(t: string, m: Msg = {}) { if (!this.up) return; if (t === 'bye') { void post({ op: 'bye', c: this.c }, true).catch(() => {}); this.drop(false); return; } this.box.push({ t, ...m }); void this.flush(); }
   ask(t: string, m: Msg = {}): Promise<Msg> { return new Promise((ok) => { if (!this.up) return ok({ error: 'Connexion en cours…' }); const id = ++this.n; this.wait.set(id, ok); this.box.push({ t, id, ...m }); void this.flush(); }); }
   /** Boutique : ces demandes passent hors de la file du jeu, car elles attendent Stripe. */
-  async shop(op: 'shop' | 'pay' | 'legal', m: Msg = {}): Promise<Msg> { if (!this.up) return { error: 'Connexion en cours…' }; try { return await post({ op, c: this.c, ...m }); } catch { return { error: 'Pas de réponse du serveur. Réessaie.' }; } }
+  async shop(op: 'shop' | 'pay' | 'legal' | 'orders' | 'renounce', m: Msg = {}): Promise<Msg> { if (!this.up) return { error: 'Connexion en cours…' }; try { return await post({ op, c: this.c, ...m }); } catch { return { error: 'Pas de réponse du serveur. Réessaie.' }; } }
   private async flush() {
     if (this.busy) return; this.busy = true;
     try { while (this.box.length && this.up) { const m = this.box.splice(0, 20), c = this.c, b = hex(8); for (let k = 0; ; k++) { const t = performance.now(); try { const r = (await post({ op: 'msg', c, b, m })) as Pack; if (c !== this.c || !this.up) break; if (r.error && k < 3) continue; this.after(r, t); break; } catch { if (c !== this.c) break; if (k >= 2) { this.drop(); break; } } } } }
