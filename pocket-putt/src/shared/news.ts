@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.24', date: '2026-12-31', title: 'Bonne année 2027 !',
+    feat: [['gift', 'Du 1er janvier à minuit au 7 janvier inclus, un cadeau du Nouvel An t’attend à l’accueil : 2 027 pièces, 100 diamants, un coffre légendaire et le titre exclusif « Survivant de 2026 ».'], ['spark', 'Reste à l’accueil juste avant minuit : le compte à rebours et le feu d’artifice se vivent en direct, à l’heure de Paris.']] },
   { v: '5.23', date: '2026-12-31', title: 'Des obstacles qui poussent vraiment',
     feat: [['ffa', 'Chacun pour soi : quatre joueurs, chacun joue contre tous. Le mode est dans « Autres modes », à l’accueil, avec le Tournoi et la Ligue 2v2.'], ['podium', 'Chacun pour soi compte pour le classement : les deux premiers prennent des points aux deux derniers, et le dernier perd le plus. Le premier et le deuxième ont 30 % de chances de gagner un coffre, meilleur pour le premier.']],
     play: [['flag', 'Une barrière qui tourne ou qui coulisse pousse maintenant les balles arrêtées, même quand ce n’est pas leur tour. Plus elle va vite, plus la balle part fort.'], ['spark', 'Être poussé par un obstacle ne compte jamais comme un tir. Et si un obstacle s’acharne sur une balle, elle est mise à l’abri à côté.']],

@@ -14,6 +14,8 @@ import { drawFinish, idle, lasts } from './finish.ts';
 import './nouvelles.ts';
 import { art, DEFS, world } from './art.ts';
 import { emblem } from './emblem.ts';
+import { feteOpen, feteTaken, NOUVEL_AN } from '../shared/fetes.ts';
+import { openParty } from './nouvelan.ts';
 import { CHEST_TINT, chestPic, closeChest, openChest, openLoot, showBall, type Item } from './chest.ts';
 import { framed } from './prestige.ts';
 import { closeCrop, face, pickPhoto, savePhoto } from './photo.ts';
@@ -105,6 +107,15 @@ function shell(body: string): string {
 }
 /** Vrais joueurs connectés en ce moment, comptés par le serveur. Rien ne s'affiche tant qu'il n'a pas répondu. */
 const crowd = () => `<p class="onl" id="onl" ${net.up && net.crowd ? '' : 'hidden'}><i></i><span>${pl(net.crowd, 'joueur')} en ligne</span></p>`;
+/** Nouvel An : le cadeau est posé sur l'herbe tant qu'il n'est pas pris ; pendant la dernière heure de l'année, un compte à rebours occupe la même place. */
+const anHtml = () => { const n = net.now(); return feteOpen(S.me.p, n) ? `<button class="an" data-a="fete" aria-label="Cadeau du Nouvel An">${AN_BOX}<b>Bonne année 2027</b></button>` : n < NOUVEL_AN.start && n > NOUVEL_AN.start - 36e5 ? `<div class="an no"><b>2027 dans <span class="num" data-cd="${NOUVEL_AN.start}" data-ms>${ms(NOUVEL_AN.start - n)}</span></b></div>` : ''; };
+const AN_BOX = `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="93" rx="40" ry="6" fill="#0c3d22" opacity=".45"/><g stroke="#0d1046" stroke-width="3.500" stroke-linejoin="round"><path d="M13 46h74l-4 46H17z" fill="#3a41c0"/><path d="M42 46h16v46H42z" fill="#ffc93c"/><path d="M50 32C38 6 12 6 18 22c3 8 18 10 32 10z" fill="#ffd85c"/><path d="M50 32C62 6 88 6 82 22c-3 8-18 10-32 10z" fill="#f7b52a"/><path d="M8 32h84v16H8z" fill="#5b66ee"/><path d="M40 32h20v16H40z" fill="#ffd85c"/><path d="M44 24h12v10H44z" fill="#ffe58c"/></g><path d="M10 34h80v4H10z" fill="#fff" opacity=".25"/><g fill="#ffe27a"><path d="M27 58l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M72 72l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g fill="#a9b3ff"><path d="M73 54l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/><path d="M30 80l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></g></svg>`;
+/** Ouvre la fête. `live` : le vrai minuit, vécu en direct. */
+function party(live?: number) {
+  S.opening = true; const f = NOUVEL_AN; openParty({ live, now: () => net.now(), done: () => { S.opening = false; render(true); }, claim: async () => { const r = await net.ask('fete'); if (r.error && !live) toast(r.error); return !r.error || feteTaken(S.me.p); },
+    gifts: [`${art('coin')}<b class="num" data-n="${f.coins}">+${fmt(f.coins)}</b><small>pièces</small>`, `${art('gem')}<b class="num" data-n="${f.gems}">+${f.gems}</b><small>diamants</small>`, `${chestPic(f.chest)}<b>Coffre légendaire</b>`, `<small>Titre exclusif</small>${titre(f.title, 'xl')}`],
+    foot: `${btn('fetechest', 'Ouvrir le coffre', 'big sun')}<div class="row"><button class="btn glass" data-keep data-a="fetetitre"><span>Porter le titre</span></button>${btn('fetefin', 'Plus tard', 'glass')}</div>` });
+}
 function play(): string {
   const p: pr.Profile = S.me.p, claim = [...p.missions.d, ...p.missions.w].filter((m) => !m.got && m.n >= pr.MISSIONS[m.id]?.goal).length, e = ev(), on = online(), f = on[0];
   const mode = (a: string, i: string, t: string) => `<button class="disc" data-a="${a}"><span>${art(i)}</span><b>${t}</b></button>`;
@@ -115,7 +126,7 @@ function play(): string {
     <div class="pan ball"><button data-a="ball:${shown}" aria-label="Ta balle : ${BALL.get(shown)!.name}"><small>${BALL.get(shown)!.name}</small>${ballCv(shown, 160).replace('<canvas', '<canvas data-spin')}</button><button class="ft up" data-a="tab:coll"><span>Changer</span></button></div>
     <div class="pan force"><button data-a="goto:stats" aria-label="Force et Précision">${gaugeOf('pow', v.pow)}${gaugeOf('pre', v.pre)}</button><button class="ft ${poor ? '' : 'go'}" data-a="goto:stats"><span>Améliorer</span></button></div></div>
   <div class="brand">${logo()}${crowd()}${S.me.loginReady ? `<button class="stk gl" data-a="login">${art('gift')}<b>Cadeau</b></button>` : ''}${e ? `<button class="stk ge" data-a="event">${art('sapin')}<b>Noël</b><small>${cdown(e.end, true)}</small></button>` : ''}</div>
-  <div class="modes">${mode('team', 'wduo', '2v2')}${mode('team:trio', 'wtrio', '3v3')}${mode('modes', 'ffa', 'Autres modes')}</div>
+  ${anHtml()}<div class="modes">${mode('team', 'wduo', '2v2')}${mode('team:trio', 'wtrio', '3v3')}${mode('modes', 'ffa', 'Autres modes')}</div>
   ${S.me.rank.streak > 1 ? `<div class="sf">${flamme(S.me.rank.streak)}</div>` : ''}<button class="gobtn gt g${pr.tierOf(rating)}" data-a="jouer"><i>${emb(rating)}<b class="num">${fmt(rating)}</b></i><span>Jouer</span></button>
   <div class="low">${card('daily', 'day', 'Défi du jour')}${card('sheet:train', 'target', 'Entraînement')}${card('missions', 'task', 'Missions', claim ? `<span class="dot">${claim}</span>` : '')}</div></div>`;
 }
@@ -430,7 +441,7 @@ function render(force = false) {
     if (!old || old.h !== h) { const o = document.createElement('div') as HTMLElement & { h?: string }; o.id = 'qs'; o.h = h; o.innerHTML = h; if ($('#qs .mini')) o.classList.add('still'); old?.remove(); $('#over').append(o); }
   } else $('#qs')?.remove();
   dot(); chatLayout(); talkLayout();
-  if (game.m || S.seek) { $('#cad')?.remove(); if ($('#roy')) { $('#roy').remove(); S.opening = false; } } else if (S.me?.gift || S.me?.royal) { clearTimeout(S.gt); S.gt = setTimeout(tellGift, 400); }
+  if (game.m || S.seek) { $('#cad')?.remove(); if ($('#nan')) { $('#nan')!.remove(); S.opening = false; } if ($('#roy')) { $('#roy').remove(); S.opening = false; } } else if (S.me?.gift || S.me?.royal) { clearTimeout(S.gt); S.gt = setTimeout(tellGift, 400); }
   if (S.me?.bought) { clearTimeout(S.bt); S.bt = setTimeout(tellBought, 500); }
   paint(document.body); if (S.me?.p.fresh?.length) { clearTimeout(S.ft); S.ft = setTimeout(tellTitles, 450); }
 }
@@ -680,7 +691,8 @@ const act: Record<string, (a: string, b: string) => unknown> = {
     const b = BALL.get(l.ball); if (!b) { openLoot(l.type, items, null, won + soon + row('', false)); return; }
     const eq = p.ball === b.id && !p.skin, wear = eq ? '' : btn('wear:' + b.id, 'Équiper', l.isNew ? 'sun' : 'blue');
     openLoot(l.type, items, (from) => openChest(l, `${rarBadge(l.rar)}<h2>${b.name}</h2><p class="new">${l.isNew ? 'Elle rejoint ta collection' : 'Tu l’as déjà'}</p>${gives(b.id, p.balls[b.id]?.lvl ?? 1)}${won}${l.shards ? `<div class="gain"><span>${art('shard')}+${l.shards}</span></div>` : ''}${soon}${row(wear, l.isNew && !eq)}`, from), '');
-  }, atout(a) { S.sheet = { k: 'atout', id: a }; render(true); }, unbox() { closeChest(); render(true); }, async wear(a) { if (await ask('equip', { k: 'ball', v: a })) { sfx('coin'); toast(`${BALL.get(a)!.name} est équipée.`); closeChest(); render(true); } },
+  }, fete() { if (!S.opening && feteOpen(S.me.p, net.now())) party(); }, fetefin() { render(true); }, fetechest() { S.opening = false; const i = S.me.p.chests.lastIndexOf(NOUVEL_AN.chest); if (i >= 0) void act.chest(String(i), ''); else render(true); }, async fetetitre() { const b = $('#nan [data-a=fetetitre]') as HTMLButtonElement; b.disabled = true; if (await ask('equip', { k: 'title', v: NOUVEL_AN.title })) { sfx('coin'); b.innerHTML = '<span>Titre porté</span>'; } else b.disabled = false; },
+  atout(a) { S.sheet = { k: 'atout', id: a }; render(true); }, unbox() { closeChest(); render(true); }, async wear(a) { if (await ask('equip', { k: 'ball', v: a })) { sfx('coin'); toast(`${BALL.get(a)!.name} est équipée.`); closeChest(); render(true); } },
   async weartitle(a) { const b = $('#unbox [data-a^=weartitle]') as HTMLButtonElement | null; if (b?.disabled) return; if (b) b.disabled = true; if (await ask('equip', { k: 'title', v: a })) { sfx('coin'); if (b) b.innerHTML = '<span>Équipé</span>'; } else if (b) b.disabled = false; },
   answer(a, b) { void ask('answer', { uid: a, ok: !!b }); }, async profile(a) { const d = await ask('profile', { uid: a }); if (d) { S.sheet = { k: 'profile', d }; render(true); } },
   pref(a, b) { (prefs as Any)[a] = val(b); savePrefs(); buzz(15); render(true); }, full() { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }, async notif(a, b) { const e = await notif.set(a, b === 'true'); if (e) toast(e, true); else { buzz(15); if (b === 'true' && a.length > 1) toast('Notifications activées.'); } render(true); chatRefresh(); if (isOpen()) act.dm('', ''); }, async logout() { await api('logout', { ep: await notif.endpoint() }); notif.badge(0, true); notif.clear(''); net.send('bye'); net.stop(); location.reload(); },
@@ -735,9 +747,10 @@ function reach(g: string) {
 async function enter() { net.start(); }
 addEventListener('pointerdown', unlock, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { net.away(document.hidden); if (document.hidden) suspend(); else { unlock(); net.wake(); if (S.me) notif.badge(unread(), true); } }); addEventListener('pageshow', () => net.wake()); addEventListener('online', () => net.wake()); setInterval(() => net.beat(), 1000);
-let evId: string | undefined, ligOn: boolean | undefined; setInterval(() => {
+let anOn = -1, evId: string | undefined, ligOn: boolean | undefined; setInterval(() => {
   const lg = ligOpen(net.now()); if (lg !== ligOn) { ligOn = lg; if (S.sheet?.k === 'mode' && S.sheet.mode === 'lig') S.sheet = null; if (S.me && !game.m) render(); }
-   for (const e of document.querySelectorAll<HTMLElement>('[data-cd]')) { const l = Number(e.dataset.cd) - net.now(), t = 'ms' in e.dataset ? ms(l) : 'short' in e.dataset ? left(l) : cd(l); if (e.textContent !== t) e.textContent = t; } const id = ev()?.id; if (id !== evId) { evId = id; if (S.sheet?.k === 'event' && !id) S.sheet = null; if (S.me) render(); } }, 1000);
+   for (const e of document.querySelectorAll<HTMLElement>('[data-cd]')) { const l = Number(e.dataset.cd) - net.now(), t = 'ms' in e.dataset ? ms(l) : 'short' in e.dataset ? left(l) : cd(l); if (e.textContent !== t) e.textContent = t; } const id = ev()?.id; if (S.me && !game.m) { const n = net.now() - NOUVEL_AN.start; if (n > -10000 && n < -3000 && S.tab === 'play' && !document.hidden && quiet() && !feteTaken(S.me.p)) party(NOUVEL_AN.start); const a = n < -36e5 ? 0 : n < 0 ? 1 : net.now() < NOUVEL_AN.end ? 2 : 3; if (a !== anOn) { anOn = a; render(); } }
+   if (id !== evId) { evId = id; if (S.sheet?.k === 'event' && !id) S.sheet = null; if (S.me) render(); } }, 1000);
 // L'application se ferme : on prévient le serveur tout de suite pour que les amis voient le bon statut.
 addEventListener('pagehide', () => net.send('bye'));
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault());

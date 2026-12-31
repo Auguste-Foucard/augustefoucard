@@ -13,6 +13,7 @@ import { baseId, CLASSICS, COURSES as ALL, EVERY } from '../shared/courses.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
 import { newMatch, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot, type Talk } from '../shared/match.ts';
 import { botTitle, discover } from '../shared/titres.ts';
+import { takeFete } from '../shared/fetes.ts';
 import { SWAPS, type Trade } from '../shared/shop.ts';
 import * as pr from '../shared/progress.ts';
 import { VERSION } from '../shared/news.ts';
@@ -771,6 +772,8 @@ export class League extends DurableObject<Env> {
     ballup(uid, m) { const u = this.user(uid), e = pr.upgradeBall(u.p, String(m.b)); if (e) return e; this.save(u); this.send(uid, this.me(uid)); },
     /** Ouvre le plus ancien cadeau reçu : la balle n'est donnée qu'à cet instant, une seule fois. */
     gift(uid, _m, now) { const u = this.user(uid), r = this.sql.exec('SELECT id,ball,who FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; if (!r) return 'Ce cadeau est déjà ouvert.'; this.sql.exec('DELETE FROM gifts WHERE id=?', r.id); if (BALL.get(r.ball as string)?.solo && !this.owns(uid, r.ball as string)) return 'Ce cadeau n’est pas pour toi.'; const ball = pr.giveBall(u.p, r.ball as string); pr.checkAch(u.p, pr.noGains(), now); this.save(u); this.send(uid, this.me(uid)); return ball ? { ball, who: r.who } : 'Ce cadeau est vide.'; },
+    /** Cadeau de fête : la date et la remise unique sont vérifiées ici, à l'heure du serveur. */
+    fete(uid, _m, now) { const u = this.user(uid), no = takeFete(u.p, now); if (no) return no; pr.checkAch(u.p, pr.noGains(), now); this.save(u); this.send(uid, this.me(uid)); return { ok: 1 }; },
     chest(uid, m, now) { const u = this.user(uid), loot = pr.openChest(u.p, clampInt(m.i, 0, 99, 0), Math.random); if (!loot) return 'Coffre introuvable.'; if (loot.title) u.p.fresh = u.p.fresh.filter((t) => t !== loot.title!.t); const g = pr.noGains(); pr.checkAch(u.p, g, now); this.save(u); this.send(uid, this.me(uid)); return { loot, ach: g.ach }; },
     /** Diamants contre pièces : le client désigne une offre, le serveur décide de tout le reste. */
     swap(uid, m) { const o = SWAPS.find((x) => x.gems === m.g), u = this.user(uid); if (!o) return 'Article inconnu.'; if (u.p.gems < o.gems) return `Il te manque ${o.gems - u.p.gems} diamants.`; u.p.gems -= o.gems; u.p.coins += o.coins; this.trade(auth.token().slice(0, 24), uid, 'swap', -o.gems, o.coins); this.save(u); this.send(uid, this.me(uid)); return { coins: o.coins, gems: o.gems }; },
