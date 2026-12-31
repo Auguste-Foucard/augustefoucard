@@ -19,7 +19,7 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
   seasons: SeasonRow[]; /** meilleur rang de la saison en cours */ sp?: { n: number; peak: number };
   /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string; /** a commencé sa dernière partie : l'autre commencera la suivante */ led?: boolean;
   victory: string; victories: string[];
-  /** prestige : rang permanent, 0 à 6 */ pres: number;
+  /** prestige : rang permanent, 0 à 13 */ pres: number;
   ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>; /** événement de la semaine */ sem?: { w: number; pts: number; n: number; won: number; got: number };
 }
 /** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
@@ -278,9 +278,11 @@ export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a]
 
 // ------------------------------------------------------------ prestige
 /** Exploits de compétition. Avec le record de points, ils ouvrent les rangs de prestige. */
-export const FEATS: [name: string, ok: (t: Profile['tot']) => boolean][] = [['10 victoires', (t) => t.wins >= 10], ['5 victoires d’affilée', (t) => t.best >= 5], ['5 trous en un', (t) => t.hio >= 5], ['50 victoires', (t) => t.wins >= 50], ['Un tournoi gagné', (t) => t.tourWins >= 1], ['10 victoires d’affilée', (t) => t.best >= 10], ['25 trous en un', (t) => t.hio >= 25], ['250 victoires', (t) => t.wins >= 250], ['10 tournois gagnés', (t) => t.tourWins >= 10]];
+export const FEATS: [name: string, ok: (t: Profile['tot']) => boolean][] = [['10 victoires', (t) => t.wins >= 10], ['5 victoires d’affilée', (t) => t.best >= 5], ['5 trous en un', (t) => t.hio >= 5], ['50 victoires', (t) => t.wins >= 50], ['Un tournoi gagné', (t) => t.tourWins >= 1], ['10 victoires d’affilée', (t) => t.best >= 10], ['25 trous en un', (t) => t.hio >= 25], ['250 victoires', (t) => t.wins >= 250], ['10 tournois gagnés', (t) => t.tourWins >= 10],
+  ['15 victoires d’affilée', (t) => t.best >= 15], ['500 victoires', (t) => t.wins >= 500], ['50 trous en un', (t) => t.hio >= 50], ['25 tournois gagnés', (t) => t.tourWins >= 25], ['1 000 victoires', (t) => t.wins >= 1000], ['100 trous en un', (t) => t.hio >= 100], ['20 victoires d’affilée', (t) => t.best >= 20]];
 /** Ce qu'il faut pour chaque rang : un record de points et un nombre d'exploits. */
-export const PRESTIGE = [{ elo: 1200, feats: 1 }, { elo: 1400, feats: 2 }, { elo: 1600, feats: 3 }, { elo: 1800, feats: 4 }, { elo: 2000, feats: 5 }, { elo: 2300, feats: 6 }];
+export const PRESTIGE = [{ elo: 1200, feats: 1 }, { elo: 1400, feats: 2 }, { elo: 1600, feats: 3 }, { elo: 1800, feats: 4 }, { elo: 2000, feats: 5 }, { elo: 2300, feats: 6 },
+  { elo: 2700, feats: 7 }, { elo: 3200, feats: 8 }, { elo: 4000, feats: 9 }, { elo: 5000, feats: 10 }, { elo: 6500, feats: 11 }, { elo: 8000, feats: 12 }, { elo: 10000, feats: 13 }];
 export const featsOf = (p: Profile) => FEATS.filter(([, ok]) => ok(p.tot)).length;
 /** Met à jour le rang à partir du meilleur record : il monte, il ne redescend jamais. Rend le nouveau rang s'il vient de monter. */
 export function checkPrestige(p: Profile, peak: number): number { const f = featsOf(p); let n = 0; while (n < PRESTIGE.length && peak >= PRESTIGE[n].elo && f >= PRESTIGE[n].feats) n++; if (n <= (p.pres ?? 0)) return 0; p.pres = n; return n; }

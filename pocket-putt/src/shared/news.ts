@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.30', date: '2027-01-01', title: 'Sept nouveaux cadres de prestige',
+    feat: [['crown', 'Sept nouveaux cadres autour de ton portrait, aux mêmes paliers que les rangs : de 2 700 à 10 000 points. Une fois gagné, un cadre est à toi pour toujours.']],
+    more: [['cup', 'Sept nouveaux exploits à réussir pour les ouvrir. Touche « Prestige » dans ton profil pour tous les voir.']] },
   { v: '5.29', date: '2027-01-01', title: 'Sept nouveaux rangs',
     feat: [['crown', 'Le classement monte jusqu’à 10 000 points : sept nouveaux emblèmes à 2 700, 3 200, 4 000, 5 000, 6 500, 8 000 et 10 000.'], ['spark', 'Ton bouton Jouer évolue avec eux : nouvelles couleurs, contour animé, étincelles et ornement au sommet.']],
     more: [['podium', 'Au-delà de 3 000 points, chaque victoire fait encore vraiment monter. Seuls les meilleurs iront au bout.']] },
