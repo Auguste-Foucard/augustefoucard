@@ -1,5 +1,5 @@
 // Coquille hors ligne : le jeu s'ouvre même sans réseau (jouer demande une connexion). Le réseau est toujours prioritaire pour la page.
-const V = 'ppl-b52a4e4882', SHELL = ["./","./assets/balls-3c71ff00ab.webp","./assets/aura-8c886270cd.webp","./assets/roll-8f15391950.webp","./assets/crest-e0ba107139.webp","./assets/chests-46d2c54e67.webp","./assets/fins-9c102f67d3.webp","./assets/kanit-05bf6519b5.woff2","./assets/nunito-392ceb65b7.woff2","./assets/app-ec12db81c4.js","./assets/app-668bce3b35.css"];
+const V = 'ppl-4e146a716f', SHELL = ["./","./assets/balls-bf53791f38.webp","./assets/aura-8c886270cd.webp","./assets/roll-89a1311d20.webp","./assets/crest-e0ba107139.webp","./assets/chests-46d2c54e67.webp","./assets/fins-9c102f67d3.webp","./assets/kanit-05bf6519b5.woff2","./assets/nunito-392ceb65b7.woff2","./assets/app-74433610ab.js","./assets/app-1a884c00a3.css"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('ppl-') && n !== V).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
@@ -13,7 +13,7 @@ const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolle
 self.addEventListener('push', (e) => e.waitUntil((async () => {
   let m = {}; try { m = e.data.json(); } catch { /* message vide */ }
   if (typeof m.n === 'number' && self.navigator.setAppBadge) await (m.n ? self.navigator.setAppBadge(m.n) : self.navigator.clearAppBadge()).catch(() => {});
-  const seen = (await windows()).some((c) => c.visibilityState === 'visible'), late = m.exp && Date.now() > m.exp, old = m.tag ? await self.registration.getNotifications({ tag: m.tag }) : [];
+  const seen = !m.test && (await windows()).some((c) => c.visibilityState === 'visible'), late = m.exp && Date.now() > m.exp, old = m.tag ? await self.registration.getNotifications({ tag: m.tag }) : [];
   if (old.some((o) => o.data && o.data.id === m.id)) return;
   if ((seen || late) && !APPLE) return; // le jeu est à l'écran : il prévient lui-même
   await self.registration.showNotification(late ? 'Invitation expirée' : m.t || 'Pocket Putt League', { body: late ? '' : m.b || '', tag: m.tag || 'jeu', renotify: !seen && !late, silent: !!(seen || late), icon: './icons/icon-192.png?v=3', badge: './icons/badge-96.png', data: { go: m.go || '', id: m.id, exp: m.exp } });
