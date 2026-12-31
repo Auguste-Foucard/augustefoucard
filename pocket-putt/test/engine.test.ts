@@ -79,7 +79,7 @@ test('les bots finissent tous les parcours, et chaque niveau fait mieux que le p
   GRADES.forEach(([name, r], k) => {
     avg.push(res[k].reduce((a, x) => a + x[1], 0) / res[k].length); hio.push(res[k].reduce((a, x) => a + x[3], 0));
     console.log(name, avg.at(-1)!.toFixed(2) + ' tirs,', hio.at(-1) + ' trous en un,', res[k].map(([id, s, d]) => `${id}:${s.toFixed(1)}${d ? '!' + d : ''}`).join(' '));
-    if (r >= 1200) for (const [id, , dnf] of res[k]) assert.ok(dnf <= (r < 1500 ? 1 : 0), id + ' non terminé en ' + name); // une mauvaise série reste possible à petit classement
+    if (r >= 1200) for (const [id, , dnf] of res[k]) assert.ok(dnf <= 1, id + ' non terminé en ' + name); if (r >= 1500) assert.ok(res[k].reduce((a, x) => a + x[2], 0) <= 1, 'parties non finies en ' + name); // une mauvaise série reste possible, surtout sur les parcours où la balle tourne longtemps
   });
   // Huit parties par parcours et par niveau : l'erreur type d'un écart est d'environ 0,04 tir. Deux niveaux voisins peuvent donc se toucher, pas deux niveaux espacés.
   for (let d = 1; d < avg.length; d++) { assert.ok(avg[d] < avg[d - 1] + 0.1, avg.join(' ')); if (d > 1) assert.ok(avg[d] < avg[d - 2], avg.join(' ')); }

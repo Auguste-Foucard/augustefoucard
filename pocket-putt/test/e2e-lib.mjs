@@ -36,7 +36,7 @@ export async function player(browser, name, o = {}) {
     const g = think({ c: course(s.c), x: s.x, y: s.y, from: s.t, P: s.P, cfg: { diff: 1, profile: 2, r: [950, 1160, 1425, 1780, 2100][diff] }, mods: 0, behind: false, others: s.others, target: course(s.c).target }, Math.random); let r; do r = g.next(); while (!r.done); await p.drag(r.value.shot.dx, r.value.shot.dy); return true;
   };
   /** Passe la présentation et attend que la partie commence. */
-  p.ready = async () => { await p.page.waitForSelector('.intro #gob'); await p.a('pret'); await p.wait(() => __ppl.game.m?.phase === 'play' && __ppl.game.tick() > 10); };
+  p.ready = async () => { await p.page.waitForSelector('.intro #gob'); await page.locator('[data-a="pret"]').first().tap({ timeout: 4000 }).catch(async (e) => { if (await page.locator('.intro').count()) throw e; }); /* l'écran se ferme aussi tout seul */ await p.wait(() => __ppl.game.m?.phase === 'play' && __ppl.game.tick() > 10); };
   p.myTurn = async () => { await p.wait(() => (__ppl.game.canShoot() || __ppl.game.canPlace()) && __ppl.game.tick() > 5, null, 60000); await p.seat(); };
   /** Petit tir qui ne peut pas finir le parcours. */
   p.nudge = async () => { if (!(await p.state(() => __ppl.game.canShoot() || __ppl.game.canPlace()))) return false; if (!(await p.state(() => __ppl.game.canShoot() && __ppl.game.tick() > 5))) return false; await p.drag(30, -90); return true; };
