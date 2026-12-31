@@ -1,5 +1,6 @@
 /** Titres et statuts : la même présentation partout où un joueur apparaît. */
 import { RARITIES } from '../shared/data.ts';
+import { exploit } from '../shared/exploits.ts';
 import { titleRar } from '../shared/titres.ts';
 import { icon } from './icons.ts';
 import { net } from './net.ts';
@@ -32,7 +33,7 @@ export function reveal(all: string[], wear: (t: string) => Promise<boolean>, end
   const next = () => {
     if (++i >= l.length) { e.classList.add('bye'); setTimeout(() => { e.remove(); end(); }, 200); return; }
     const t = l[i], r = titleRar(t), last = i === l.length - 1; open = false; e.className = 'shut'; e.style.setProperty('--c', color(r));
-    e.innerHTML = `<div class="tb"><i class="ry"></i><small>${l.length > 1 ? `Titre secret ${i + 1} sur ${l.length}` : 'Titre secret débloqué'}</small><div class="tk"><span class="bk">?</span><span class="fr">${titre(t, 'xl')}</span>${Array.from({ length: 14 + 5 * r }, (_, k) => { const a = k * 2.4, d = 96 + (k % 5) * 20 + 12 * r; return `<u style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d * 0.7)}px"></u>`; }).join('')}</div><b class="rr">${RARITIES[r].name}</b><div class="row"><button class="btn big sun grow" data-w><span>Équiper</span></button><button class="btn big glass grow" data-n><span>${last ? 'Plus tard' : 'Suivant'}</span></button></div>${last && more > 0 ? `<p>${more > 1 ? `${more} autres titres t’attendent` : 'Un autre titre t’attend'} dans ta collection.</p>` : ''}</div>`;
+    e.innerHTML = `<div class="tb"><i class="ry"></i><small>${exploit(t) ? 'Exploit accompli' : l.length > 1 ? `Titre secret ${i + 1} sur ${l.length}` : 'Titre secret débloqué'}</small><div class="tk"><span class="bk">?</span><span class="fr">${titre(t, 'xl')}</span>${Array.from({ length: 14 + 5 * r }, (_, k) => { const a = k * 2.4, d = 96 + (k % 5) * 20 + 12 * r; return `<u style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d * 0.7)}px"></u>`; }).join('')}</div><b class="rr">${RARITIES[r].name}</b>${exploit(t) ? `<em class="ex">${esc(exploit(t)!.d)}</em>` : ''}<div class="row"><button class="btn big sun grow" data-w><span>Équiper</span></button><button class="btn big glass grow" data-n><span>${last ? 'Plus tard' : 'Suivant'}</span></button></div>${last && more > 0 ? `<p>${more > 1 ? `${more} autres titres t’attendent` : 'Un autre titre t’attend'} dans ta collection.</p>` : ''}</div>`;
     sfx('charge', Math.min(2, r) + 0.09); buzz(12); clearTimeout(timer); timer = window.setTimeout(show, calm.matches ? 0 : 900 + 130 * r);
   };
   const show = () => { if (open || !e.isConnected) return; clearTimeout(timer); open = true; e.classList.remove('shut'); e.classList.add('open', 'k' + titleRar(l[i])); sfx('loot' + Math.max(2, titleRar(l[i]))); buzz(25 + 10 * titleRar(l[i])); };

@@ -4,7 +4,7 @@ import { COURSES, course } from '../src/shared/courses.ts';
 import { compile, simulate, spread, HZ, HOLE_R, segDist2, surfaceAt, sinT } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
 import { forceOf, params, POWERS, speedOf, STANDARD, statsOf, statVal } from '../src/shared/data.ts';
-import { nav, distAt, think, skillOf } from '../src/shared/ai.ts';
+import { nav, distAt, think, skillOf, plannedBounces } from '../src/shared/ai.ts';
 import { sizeOf, inPoly } from '../src/shared/course.ts';
 
 import { own, play, rng, scatter } from './partie.ts';
@@ -86,7 +86,7 @@ test('les bots finissent tous les parcours, et chaque niveau fait mieux que le p
   assert.ok(hio[6] > hio[3] && hio[3] > hio[0]);
 });
 test('le jugement progresse point par point, sans palier', () => {
-  for (let r = 800; r < 2400; r += 10) { const a = skillOf(r), b = skillOf(r + 10); assert.ok(b.ang < a.ang && b.pow < a.pow && b.blunder < a.blunder && b.sims > a.sims && b.bounces >= a.bounces, String(r)); }
+  for (let r = 800; r < 2400; r += 10) { const a = skillOf(r), b = skillOf(r + 10); assert.ok(b.ang < a.ang && b.pow < a.pow && b.blunder < a.blunder && b.sims > a.sims && plannedBounces(r + 10) >= plannedBounces(r), String(r)); }
 });
 test('aucun bot parfait : même le mieux classé manque parfois un tir facile, le débutant bien plus souvent', () => {
   const c = { id: 'facile', name: '', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[0, 0], [360, 0], [360, 600], [0, 600]], start: [180, 540], hole: [180, 260], bars: [], grounds: [] } as never as Parameters<typeof compile>[0], N = 400, cc = compile(c);

@@ -8,7 +8,7 @@ export interface SeasonRow { season: number; ladder: string; rating: number; pea
 export interface Profile { /** dernière note de mise à jour lue */ news?: string;
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
-  ball: string; avatar: string; avatars: string[]; title: string; titles: string[]; /** titres gagnés, pas encore révélés */ fresh: string[]; /** compteurs des titres secrets */ odd: Record<string, number>; /** titres de niveau d'avant la 5.5 déjà remis */ tl: number; /** dernière présence, en ms */ on?: number;
+  ball: string; avatar: string; avatars: string[]; title: string; titles: string[]; /** titres gagnés, pas encore révélés */ fresh: string[]; /** exploits accomplis, en attente d'être remis */ due?: string[]; /** compteurs des titres secrets */ odd: Record<string, number>; /** titres de niveau d'avant la 5.5 déjà remis */ tl: number; /** dernière présence, en ms */ on?: number;
   /** les deux atouts équipés */ powers: PowerId[]; /** cartes d'atout découvertes */ cards: PowerId[]; /** cartes restantes de chaque atout */ stock: Partial<Record<PowerId, number>>; /** coffres d'affilée sans balle */ nob: number; chests: number[]; login: { day: number; streak: number };
   missions: { day: number; d: MissionState[]; week: number; w: MissionState[] };
   ach: Record<string, number>;
@@ -199,20 +199,24 @@ export function buy(p: Profile, kind: string, id: string): string | null {
 // ------------------------------------------------------------ missions, succès, connexion quotidienne
 export const dayOf = (ms: number) => Math.floor((ms + 3600e3) / 864e5); // journée à l'heure d'hiver de Paris
 export const weekOf = (ms: number) => Math.floor((dayOf(ms) + 3) / 7);
-type Key = 'play' | 'win' | 'fin' | 'bounce' | 'friend' | 'power' | 'under' | 'daily' | 'tour' | 'trio' | 'trioWin';
+type Key = 'play' | 'win' | 'fin' | 'bounce' | 'friend' | 'power' | 'under' | 'daily' | 'tour' | 'trio' | 'trioWin' | 'bank' | 'soft' | 'above' | 'pure' | 'ace' | 'squad' | 'long' | 'splash' | 'comeback';
 interface MissionDef { name: string; key: Key; goal: number; coins: number; xp: number; chest?: number; gems?: number }
 export const MISSIONS: Record<string, MissionDef> = {
   play3: { name: 'Joue 3 matchs', key: 'play', goal: 3, coins: 60, xp: 30 }, win2: { name: 'Gagne 2 matchs', key: 'win', goal: 2, coins: 90, xp: 40 }, fin6: { name: 'Rentre 3 balles', key: 'fin', goal: 3, coins: 60, xp: 30 },
   bounce30: { name: 'Fais 30 rebonds', key: 'bounce', goal: 30, coins: 60, xp: 30 }, friend1: { name: 'Joue un match avec un ami', key: 'friend', goal: 1, coins: 100, xp: 50 }, power4: { name: 'Utilise 4 pouvoirs', key: 'power', goal: 4, coins: 60, xp: 30 },
   under2: { name: 'Rentre 2 balles en 2 tirs ou moins', key: 'under', goal: 2, coins: 100, xp: 50 }, daily1: { name: 'Tente le défi quotidien', key: 'daily', goal: 1, coins: 60, xp: 30 },
+  bank1: { name: 'Rentre une balle après 2 rebonds', key: 'bank', goal: 1, coins: 110, xp: 50 }, soft1: { name: 'Rentre une balle avec moins de 20 % de puissance', key: 'soft', goal: 1, coins: 90, xp: 40 }, above1: { name: 'Bats un adversaire mieux classé', key: 'above', goal: 1, coins: 110, xp: 50 },
+  pure1: { name: 'Gagne sans utiliser d’atout', key: 'pure', goal: 1, coins: 90, xp: 40 }, ace1: { name: 'Réussis un trou en un', key: 'ace', goal: 1, coins: 130, xp: 60 }, squad1: { name: 'Gagne en équipe avec un ami', key: 'squad', goal: 1, coins: 140, xp: 60 },
+  long1: { name: 'Rentre une balle de très loin', key: 'long', goal: 1, coins: 120, xp: 50 }, splash1: { name: 'Envoie un adversaire à l’eau', key: 'splash', goal: 1, coins: 130, xp: 60 }, come1: { name: 'Gagne après avoir été mené', key: 'comeback', goal: 1, coins: 140, xp: 60 },
   trio1: { name: 'Joue un 3v3', key: 'trio', goal: 1, coins: 80, xp: 40 },
   wTrio: { name: 'Gagne 5 rencontres en 3v3', key: 'trioWin', goal: 5, coins: 350, xp: 200, gems: 8, chest: 3 },
   wPlay: { name: 'Joue 20 matchs', key: 'play', goal: 20, coins: 300, xp: 150, chest: 1 }, wWin: { name: 'Gagne 10 matchs', key: 'win', goal: 10, coins: 400, xp: 200, chest: 1 }, wFriend: { name: 'Joue 6 matchs avec un ami', key: 'friend', goal: 6, coins: 300, xp: 200, gems: 5 }, wTour: { name: 'Termine un tournoi', key: 'tour', goal: 1, coins: 250, xp: 150, gems: 5 },
 };
-const DAILY = ['play3', 'win2', 'fin6', 'bounce30', 'friend1', 'power4', 'under2', 'daily1', 'trio1'];
+/** Chaque jour : un objectif simple, un tir à tenter, un défi de partie. Les trois listes tournent à des rythmes différents, donc la combinaison se répète rarement. */
+export const DAILY = [['play3', 'fin6', 'bounce30', 'daily1', 'win2', 'trio1', 'power4'], ['bank1', 'soft1', 'long1', 'ace1', 'under2'], ['above1', 'pure1', 'squad1', 'splash1', 'come1', 'friend1']];
 export function refreshMissions(p: Profile, now: number): boolean {
   const d = dayOf(now), w = weekOf(now); let ch = false;
-  if (p.missions.day !== d) { p.missions.day = d; p.missions.d = [0, 3, 6].map((o) => ({ id: DAILY[(d * 3 + o + (d % 2)) % DAILY.length], n: 0, got: false })); ch = true; }
+  if (p.missions.day !== d) { p.missions.day = d; p.missions.d = DAILY.map((l) => ({ id: l[d % l.length], n: 0, got: false })); ch = true; }
   if (p.missions.week !== w) { p.missions.week = w; p.missions.w = ['wPlay', 'wWin', 'wTrio', 'wFriend', 'wTour'].map((id) => ({ id, n: 0, got: false })); ch = true; }
   return ch;
 }
@@ -220,11 +224,16 @@ export function track(p: Profile, now: number, k: Partial<Record<Key, number>>) 
   refreshMissions(p, now);
   for (const m of [...p.missions.d, ...p.missions.w]) { const d = MISSIONS[m.id]; if (d) m.n = Math.min(d.goal, m.n + (k[d.key] ?? 0)); }
 }
-export function claimMission(p: Profile, id: string, now: number): Gains | null {
+export function claimMission(p: Profile, id: string, now: number, g = noGains()): Gains | null {
   refreshMissions(p, now);
   const m = [...p.missions.d, ...p.missions.w].find((q) => q.id === id), d = MISSIONS[id];
   if (!m || !d || m.got || m.n < d.goal) return null;
-  m.got = true; const g = noGains(); grant(p, g, { coins: d.coins, xp: d.xp, gems: d.gems, chest: d.chest }); return g;
+  m.got = true; grant(p, g, { coins: d.coins, xp: d.xp, gems: d.gems, chest: d.chest }); return g;
+}
+/** Toutes les récompenses prêtes, du jour et de la semaine, en une seule fois. */
+export function claimMissions(p: Profile, now: number): Gains | null {
+  refreshMissions(p, now); const ids = [...p.missions.d, ...p.missions.w].filter((m) => !m.got && MISSIONS[m.id] && m.n >= MISSIONS[m.id].goal).map((m) => m.id), g = noGains();
+  for (const id of ids) claimMission(p, id, now, g); return ids.length ? g : null;
 }
 export function claimLogin(p: Profile, now: number): Gains | null {
   const d = dayOf(now); if (p.login.day === d) return null;
@@ -313,6 +322,13 @@ export function teamDraw(lv: number, n: number, rnd: () => number): number[] {
 }
 /** Un équipier virtuel, tout aussi imprévisible : souvent à quelques centaines de points, parfois un champion, parfois un débutant. */
 export const mateDraw = (lv: number, rnd: () => number) => { const u = rnd(), v = rnd(); return Math.round(Math.max(FOE_MIN, Math.min(FOE_MAX, u < 0.18 ? lv + 400 + (FOE_MAX - 400 - Math.min(lv, 2500)) * v * v : u < 0.36 ? lv - 300 - 900 * v * v : lv + (v + rnd() - 1) * 420))); };
+/** Plus de points gagnés que cela en une partie : jamais, bonus de série compris. */
+export const MAX_GAIN = 120;
+const STREAKS = [[20, 80], [15, 70], [10, 60], [5, 50], [4, 40], [3, 30], [2, 20]];
+/** Bonus d'une série de `n` victoires classées de suite, la dernière comprise. Une seule série pour tous les modes. */
+export const streakBonus = (n: number) => STREAKS.find(([k]) => n >= k)?.[1] ?? 0;
+/** Bonus réellement versé, une fois ajouté aux `d` points de la victoire. `damp` le réduit comme eux entre joueurs qui se retrouvent sans cesse. */
+export const bonusFor = (n: number, d: number, damp = 1) => Math.max(0, Math.min(Math.round(streakBonus(n) * damp), MAX_GAIN - d));
 export function applyRow(r: LadderRow, d: number, won: boolean) { r.rating = Math.max(MIN_ELO, r.rating + d); r.peak = Math.max(r.peak, r.rating); if (won) { r.w++; r.streak = Math.max(1, r.streak + 1); r.best = Math.max(r.best, r.streak); } else { r.l++; r.streak = Math.min(-1, r.streak - 1); } }
 
 export const SEASON_MS = 28 * 864e5, SEASON_0 = Date.UTC(2026, 11, 27, 23);

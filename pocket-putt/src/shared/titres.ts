@@ -3,6 +3,7 @@
  * Presque tous se trouvent dans les coffres, rarement. Seuls quelques paliers de niveau et les exploits exceptionnels en donnent un directement. Un titre qu'on n'a pas n'est jamais montré, ni compté, ni annoncé par le jeu.
  */
 import type { Profile } from './progress.ts';
+import { EXPLOITS, exploits, PAUSE } from './exploits.ts';
 
 /** Titres inspirés des niveaux. Seuls les grands paliers sont offerts, les autres sont dans les coffres. */
 export const NIVEAUX: Record<number, string> = {
@@ -14,7 +15,7 @@ const PALIERS = [10, 25, 50, 75, 100];
 export const TITLES: Record<number, string> = Object.fromEntries(PALIERS.map((l) => [l, NIVEAUX[l]]));
 const COFFRES: string[][] = [
   ['Pigeon', 'Tonton putt', 'Main gauche', 'Stagiaire', 'Roi du râteau', 'Chèvre certifiée', 'Balle perdue', 'Merguez', 'Tombé à l’eau', 'Joueur du goûter', 'Chips molle', 'Poulet rôti', 'Camembert coulant', 'Chaussette seule', 'Roi du kebab', 'Biscotte', 'Tracteur', 'Boudin', 'Pelle à tarte', 'Concombre'],
-  ['Le Mytho', 'Rage quit', 'Zinzin du putt', 'Coup de bol', 'Pas fait exprès', 'Le Daron', 'La Daronne', 'Excuse officielle', 'Lunettes sales', 'Ministre du gras', 'Hamster nerveux', 'Docteur en sieste', 'Cassoulet atomique', 'Vendeur de tapis', 'Loutre de combat', 'Clown de service', 'Dentiste du green'],
+  ['Le Mytho', 'Rage quit', 'Zinzin du putt', 'Coup de bol', 'Pas fait exprès', 'La Daronne', 'Excuse officielle', 'Lunettes sales', 'Ministre du gras', 'Hamster nerveux', 'Docteur en sieste', 'Cassoulet atomique', 'Vendeur de tapis', 'Loutre de combat', 'Clown de service', 'Dentiste du green'],
   ['Le Parrain', 'Sang-froid', 'Tueur silencieux', 'Bête de foire', 'Le Boucher', 'Casse-moral', 'Sans pitié', 'Le Cerveau', 'Ninja du gazon', 'Baguette tactique', 'Canapé vivant', 'Licorne en crise', 'Chihuahua enragé', 'Croissant d’élite', 'Maman est fière', 'Ingénieur raclette', 'Espion du PMU'],
   ['Prédateur', 'Démon du green', 'Main d’or', 'Le Cauchemar', 'L’Inarrêtable', 'Briseur de rêves', 'Même pas visé', 'Il a triché ?', 'Gourou du gravier', 'Poney légendaire', 'Frigo hanté', 'Sanglier cosmique', 'Duc du camping-car', 'Colonel Raclette'],
   ['Empereur du putt', 'Maître du chaos', 'L’Élu', 'Seigneur des ombres', 'Le trou m’adore', 'Légende du camping', 'Dentifrice divin', 'Pigeon suprême', 'Baleine en tongs', 'Micro-ondes sacré'],
@@ -28,7 +29,7 @@ export interface Coup {
 }
 /** Ce qui s'est passé pour un joueur dans une rencontre terminée. */
 export interface Faits {
-  shots: Coup[]; win: boolean; mode: string; /** face à au moins un vrai joueur */ real: boolean; /** manches gagnées par son camp et par l'autre */ mine: number; theirs: number; /** manches à la suite, sans tie-break : 1 gagnée, 0 nulle, -1 perdue */ rounds: number[];
+  shots: Coup[]; win: boolean; mode: string; /** face à au moins un vrai joueur */ real: boolean; /** avec un vrai coéquipier */ mate: boolean; /** manches gagnées par son camp et par l'autre */ mine: number; theirs: number; /** manches à la suite, sans tie-break : 1 gagnée, 0 nulle, -1 perdue */ rounds: number[];
   /** ses tirs par manche, et s'il a rentré sa balle */ card: { shots: number; holed: boolean }[]; /** trous en un de la rencontre */ hio: number; /** atouts utilisés */ used: number; /** adversaire le mieux classé moins lui, avant la rencontre */ gap: number; /** son classement après */ elo: number;
   /** tie-break : écart avec le meilleur adversaire, négatif s'il a gagné */ tie: number | null; /** un adversaire a rentré une balle au moins une fois */ foeIn: boolean; /** sa balle : coulée ou éliminée par un adversaire, rentrée par un adversaire */ victim: number; gifted: number; /** même titre, même balle qu'un adversaire */ twin: boolean; clone: boolean;
   /** heure de Paris */ hour: number; day: number; month: number; wday: number;
@@ -64,7 +65,9 @@ const TOUJOURS: [titre: string, rarete: number, si: (p: Profile) => boolean][] =
 ];
 const RAR = new Map<string, number>([['Apprenti', 0], ...COFFRES.flatMap((l, r) => l.map((t): [string, number] => [t, r])), ...PARTIE.map(([t, r]): [string, number] => [t, r]), ...TOUJOURS.map(([t, r]): [string, number] => [t, r]), ...Object.entries(NIVEAUX).map(([k, t]): [string, number] => { const l = Number(k); return [t, l >= 100 ? 5 : l >= 75 ? 4 : l >= 50 ? 3 : l >= 30 ? 2 : l >= 16 ? 1 : 0]; })]);
 /** Rareté d'un titre ; ceux des événements sont légendaires. */
-export const titleRar = (t: string): number => RAR.get(t) ?? 3;
+export const titleRar = (t: string): number => XRAR.get(t) ?? RAR.get(t) ?? 3;
+/** Les exploits restent secrets : ils ne sont pas dans `allTitles`, donc jamais portés par un joueur virtuel ni trouvés dans un coffre. */
+const XRAR = new Map(EXPLOITS.map((e) => [e.t, e.r]));
 export const allTitles = () => [...RAR.keys()];
 export const SECRETS = [...PARTIE.map((x) => x[0]), ...TOUJOURS.map((x) => x[0])];
 /** Un exploit ne donne son titre sur-le-champ qu'à partir de Mythique : une partie ordinaire n'en rapporte pas. */
@@ -75,8 +78,13 @@ export const CHEST_TITLES: string[][] = COFFRES.map((l, r) => [...l, ...[...Obje
 export function earn(p: Profile, t: string): boolean { if (p.titles.includes(t)) return false; p.titles.push(t); (p.fresh ??= []).push(t); return true; }
 /** Cherche les titres mérités, avec ou sans rencontre. */
 export function discover(p: Profile, f?: Faits) {
+  const had = p.titles.length;
   if (f) { p.odd.down = f.win ? 0 : odd(p, 'down') + 1; p.odd.full = odd(p, 'full') + n(f.shots, (c) => c.p >= 99); for (const [t, r, si] of PARTIE) if (r >= EXPLOIT && !p.titles.includes(t) && si(f, p)) earn(p, t); }
-  for (const [t, r, si] of TOUJOURS) if (r >= EXPLOIT && !p.titles.includes(t) && si(p)) earn(p, t);
+  // Au plus une révélation par rencontre : ce qui s'ajoute attend la suivante.
+  if (f && p.titles.length > had) { exploits(p, f, earn, true); return; }
+  if (f && exploits(p, f, earn)) return;
+  if (f && odd(p, 'gap') < PAUSE) return;
+  for (const [t, r, si] of TOUJOURS) if (r >= EXPLOIT && !p.titles.includes(t) && si(p)) { earn(p, t); if (f) { p.odd.gap = 0; return; } }
 }
 /** Titre d'un adversaire virtuel : toujours le même pour un même joueur, choisi parmi ceux que son niveau rend crédibles. */
 export function botTitle(id: string, lvl: number): string {

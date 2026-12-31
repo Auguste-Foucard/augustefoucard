@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as pr from '../src/shared/progress.ts'; import { allTitles, botTitle, discover, earn, SECRETS, titleRar, type Coup, type Faits } from '../src/shared/titres.ts';
 const tir = (o: Partial<Coup> = {}): Coup => ({ p: 60, n: 2, bounces: 1, wet: false, holed: false, lip: false, d0: 300, d1: 200, far: 100, sand: false, ice: false, portal: false, hit: 0, sunk: 0, kill: 0, gift: 0, oops: 0, help: 0, ...o });
-const faits = (o: Partial<Faits> = {}): Faits => ({ shots: [], win: false, mode: 'duel', real: true, mine: 1, theirs: 2, rounds: [1, -1, -1], card: [{ shots: 3, holed: true }], hio: 0, used: 0, gap: 0, elo: 1, tie: null, foeIn: true, victim: 0, gifted: 0, twin: false, clone: false, hour: 18, day: 7, month: 5, wday: 3, ...o });
+const faits = (o: Partial<Faits> = {}): Faits => ({ shots: [], win: false, mode: 'duel', real: true, mate: false, mine: 1, theirs: 2, rounds: [1, -1, -1], card: [{ shots: 3, holed: true }], hio: 0, used: 0, gap: 0, elo: 1, tie: null, foeIn: true, victim: 0, gifted: 0, twin: false, clone: false, hour: 18, day: 7, month: 5, wday: 3, ...o });
 const gain = (f: Partial<Faits>, title = 'Apprenti') => { const p = pr.freshProfile(); p.title = title; const had = new Set(p.titles); discover(p, faits(f)); return p.titles.filter((t) => !had.has(t)); };
 
 test('catalogue : plus de cent nouveaux titres, uniques, courts, toutes raretés', () => {

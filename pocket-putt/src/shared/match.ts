@@ -25,7 +25,7 @@ export interface Slot {
   uid: string | null; name: string; avatar: string; /** version de sa photo de profil */ ph?: number; ball: string; lvl: number; victory?: string; team: number;
   bot?: BotCfg; P: Params; /** Force et Précision, balle comprise */ st?: StatLevels; powers: PowerId[]; /** cartes en réserve au début de la rencontre, pour chacun des deux atouts (absent = illimité : entraînement) */ have?: number[];
 
-  /** présentation avant le match : niveau, titre, classement affiché, cinq derniers résultats (le plus récent d'abord) */ pl?: number; title?: string; gr?: number; rec?: Recent[]; /** prestige, visuel seulement */ pres?: number;
+  /** présentation avant le match : niveau, titre, classement affiché, cinq derniers résultats (le plus récent d'abord) */ pl?: number; title?: string; gr?: number; /** victoires classées d'affilée, à partir de deux */ ws?: number; rec?: Recent[]; /** prestige, visuel seulement */ pres?: number;
   /** heure de déconnexion d'un humain */ away?: number;
   /** un bot joue temporairement à sa place */ relay?: boolean;
   /** a quitté volontairement */ left?: boolean;
@@ -314,7 +314,7 @@ export class Runner {
         const others = m.tb ? [] : m.balls.flatMap((q, k) => (k !== i && !q.out && q.fin === null ? [{ k, x: q.x, y: q.y, P: m.slots[k].P, t: m.slots[k].team, ...(q.rep ? { rep: true } : {}), ...(q.inv ? { inv: true } : {}), ...(q.anc ? { anc: true } : {}), foe: m.slots[k].team !== s.team }] : []));
         const cap = this.cap(), guard = this.turns && !m.tb && m.balls.some((o, k) => k !== i && o.fin !== null && m.slots[k].team === s.team) ? m.balls.flatMap((o, k) => (m.slots[k].team !== s.team && o.fin === null && !o.out && o.shots < cap ? [k] : [])) : [];
         const key = [m.round, m.turn?.at ?? 0, m.tb ? 1 : 0, b.shots, b.x, b.y, b.place ? 1 : 0].join(); let memo = this.memos.get(i); if (memo?.key !== key) this.memos.set(i, (memo = { key }));
-        g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: aimP(s.P, b), ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.gr }, last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd, memo);
+        g = think({ ...(guard.length ? { guard } : {}), t: s.team, squad: m.slots.filter((o) => o.team === s.team).length > 1, c: this.course, x: b.x, y: b.y, others, target: this.course.target, from: Math.max(b.rest, this.tick(now)) + (b.place && !m.turn ? HZ : 0), ...(b.place ? { place: { taken: this.taken(i) } } : {}), mort: !!m.mort, P: aimP(s.P, b), ...(b.wetn ? { wet: b.wetn } : {}), cfg: s.bot ?? { diff: 1, profile: 0, r: s.gr }, form: formOf(m.id, i), last: !m.tb && b.shots + 1 >= cap, mods: mods & ~32, behind: !m.tb && m.balls.some((o, k) => m.slots[k].team !== s.team && !o.out && distAt(nav(this.course), o.x, o.y) < CLOSE) }, this.rnd, memo);
         this.brains.set(i, g);
       }
       while (!over()) { const r = g.next(); if (r.done) { this.brains.delete(i); this.memos.delete(i); if (m.balls[i].place) { const [x, y] = r.value.at ?? teeClamp(this.course, ...this.course.start, this.taken(i)); this.put(i, x, y); this.emit({ t: 'placed', s: i, x, y, turn: m.turn, sit: r.value.sit }); } if (m.turn) r.value.shot.tick = Math.min(r.value.shot.tick, Math.max(m.turn.end - 1, this.tick(now))); /* même temps de jeu que les joueurs */ this.plans.set(i, r.value.shot); if (this.turns) this.emit({ t: 'aim', s: i, shot: r.value.shot, from: r.value.aim }); break; } }
@@ -412,6 +412,8 @@ export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' 
 /** Joue réellement un match sans spectateur (bots de tournoi) en temps virtuel. Rend la main régulièrement.
  *  `clock` garde l'heure virtuelle et les tirs déjà décidés : avec le match, cela suffit pour reprendre plus tard, même dans un autre processus. */
 export interface Clock { now: number; plans?: [number, Shot][]; muse?: [number, Memo][] }
+/** Forme du jour d'un adversaire virtuel : tirée de la seule rencontre, jamais des résultats du joueur. Main 20 % plus sûre à 30 % moins sûre. */
+export const formOf = (id: string, i: number) => { let h = 2166136261 ^ (i * 7919); for (const q of id) h = Math.imul(h ^ q.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return 0.8 + 0.25 * (((h >>> 0) % 1000) / 999 + (((h >>> 0) / 1000 | 0) % 1000) / 999); };
 export function* playOut(m: Match, rnd: Rng, clock: Clock = { now: 0 }): Generator<void, Match> {
   const r = new Runner(m, rnd, () => {});
   if (!clock.now) { clock.now = 1; r.startRound(1, 0); }

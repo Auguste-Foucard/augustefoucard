@@ -6,6 +6,11 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.20', date: '2026-12-31', title: 'Des adversaires plus humains',
+    feat: [['spark', 'Séries de victoires : dès deux victoires classées de suite, une flamme s’allume et chaque victoire rapporte un bonus, de +20 jusqu’à +80 points. Une défaite remet la série à zéro.'], ['podium', 'Plus de 60 exploits secrets à découvrir, chacun avec son titre. À toi de trouver comment les accomplir.'], ['task', 'Missions : un bouton « Tout récupérer » prend toutes tes récompenses d’un coup.']],
+    more: [['target', 'De nouvelles missions plus amusantes : tir après deux rebonds, balle rentrée tout en douceur, victoire sans carte, trou en un…'], ['duel', 'Six caractères chez les adversaires virtuels : prudent, agressif, technicien, stratège, audacieux ou précis. À points égaux, ils ne jouent plus pareil.']],
+    play: [['friends', 'Adversaires virtuels refaits : ils visent comme nous, hésitent, dosent mal et se trompent, même tout en haut du classement. Fini les trous en un cherchés après une dizaine de rebonds.'], ['flag', 'Tie-break : ils ratent aussi leur cible, et leur forme change d’une partie à l’autre.']],
+    fix: [['check', 'Fiche d’un joueur : le grand cadre de la photo ne passe plus sur le niveau et la dernière connexion.']] },
   { v: '5.19', date: '2026-12-31', title: 'Nouvelle adresse',
     more: [['flag', 'Le jeu a une nouvelle adresse, plus courte. L’ancien lien t’y emmène tout seul et ton compte te suit.']] },
   { v: '5.17', date: '2026-12-31', title: 'Ton cadre partout',

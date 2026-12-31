@@ -354,10 +354,10 @@ test('équipes adverses : imprévisibles, plus redoutables en montant, sans êtr
   const spread = (n: number) => { const l = draw(1500, n); return l.reduce((a, x) => a + Math.max(...x) - Math.min(...x), 0) / l.length; }; assert.ok(spread(3) > spread(2), 'le 3v3 est le plus imprévisible');
 });
 test('réflexion reprise : même coupé sans cesse, un très bon bot finit par poser sa balle et jouer', () => {
-  // Au plus 260 petits pas par processus, comme sur l'hébergement : une réflexion entière de pose en demande bien davantage.
+  // Au plus 90 petits pas par processus, comme sur l'hébergement : une réflexion entière de pose en demande bien davantage.
   const c = course('tourbillon'), rnd = rng(3), v = { c, x: c.start[0], y: c.start[1], from: 0, P: params(STANDARD), cfg: { diff: 4, profile: 0, r: 2350 }, mods: 0, behind: false, place: { taken: [] } } as Parameters<typeof think>[0];
-  let whole = 0; for (const g = think(v, rng(3)); !g.next().done; ) whole++; assert.ok(whole > 400, 'réflexion longue : ' + whole);
+  let whole = 0; for (const g = think(v, rng(3)); !g.next().done; ) whole++; assert.ok(whole > 180, 'réflexion longue : ' + whole);
   let memo: Memo = { key: 'a' }, n = 0, plan: Plan | null = null;
-  while (!plan && n++ < 30) { const g = think(v, rnd, memo); for (let k = 0; k < 260 && !plan; k++) { const s = g.next(); if (s.done) plan = s.value; } memo = JSON.parse(JSON.stringify(memo)); }
+  while (!plan && n++ < 30) { const g = think(v, rnd, memo); for (let k = 0; k < 90 && !plan; k++) { const s = g.next(); if (s.done) plan = s.value; } memo = JSON.parse(JSON.stringify(memo)); }
   assert.ok(plan?.at && n > 1 && n < 12, 'terminée en ' + n + ' processus'); assert.ok(JSON.stringify(memo).length < 4000, 'note légère');
 });
