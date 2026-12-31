@@ -17,6 +17,11 @@ class P {
   async until(f, ms = 25000) { const t = Date.now(); while (!f(this)) { if (Date.now() - t > ms) throw new Error(this.name + ' : trop long ' + f); await sleep(50); } }
   bye() { clearInterval(this.t); return post({ op: 'bye', c: this.c }); }
 }
+if (process.env.SCN === 'seul') { // personne en ligne : à peine quatre secondes ; quelqu'un de libre : la vraie recherche ; tous en partie : entre les deux
+  const x = await new P('s').in(); for (const mode of ['duel', 'trio', 'ffa']) { await x.go(mode); await x.until((z) => z.match); const w = x.at - x.s; log('seul en ligne,', mode, w, 'ms'); assert.ok(w > 3000 && w < 4800); await x.ask('quit'); await x.ask('leave'); await sleep(400); }
+  const y = await new P('t').in(); await x.go('duel'); await x.until((z) => z.match); let w = x.at - x.s; log('un joueur libre en ligne', w, 'ms'); assert.ok(w > 14000 && w < 17000);
+  await y.go('duel'); await y.until((z) => z.match); w = y.at - y.s; log('un joueur en partie', w, 'ms'); assert.ok(w > 9000 && w < 12000); log('fin seul'); process.exit(0);
+}
 if (process.env.SCN === 'plein') { // huit salons, huit vrais joueurs : tableau complet tout de suite, et un absent ne bloque pas son adversaire
   const l = []; for (let z = 0; z < 8; z++) l.push(await new P('t').in()); for (const x of l) await x.ask('create', { mode: 'tour', size: 8 }); const t = Date.now(); for (const x of l) await x.ask('start'); for (const x of l) await x.until((y) => y.room?.tour, 5000); log('tableau de huit vrais joueurs en', Date.now() - t, 'ms');
   const u = l[0].room.tour; assert.ok(u.pub); assert.ok(u.entries.every((e) => e.uids.length === 1)); const p = u.stages[0][0], [x, y] = [p.a, p.b].map((e) => l.find((z) => z.uid === u.entries[e].uids[0])); await x.ask('tourgo'); await sleep(5000); assert.equal(x.match, null, 'on laisse le temps à l’adversaire'); await x.until((z) => z.match, 50000); assert.equal(x.match.id, y.match.id); assert.equal(l.filter((z) => z.match).length, 2, 'les autres matchs attendent encore'); log('adversaire absent : match lancé après', Date.now() - t, 'ms'); log('fin rencontre'); process.exit(0);

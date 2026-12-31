@@ -248,6 +248,8 @@ function planks(g: Ctx, s: Shape) {
 // ---------------------------------------------------------------- calque vivant
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; c: string; g?: number }
 export interface DrawBall { x: number; y: number; ball: Ball; lvl?: number; team: string; label?: string; me?: boolean; idle?: boolean; roll: number; sink?: number }
+/** Plusieurs passages sur un terrain : une couleur par paire. L'entrée est pleine, la sortie est claire, cerclée de la même couleur. */
+const PAIRS = ['#7a4fd0', '#ef7d1a', '#0f9d8c', '#e0407b', '#2f6fe0', '#c79a00'];
 export class Scene {
   ripples: { x: number; y: number; o: number }[] = []; private sea: Water | null; private air: Ambience; private splashes: { x: number; y: number; t: number; hot: boolean }[] = [];
   parts: Particle[] = []; /** bumpers touchés à l'instant */ lit: { b: Bump; t: number }[] = [];
@@ -309,8 +311,8 @@ export class Scene {
       disc(g, x, y + 3, R, 'rgba(20,25,45,.35)'); disc(g, x, y, R, '#2c3a63'); disc(g, x, y, R - 3, '#4a7df0'); g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = '#ffffff'; g.lineWidth = 3.2; for (const o of [-6, 2]) { g.globalAlpha = 0.65 + 0.35 * Math.sin(time * 6 - o * 0.4); g.beginPath(); g.moveTo(o - 2, -R * 0.42); g.lineTo(o + 5, 0); g.lineTo(o - 2, R * 0.42); g.stroke(); } g.restore();
     }
     for (const q of c.portals ?? []) for (const [i, e] of [q.a, q.b].entries()) {
-      const col = i === 0 || q.twoWay ? '#7a4fd0' : '#f09a2c', R = q.r ?? 13;
-      disc(g, e[0], e[1], R + 3, '#fff'); disc(g, e[0], e[1], R + 1, col); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5;
+      const many = c.portals!.length > 1, pair = PAIRS[c.portals!.indexOf(q) % PAIRS.length], out = many && i === 1 && !q.twoWay, col = many ? pair : i === 0 || q.twoWay ? '#7a4fd0' : '#f09a2c', R = q.r ?? 13;
+      disc(g, e[0], e[1], R + 3, '#fff'); disc(g, e[0], e[1], R + 1, col); if (out) disc(g, e[0], e[1], R - 3, '#f4f8ff'); g.strokeStyle = out ? col : 'rgba(255,255,255,.75)'; g.lineWidth = 2.5;
       for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(e[0], e[1], 3 + k * 4, time * (i ? -3 : 3) + k * 2, time * (i ? -3 : 3) + k * 2 + 2.4); g.stroke(); }
     }
   }

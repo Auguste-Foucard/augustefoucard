@@ -7,8 +7,8 @@ export type QMode = 'duel' | 'duo' | 'trio' | 'ffa' | 'tour' | 'tour2' | 'lig';
 /** Un joueur seul, une équipe, ou tout un salon de tournoi. */
 export interface QEntry { mode: QMode; uids: string[]; ts: number; room: string | null; /** parcours d'événement demandé */ ev?: { course: string | null }; /** tournoi : taille voulue */ size?: number; /** tournoi à deux : équipes déjà complètes */ duos?: number; /** autres joueurs déjà trouvés, tel qu'affiché */ o?: number }
 export const QMODES: QMode[] = ['duel', 'duo', 'trio', 'ffa', 'tour', 'tour2', 'lig'];
-/** Temps de recherche avant les adversaires virtuels : 15 s, ou les deux tiers si personne d'autre n'est disponible. */
-export const SEARCH = 15000, ALONE = 2 / 3;
+/** Temps de recherche avant les adversaires virtuels : 15 s ; les deux tiers si tous les autres joueurs connectés sont en partie ; 3,5 s si personne d'autre n'est en ligne. */
+export const SEARCH = 15000, ALONE = 2 / 3, EMPTY = 3500 / 15000;
 /** Écart de classement accepté après `ms` de recherche ; sans limite au bout de cinq secondes. */
 export const reach = (ms: number) => (ms >= 5000 ? Infinity : 150 + ms * 0.15);
 const TEAMSIZE: Partial<Record<QMode, number>> = { duel: 1, duo: 2, trio: 3 }, isTour = (m: QMode) => m === 'tour' || m === 'tour2' || m === 'lig';

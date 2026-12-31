@@ -3,7 +3,7 @@ import { pushHost, type Push } from './push.ts';
 import { cardOf, facts, filmOf, highlights, valid, type Film } from '../shared/film.ts';
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker.ts';
-import { ALONE, crews, next, QMODES, SEARCH, seatsOf, split, type QEntry, type QMode } from './queue.ts';
+import { ALONE, crews, EMPTY, next, QMODES, SEARCH, seatsOf, split, type QEntry, type QMode } from './queue.ts';
 import { migrate } from './db.ts';
 import * as auth from './auth.ts';
 import { BALL, ballOf, BALLS, diffOf, POWERS, precious, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
@@ -523,10 +523,10 @@ export class League extends DurableObject<Env> {
   duo(x: string, y: string): pr.LadderRow & { k: string; a: string; b: string } { const [a, b] = [x, y].sort(), r = this.sql.exec('SELECT * FROM duos WHERE k=?', a + b).toArray()[0] as unknown as { rating: number; peak: number; w: number; x: number; streak: number; best: number } | undefined; return { k: a + b, a, b, ...(r ? { rating: r.rating, peak: r.peak, w: r.w, l: r.x, streak: r.streak, best: r.best } : pr.freshRow()) }; }
   putDuo(p: ReturnType<League['duo']>) { this.sql.exec('INSERT OR REPLACE INTO duos VALUES(?,?,?,?,?,?,?,?,?)', p.k, p.a, p.b, p.rating, p.peak, p.w, p.l, p.streak, p.best); }
 
-  /** Un autre joueur est là, libre, et pourrait chercher une partie. */
-  company(uids: string[]) { for (const w of this.ctx.getWebSockets()) { const u = (w.deserializeAttachment() as { uid?: string } | null)?.uid; if (u && !uids.includes(u) && !this.matchOf(u)) return true; } return false; }
-  /** Temps de recherche : plus court si aucun autre joueur connecté n'est libre. */
-  patience(uids: string[]) { const w = Number(this.env.WAIT_MS) || SEARCH; return this.company(uids) ? w : w * ALONE; }
+  /** Les autres vrais joueurs connectés. 2 : l'un d'eux est libre et pourrait chercher une partie. 1 : ils sont tous en partie. 0 : personne. */
+  company(uids: string[]) { let n = 0; for (const w of this.ctx.getWebSockets()) { const u = (w.deserializeAttachment() as { uid?: string } | null)?.uid; if (u && !uids.includes(u)) { if (!this.matchOf(u)) return 2; n = 1; } } return n; }
+  /** Temps de recherche : quinze secondes si un joueur est libre, dix s'ils sont tous en partie, trois et demie s'il n'y a personne. */
+  patience(uids: string[]) { const w = Number(this.env.WAIT_MS) || SEARCH; return Math.round(w * [EMPTY, ALONE, 1][this.company(uids)]); }
   waiting(mode: QMode) { return this.queue.filter((e) => e.mode === mode && e.uids.every((u) => this.online(u) && !this.matchOf(u))); }
   queueWake(now: number) { let at = Infinity; if (this.queue.length) for (const mode of QMODES) { const l = this.waiting(mode); if (!l.length) continue; const e = l.reduce((a, x) => (x.ts < a.ts ? x : a)), end = Math.max(now + 250, e.ts + this.patience(e.uids)); at = Math.min(at, l.length > 1 ? Math.min(end, now + 1000) : end); } return at; }
   /** Une seule file par mode pour tous les appareils : les vrais joueurs se retrouvent d'abord, les virtuels ne prennent que les places restantes. */

@@ -76,9 +76,9 @@ export function vaste(id: string): boolean {
   for (let y = 10; y < h; y += 20) for (let x = 10; x < w; x += 20) if (inPoly(c.outline, x, y) && surfaceAt(c, x, y) !== 'water' && cc.caps.every((s) => segDist2(x, y, s) > (s.r + 22) ** 2)) n++;
   v = n >= 180 && teesOf(c).reduce((a, t) => a + t[2] * t[3], 0) >= 6200; ROOM.set(id, v); return v;
 }
-/** Part (%) des parcours courts (1 à 2 tirs), intermédiaires (3 à 4), longs (5 à 7) et experts (8 à 10), selon le nombre de tirs mesuré dans pars.ts. */
-export const MIX = [25, 40, 25, 10];
-/** Sur deux manches, un seul long voyage. Pour garder les parts ci-dessus, la chance d'en tirer un tant qu'il n'y en a pas eu est relevée : q + (1 − q)q = 2 × 35 %. */
+/** Part (%) des parcours courts (1 à 2 tirs), intermédiaires (3 à 5), longs (5 à 7) et experts (8 à 10), selon le nombre de tirs mesuré dans pars.ts. */
+export const MIX = [30, 50, 14, 6];
+/** Sur deux manches, un seul long voyage. Pour garder les parts ci-dessus, la chance d'en tirer un tant qu'il n'y en a pas eu est relevée : q + (1 − q)q = 2 × 20 %. */
 const LONG = 1 - Math.sqrt(1 - (2 * (MIX[2] + MIX[3])) / 100);
 /** `crowd` : nombre de balles. À partir de cinq, seuls les terrains vastes sont tirés. */
 export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null, crowd = 2): string[] {

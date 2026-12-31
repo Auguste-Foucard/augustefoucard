@@ -6,6 +6,7 @@ import { oval, rond, TERRAINS4 } from './terrains4.ts';
 import { TERRAINS5 } from './terrains5.ts';
 import { TERRAINS6 } from './terrains6.ts';
 import { TERRAINS7 } from './terrains7.ts';
+import { TERRAINS8 } from './terrains8.ts';
 import { revoir } from './retouches.ts';
 
 /**
@@ -155,7 +156,7 @@ export const CLASSICS: Course[] = [
 
 /** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
 /** Tous les parcours, y compris les parcours retirés (`old`) : leurs records et l'historique gardent leur nom. */
-export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7].map(serrer);
+export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7, ...TERRAINS8].map(serrer);
 /** Ceux que l'on joue. */
 export const COURSES = EVERY.filter((c) => !c.old);
 const byId = new Map<string, Course>();

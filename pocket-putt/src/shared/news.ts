@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.16', date: '2026-12-31', title: '25 nouveaux terrains',
+    feat: [['flag', '25 terrains inédits : passages entre les murs, flipper, pistes de glace, grande spirale, ponts au-dessus de la lave…'], ['target', 'Plus de variété : 8 terrains rapides, 12 intermédiaires et 5 grands voyages. Beaucoup cachent un raccourci risqué.']],
+    play: [['clock', 'Si aucun autre joueur n’est en ligne, la partie se lance en moins de 4 secondes.'], ['spark', 'Quand un terrain a plusieurs passages, chaque entrée a maintenant la même couleur que sa sortie.']] },
   { v: '5.15', date: '2026-12-31', title: 'Tie-breaks variés',
     play: [['target', 'Le tie-break reste simple : un tir chacun, le plus proche gagne. Mais il ne se joue plus toujours au même endroit : la cible est parfois tout près, parfois très loin, sur 18 terrains différents.']] },
   { v: '5.13', date: '2026-12-31', title: 'La boutique ouvre',
