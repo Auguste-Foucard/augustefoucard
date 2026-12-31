@@ -3,23 +3,23 @@
  * Les vrais joueurs passent toujours d'abord. L'écart de classement accepté grandit vite, puis ne compte plus ; les adversaires virtuels
  * ne prennent que les places encore libres à la fin du temps de recherche.
  */
-export type QMode = 'duel' | 'duo' | 'trio' | 'ffa' | 'tour' | 'tour2' | 'lig';
+export type QMode = 'duel' | 'duo' | 'trio' | 'ffa' | 'tour' | 'tour2' | 'lig' | 'sem' | 'sem4';
 /** Un joueur seul, une équipe, ou tout un salon de tournoi. */
 export interface QEntry { mode: QMode; uids: string[]; ts: number; room: string | null; /** parcours d'événement demandé */ ev?: { course: string | null }; /** tournoi : taille voulue */ size?: number; /** tournoi à deux : équipes déjà complètes */ duos?: number; /** autres joueurs déjà trouvés, tel qu'affiché */ o?: number }
-export const QMODES: QMode[] = ['duel', 'duo', 'trio', 'ffa', 'tour', 'tour2', 'lig'];
+export const QMODES: QMode[] = ['duel', 'duo', 'trio', 'ffa', 'tour', 'tour2', 'lig', 'sem', 'sem4'];
 /** Temps de recherche avant les adversaires virtuels : 3 s si un autre joueur est libre ; 2,5 s s'ils sont tous en partie ou s'il n'y a personne. */
 export const SEARCH = 3000, ALONE = 2500 / 3000, EMPTY = 2500 / 3000;
 /** Écart de classement accepté après `ms` de recherche ; sans limite au bout de deux secondes : un vrai joueur, même éloigné, vaut mieux qu'un virtuel. */
 export const reach = (ms: number) => (ms >= 2000 ? Infinity : 150 + ms * 0.4);
-const TEAMSIZE: Partial<Record<QMode, number>> = { duel: 1, duo: 2, trio: 3 }, isTour = (m: QMode) => m === 'tour' || m === 'tour2' || m === 'lig';
+const TEAMSIZE: Partial<Record<QMode, number>> = { duel: 1, duo: 2, trio: 3, sem: 1 }, four = (m: QMode) => m === 'ffa' || m === 'sem4', isTour = (m: QMode) => m === 'tour' || m === 'tour2' || m === 'lig';
 const sizeOf = (l: QEntry[]) => (l[0].mode === 'lig' ? 4 : l[0].mode === 'tour2' ? 8 : Math.max(...l.map((e) => e.size ?? 8)));
 const count = (l: QEntry[]) => l.reduce((a, e) => a + e.uids.length, 0), mean = (l: number[]) => l.reduce((a, x) => a + x, 0) / Math.max(1, l.length);
 /** Places d'une partie formée par ce groupe. */
-export const seatsOf = (l: QEntry[]) => (l[0].mode === 'ffa' ? 4 : isTour(l[0].mode) ? sizeOf(l) * (l[0].mode === 'tour' ? 1 : 2) : 2 * TEAMSIZE[l[0].mode]!);
+export const seatsOf = (l: QEntry[]) => (four(l[0].mode) ? 4 : isTour(l[0].mode) ? sizeOf(l) * (l[0].mode === 'tour' ? 1 : 2) : 2 * TEAMSIZE[l[0].mode]!);
 /** Toutes les façons de répartir des groupes en deux camps, sans séparer personne ; le premier groupe reste du premier côté. */
 function* camps(l: QEntry[], n: number): Generator<[QEntry[], QEntry[]]> { for (let k = 0; k < 1 << (l.length - 1); k++) { const a = [l[0]], b: QEntry[] = []; l.slice(1).forEach((e, i) => ((k >> i) & 1 ? a : b).push(e)); if (count(a) <= n && count(b) <= n) yield [a, b]; } }
 function fits(l: QEntry[]): boolean {
-  const m = l[0].mode; if (count(l) > seatsOf(l)) return false; if (m === 'ffa' || m === 'tour') return true;
+  const m = l[0].mode; if (count(l) > seatsOf(l)) return false; if (four(m) || m === 'tour') return true;
   if (isTour(m)) { const d = l.reduce((a, e) => a + (e.duos ?? 0), 0); return d + Math.ceil((count(l) - 2 * d) / 2) <= sizeOf(l); }
   return !camps(l, TEAMSIZE[m]!).next().done;
 }

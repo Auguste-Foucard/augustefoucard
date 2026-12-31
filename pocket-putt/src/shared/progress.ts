@@ -19,7 +19,7 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
   /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string; /** a commencé sa dernière partie : l'autre commencera la suivante */ led?: boolean;
   victory: string; victories: string[];
   /** prestige : rang permanent, 0 à 6 */ pres: number;
-  ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>;
+  ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>; /** événement de la semaine */ sem?: { w: number; pts: number; n: number; won: number; got: number };
 }
 /** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
 export const freshProfile = (): Profile => ({
@@ -90,7 +90,7 @@ function drawTitle(p: Profile, type: number, rnd: () => number): ChestLoot['titl
 }
 export const AVATARS = ['balle', 'soleil', 'vague', 'feuille', 'montagne', 'flamme', 'flocon', 'couronne', 'engrenage', 'etoile', 'lune', 'cactus'];
 const LEVEL_AVATAR: Record<number, string> = { 7: 'montagne', 14: 'cactus', 22: 'flamme', 30: 'flocon', 45: 'engrenage', 60: 'lune' };
-export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number; /** nouveau rang de prestige */ pres?: number; /** balle gagnée en tournoi */ ball?: { id: string; rar: number; isNew: boolean; shards: number } }
+export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number; /** points de l'événement de la semaine */ sem?: number; /** nouveau rang de prestige */ pres?: number; /** balle gagnée en tournoi */ ball?: { id: string; rar: number; isNew: boolean; shards: number } }
 export const noGains = (): Gains => ({ xp: 0, coins: 0, gems: 0, chests: [], levels: [], unlocks: [], ach: [] });
 export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; gems?: number; chest?: number }) {
   if (o.coins) { p.coins += o.coins; g.coins += o.coins; }

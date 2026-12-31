@@ -12,6 +12,7 @@ import { dazed, BALL_R, compile, HZ, segDist2, seized, simulate, grain, spread, 
 import { teeClamp, teeOk, teesOf } from './tee.ts';
 import { CLOSE, distAt, nav, think, type BotCfg, type Memo, type Plan, type Rng } from './ai.ts';
 import { POWERS, type PowerId, type StatLevels } from './data.ts';
+import { hands, type SemId } from './semaine.ts';
 
 export type Mode = 'duel' | 'duo' | 'trio' | 'ffa' | 'solo';
 /** Joueurs par équipe dans les modes à deux équipes ; ailleurs, chacun joue pour soi. */
@@ -49,7 +50,7 @@ export interface Rank { s: number; t: number | null; pts: number; shots: number;
 /** Un atout utilisé : une carte de moins, pour la manche et pour la réserve. */ const spend = (b: BallState, k: number) => { b.uses[k]--; b.used++; if (b.left) b.left[k]--; };
 /** Distances de tie-break sans mesure possible. */ export const NOT_PLAYED = 1e4, IN_WATER = 9e3;
 /** Temps laissé pour lire les distances d'un tie-break, avant l'Elo, les récompenses et l'écran de fin. */ export const VERDICT = 4600;
-export interface RoundRes { course: string; order: Rank[]; teams: number[]; /** équipe gagnante, -1 si égalité */ win: number; tie?: boolean; /** départage de cette manche, et non de la rencontre */ dec?: boolean }
+export interface RoundRes { course: string; order: Rank[]; teams: number[]; /** équipe gagnante, -1 si égalité */ win: number; tie?: boolean; /** départage de cette manche, et non de la rencontre */ dec?: boolean; /** Survie : camp éliminé à la fin de cette manche */ out?: number }
 /** À qui de jouer : `i` = numéro du joueur (-1 = manche finie), à partir du tick `at`, au plus tard au tick `end`. */
 export interface Turn { i: number; at: number; end: number }
 export interface Match {
@@ -57,7 +58,7 @@ export interface Match {
   /** tick des positions de `balls` : ensuite, seuls les obstacles mobiles les déplacent, et chacun le calcule */ w?: number;
   id: string; room: string; mode: Mode; kind: 'friendly' | 'ranked' | 'training' | 'daily' | 'tour'; std: boolean; /** nombre de manches normales avant le départage */ bo: number;
   slots: Slot[]; courses: string[]; round: number; phase: 'count' | 'play' | 'between' | 'done'; t0: number; until: number;
-  balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** match de Ligue 2v2 */ lig?: boolean; /** tour du tableau : tous ses matchs ont les mêmes parcours et le même décor */ leg?: number; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** leurs portraits */ crowd?: Record<string, unknown>[]; /** conversation de la partie, ajoutée par le serveur à l'envoi */ talk?: Talk[]; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide et prendre sa place le renvoie au départ */ mort?: boolean;
+  balls: BallState[]; /** tour par tour : parcours gagnés par équipe */ wins: number[]; results: RoundRes[]; winner: number; tour?: string; /** match de Ligue 2v2 */ lig?: boolean; /** événement de la semaine : change la règle */ sem?: SemId; /** Survie : camps éliminés, dans l'ordre */ gone?: number[]; /** tour du tableau : tous ses matchs ont les mêmes parcours et le même décor */ leg?: number; /** compétition contre des adversaires virtuels : compte pour les couronnes */ comp?: boolean; /** spectateurs, ajouté par le serveur à l'envoi */ eyes?: number; /** leurs portraits */ crowd?: Record<string, unknown>[]; /** conversation de la partie, ajoutée par le serveur à l'envoi */ talk?: Talk[]; /** mode Mort : pousser un adversaire dans l'eau ou dans le vide et prendre sa place le renvoie au départ */ mort?: boolean;
   /** entraînement et défi : tick du premier tir, d'où part le chrono */ s0?: number; /** 4 = même nombre de tirs pour tous ; avant = partie commencée avec d'anciennes règles */ v?: number; turn?: Turn; first?: number; /** équipes au tie-break */ tb?: number[]; /** manches de suite où personne n'a joué */ idle?: number; tie?: RoundRes; /** rang final de chaque équipe, 0 = première */ place?: number[]; /** joueurs prêts avant la fin de la présentation */ go?: string[];
 }
 export const COUNTDOWN = 600, BETWEEN = 4200, EARLY = 8, RELAY_AFTER = 15000;
@@ -105,6 +106,8 @@ export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: Even
 const INF = 1e9;
 /** Au départage par équipes, une balle hors de la cible ne compte pas plus que cette distance : un raté ne condamne pas les deux autres. */
 const FAR = 260;
+/** Places de Survie : le gagnant, ceux encore en vie, puis les éliminés, le dernier parti d'abord. */
+export function ranks(m: Pick<Match, 'wins' | 'gone'>, w: number): number[] { const g = m.gone ?? [], l = [w, ...m.wins.flatMap((_, k) => (k === w || g.includes(k) ? [] : [k])), ...g.filter((k) => k !== w).reverse()]; return m.wins.map((_, k) => l.indexOf(k)); }
 type Emit = (msg: Record<string, unknown>) => void;
 
 export class Runner {
@@ -132,6 +135,8 @@ export class Runner {
     const m = this.m; m.round = round; m.phase = 'count'; m.t0 = now + (!this.turns ? COUNTDOWN : round ? READY : INTRO); m.until = m.t0;
     const c = this.course;
     m.balls = m.slots.map((s, i) => { const left = m.balls[i]?.left ?? s.have; return { x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: s.powers.map((p, k) => Math.min(POWERS[p].uses, left?.[k] ?? 9)), ...(left ? { left: [...left] } : {}), prev: null, seg: null, bounces: 0, used: 0, place: true, ...(this.turns ? { out: true } : {}) }; });
+    if (m.sem === 'chaos') { const h = hands(m.slots.length, this.rnd); m.slots.forEach((s, i) => { s.powers = h[i]; m.balls[i].uses = h[i].map(() => 1); }); }
+    if (m.sem === 'precision') m.tb = m.wins.map((_, k) => k);
     m.w = 0; this.forget();
     if (this.turns) { if (!round) { m.first ??= Math.floor(this.rnd() * m.slots.length); m.go = []; } m.turn = { i: this.order()[0], at: 0, end: TURN + PLACING }; } else delete m.s0;
     this.emit({ t: 'match', m });
@@ -141,12 +146,12 @@ export class Runner {
   // ------------------------------------------------------------ tours
   /** Ordre de jeu : une équipe après l'autre ; celui qui commence change à chaque parcours. */
   order(): number[] {
-    const m = this.m, by: number[][] = []; m.slots.forEach((s, i) => { if (!m.tb || m.tb.includes(s.team)) (by[s.team] ??= []).push(i); });
+    const m = this.m, by: number[][] = []; m.slots.forEach((s, i) => { if ((!m.tb || m.tb.includes(s.team)) && !m.gone?.includes(s.team)) (by[s.team] ??= []).push(i); });
     const t = by.filter((l) => l), out: number[] = []; for (let k = 0; t.some((l) => l[k] !== undefined); k++) for (const l of t) if (l[k] !== undefined) out.push(l[k]);
     const f = ((m.first ?? 0) + this.played) % out.length; return [...out.slice(f), ...out.slice(0, f)];
   }
   /** Manches classiques terminées, tie-break exclu. */
-  get played() { return this.m.results.filter((r) => !r.tie).length; }
+  get played() { return this.m.results.filter((r) => !r.tie || r.dec).length; }
   /** Tirs permis : autant que la première balle rentrée, pour que chacun ait eu le même nombre d'essais. */
   cap(): number { const m = this.m; if (m.tb) return Math.min(TIE_SHOTS, ...m.balls.filter((b) => scored(this.course, b)).map((b) => b.shots)); return Math.min(maxShots(this.course), ...m.balls.filter((b) => b.fin !== null).map((b) => Math.max(1, b.shots))); }
   /** 2v2 et 3v3 : dès que chaque équipe a rentré une balle, la manche est à égalité et s'arrête là. */
@@ -420,6 +425,7 @@ export class Runner {
     const cmp = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], best = sc.reduce((a, b) => (cmp(b, a) < 0 ? b : a)), top = sc.flatMap((x, k) => (cmp(x, best) === 0 ? [k] : []));
     m.idle = m.balls.some((b) => b.prev || b.fin !== null) ? 0 : (m.idle ?? 0) + 1;
     if (top.length === 1 && !this.even()) { res.win = top[0]; m.wins[top[0]]++; }
+    if (m.sem === 'survie' && m.idle < ROUNDS) { this.cut(res, far); this.close(res, now); return; }
     if (m.idle >= ROUNDS) this.over(top[Math.floor(this.rnd() * top.length)]); else this.next(); // plus personne ne joue : la partie abandonnée s'arrête
     this.close(res, now);
   }
@@ -427,6 +433,14 @@ export class Runner {
   private next() {
     const m = this.m, most = Math.max(...m.wins), first = m.wins.flatMap((w, k) => (w === most ? [k] : [])), left = m.bo - this.played; delete m.tb;
     if (first.length === 1 && (left <= 0 || m.wins.every((w, k) => k === first[0] || w + left < most))) this.over(first[0]); else if (left <= 0) this.shootout(first);
+  }
+  /** Survie : le dernier de la manche s'en va. Dans l'ordre : balle rentrée, tirs, distance qui restait ; à égalité de tirs, le plus long coup gagnant reste en vie, puis le moins de chutes à l'eau. */
+  private cut(res: RoundRes, far: number[]) {
+    const m = this.m, gone = (m.gone ??= []), [hx, hy] = this.course.hole, long = (s: number) => { const b = m.balls[s]; return b.prev ? -Math.sqrt((b.prev[0] - hx) ** 2 + (b.prev[1] - hy) ** 2) : 0; };
+    res.order = res.order.filter((r) => !gone.includes(m.slots[r.s].team)); const key = (r: Rank) => [r.t === null ? 1 : 0, r.t === null ? 0 : r.shots, Math.max(0, far[r.s]), r.t === null ? 0 : long(r.s), r.pen, r.s], keys = new Map(res.order.map((r) => [r.s, key(r)]));
+    res.order.sort((a, b) => { const x = keys.get(a.s)!, y = keys.get(b.s)!; for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return x[k] - y[k]; return 0; });
+    if (res.win < 0) { res.win = m.slots[res.order[0].s].team; m.wins[res.win]++; } gone.push((res.out = m.slots[res.order.at(-1)!.s].team));
+    const left = m.wins.flatMap((_, k) => (gone.includes(k) ? [] : [k])); if (left.length === 2) this.shootout(left);
   }
   private shootout(teams: number[]) { const m = this.m; m.tb = teams; m.courses.splice(m.round + 1, 0, TARGETS[m.tour ? [...m.tour + m.leg].reduce((a, c) => a + c.charCodeAt(0), 0) % TARGETS.length : Math.floor(this.rnd() * TARGETS.length)]); }
   /**
@@ -441,16 +455,16 @@ export class Runner {
     const old = m.results.filter((r) => !r.tie), sum = (k: number, f: (r: Rank) => number) => old.reduce((a, r) => a + r.order.reduce((q, o) => q + (m.slots[o.s].team === k ? f(o) : 0), 0), 0), last = (k: number) => old.at(-1)?.order.findIndex((o) => m.slots[o.s].team === k) ?? 0;
     // Dans l'ordre : moyenne au centre, meilleure balle, somme exacte, puis balles rentrées, tirs et chutes dans les manches classiques, et rang de la dernière.
     const keys = m.tb!.map((k, j) => [near[j], mine(k)[0].d!, mine(k).reduce((a, r) => a + r.d!, 0), -sum(k, (o) => o.pts), sum(k, (o) => o.shots), sum(k, (o) => o.pen), last(k)]), cmp = (a: number[], b: number[]) => { for (let q = 0; q < a.length; q++) if (a[q] !== b[q]) return a[q] - b[q]; return 0; };
-    const won = m.tb![keys.reduce((a, x, j) => (cmp(x, keys[a]) < 0 ? j : a), 0)], res: RoundRes = { course: m.courses[m.round], order: rows, teams: m.wins.map((_, k) => near[m.tb!.indexOf(k)] ?? -1), win: won, tie: true }; m.tie = res; m.wins[won]++; this.over(won);
+    const won = m.tb![keys.reduce((a, x, j) => (cmp(x, keys[a]) < 0 ? j : a), 0)], aim = m.sem === 'precision', res: RoundRes = { course: m.courses[m.round], order: rows, teams: m.wins.map((_, k) => near[m.tb!.indexOf(k)] ?? -1), win: won, tie: true, ...(aim ? { dec: true } : {}) }; m.wins[won]++; if (aim) m.results.push(res); else m.tie = res; m.idle = m.balls.some((b) => b.prev) ? 0 : (m.idle ?? 0) + 1; if (!aim || m.wins[won] > 1 || m.idle >= ROUNDS) this.over(won);
     this.close(res, now);
   }
-  private over(w: number) { const m = this.m; m.winner = w; const last = m.results.at(-1)!.order.map((r) => m.slots[r.s].team), rank = [w, ...[...new Set(last)].filter((k) => k !== w).sort((a, b) => m.wins[b] - m.wins[a] || last.indexOf(a) - last.indexOf(b))]; m.place = m.wins.map((_, k) => rank.indexOf(k)); }
+  private over(w: number) { const m = this.m; m.winner = w; const last = m.results.at(-1)!.order.map((r) => m.slots[r.s].team), rank = [w, ...[...new Set(last)].filter((k) => k !== w).sort((a, b) => m.wins[b] - m.wins[a] || last.indexOf(a) - last.indexOf(b))]; m.place = m.wins.map((_, k) => rank.indexOf(k)); if (m.gone?.length) m.place = ranks(m, w); }
   private close(res: RoundRes, now: number) {
     const m = this.m; m.phase = 'between'; m.until = now + (m.winner >= 0 ? (res.tie ? VERDICT : 1700) : BETWEEN);
     this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb });
   }
 }
-export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' | 'bo' | 'slots' | 'courses'> & { tour?: string; leg?: number; comp?: boolean; mort?: boolean; lig?: boolean }): Match {
+export function newMatch(o: Pick<Match, 'id' | 'room' | 'mode' | 'kind' | 'std' | 'bo' | 'slots' | 'courses'> & { tour?: string; leg?: number; comp?: boolean; mort?: boolean; lig?: boolean; sem?: SemId }): Match {
   const teams = Math.max(...o.slots.map((s) => s.team)) + 1;
   return { ...o, round: 0, phase: 'count', t0: 0, until: 0, balls: [], wins: Array<number>(teams).fill(0), results: [], winner: -1, v: 4 };
 }
