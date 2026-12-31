@@ -68,12 +68,12 @@ Une seule série pour tous les modes classés (`ladders.streak`). Bonus à la vi
 - **Entraînement :** seul endroit où l'on choisit le niveau.
 
 ## Départage
-Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart médian : voir le tableau plus haut. Au départage, chacun a un seul tir et les balles ne se touchent pas.
+Avec `target` (centre d'une cible), `think()` ne cherche plus le trou mais l'arrêt au plus près du centre. Écart médian : voir le tableau plus haut. Au départage, on joue tour par tour (cinq tirs au plus, `TIE_SHOTS`). Dès qu'une balle s'arrête sur la cible (`scored`), chacun termine le même tour et la plus proche du centre gagne. Les balles ne se touchent pas et aucune carte ne sert. Un bot contourne les murs comme sur un parcours normal.
 
 ## Tour par tour et chocs
 Tous les modes se jouent à tour de rôle, sauf l'entraînement seul et le défi du jour. Une rencontre compte trois manches au plus : deux manches classiques sur deux parcours différents, puis un tie-break seulement à égalité. Dès qu'une balle rentre, les autres jouent jusqu'au même nombre de tirs, puis la manche est jugée. **En 2v2 et 3v3, dès que chaque équipe a rentré une balle, la manche s'arrête aussitôt : elle est nulle.** Sinon, on compare les balles rentrées, puis les tirs, puis les distances. Si personne ne rentre en dix tirs, la manche va à la balle la plus proche du trou.
 
-Manche nulle : si le meilleur résultat est partagé, personne ne marque, mais la manche compte. Après deux manches, le joueur en tête gagne ; à égalité (1-1 ou 0-0), tie-break entre les joueurs en tête, un tir chacun, le plus près du centre. Balles à l'eau : le point de chute le plus proche du centre l'emporte. Égalité parfaite : les manches déjà jouées départagent. Jamais de quatrième terrain.
+Manche nulle : si le meilleur résultat est partagé, personne ne marque, mais la manche compte. Après deux manches, le joueur en tête gagne ; à égalité (1-1 ou 0-0), tie-break entre les joueurs en tête, en un ou plusieurs tirs, le même nombre pour tous, le plus près du centre. Balles à l'eau au dernier tir : le point de chute le plus proche du centre l'emporte. Égalité parfaite : les manches déjà jouées départagent. Jamais de quatrième terrain.
 
 - Commencer donne parfois un léger avantage sur une manche : à niveau égal, celui qui commence gagne 48 à 59 % des manches décidées jusqu'à 1 900, et 21 à 36 % au-delà, où 8 manches sur 10 sont nulles. Sur la rencontre entière, l'équilibre est tenu : 48 à 54 % à tous les niveaux. `opener()` fait commencer chacun à tour de rôle, d'une partie à l'autre.
 - Avant le premier tir, chacun pose sa balle dans la zone de départ (`src/shared/tee.ts`) : une bande, un rectangle ou un carré propre à chaque parcours, parfois deux. Le bot compare plusieurs positions en imaginant quelques tirs depuis chacune.

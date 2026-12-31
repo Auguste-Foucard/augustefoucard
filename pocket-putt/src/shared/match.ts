@@ -5,7 +5,7 @@
  *    joué leur n-ième tir le jouent, puis la manche est jugée : commencer ne donne donc aucun avantage. En équipe, tous les coéquipiers comptent.
  *    Même nombre de tirs : manche nulle, aucun point. À égalité après deux manches, la troisième et dernière est un tie-break : un tir chacun sur la cible.
  */
-import { baseId, course, COURSES, TARGETS } from './courses.ts';
+import { baseId, course, COURSES, TARGETS } from './courses.ts'; import { TARGET_R } from './course.ts';
 import { lengthOf } from './pars.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
 import { dazed, BALL_R, compile, HZ, segDist2, seized, simulate, grain, spread, surfaceAt, MODS, type Other, type Params, type Shot, type SimResult } from './physics.ts';
@@ -58,6 +58,9 @@ export const COUNTDOWN = 600, BETWEEN = 4200, EARLY = 8, RELAY_AFTER = 15000;
 /** Présentation des adversaires, puis départ dès que tout le monde est prêt, sans décompte (ms). */
 export const INTRO = 8000, READY = 500;
 /** Tour par tour : durée d'un tour, tour d'un joueur inactif, pause entre deux tours (ticks), tirs au maximum par parcours, temps garanti pour viser après avoir posé sa balle. */
+/** Tie-break : tirs permis si aucune balle n'atteint la cible. */ export const TIE_SHOTS = 5;
+/** Balle arrêtée sur la cible du tie-break : dès la première, chacun termine le même tour et le plus proche gagne. */
+export const scored = (c: Course, b: BallState) => !!c.target && b.prev !== null && !b.place && !b.out && b.wet === undefined && (b.x - c.target[0]) ** 2 + (b.y - c.target[1]) ** 2 <= TARGET_R ** 2;
 /** Tirs permis : davantage sur un grand terrain. */ export const maxShots = (c: Course) => (c.size ? BIG_SHOTS : MAX_SHOTS);
 export const TURN = 20 * HZ, TURN_IDLE = 8 * HZ, PAUSE = 54, MAX_SHOTS = 10, BIG_SHOTS = 14, AFTER_PLACE = 15 * HZ, PLACING = 10 * HZ;
 /**
@@ -139,7 +142,7 @@ export class Runner {
   /** Manches classiques terminées, tie-break exclu. */
   get played() { return this.m.results.filter((r) => !r.tie).length; }
   /** Tirs permis : autant que la première balle rentrée, pour que chacun ait eu le même nombre d'essais. */
-  cap(): number { return this.m.tb ? 1 : Math.min(maxShots(this.course), ...this.m.balls.filter((b) => b.fin !== null).map((b) => Math.max(1, b.shots))); }
+  cap(): number { const m = this.m; if (m.tb) return Math.min(TIE_SHOTS, ...m.balls.filter((b) => scored(this.course, b)).map((b) => b.shots)); return Math.min(maxShots(this.course), ...m.balls.filter((b) => b.fin !== null).map((b) => Math.max(1, b.shots))); }
   /** 2v2 et 3v3 : dès que chaque équipe a rentré une balle, la manche est à égalité et s'arrête là. */
   private even(): boolean { const m = this.m; return this.turns && !m.tb && (m.mode === 'duo' || m.mode === 'trio') && m.wins.every((_, k) => m.balls.some((b, i) => b.fin !== null && m.slots[i].team === k)); }
   private pass(i: number, at: number) {
@@ -207,7 +210,7 @@ export class Runner {
   private apply(i: number): SimResult {
     const m = this.m, b = m.balls[i], r = this.replay(i);
     b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; b.bounces += r.bounces; if (r.water && !b.inv) b.pen++; const wet = r.water ? (b.wetn ?? 0) + 1 : 0; if (wet) b.wetn = wet; else delete b.wetn;
-    if (m.tb) { const e = r.water ? this.replay(i, true).events.find((q) => q.k === 'splash') : null, [cx, cy] = this.course.target!; if (e) b.wet = Math.sqrt((e.x - cx) ** 2 + (e.y - cy) ** 2); else delete b.wet; }
+    if (m.tb) { const e = r.water ? this.replay(i, true).events.find((q) => q.k === 'splash') : null, [cx, cy] = this.course.target!; if (r.water) b.wet = e ? Math.sqrt((e.x - cx) ** 2 + (e.y - cy) ** 2) : NOT_PLAYED; else delete b.wet; }
     if (b.seg!.shot.mods & MODS.repel && !r.holed && !r.water) b.rep = 1; else delete b.rep;
     if (b.seg!.shot.anchor !== undefined && !r.holed && !r.water) b.anc = 1; else delete b.anc; // ancrée jusqu'à son prochain tir
     const back: number[] = [];
@@ -229,7 +232,7 @@ export class Runner {
   }
   power(i: number, slot: number, claim: number, now: number): string | null {
     const m = this.m, b = m.balls[i], id = m.slots[i].powers[slot], nt = this.tick(now);
-    if (m.phase !== 'play' || !id || b.uses[slot] <= 0) return 'Atout indisponible.';
+    if (m.phase !== 'play' || !id || b.uses[slot] <= 0) return 'Atout indisponible.'; if (m.tb) return 'Pas de carte au tie-break.';
     if (POWERS[id].when === 'fly') {
       const at = Math.min(nt + EARLY, Math.max(nt - NET.late, Math.trunc(claim))), before = b.seg && this.replay(i);
       if (!b.seg || !before || !Number.isFinite(at) || at <= b.seg.shot.tick || at >= before.at || b.seg.shot.anchor !== undefined) return 'La balle est déjà arrêtée.';
@@ -386,12 +389,12 @@ export class Runner {
   private shootout(teams: number[]) { const m = this.m; m.tb = teams; m.courses.splice(m.round + 1, 0, TARGETS[m.tour ? [...m.tour + m.leg].reduce((a, c) => a + c.charCodeAt(0), 0) % TARGETS.length : Math.floor(this.rnd() * TARGETS.length)]); }
   /**
    * Verdict du tie-break, calculé ici (donc côté serveur) sur les positions finales du moteur, une fois tous les tirs joués et toutes les balles arrêtées.
-   * Un tir chacun, le plus près du centre l'emporte ; en équipe, c'est la moyenne des coéquipiers. Distance exacte du centre de la balle au centre de la cible.
-   * À l'eau : derrière toute balle restée sur le terrain, départagée par l'endroit où elle est tombée. Tir non joué (NOT_PLAYED) : derrière tout le monde.
+   * On joue tour par tour. Dès qu'une balle s'arrête sur la cible, chacun termine le même tour, puis le plus près du centre l'emporte ; en équipe, c'est la moyenne des coéquipiers. Distance exacte du centre de la balle au centre de la cible.
+   * Dernier tir à l'eau : derrière toute balle restée sur le terrain, départagée par l'endroit où elle est tombée. Tir non joué (NOT_PLAYED) : derrière tout le monde.
    * Il y a toujours un gagnant : l'égalité parfaite se règle sur les deux manches déjà jouées, jamais sur un terrain de plus.
    */
   private endTie(now: number) {
-    const m = this.m, [cx, cy] = this.course.target!, rows: Rank[] = this.order().map((s) => { const b = m.balls[s]; return { s, t: null, pts: 0, shots: b.shots, pen: b.pen, d: b.out || b.place || !b.prev ? NOT_PLAYED : b.pen ? IN_WATER + Math.min(NOT_PLAYED - IN_WATER - 1, b.wet ?? NOT_PLAYED) : Math.sqrt((b.x - cx) ** 2 + (b.y - cy) ** 2) }; });
+    const m = this.m, [cx, cy] = this.course.target!, rows: Rank[] = this.order().map((s) => { const b = m.balls[s]; return { s, t: null, pts: 0, shots: b.shots, pen: b.pen, d: b.out || b.place || !b.prev ? NOT_PLAYED : b.wet !== undefined ? IN_WATER + Math.min(NOT_PLAYED - IN_WATER - 1, b.wet) : Math.sqrt((b.x - cx) ** 2 + (b.y - cy) ** 2) }; });
     rows.sort((a, b) => a.d! - b.d!); const mine = (k: number) => rows.filter((r) => m.slots[r.s].team === k), near = m.tb!.map((k) => { const l = mine(k); return l.reduce((a, r) => a + (l.length > 1 ? Math.min(FAR, r.d!) : r.d!), 0) / l.length; });
     const old = m.results.filter((r) => !r.tie), sum = (k: number, f: (r: Rank) => number) => old.reduce((a, r) => a + r.order.reduce((q, o) => q + (m.slots[o.s].team === k ? f(o) : 0), 0), 0), last = (k: number) => old.at(-1)?.order.findIndex((o) => m.slots[o.s].team === k) ?? 0;
     // Dans l'ordre : moyenne au centre, meilleure balle, somme exacte, puis balles rentrées, tirs et chutes dans les manches classiques, et rang de la dernière.

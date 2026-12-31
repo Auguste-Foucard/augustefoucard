@@ -30,6 +30,7 @@ export type Mover = { look?: MoverLook } & (
   | { k: 'spin'; c: V; len: number; r: number; arms: number; period: number; phase?: number }
   | { k: 'gate'; a: V; b: V; r: number; period: number; open: number; phase?: number });
 
+/** Rayon de la cible du tie-break, tel qu'il est dessiné. */ export const TARGET_R = 102;
 export interface Course {
   id: string; name: string; theme: Theme; diff: 1 | 2 | 3 | 4 | 5; tip: string;
   /** Temps limite en secondes. */

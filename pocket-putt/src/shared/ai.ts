@@ -40,7 +40,7 @@ export function nav(c: Course): Nav {
     return best;
   };
   const links = [...(c.pads ?? []).map((p) => [near(p.a), near(p.b), 20]), ...(c.portals ?? []).flatMap((p) => [[near(p.a), near(p.b), 30], ...(p.twoWay ? [[near(p.b), near(p.a), 30]] : [])])];
-  d[near(c.hole)] = 0; if (c.hole2) d[near(c.hole2)] = 0;
+  d[near(c.target ?? c.hole)] = 0; if (c.hole2) d[near(c.hole2)] = 0;
   for (;;) {
     let u = -1, m = INF;
     for (let i = 0; i < d.length; i++) if (!done[i] && d[i] < m) { m = d[i]; u = i; }
@@ -228,8 +228,8 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   /** Un adversaire coulé revient à sa place, sauf si l'un des nôtres s'y est arrêté. */
   const ousted = (r: SimResult, q: SimResult['others'][number]) => { const t = (k: number) => v.others!.find((z) => z.k === k)?.t; return !!v.mort && seized(r, q, -1, (k) => k === -1 || t(k) !== t(q.k)); };
   const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (o.foe && ousted(r, q) ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk * st.atk; };
-  /** Départage : seule compte la distance finale au centre de la cible, le temps n'a aucune valeur. */
-  const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) / 20;
+  /** Départage : seule compte la distance finale au centre de la cible (en contournant les murs s'il ne la voit pas), le temps n'a aucune valeur. */
+  const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + (clear(cc, r.x, r.y, tx, ty) ? Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) : 40 + distAt(n, r.x, r.y)) / 20;
   // Défendre l'avance : pousser les adversaires qui peuvent encore répondre (dans l'eau si possible, jamais dans le trou), ou poser sa balle entre eux et le trou. Un débutant n'y pense pas.
   const foes = v.guard?.length && lv >= 1300 && !v.brief && !goal ? (v.others ?? []).filter((o) => v.guard!.includes(o.k)) : [], guard = foes.length > 0;
   const hinder = (r: SimResult) => {
@@ -262,7 +262,7 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   const base = speedFor(hd, v.P) / v.P.vmax;
   if (!back && (goal || clear(cc, v.x, v.y, tx, ty))) { for (const k of goal ? [0.92, 1, 1.08] : [1.0, 1.12, 1.25]) { test(ha, base * k, 0); if (slick) test(ha, base * k, 0, MODS.oil); } yield; }
   // 2. Vers le point le plus lointain visible sur le chemin du trou.
-  if (!goal && !back) {
+  if (!back && (!goal || !clear(cc, v.x, v.y, tx, ty))) {
     const [wx, wy] = waypoint(cc, n, v.x, v.y);
     if (wx !== v.x || wy !== v.y) {
       const a = Math.atan2(wy - v.y, wx - v.x), p = speedFor(Math.sqrt((wx - v.x) ** 2 + (wy - v.y) ** 2), v.P) / v.P.vmax;

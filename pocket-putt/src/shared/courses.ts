@@ -189,8 +189,15 @@ const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], ta
   cible('cible15', 'montagne', [196, 186], { forces: [{ k: 'slope', rect: [22, 300, 316, 130], dir: [1, 0], f: 95 }] }),
   cible('cible16', 'volcan', [180, 262], { size: [360, 780], outline: rond(22, 40, 338, 760, 60), start: [180, 716], tee: [80, 664, 200, 66], bars: [{ a: [22, 500], b: [118, 470], r: 6, m: 'stone' }, { a: [338, 500], b: [242, 470], r: 6, m: 'stone' }] }),
   cible('cible17', 'plage', [180, 214], { solids: [{ p: [[142, 356], [218, 356], [218, 384], [142, 384]] }] }),
-  cible('cible18', 'usine', [180, 158], { bumps: [{ x: 180, y: 360, r: 17, m: 'rubber' }, { x: 100, y: 292, r: 15, m: 'rubber' }, { x: 260, y: 292, r: 15, m: 'rubber' }] })].forEach((c) => byId.set(c.id, c));
-export const TARGETS = Array.from({ length: 18 }, (_, i) => 'cible' + (i + 1));
+  cible('cible18', 'usine', [180, 158], { bumps: [{ x: 180, y: 360, r: 17, m: 'rubber' }, { x: 100, y: 292, r: 15, m: 'rubber' }, { x: 260, y: 292, r: 15, m: 'rubber' }] }),
+  // Longs tie-breaks : la cible ne s'atteint qu'en plusieurs tirs. Chicane ; demi-tour ; angle et pont ; zigzag ; sable ; escalier de blocs.
+  cible('cible19', 'jardin', [180, 190], { size: [360, 960], outline: rond(22, 40, 338, 940, 60), start: [180, 890], tee: [80, 836, 200, 66], solids: [{ p: [[22, 690], [226, 690], [226, 720], [22, 720]] }, { p: [[134, 440], [338, 440], [338, 470], [134, 470]] }] }),
+  cible('cible20', 'chateau', [405, 716], { edge: 'stone', size: [540, 900], outline: [[70, 40], [470, 40], [510, 80], [510, 860], [300, 860], [300, 260], [240, 260], [240, 860], [30, 860], [30, 80]], start: [135, 800], tee: [60, 746, 150, 76] }),
+  cible('cible21', 'plage', [390, 170], { size: [540, 860], outline: [[80, 40], [510, 40], [510, 300], [240, 300], [240, 820], [30, 820], [30, 90]], start: [135, 764], tee: [60, 710, 150, 76], grounds: [{ s: 'water', rect: [30, 470, 210, 90] }, { s: 'grass', look: 'planks', rect: [90, 460, 90, 110] }] }),
+  cible('cible22', 'montagne', [140, 160], { size: [540, 920], outline: [[30, 40], [250, 40], [250, 330], [470, 330], [510, 370], [510, 880], [300, 880], [300, 550], [70, 550], [30, 510]], start: [405, 824], tee: [330, 770, 150, 76] }),
+  cible('cible23', 'desert', [180, 180], { size: [360, 960], outline: rond(22, 40, 338, 940, 60), start: [180, 890], tee: [80, 836, 200, 66], grounds: [{ s: 'sand', rect: [22, 640, 200, 100] }, { s: 'sand', rect: [138, 440, 200, 100] }], bars: [{ a: [120, 330], b: [240, 330], r: 6 }] }),
+  cible('cible24', 'usine', [400, 170], { size: [540, 900], outline: rond(30, 40, 510, 860, 60), start: [140, 806], tee: [70, 750, 150, 76], solids: [{ p: [[30, 600], [300, 600], [300, 640], [30, 640]] }, { p: [[220, 350], [510, 350], [510, 390], [220, 390]] }], bumps: [{ x: 400, y: 520, r: 18, m: 'rubber' }] })].forEach((c) => byId.set(c.id, c));
+export const TARGETS = Array.from({ length: 24 }, (_, i) => 'cible' + (i + 1));
 /** Tie-breaks sur parcours de la version 5.14, retirés : les replays de ces parties retrouvent leur terrain. */
 const OLD_TIES = { double: 'potager maree lagune nenuphars oasis pas-japonais chapelet', tech: 'cyclone antichambre balancier volcan herse paravent trefle', long: 'g-flipper l-ruines l-passerelles g-labyrinthe l-cour g-citadelle g-delta l-dedale g-caldeira', maitre: 'archipel dunes versant nautile embranchement l-ricochet' };
 for (const [k, l] of Object.entries(OLD_TIES)) for (const id of l.split(' ')) byId.set(`${id}~tb-${k}`, { ...byId.get(id)!, id: `${id}~tb-${k}`, tie: true });

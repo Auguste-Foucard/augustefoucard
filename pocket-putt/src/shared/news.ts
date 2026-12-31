@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '5.21', date: '2026-12-31', title: 'Tie-breaks en plusieurs tirs',
+    play: [['target', 'Le tie-break ne s’arrête plus au premier tir. On joue chacun son tour ; dès qu’une balle s’arrête sur la cible, les autres terminent le même tour, et la plus proche du centre gagne.'], ['flag', 'Six nouveaux terrains de tie-break, plus longs, où il faut plusieurs tirs pour atteindre la cible.']] },
   { v: '5.20', date: '2026-12-31', title: 'Des adversaires plus humains',
     feat: [['spark', 'Séries de victoires : dès deux victoires classées de suite, une flamme s’allume et chaque victoire rapporte un bonus, de +20 jusqu’à +80 points. Une défaite remet la série à zéro.'], ['podium', 'Plus de 60 exploits secrets à découvrir, chacun avec son titre. À toi de trouver comment les accomplir.'], ['task', 'Missions : un bouton « Tout récupérer » prend toutes tes récompenses d’un coup.']],
     more: [['target', 'De nouvelles missions plus amusantes : tir après deux rebonds, balle rentrée tout en douceur, victoire sans carte, trou en un…'], ['duel', 'Six caractères chez les adversaires virtuels : prudent, agressif, technicien, stratège, audacieux ou précis. À points égaux, ils ne jouent plus pareil.']],

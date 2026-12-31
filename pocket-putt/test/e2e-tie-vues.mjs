@@ -12,7 +12,7 @@ const scene = async (A, id, mode, full) => {
     const T0 = now(); let g = Date.now(); r.work(() => Date.now() - g > 30, T0); r.advance(T0);
     if (m.winner >= 0 && !q.length) { await A.page.waitForSelector('.board.tb', { timeout: 9000 }); await sleep(500); await A.shot(tag + '-verdict'); log(tag, 'fin', m.tie.sd ?? 0, (await A.state(() => document.querySelector('.board.tb').innerText)).replace(/\s+/g, ' ')); break; } await sleep(40);
   }
-  if (full) { assert.ok(m.winner >= 0); assert.ok(m.tie.order.every((o) => o.shots === 1), 'un tir chacun'); } assert.deepEqual(A.errors, []);
+  if (full) { assert.ok(m.winner >= 0); assert.ok(m.tie.order.every((o) => o.shots === m.tie.order[0].shots), 'même nombre de tirs'); } assert.deepEqual(A.errors, []);
 };
-const todo = [...TARGETS.map((id) => [id, 'duel']), ['cible9', 'duel', true], ['cible11', 'ffa', true], ['cible10', 'duo', true], ['cible7', 'trio', true]], bad = [];
+const todo = [...TARGETS.map((id) => [id, 'duel']), ['cible9', 'duel', true], ['cible11', 'ffa', true], ['cible10', 'duo', true], ['cible7', 'trio', true], ['cible20', 'duel', true], ['cible24', 'duo', true]], bad = [];
 await Promise.all([0, 1, 2].map(async () => { const A = await player(b, uniq('Tia')); await A.signup(); for (let x = todo.shift(); x; x = todo.shift()) await scene(A, ...x).catch((e) => bad.push(e)); })); await b.close(); for (const e of bad) console.log(e); assert.equal(bad.length, 0); log('vues ok');

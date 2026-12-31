@@ -42,7 +42,7 @@ export class Replay {
   }
   private shoot() {
     if (!this.on) return; const f = this.f, t = f.takes[this.k], m = this.m, s = t[1], seg = segOf(t), r = rerun(f, t), c = course(f.courses[t[0]]), balls = m.balls.map((q) => ({ ...q })), b = balls[s];
-    b.shots++; b.seg = seg; b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; if (seg.shot.mods & 128 && !r.holed && !r.water) b.rep = 1; if (seg.shot.anchor !== undefined && !r.holed && !r.water) b.anc = 1;
+    b.shots++; b.seg = seg; b.x = r.x; b.y = r.y; b.rest = r.end; b.fin = r.holed ? r.at : null; b.prev = [seg.x, seg.y]; if (r.water && m.tb) b.wet = 0; else delete b.wet; if (seg.shot.mods & 128 && !r.holed && !r.water) b.rep = 1; if (seg.shot.anchor !== undefined && !r.holed && !r.water) b.anc = 1;
     for (const q of r.others) { const o = balls[q.k]; o.x = q.x; o.y = q.y; if (q.holed) o.fin = q.at; if (q.killed || q.water) { delete o.rep; delete o.anc; if (q.killed) { o.out = o.place = true; [o.x, o.y] = teeClamp(c, ...c.start); } } }
     this.g.onShot({ s, seg, balls, turn: m.turn }); this.m = this.g.m!;
     const end = ((r.end - seg.shot.tick) / HZ + (r.holed || r.others.some((o) => o.holed) ? HOLE : REST)) * 1000; this.after(end, () => this.next());

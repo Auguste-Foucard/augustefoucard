@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
+import { scored, TIE_SHOTS, INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
 import { CARD_CAP, CARD_PACK, POWERS, POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
 import { BALL_R, compile, simulate, spread } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
@@ -156,20 +156,21 @@ test('tie-break : la partie Devdas – Pim du 29 décembre, rejouée', () => {
   const [cx, cy] = course('cible3').target!, d = m.balls.map((b) => Math.hypot(b.x - cx, b.y - cy)); assert.ok(d[0] < 9000 && d[1] < 9000 && d[0] !== d[1]); m.tie!.teams.forEach((x, i) => assert.ok(Math.abs(x - d[i]) < 1e-9)); assert.equal(m.winner, d[0] < d[1] ? 0 : 1);
 });
 test('tie-break : le plus proche gagne toujours, quel que soit l’ordre, la cible ou le mode', () => {
-  let n = 0, wet = 0; for (let k = 0; k < 600; k++) for (const [mode, size] of [['duel', 1], ['duo', 2], ['trio', 3]] as const) {
+  let n = 0, wet = 0, long = 0; for (let k = 0; k < 600; k++) for (const [mode, size] of [['duel', 1], ['duo', 2], ['trio', 3]] as const) {
     const id = TARGETS[k % TARGETS.length], { m, r, log, at } = toTie(mode, Array.from({ length: 2 * size }, (_, i) => slot(Math.floor(i / size), 0, 'u' + i)), id), [cx, cy] = course(id).target!;
-    for (let j = 0; j < 2 * size; j++) { const i = m.turn!.i, t = Math.max(0, m.turn!.at), tee = teesOf(r.course)[0]; assert.ok(i >= 0); assert.equal(m.winner, -1, 'on attend tous les tirs'); assert.equal(r.shoot(i, Math.round(Math.random() * 300 - 150), -Math.round(330 + Math.random() * 420), t, [], at(t), [Math.round(tee[0] + tee[2] / 2 + Math.random() * 40 - 20), Math.round(tee[1] + tee[3] / 2)]), null); r.advance(at(m.balls[i].rest - 1)); assert.equal(m.winner, -1, 'on attend l’arrêt'); }
-    r.advance(at(m.turn!.at + 200)); for (const b of m.balls) if (b.pen) assert.ok(b.wet! < 700, 'point de chute connu'); const d = m.balls.map((b) => (b.pen ? 9000 + b.wet! : Math.hypot(b.x - cx, b.y - cy))); wet += d.filter((x) => x >= 9000).length;
+    let shots = 0; for (; m.turn!.i >= 0; shots++) { const open = !m.balls.some((b) => scored(r.course, b)), i = m.turn!.i, b0 = m.balls[i], first = !!b0.place, t = Math.max(0, m.turn!.at), tee = teesOf(r.course)[0]; assert.ok(open || b0.shots < Math.max(...m.balls.map((b) => b.shots)), 'cible touchée : on ne finit que le tour'); assert.equal(m.winner, -1, 'on attend tous les tirs'); const far = Math.hypot(cx - b0.x, cy - b0.y), push = first ? 0 : Math.min(700, 150 + far); assert.equal(r.shoot(i, Math.round((push * (cx - b0.x)) / (far || 1) + Math.random() * 300 - 150), first ? -Math.round(330 + Math.random() * 420) : Math.round((push * (cy - b0.y)) / (far || 1)), t, [], at(t), [Math.round(tee[0] + tee[2] / 2 + Math.random() * 40 - 20), Math.round(tee[1] + tee[3] / 2)]), null); r.advance(at(m.balls[i].rest - 1)); assert.equal(m.winner, -1, 'on attend l’arrêt'); }
+    assert.ok(new Set(m.balls.map((b) => b.shots)).size === 1, 'même nombre de tirs'); assert.ok(m.balls[0].shots === TIE_SHOTS || m.balls.some((b) => scored(r.course, b)), 'fini parce que la cible est touchée, ou au dernier tir'); if (m.balls[0].shots > 1) long++;
+    r.advance(at(m.turn!.at + 200)); for (const b of m.balls) if (b.wet !== undefined) assert.ok(b.wet < 900, 'point de chute connu'); const d = m.balls.map((b) => (b.wet !== undefined ? 9000 + b.wet! : Math.hypot(b.x - cx, b.y - cy))); wet += d.filter((x) => x >= 9000).length;
     for (const o of m.tie!.order) assert.ok(Math.abs(o.d! - d[o.s]) < 1e-9, 'distance rangée au bon joueur');
     if (size === 1 && d[0] !== d[1]) { n++; assert.equal(m.winner, d[0] < d[1] ? 0 : 1); assert.equal(m.tie!.win, m.winner); const e = log.find((q) => q.t === 'round')!; assert.equal(e.winner, m.winner); assert.ok(!log.some((q) => q.t === 'done'), 'rien n’est attribué avant l’affichage des distances'); r.advance(m.until - 1); assert.equal(m.phase, 'between'); r.advance(m.until); assert.equal(m.phase, 'done'); }
     assert.ok(m.winner >= 0, 'toujours un gagnant'); assert.equal(m.courses.length, 3); if (size > 1) assert.ok(m.tie!.teams[m.winner] <= m.tie!.teams[1 - m.winner]);
-  } assert.ok(n > 500, String(n)); assert.ok(wet > 5, String(wet));
+  } assert.ok(n > 500, String(n)); assert.ok(wet > 5, String(wet)); assert.ok(long > 200, String(long));
 });
 test('tie-break : égalité parfaite réglée sans quatrième terrain, tir non joué ou à l’eau jamais devant', () => {
   const end = (f: (m: ReturnType<typeof mk>, c: [number, number]) => void) => { const { m, r, at } = toTie('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 'cible5'); m.balls.forEach((b) => { delete b.place; delete b.out; b.prev = [180, 500]; b.shots = 1; }); f(m, course('cible5').target as [number, number]); m.turn!.i = -1; m.turn!.at = 60; r.advance(at(300)); return { m, r }; };
   // Même distance au millimètre près : les manches déjà jouées décident (joueur 1 : moins de tirs), toujours de la même façon.
   for (const [a, b, w] of [[3, 2, 1], [2, 3, 0]]) for (let k = 0; k < 10; k++) { const { m } = end((m, [x, y]) => { m.results[0].order.forEach((o) => { o.shots = o.s ? b : a; }); Object.assign(m.balls[0], { x: x + 9, y }); Object.assign(m.balls[1], { x: x - 9, y }); }); assert.equal(m.winner, w); assert.equal(m.phase, 'between'); }
-  assert.equal(end((m, [x, y]) => { Object.assign(m.balls[0], { x, y, prev: null }); Object.assign(m.balls[1], { x: 40, y: 560 }); }).m.winner, 1, 'balle posée sans tirer'); assert.equal(end((m, [x, y]) => { Object.assign(m.balls[0], { x, y, pen: 1 }); Object.assign(m.balls[1], { x: 40, y: 560 }); }).m.winner, 1, 'à l’eau'); assert.equal(end((m) => { m.balls.forEach((b, i) => Object.assign(b, { pen: 1, wet: 90 - i * 50 })); }).m.winner, 1, 'toutes les deux à l’eau : celle tombée le plus près');
+  assert.equal(end((m, [x, y]) => { Object.assign(m.balls[0], { x, y, prev: null }); Object.assign(m.balls[1], { x: 40, y: 560 }); }).m.winner, 1, 'balle posée sans tirer'); assert.equal(end((m, [x, y]) => { Object.assign(m.balls[0], { x, y, pen: 1, wet: 400 }); Object.assign(m.balls[1], { x: 40, y: 560 }); }).m.winner, 1, 'à l’eau'); assert.equal(end((m) => { m.balls.forEach((b, i) => Object.assign(b, { pen: 1, wet: 90 - i * 50 })); }).m.winner, 1, 'toutes les deux à l’eau : celle tombée le plus près');
 });
 test('présentation : la partie démarre plus tôt quand tout le monde est prêt', () => {
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0)]), r = new Runner(m, Math.random, () => {}); r.startRound(0, 0); assert.equal(m.t0, INTRO); r.go('u', 2000); assert.equal(m.t0, 2000 + READY); r.go('u', 2500); assert.equal(m.t0, 2000 + READY);
