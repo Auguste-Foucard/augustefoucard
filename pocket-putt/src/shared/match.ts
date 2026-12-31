@@ -69,7 +69,7 @@ export const INTRO = 8000, READY = 500;
 /** Balle arrêtée sur la cible du tie-break, même si elle n'en touche que le bord : dès la première, chacun termine le même tour et le plus proche gagne. */
 export const scored = (c: Course, b: BallState) => !!c.target && b.prev !== null && !b.place && !b.out && b.wet === undefined && (b.x - c.target[0]) ** 2 + (b.y - c.target[1]) ** 2 <= (TARGET_R + BALL_R) ** 2;
 /** Tirs permis : davantage sur un grand terrain. */ export const maxShots = (c: Course) => (c.size ? BIG_SHOTS : MAX_SHOTS);
-export const TURN = 20 * HZ, TURN_IDLE = 8 * HZ, PAUSE = 54, MAX_SHOTS = 10, BIG_SHOTS = 14, AFTER_PLACE = 15 * HZ, PLACING = 10 * HZ;
+export const TURN = 20 * HZ, TURN_IDLE = 8 * HZ, PAUSE = 54, MAX_SHOTS = 10, /** chacun pour soi : tirs de plus, au maximum, après la première balle rentrée */ EXTRA = 4, BIG_SHOTS = 14, AFTER_PLACE = 15 * HZ, PLACING = 10 * HZ;
 /**
  * Une rencontre : trois manches au plus. Deux manches classiques sur deux parcours différents ; même nombre de tirs : manche nulle, aucun point, mais elle compte.
  * En tête après ces deux manches : gagné. À égalité (1-1 comme 0-0) : tie-break entre les joueurs en tête. Il désigne toujours un gagnant : jamais de quatrième terrain.
@@ -106,6 +106,12 @@ export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: Even
 const INF = 1e9;
 /** Au départage par équipes, une balle hors de la cible ne compte pas plus que cette distance : un raté ne condamne pas les deux autres. */
 const FAR = 260;
+/** Chacun pour soi, hors événement : chaque manche se joue jusqu'à la dernière place. */
+export const podium = (m: Pick<Match, 'mode' | 'sem'>) => m.mode === 'ffa' && !m.sem;
+/** Places d'une manche, dans l'ordre du résultat : 0 = première. Même nombre de tirs pour rentrer, même place. */
+export function spots(r: Pick<RoundRes, 'order'>): number[] { return r.order.map((x, i) => (x.t === null ? i : r.order.findIndex((o) => o.t !== null && o.shots === x.shots))); }
+/** Place que ce joueur prendrait en rentrant sa balle à son prochain tir, dès qu'une balle est rentrée : 1 = première. 0 : tout reste ouvert. */
+export function stake(m: Match, i: number): number { if (!podium(m) || m.tb || i < 0) return 0; const l = m.balls.filter((b) => b.fin !== null); return l.length ? 1 + l.filter((b) => b.shots <= m.balls[i].shots).length : 0; }
 /** Places de Survie : le gagnant, ceux encore en vie, puis les éliminés, le dernier parti d'abord. */
 export function ranks(m: Pick<Match, 'wins' | 'gone'>, w: number): number[] { const g = m.gone ?? [], l = [w, ...m.wins.flatMap((_, k) => (k === w || g.includes(k) ? [] : [k])), ...g.filter((k) => k !== w).reverse()]; return m.wins.map((_, k) => l.indexOf(k)); }
 type Emit = (msg: Record<string, unknown>) => void;
@@ -153,7 +159,10 @@ export class Runner {
   /** Manches classiques terminées, tie-break exclu. */
   get played() { return this.m.results.filter((r) => !r.tie || r.dec).length; }
   /** Tirs permis : autant que la première balle rentrée, pour que chacun ait eu le même nombre d'essais. */
-  cap(): number { const m = this.m; if (m.tb) return Math.min(TIE_SHOTS, ...m.balls.filter((b) => scored(this.course, b)).map((b) => b.shots)); return Math.min(maxShots(this.course), ...m.balls.filter((b) => b.fin !== null).map((b) => Math.max(1, b.shots))); }
+  cap(): number { const m = this.m; if (m.tb) return Math.min(TIE_SHOTS, ...m.balls.filter((b) => scored(this.course, b)).map((b) => b.shots)); const l = m.balls.filter((b) => b.fin !== null).map((b) => Math.max(1, b.shots)), top = maxShots(this.course);
+    // Chacun pour soi : la première place se joue au même nombre de tirs, puis on continue pour les suivantes. Le dernier en jeu s'arrête dès qu'il ne peut plus rattraper personne.
+    if (podium(m) && l.length) return m.balls.length - l.length > 1 ? Math.min(top, Math.min(...l) + EXTRA) : Math.min(top, Math.max(...l));
+    return Math.min(top, ...l); }
   /** 2v2 et 3v3 : dès que chaque équipe a rentré une balle, la manche est à égalité et s'arrête là. */
   private even(): boolean { const m = this.m; return this.turns && !m.tb && (m.mode === 'duo' || m.mode === 'trio') && m.wins.every((_, k) => m.balls.some((b, i) => b.fin !== null && m.slots[i].team === k)); }
   private pass(i: number, at: number) {
@@ -458,7 +467,14 @@ export class Runner {
     const won = m.tb![keys.reduce((a, x, j) => (cmp(x, keys[a]) < 0 ? j : a), 0)], aim = m.sem === 'precision', res: RoundRes = { course: m.courses[m.round], order: rows, teams: m.wins.map((_, k) => near[m.tb!.indexOf(k)] ?? -1), win: won, tie: true, ...(aim ? { dec: true } : {}) }; m.wins[won]++; if (aim) m.results.push(res); else m.tie = res; m.idle = m.balls.some((b) => b.prev) ? 0 : (m.idle ?? 0) + 1; if (!aim || m.wins[won] > 1 || m.idle >= ROUNDS) this.over(won);
     this.close(res, now);
   }
-  private over(w: number) { const m = this.m; m.winner = w; const last = m.results.at(-1)!.order.map((r) => m.slots[r.s].team), rank = [w, ...[...new Set(last)].filter((k) => k !== w).sort((a, b) => m.wins[b] - m.wins[a] || last.indexOf(a) - last.indexOf(b))]; m.place = m.wins.map((_, k) => rank.indexOf(k)); if (m.gone?.length) m.place = ranks(m, w); }
+  private over(w: number) { const m = this.m; m.winner = w; const last = m.results.at(-1)!.order.map((r) => m.slots[r.s].team), rank = [w, ...[...new Set(last)].filter((k) => k !== w).sort((a, b) => m.wins[b] - m.wins[a] || last.indexOf(a) - last.indexOf(b))]; m.place = m.wins.map((_, k) => rank.indexOf(k)); if (m.gone?.length) m.place = ranks(m, w); else if (podium(m)) m.place = this.stand(w); }
+  /** Classement final du chacun pour soi : le vainqueur, le tie-break s'il a eu lieu, les manches gagnées, puis la somme des places, le total des tirs et la dernière manche. */
+  private stand(w: number): number[] {
+    const m = this.m, team = (r: Rank) => m.slots[r.s].team, tie = m.tie?.order.map(team) ?? [], n = m.wins.map(() => ({ at: 0, shots: 0, last: 0 }));
+    for (const r of m.results) { const at = spots(r); r.order.forEach((x, i) => { const q = n[team(x)]; q.at += at[i]; q.shots += x.shots; q.last = i; }); }
+    const key = (k: number) => [k === w ? 0 : 1, tie.includes(k) ? tie.indexOf(k) : 9, -m.wins[k], n[k].at, n[k].shots, n[k].last], l = m.wins.map((_, k) => k).sort((a, b) => { const x = key(a), y = key(b), i = x.findIndex((v, j) => v !== y[j]); return i < 0 ? 0 : x[i] - y[i]; });
+    return m.wins.map((_, k) => l.indexOf(k));
+  }
   private close(res: RoundRes, now: number) {
     const m = this.m; m.phase = 'between'; m.until = now + (m.winner >= 0 ? (res.tie ? VERDICT : 1700) : BETWEEN);
     this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb });

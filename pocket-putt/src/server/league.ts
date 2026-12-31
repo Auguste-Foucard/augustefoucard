@@ -12,7 +12,7 @@ import { ratingOf } from '../shared/ai.ts';
 import { baseId, CLASSICS, COURSES as ALL, EVERY, TARGETS } from '../shared/courses.ts';
 import { MURS, semAdvance, semMode, semOf, semPoints, semSlot, type SemId } from '../shared/semaine.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
-import { newMatch, ranks, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot, type Talk } from '../shared/match.ts';
+import { newMatch, podium, ranks, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot, type Talk } from '../shared/match.ts';
 import { botTitle, discover } from '../shared/titres.ts';
 import { takeFete } from '../shared/fetes.ts';
 import { SWAPS, type Trade } from '../shared/shop.ts';
@@ -479,6 +479,7 @@ export class League extends DurableObject<Env> {
     const deltas: Record<string, Delta> = {}, gains: Record<string, pr.Gains> = {}, played = m.kind !== 'training' && m.kind !== 'daily';
     // Le classement n'évolue qu'ici, une fois la rencontre entière terminée : jamais après une manche.
     // Même calcul partout : 1v1, 2v2, 3v3 et chaque match de tournoi. Parties privées et entraînement ne comptent pas.
+    if (podium(m)) { const at = this.places(m); m.place = m.wins.map((_, t) => at[m.slots.findIndex((s) => s.team === t)]); } // un joueur parti passe derrière ceux qui sont restés, partout pareil
     if (m.sem) { /* règle à part : le classement ne bouge pas */ } else if ((m.comp || m.kind === 'tour' || m.kind === 'ranked') && m.wins.length === 2) this.settle(m, deltas); else if (m.mode === 'ffa' && (m.comp || m.kind === 'ranked')) this.settle4(m, deltas);
     let story: Film | undefined;
     for (const { s, i } of humans) {

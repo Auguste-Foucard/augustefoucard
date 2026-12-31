@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scored, TIE_SHOTS, INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
+import { EXTRA, scored, spots, stake, TIE_SHOTS, INTRO, MAX_SHOTS, ROUNDS, newMatch, playOut, pickCourses, READY, Runner, TURN, type Mode, type Slot } from '../src/shared/match.ts';
 import { priceOf, CARD_CAP, CARD_PACK, POWERS, POWER_IDS, BALLS, MAX_STAT, params, STANDARD, statCost, statsOf } from '../src/shared/data.ts';
 import { BALL_R, compile, simulate, spread } from '../src/shared/physics.ts';
 import { RIVALS } from '../src/shared/rivals.ts';
@@ -50,7 +50,7 @@ const fair = (mode: Mode, kind: 'friendly' | 'ranked' | 'tour', first: number, a
   for (const i of order.slice(1)) { assert.equal(m.winner, -1); assert.equal(m.results.length, 0, 'aucun vainqueur avant le dernier tir'); hit(i, reply === 'in'); if (reply === 'in' && per > 1 && m.slots[i].team !== m.slots[order[0]].team) break; }
   assert.equal(m.turn!.i, -1, 'plus personne ne joue'); const cut = reply === 'in' && per > 1; if (cut) assert.equal(played.length, (at2 - 1) * size + 2, 'l’adversaire répond : personne d’autre ne tire'); else assert.ok(m.balls.every((b) => b.shots === at2), 'même nombre de tirs pour tous'); r.advance(at(m.turn!.at + 90)); return { m, r, at, order };
 };
-for (const [mode, kinds] of [['duel', ['friendly', 'ranked', 'tour']], ['duo', ['friendly', 'ranked', 'tour']], ['trio', ['friendly', 'ranked']], ['ffa', ['friendly', 'ranked']]] as const) test(`équité ${mode} : l’adversaire rentre au 2e tir, je joue toujours le mien`, () => {
+for (const [mode, kinds] of [['duel', ['friendly', 'ranked', 'tour']], ['duo', ['friendly', 'ranked', 'tour']], ['trio', ['friendly', 'ranked']]] as const) test(`équité ${mode} : l’adversaire rentre au 2e tir, je joue toujours le mien`, () => {
   for (const kind of kinds) for (const first of [0, 1]) for (const n of [1, 2, 3]) {
     const a = fair(mode, kind, first, n, 'out'), win = a.m.slots[a.order[0]].team; assert.equal(a.m.results[0].win, win, 'j’échoue : il gagne la manche'); assert.equal(a.m.wins[win], 1); assert.equal(a.m.tb, undefined);
     const b = fair(mode, kind, first, n, 'in'); assert.equal(b.m.results[0].win, -1, 'je réussis : égalité'); assert.deepEqual(b.m.wins, b.m.wins.map(() => 0)); assert.equal(b.m.tb, undefined, 'une manche nulle ne mène pas au tie-break'); assert.equal(b.m.winner, -1); b.r.advance(b.m.until); assert.equal(b.m.round, 1); assert.ok(!b.r.course.target, 'nouveau parcours classique'); assert.notEqual(b.m.slots[b.r.order()[0]].team, b.m.slots[b.order[0]].team, 'on alterne qui commence');
@@ -366,3 +366,22 @@ test('tie-break : toucher le bord de la cible suffit, à un cheveu près non', (
   const { m, r } = toTie('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 'cible19'), [x, y] = r.course.target!, b = m.balls[0]; delete b.place; delete b.out; b.prev = [180, 800]; b.shots = 3;
   b.x = x + 35; b.y = y - 98; assert.ok(scored(r.course, b), 'partie Devdas – Karim.T du 31 décembre'); assert.equal(r.cap(), 3); b.x = x + 102 + BALL_R + 1; b.y = y; assert.ok(!scored(r.course, b)); assert.equal(r.cap(), 10); b.x = x; b.wet = 50; assert.ok(!scored(r.course, b));
 });
+
+/** Chacun pour soi : `plan[i]` = numéro du tir où le joueur i rentre sa balle, 0 = jamais. */
+const quatre = (plans: number[][]) => {
+  const m = mk('ffa', [0, 1, 2, 3].map((t) => slot(t, 0, 'u' + t)), ROUNDS), { r, at } = human(m); m.kind = 'ranked'; let n = 0; const tours: number[][] = [];
+  plans.forEach((plan, z) => { m.courses[m.round] = 'chenes'; if (z) { r.advance(m.until); m.courses[m.round] = 'chenes'; n = m.turn!.at + 5; } else n = 5; const [hx, hy] = course('chenes').hole, l: number[] = []; let g = 0;
+    while (m.phase !== 'play' && g++ < 9) r.advance(m.t0); while (m.turn!.i >= 0 && l.length < 60) { const i = m.turn!.i, good = m.balls[i].shots + 1 === plan[i]; delete m.balls[i].place; delete m.balls[i].out; m.balls.forEach((b, k) => { if (b.fin === null) Object.assign(b, { x: 60 + 22 * k, y: 520 }); }); if (good) Object.assign(m.balls[i], { x: hx + 30, y: hy }); assert.equal(r.shoot(i, good ? -120 : 0, good ? 0 : -11, n, [], at(n)), null); l.push(i); n = m.turn!.at; }
+    tours.push(l); r.advance(at(m.turn!.at + 90)); }); return { m, tours };
+};
+test('chacun pour soi : la manche continue pour la 2e et la 3e place, puis s’arrête', () => {
+  const { m } = quatre([[1, 3, 2, 0]]); assert.deepEqual(m.results[0].order.map((o) => o.s), [0, 2, 1, 3]); assert.equal(m.results[0].win, 0); assert.deepEqual(spots(m.results[0]), [0, 1, 2, 3]); assert.deepEqual(m.balls.map((b) => b.shots), [1, 3, 2, 3], 'le dernier s’arrête quand la 3e place est prise');
+  const e = quatre([[2, 2, 3, 4]]).m; assert.equal(e.results[0].win, -1, 'même nombre de tirs : personne ne gagne la manche'); assert.deepEqual(spots(e.results[0]), [0, 0, 2, 3]);
+  const x = quatre([[1, 0, 0, 0]]).m; assert.deepEqual(x.balls.map((b) => b.shots), [1, 1 + EXTRA, 1 + EXTRA, 1 + EXTRA], 'l’attente du premier reste bornée'); assert.equal(x.results[0].win, 0);
+});
+test('chacun pour soi : classement final de 1 à 4', () => {
+  const a = quatre([[1, 3, 2, 0], [1, 2, 3, 0]]).m; assert.equal(a.winner, 0); assert.equal(a.place![0], 0); assert.equal(a.place![3], 3); assert.deepEqual([...a.place!].sort(), [0, 1, 2, 3]); assert.equal(a.place![1], 1, 'à égalité, la dernière manche départage');
+  const b = quatre([[1, 2, 3, 4], [1, 2, 4, 3]]).m; assert.deepEqual(b.place, [0, 1, 2, 3].map((k) => [0, 1, 3, 2][k]));
+  for (let k = 0; k < 3; k++) { const m = run(mk('ffa', [0, 1, 2, 3].map((t) => slot(t, (t + k) % 5)), ROUNDS)); assert.deepEqual([...m.place!].sort(), [0, 1, 2, 3]); assert.equal(m.place![m.winner], 0); for (const r of m.results) { const f = r.order.filter((o) => o.t !== null); if (f.length === 4) assert.ok(r.order.every((o, i) => !i || o.shots >= r.order[i - 1].shots)); } if (m.tie) { const o = m.tie.order.map((q) => m.slots[q.s].team); o.forEach((t, i) => assert.equal(m.place![t], i, 'le tie-break fixe les premières places')); } }
+});
+test('chacun pour soi : la place visée suit les balles rentrées', () => { const m = mk('ffa', [0, 1, 2, 3].map((t) => slot(t, 0, 'u' + t)), ROUNDS); human(m); assert.equal(stake(m, 1), 0); m.balls[0].fin = 9; m.balls[0].shots = 2; m.balls[1].shots = 1; m.balls[2].shots = 2; assert.equal(stake(m, 1), 1, 'il peut encore égaler'); assert.equal(stake(m, 2), 2); m.balls[1].fin = 9; m.balls[1].shots = 2; assert.equal(stake(m, 2), 3); m.sem = 'survie'; assert.equal(stake(m, 2), 0); });
