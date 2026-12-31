@@ -21,6 +21,7 @@ export async function signed(raw, header, secret, now = Date.now()) {
 /** Une commande payée correspond-elle exactement à ce qui a été commandé ? */
 export const fits = (s, row) => s.payment_status === 'paid' && s.mode === 'payment' && s.currency === 'eur' && s.amount_total === row.cents && s.livemode === row.live && s.client_reference_id === row.uid && s.metadata?.pack === row.pack;
 
+const whole = (v) => { try { const s = JSON.parse(v); return ['name', 'status', 'siret', 'address', 'mail', 'tel', 'vat'].every((k) => s[k]) && ['name', 'address', 'url'].every((k) => s.med?.[k]); } catch { return false; } };
 export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', page }) {
   const keyOf = (live) => { const k = (env(live ? 'STRIPE_KEY' : 'STRIPE_KEY_TEST') ?? '').trim(); return (live ? /^[sr]k_live_/ : /^[sr]k_test_/).test(k) ? k : ''; };
   const call = async (live, method, path, body) => {
@@ -47,7 +48,7 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
   }
   /** Mode de vente d'un joueur : réel, test, ou fermé. */
   async function modeOf(uid) {
-    const c = Object.fromEntries((await pg`select k, v from ppl.conf where k in ('SHOP', 'SHOP_TEST')`).map((r) => [r.k, r.v])); if ((c.SHOP_TEST ?? '').split(',').map((x) => x.trim()).includes(uid) && keyOf(false)) return 'test'; return c.SHOP === 'live' && keyOf(true) ? 'live' : null;
+    const c = Object.fromEntries((await pg`select k, v from ppl.conf where k in ('SHOP', 'SHOP_TEST', 'SELLER')`).map((r) => [r.k, r.v])); if ((c.SHOP_TEST ?? '').split(',').map((x) => x.trim()).includes(uid) && keyOf(false)) return 'test'; return c.SHOP === 'live' && keyOf(true) && whole(c.SELLER) ? 'live' : null; // pas de vente réelle sans mentions légales complètes
   }
   /** Seul endroit où un achat devient des diamants. */
   const credit = (s) => locked(async (l, _c, tx) => {
@@ -67,6 +68,8 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
     for (const { id, live } of await pg`update ppl.pay set chk = now() where id in (select id from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '25 hours' and (chk is null or chk < now() - interval '3 seconds') order by at desc limit 4) returning id, live`) if (keyOf(live)) try { const s = await call(live, 'GET', '/v1/checkout/sessions/' + id); if (s.payment_status === 'paid') await credit(s); else if (s.status === 'expired') await pg`update ppl.pay set st = 'expired' where id = ${id} and st = 'open'`; } catch (e) { console.error('relecture', e.message); }
   }
   return {
+    /** Coordonnées du vendeur, publiques : mentions légales et conditions de vente. */
+    async legal() { const v = (await pg`select v from ppl.conf where k = 'SELLER'`)[0]?.v; return v ? { seller: JSON.parse(v) } : { error: 'Mentions légales indisponibles. Réessaie plus tard.' }; },
     async state(uid) { await catchUp(uid); const m = await modeOf(uid); return { on: !!m, test: m === 'test', wait: (await pg`select count(*)::int as n from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '1 hour'`)[0].n }; },
     async buy(uid, b, origin) {
       const p = PACKS.find((x) => x.id === b.pack), base = page(origin); if (!p || !base) return { error: 'Article inconnu.' }; if (b.ok !== 1) return { error: 'Coche d’abord la case.' };

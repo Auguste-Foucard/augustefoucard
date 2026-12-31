@@ -114,6 +114,7 @@ Deno.serve(async (req) => {
       const { out, status, token } = await locked(async (l) => { const r = await l.fetch(inner(path, path === 'session' ? null : b.body ?? {})); return { out: await r.json(), status: r.status, token: /pp=([0-9a-f]{64})/.exec(r.headers.get('Set-Cookie') ?? '')?.[1] }; });
       return reply(token ? { ...out, tk: token } : out, t0, status);
     }
+    if (op === 'legal') return reply(await till.legal(), t0);
     if (!okId(b.c)) return reply({ error: 'Connexion invalide.' }, t0, 400);
     if (op === 'shop' || op === 'pay') { const uid = (await pg`select uid from ppl.conns where id = ${b.c}`)[0]?.uid; if (!uid) return reply({ error: 'Connexion en cours…' }, t0); return reply(op === 'pay' ? await till.buy(uid, b, req.headers.get('origin')) : await till.state(uid), t0); }
     if (op === 'open') {
