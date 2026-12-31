@@ -6,7 +6,7 @@ export const api = async (path: string, body?: Msg): Promise<Msg> => {
 };
 /** WebSocket avec reconnexion automatique et horloge synchronisée sur le serveur. */
 export class Net {
-  crowd = 0; onCrowd: () => void = () => {}; async shop(_op: 'shop' | 'pay' | 'legal', _m: Msg = {}): Promise<Msg> { return { on: false }; }
+  crowd = 0; onCrowd: () => void = () => {}; async shop(_op: 'shop' | 'pay' | 'legal' | 'orders' | 'renounce', _m: Msg = {}): Promise<Msg> { return { on: false }; }
   ws: WebSocket | null = null; up = false; rtt = 0; private off = Date.now() - performance.now(); private best = 1e9; private samples = 0; private n = 0; private wait = new Map<number, (m: Msg) => void>(); private tries = 0; private timer = 0; private lastIn = 0; stopped = true;
   on: (m: Msg) => void = () => {}; state: (up: boolean) => void = () => {}; denied: () => void = () => {};
   now() { return performance.now() + this.off; }

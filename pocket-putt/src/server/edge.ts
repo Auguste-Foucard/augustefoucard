@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     }
     if (op === 'legal') return reply(await till.legal(), t0);
     if (!okId(b.c)) return reply({ error: 'Connexion invalide.' }, t0, 400);
-    if (op === 'shop' || op === 'pay') { const uid = (await pg`select uid from ppl.conns where id = ${b.c}`)[0]?.uid; if (!uid) return reply({ error: 'Connexion en cours…' }, t0); return reply(op === 'pay' ? await till.buy(uid, b, req.headers.get('origin')) : await till.state(uid), t0); }
+    if (op === 'shop' || op === 'pay' || op === 'orders' || op === 'renounce') { const uid = (await pg`select uid from ppl.conns where id = ${b.c}`)[0]?.uid; if (!uid) return reply({ error: 'Connexion en cours…' }, t0); return reply(op === 'pay' ? await till.buy(uid, b, req.headers.get('origin')) : op === 'orders' ? await till.orders(uid) : op === 'renounce' ? await till.renounce(uid, b) : await till.state(uid), t0); }
     if (op === 'open') {
       const r = await locked(async (l) => {
         const uid = await l.session(inner('session')); if (!uid) return { denied: true };

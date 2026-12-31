@@ -3,7 +3,7 @@
  * Le contenu est chiffré pour le téléphone du destinataire : le service de push d'Apple, de Google ou de Mozilla le transporte sans pouvoir le lire.
  */
 export interface Sub { ep: string; k: string; a: string }
-export interface Push { sub: Sub; body: Record<string, unknown>; /** secondes pendant lesquelles le service garde le message d'un téléphone éteint */ ttl: number; /** un message en attente remplace le précédent de même sujet */ topic: string }
+export interface Push { sub: Sub; body: Record<string, unknown>; /** secondes pendant lesquelles le service garde le message d'un téléphone éteint */ ttl: number; /** un message en attente remplace le précédent de même sujet */ topic: string; /** attente avant l'envoi, en ms : essai demandé depuis les réglages */ wait?: number }
 export interface Vapid { pub: string; jwk: JsonWebKey; /** contact exigé par la norme : le site */ sub: string }
 type Bytes = Uint8Array<ArrayBuffer>;
 const te = new TextEncoder(), EC = { name: 'ECDH', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', namedCurve: 'P-256' };
@@ -32,6 +32,7 @@ export async function auth(v: Vapid, ep: string, now = Date.now()) {
 }
 /** Envoie un message. `dead` : l'abonnement n'existe plus et doit être oublié. Les pannes passagères sont réessayées, jamais une réponse positive. */
 export async function send(v: Vapid, p: Push, wait = [1500, 6000]): Promise<'ok' | 'dead' | 'fail'> {
+  if (p.wait) await new Promise((r) => setTimeout(r, p.wait));
   const host = new URL(p.sub.ep).hostname, end = Date.now() + p.ttl * 1000; let body: Bytes; try { body = await seal(p.sub, JSON.stringify(p.body)); } catch { return 'dead'; } // clés illisibles
   for (let k = 0; ; k++) {
     let code = 0, why = '';
