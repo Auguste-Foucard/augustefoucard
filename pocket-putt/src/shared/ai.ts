@@ -158,6 +158,8 @@ function value(n: Nav, cc: Compiled, r: SimResult, from: number, risk: number, s
   if (!r.stopped) v += 2;
   return v;
 }
+/** Part des occasions où un adversaire virtuel pense à pousser la balle d'un équipier dans le trou. Réglé pour qu'il le fasse vraiment une fois sur cinq. */
+const HELP = 0.5;
 export function clear(cc: Compiled, x0: number, y0: number, x1: number, y1: number): boolean {
   const l = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2), n = Math.ceil(l / 6);
   for (let i = 1; i < n; i++) {
@@ -227,7 +229,10 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   const dStart = v.others?.length ? distAt(n, v.c.start[0], v.c.start[1]) : 0;
   /** Un adversaire coulé revient à sa place, sauf si l'un des nôtres s'y est arrêté. */
   const ousted = (r: SimResult, q: SimResult['others'][number]) => { const t = (k: number) => v.others!.find((z) => z.k === k)?.t; return !!v.mort && seized(r, q, -1, (k) => k === -1 || t(k) !== t(q.k)); };
-  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (o.foe && ousted(r, q) ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 1.5 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk * st.atk; };
+  /** Une balle poussée dans le trou est rentrée, avec les tirs de son propriétaire : un cadeau pour son camp. On évite d'y envoyer un adversaire. Pour un équipier, l'idée ne vient qu'une fois sur quelques-unes (HELP), et jamais si sa propre balle rentre : le choix, tiré de la position, reste le même si la réflexion est interrompue. */
+  const kind = ((Math.round(v.x * 16) * 73856093) ^ (Math.round(v.y * 16) * 19349663)) >>> 0, helps = (kind % 1000) / 1000 < HELP;
+  const gift = (r: SimResult) => { let s = 0; if (!goal && lv >= 700) for (const q of r.others) if (q.holed) s += v.others!.find((z) => z.k === q.k)!.foe ? 4 : helps && !r.holed ? -2.5 : 0; return s; };
+  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (o.foe && ousted(r, q) ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 0 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk * st.atk + gift(r); };
   /** Départage : seule compte la distance finale au centre de la cible (en contournant les murs s'il ne la voit pas), le temps n'a aucune valeur. */
   const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + (clear(cc, r.x, r.y, tx, ty) ? Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) : 40 + distAt(n, r.x, r.y)) / 20;
   // Défendre l'avance : pousser les adversaires qui peuvent encore répondre (dans l'eau si possible, jamais dans le trou), ou poser sa balle entre eux et le trou. Un débutant n'y pense pas.
@@ -247,7 +252,7 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   const block = (r: SimResult) => { if (!v.squad || !sees || r.holed || r.water) return 0; let s = 0; for (const o of v.others ?? []) { const q = r.others.find((z) => z.k === o.k), x = q?.x ?? o.x, y = q?.y ?? o.y, l = Math.hypot(tx - x, ty - y); if (q?.holed || q?.water || l > 340 || Math.hypot(r.x - x, r.y - y) < 2 * BALL_R || Math.hypot(r.x - tx, r.y - ty) > l) continue; if (segDist2(r.x, r.y, { ax: x, ay: y, bx: tx, by: ty }) < (2 * BALL_R) ** 2) s += o.foe ? -0.3 : 0.55; } return s; };
   const score = (r: SimResult, w: number) => (guard ? hinder(r) : goal ? near(r) : v.last ? final(r) : TIME * w + value(n, cc, r, t0 + w * HZ, risk, sees) + table(r) + block(r) + taste(r) + 0.15 * Math.max(0, r.bounces - maxB));
   /** Dernier essai : rentrer passe avant tout ; à défaut, finir près du trou, car la distance départage les équipes. */
-  const final = (r: SimResult) => (r.holed ? 0 : 3 + (r.water ? 0.4 : 0) + distAt(n, r.x, r.y) / 400) + table(r) * 0.4;
+  const final = (r: SimResult) => (r.holed ? 0 : 3 + (r.water ? 0.4 : 0) + distAt(n, r.x, r.y) / 400) + (table(r) - gift(r)) * 0.4 + gift(r);
   const evalAt = (a: number, p: number, w: number, mods: number) => score(run(a, p, w, mods), w);
   let used = 0;
   /** Huile disponible, et assez de surfaces spéciales pour qu'elle vaille la peine d'y penser. */

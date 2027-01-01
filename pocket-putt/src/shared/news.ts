@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.5', date: '2027-01-01', title: 'Balles poussées dans le trou',
+    play: [['duo', 'Pousse la balle d’un équipier dans le trou : elle est rentrée, avec ses coups à lui, et ton équipe en profite. Les bots y pensent aussi, et évitent d’y envoyer la tienne.'], ['flag', 'Quand une balle est poussée dans le trou, le nombre de coups de son joueur s’affiche.']],
+    fix: [['trio', 'En 2v2 et en 3v3, quand les deux équipes rentrent une balle, celle qui l’a fait en moins de coups gagne la manche. Avant, c’était toujours une manche nulle.']] },
   { v: '6.4', date: '2027-01-01', title: 'Nouveaux plafonds',
     play: [['target', 'La Force s’arrête maintenant à 130 % et la Précision à 110 %, pour tout le monde, bots compris. Tes améliorations et tes balles restent à toi, et un même pourcentage donne toujours le même tir.']] },
   { v: '6.3', date: '2027-01-01', title: 'Conditions de vente',

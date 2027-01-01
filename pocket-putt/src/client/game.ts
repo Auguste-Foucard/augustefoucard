@@ -425,6 +425,8 @@ export class Game {
   /** Une balle tombe dans le trou : sa finition et son son, chez tout le monde, une fois. `late` : secondes déjà écoulées pour qui arrive en cours de route. */
   private hole(e: { t: number; x: number; y: number; b?: number }, i: number, late = 0) {
     if (e.b !== undefined) i = e.b; const m = this.m!, key = [m.id, m.round, m.t0, i].join(), id = m.slots[i].ball; if (this.feted.has(key)) return; this.feted.add(key); if (late >= lasts(ballOf(id))) return;
+    // Poussée par un autre : elle est rentrée quand même, avec les seuls tirs de son propriétaire.
+    if (this.play && !this.still && this.play.s !== i && !this.c.target && late < 0.2) { const n = m.balls[i].shots; this.flash(`${i === this.me ? 'Ta balle' : m.slots[i].name} : ${n} ${n > 1 ? 'coups' : 'coup'} !`); }
     const [x, y] = compile(this.c).holes.reduce((a, h) => (Math.hypot(h[0] - e.x, h[1] - e.y) < Math.hypot(a[0] - e.x, a[1] - e.y) ? h : a)); this.fins.push({ id, x, y, s: (m.t0 % 9973) + i * 17, t: clk.now() - late * 1000 }); if (late < 0.2) finishSound(BALL.has(id) ? id : 'atlas', i === this.me ? 1 : 0.6); if (i === this.me) buzz(30);
   }
   /** Le tir affiché va être remplacé avant sa fin (réseau en retard) : une balle rentrée garde sa finition. */

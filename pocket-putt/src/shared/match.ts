@@ -163,8 +163,10 @@ export class Runner {
     // Chacun pour soi : la première place se joue au même nombre de tirs, puis on continue pour les suivantes. Le dernier en jeu s'arrête dès qu'il ne peut plus rattraper personne.
     if (podium(m) && l.length) return m.balls.length - l.length > 1 ? Math.min(top, Math.min(...l) + EXTRA) : Math.min(top, Math.max(...l));
     return Math.min(top, ...l); }
-  /** 2v2 et 3v3 : dès que chaque équipe a rentré une balle, la manche est à égalité et s'arrête là. */
-  private even(): boolean { const m = this.m; return this.turns && !m.tb && (m.mode === 'duo' || m.mode === 'trio') && m.wins.every((_, k) => m.balls.some((b, i) => b.fin !== null && m.slots[i].team === k)); }
+  /** Meilleure balle rentrée d'une équipe, en tirs de son propriétaire : peu importe qui l'a poussée. Infinity si aucune. */
+  private low(k: number): number { const m = this.m; return Math.min(...m.balls.map((b, i) => (b.fin !== null && m.slots[i].team === k ? Math.max(1, b.shots) : Infinity))); }
+  /** 2v2 et 3v3 : dès que chaque équipe a rentré une balle en autant de tirs, la manche est à égalité et s'arrête là. */
+  private even(): boolean { const m = this.m; return this.turns && !m.tb && (m.mode === 'duo' || m.mode === 'trio') && m.wins.every((_, k) => this.low(k) < Infinity && this.low(k) === this.low(0)); }
   private pass(i: number, at: number) {
     const m = this.m, o = this.order(), cap = this.cap(), p = o.indexOf(i); let n = -1;
     if (!this.even()) for (let k = 1; k <= o.length && n < 0; k++) { const q = o[(p + k) % o.length], b = m.balls[q]; if (b.fin === null && b.shots < cap) n = q; }
@@ -429,11 +431,11 @@ export class Runner {
     const tp = Array<number>(teams).fill(0); for (const r of rows) tp[m.slots[r.s].team] += r.shots;
     const res: RoundRes = { course: m.courses[m.round], order: rows, teams: tp, win: -1 }; m.results.push(res);
     if (!this.turns) { if (rows[0].t !== null) { res.win = m.slots[rows[0].s].team; m.wins[res.win]++; } if (m.results.length >= m.bo) this.over(Math.max(0, res.win)); this.close(res, now); return; }
-    // Le jugement est collectif : balles rentrées, puis tirs utilisés, puis total des distances restantes. Seul, c'est « rentrée ou non, puis la plus proche ».
-    const sc = m.wins.map((_, k) => { const l = rows.filter((r) => m.slots[r.s].team === k), ok = l.filter((r) => r.t !== null); return [-ok.length, ok.reduce((a, r) => a + r.shots, 0), l.reduce((a, r) => a + Math.max(0, far[r.s]), 0)]; });
-    const cmp = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], best = sc.reduce((a, b) => (cmp(b, a) < 0 ? b : a)), top = sc.flatMap((x, k) => (cmp(x, best) === 0 ? [k] : []));
+    // La balle rentrée en le moins de tirs de chaque camp décide : autant de tirs, manche nulle. Un tir ne compte que pour son auteur, une balle rentrée que pour son propriétaire. Sans aucune balle rentrée, c'est le total des distances restantes.
+    const sc = m.wins.map((_, k) => { const b = this.low(k); return b < Infinity ? [0, b] : [1, rows.reduce((a, r) => a + (m.slots[r.s].team === k ? Math.max(0, far[r.s]) : 0), 0)]; });
+    const cmp = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1], best = sc.reduce((a, b) => (cmp(b, a) < 0 ? b : a)), top = sc.flatMap((x, k) => (cmp(x, best) === 0 ? [k] : []));
     m.idle = m.balls.some((b) => b.prev || b.fin !== null) ? 0 : (m.idle ?? 0) + 1;
-    if (top.length === 1 && !this.even()) { res.win = top[0]; m.wins[top[0]]++; }
+    if (top.length === 1) { res.win = top[0]; m.wins[top[0]]++; }
     if (m.sem === 'survie' && m.idle < ROUNDS) { this.cut(res, far); this.close(res, now); return; }
     if (m.idle >= ROUNDS) this.over(top[Math.floor(this.rnd() * top.length)]); else this.next(); // plus personne ne joue : la partie abandonnée s'arrête
     this.close(res, now);
