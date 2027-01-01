@@ -66,8 +66,16 @@ function depart(c: Course): Course {
   return { ...c, tee: best };
 }
 const AIRE = 3100;
+/** Le départ s'arrête avant les flèches : on rogne le côté qui coûte le moins de place, le point de départ reste dedans. */
+function degage(c: Course): Course {
+  if (!c.tee || !c.forces) return c; const M = 5, L = c.forces.filter((f) => f.k !== 'wind'), libre = ([x, y, w, h]: Zone) => { for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) { const X = x - M + ((w + 2 * M) * i) / 24, Y = y - M + ((h + 2 * M) * j) / 24; if (inPoly(c.outline, X, Y) && L.some((f) => inShape(f, X, Y))) return false; } return true; };
+  const [x, y, w, h] = c.tee; if (L.every((f) => { for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) if (inShape(f, x + (w * i) / 24, y + (h * j) / 24)) return false; return true; })) return c;
+  let best: Zone | null = null;
+  for (let g = 0; g < w; g += 2) for (let d = 0; g + d < w; d += 2) for (let a = 0; a < h; a += 2) { if (best && (w - g - d) * (h - a) <= best[2] * best[3]) break; for (let b = 0; a + b < h; b += 2) { const z: Zone = [x + g, y + a, w - g - d, h - a - b]; if (best && z[2] * z[3] <= best[2] * best[3]) break; if (c.start[0] < z[0] || c.start[0] > z[0] + z[2] || c.start[1] < z[1] || c.start[1] > z[1] + z[3] || !libre(z)) continue; best = z; break; } }
+  return best ? { ...c, tee: best } : c;
+}
 /** Un parcours prêt à jouer : format commun, départ, flèches. Calcul long (plus d'une seconde pour tous les terrains). */
-export const calcule = (c: Course): Course => { const r = serrer(c), s = r === c ? c : depart(r); return s.forces ? elargir({ ...s, forces: s.forces.map((f) => (f.k === 'wind' ? f : { ...f, k: 'boost' as const, f: FLECHES })) }) : s; };
+export const calcule = (c: Course): Course => { const r = serrer(c), s = r === c ? c : depart(r); return s.forces ? degage(elargir({ ...s, forces: s.forces.map((f) => (f.k === 'wind' ? f : { ...f, k: 'boost' as const, f: FLECHES })) })) : s; };
 /**
  * Le même, avec les départs et les flèches déjà calculés (prets.ts, écrit par scripts/prets.mjs) : refaire ce calcul à chaque démarrage épuisait
  * le temps de calcul du serveur, qui redémarrait à chaque requête et confirmait chaque tir avec plus d'une seconde de retard.

@@ -44,8 +44,11 @@ export const SOFT = 0.045, HARD = 0.00006;
 /** Part de vitesse gardée le long d'un mur : la balle y glisse au lieu d'accrocher. */
 const SKIM = 0.997;
 export const BOUNCE = { wood: 0.88, rubber: 1.14, stone: 0.74, candy: 0.93, rail: 0.84, spring: 1 };
-/** Bumper : vitesse minimale rendue à la première touche, puis ce qu'elle perd à chaque suivante. La série s'éteint donc toujours. */
-const KICK = 430, FADE = 26;
+/**
+ * Ressort rond : il renvoie plus vite que la balle n'est arrivée (`gain`), et jamais moins que `kick`, même touché du bout des doigts.
+ * `fade` et `use` : ce que l'élan minimum et le gain perdent à chaque touche suivante. La série s'éteint donc toujours.
+ */
+export const RESSORT = { kick: 620, fade: 38, gain: 1.2, use: 0.035, low: 0.85 };
 /** Catapulte : rayon de la plaque, vitesse horizontale du vol (u/s) et part d'élan gardée à l'arrivée. */
 export const PAD_R = 17; const FLY = 400, KEEP = 0.55;
 export const flight = (p: { a: readonly number[]; b: readonly number[] }) => { const dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1]; return Math.max(48, Math.round((Math.sqrt(dx * dx + dy * dy) / FLY) * HZ)); };
@@ -126,7 +129,7 @@ export function compile(c: Course): Compiled {
   c.outline.forEach((p, i) => add(p, c.outline[(i + 1) % c.outline.length], 0, c.edge ?? 'wood'));
   c.solids?.forEach((s) => s.p.forEach((p, i) => add(p, s.p[(i + 1) % s.p.length], 0, s.m ?? 'wood')));
   c.bars?.forEach((b) => add(b.a, b.b, b.r ?? 5, b.m ?? 'wood', (b.a[0] - b.b[0]) ** 2 + (b.a[1] - b.b[1]) ** 2 <= TUNE.low.bar ** 2));
-  c.bumps?.forEach((b) => add([b.x, b.y], [b.x, b.y], b.r, b.m ?? 'wood', b.r <= TUNE.low.bump));
+  c.bumps?.forEach((b) => add([b.x, b.y], [b.x, b.y], b.r, b.m === 'rubber' ? 'spring' : b.m ?? 'wood', b.r <= TUNE.low.bump));
   const grid: Int16Array[] = [];
   for (let gy = 0; gy < GY; gy++) for (let gx = 0; gx < GX; gx++) {
     const cx = (gx + 0.5) * CELL, cy = (gy + 0.5) * CELL, l: number[] = [];
@@ -551,7 +554,7 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev, zs: 
       const vn = vx * nx + vy * ny;
       if (vn >= 0) continue;
       // Un choc violent rend un peu moins d'énergie qu'une touche légère.
-      if (s.k === 'spring') { const k = Math.max(-vn * 1.02, KICK - FADE * b.kicks); b.kicks++; vx += (k - vn) * nx; vy += (k - vn) * ny; b.bounces++; ev?.(b, 'spring', tick, x, y, k); continue; }
+      if (s.k === 'spring') { const k = Math.max(-vn * Math.max(RESSORT.low, RESSORT.gain - RESSORT.use * b.kicks), RESSORT.kick - RESSORT.fade * b.kicks); b.kicks++; vx += (k - vn) * nx; vy += (k - vn) * ny; b.bounces++; ev?.(b, 'spring', tick, x, y, k); continue; }
       let e = s.e >= 1 ? s.e : Math.min(0.97, (s.e + P.bounce + SOFT - HARD * -vn) * (1 + (P.keep ?? 0)));
       if (b.k < 0 && b.mods & MODS.soft) e *= TUNE.soft;
       if (b.strong && vn < -30) { e = 1.25; b.strong = false; }

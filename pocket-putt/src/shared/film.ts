@@ -4,7 +4,7 @@
  */
 import { course } from './courses.ts';
 import type { Course } from './course.ts';
-import { compile, forceOf, MODS, simulate, surfaceAt, type Act, type Params, type SimResult } from './physics.ts';
+import { compile, forceOf, MODS, RESSORT, simulate, surfaceAt, type Act, type Params, type SimResult } from './physics.ts';
 import { aside, type Match, type RoundRes, type Seg, type Slot } from './match.ts';
 
 import type { Coup, Faits } from './titres.ts';
@@ -31,12 +31,14 @@ const REF: Params = { vmax: 1090.8000000000002, aim: 60 / 3.5, capture: 385, bra
 let engine = '';
 /** Empreinte du moteur : quelques tirs de référence, au dixième de milliardième près. */
 function engineSig(): string {
-  if (engine) return engine; const cc = compile(LAB), P = REF, out: number[] = [];
+  // Les ressorts ont leur propre numéro (SPRINGS) : ici ils gardent leur réglage d'origine, pour ne périmer que les terrains qui en ont.
+  if (engine) return engine; const now = { ...RESSORT }; Object.assign(RESSORT, { kick: 430, fade: 26, gain: 1.02, use: 0, low: 0 }); const cc = compile(LAB), P = REF, out: number[] = [];
   for (const [x, y, dx, dy, mods] of [[180, 540, 60, -900, 0], [60, 540, -80, -700, 0], [300, 540, 30, -980, MODS.bounce], [180, 540, -250, -800, MODS.oil], [60, 420, 300, -640, MODS.repel]] as const) { const r = simulate(cc, x, y, { tick: 40, dx, dy, mods }, P, { others: [{ k: 1, x: 200, y: 350, P }, { k: 2, x: 120, y: 200, P, rep: true }] }); out.push(r.x, r.y, r.end, r.bounces, ...r.others.flatMap((o) => [o.x, o.y])); }
-  return (engine = hash(out.join()));
+  Object.assign(RESSORT, now); return (engine = hash(out.join()));
 }
-/** Version des obstacles mobiles : seuls les parcours qui en ont changent d'empreinte. */ const MOVERS = 'm2';
-export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(course(id)) + (course(id).movers ? MOVERS : ''))}`;
+/** Version des obstacles mobiles : seuls les parcours qui en ont changent d'empreinte. */ const MOVERS = 'm2'; /** version des ressorts, de même */ const SPRINGS = 'r2';
+const sauteur = (c: Course) => !!c.bumps?.some((b) => b.m === 'spring' || b.m === 'rubber') || !!c.solids?.some((s) => s.m === 'spring');
+export const sigOf = (id: string) => `${engineSig()}.${hash(JSON.stringify(course(id)) + (course(id).movers ? MOVERS : '') + (sauteur(course(id)) ? SPRINGS : ''))}`;
 /** Le film se rejoue-t-il encore à l'identique ? */
 export const valid = (f: Film) => f.courses.every((id, i) => sigOf(id) === f.sig[i]);
 
