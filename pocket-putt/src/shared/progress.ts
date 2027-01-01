@@ -91,6 +91,7 @@ function drawTitle(p: Profile, type: number, rnd: () => number): ChestLoot['titl
 }
 export const AVATARS = ['balle', 'soleil', 'vague', 'feuille', 'montagne', 'flamme', 'flocon', 'couronne', 'engrenage', 'etoile', 'lune', 'cactus'];
 const LEVEL_AVATAR: Record<number, string> = { 7: 'montagne', 14: 'cactus', 22: 'flamme', 30: 'flocon', 45: 'engrenage', 60: 'lune' };
+export const avatarLevel = (a: string) => Object.keys(LEVEL_AVATAR).find((l) => LEVEL_AVATAR[Number(l)] === a) ?? '';
 export interface Gains { xp: number; coins: number; gems: number; chests: number[]; levels: number[]; unlocks: string[]; ach: string[]; ev?: number; /** points de l'événement de la semaine */ sem?: number; /** nouveau rang de prestige */ pres?: number; /** balle gagnée en tournoi */ ball?: { id: string; rar: number; isNew: boolean; shards: number } }
 export const noGains = (): Gains => ({ xp: 0, coins: 0, gems: 0, chests: [], levels: [], unlocks: [], ach: [] });
 export function grant(p: Profile, g: Gains, o: { xp?: number; coins?: number; gems?: number; chest?: number }) {

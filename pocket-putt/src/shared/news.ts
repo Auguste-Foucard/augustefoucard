@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.1', date: '2027-01-01', title: 'Ton profil en un geste',
+    play: [['user', 'Touche ta photo à l’accueil : ton profil s’ouvre, avec ta photo en grand et toutes tes stats.'], ['friends', 'Les avatars dessinés ne sont proposés qu’aux joueurs sans photo.'], ['crown', 'Les cadres de prestige de tous les joueurs apparaissent dans le classement, et le tien quand tu changes ta photo.']],
+    fix: [['wstar', 'Le niveau qui débloque chaque avatar dessiné est de nouveau indiqué.']] },
   { v: '6.0', date: '2027-01-01', title: 'Tous les rangs redessinés',
     feat: [['crown', 'Les emblèmes, les cadres de portrait et le bouton Jouer sont entièrement redessinés, à tous les rangs.'], ['podium', 'Sept nouveaux rangs, de 12 000 à 20 000 points, de plus en plus ténébreux. Après 20 000, tes points continuent de monter.'], ['spark', 'Une grande animation de promotion à chaque nouveau rang.']],
     more: [['cup', 'Sept cadres de prestige et sept exploits de plus à décrocher.']] },

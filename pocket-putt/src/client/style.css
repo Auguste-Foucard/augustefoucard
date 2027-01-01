@@ -698,3 +698,8 @@ nav{background:var(--bar,#2b8a4a);box-shadow:inset 0 1px 0 rgba(170,240,190,.35)
 .vc:is(.q12,.q13) .pfx::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#ff7ac4,#ffd45e,#6df0a8,#5cc4ff,#b07bff);opacity:.3}
 .guide #tuto .pass{display:none}
 .home .gobtn.gt{gap:16px;padding:0 34px 7px 26px}.home .gobtn.gt .emb{width:calc(var(--vh,800px)*.08);max-width:70px;margin:-1px 0 -3px}.gobtn.gt .emb>e-b{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--gl),transparent 25%))}.home .gobtn.gt i{width:clamp(50px,calc(var(--vh,800px)*.095),82px);flex:none}
+/* son propre profil : la photo en grand */
+.prof .own .av.xl{width:min(38vw,148px);height:min(38vw,148px)}.prof .own .pfw{margin:42px 0 36px}
+/* classement : chacun avec son cadre, sans changer la hauteur des lignes */
+:is(.lad,.myr) .face{width:42px;height:42px;display:grid;place-items:center}:is(.lad,.myr) .pfw{margin:0}:is(.lad,.myr) .pfw .av{width:31px;height:31px}.lad .who>b{padding-left:4px;margin-left:-4px}
+@media(max-width:350px){.phead:has(.sai) h1,h1:has(~.sai),:has(>.sai) h1,:has(>.sai) h2{font-size:25px}.tag.sai{padding-inline:7px;gap:5px;font-size:11.5px}}
