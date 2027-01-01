@@ -6,7 +6,7 @@ import { COMMON_SET as SET, BALL, BALL_MAX, ELEMENT, EPIC, LEGEND, MAX_STAT, MOV
 
 export interface MissionState { id: string; n: number; got: boolean }
 export interface SeasonRow { season: number; ladder: string; rating: number; /** meilleur rang de la saison */ peak: number; w: number; l: number; /** place mondiale à la fin, et nombre de joueurs */ n?: number; tot?: number; /** balles et titre gagnés */ won?: string[]; title?: string; /** gains, tant que le joueur n'a pas vu son bilan */ g?: Gains }
-export interface Profile { /** dernière note de mise à jour lue */ news?: string; /** cadeaux de fête déjà reçus */ fetes?: string[];
+export interface Profile { /** dernière note de mise à jour lue */ news?: string; /** semaine du dernier événement annoncé */ semvu?: number; /** cadeaux de fête déjà reçus */ fetes?: string[];
   v: number; coins: number; gems: number; xp: number; /** améliorations de Force et Précision (0 à 20) */ up: StatLevels;
   balls: Record<string, { lvl: number; cards?: number }>; /** éclats : la monnaie d'amélioration des balles, tirée des doublons */ shards: number; /** coffres ouverts depuis la dernière balle épique, puis légendaire */ pity: [number, number]; /** victoires en 3v3 depuis le dernier butin d'équipe */ crew: number; /** version de la photo de profil, 0 = aucune ; jour et nombre de changements */ photo: number; shots: [number, number];
   ball: string; avatar: string; avatars: string[]; title: string; titles: string[]; /** titres gagnés, pas encore révélés */ fresh: string[]; /** exploits accomplis, en attente d'être remis */ due?: string[]; /** compteurs des titres secrets */ odd: Record<string, number>; /** titres de niveau d'avant la 5.5 déjà remis */ tl: number; /** dernière présence, en ms */ on?: number;

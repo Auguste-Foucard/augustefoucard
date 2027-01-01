@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.0', date: '2027-01-01', title: 'L’événement de la semaine se voit mieux',
+    play: [['news', 'Chaque lundi, une annonce te présente le nouvel événement, sa règle et ce qu’il y a à gagner. Elle s’affiche une seule fois par semaine.'], ['cup', 'Son bouton est maintenant doré sur l’accueil. Une pastille rouge y reste tant que tu n’as pas joué l’événement.'], ['user', 'Touche la photo d’un ami sur sa fiche pour ouvrir son profil. Son cadre de prestige s’y affiche aussi.']],
+    fix: [['check', 'Sur l’accueil, le nom de ta balle ne passe plus sur le bouton « Changer ».']] },
   { v: '6.9', date: '2027-01-01', title: 'Une carte, une fois par match',
     play: [['wswap', 'Chaque carte ne sert plus qu’une seule fois par match, au lieu d’une fois par manche. C’est pareil pour tout le monde, bots compris. Choisis bien ton moment !'], ['clock', 'Bouclier te protège maintenant jusqu’à ton prochain tour, et plus jusqu’à la fin de la manche.']],
     fix: [['check', 'La mission « Utilise 4 pouvoirs » compte maintenant les cartes jouées dans toutes les manches, et plus seulement dans la dernière.']] },

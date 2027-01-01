@@ -738,6 +738,7 @@ export class League extends DurableObject<Env> {
     },
     dmread(uid, m) { this.read(uid, String(m.uid), clampInt(m.id, 0, 1e15, 0)); },
     /** Note de mise à jour lue : elle ne s'affiche qu'une fois par joueur, quel que soit son appareil. */
+    semvu(uid, _m, now) { const u = this.user(uid), w = pr.weekOf(now); if (u.p.semvu === w) return; u.p.semvu = w; this.save(u); },
     news(uid, m) { const v = String(m.v); if (!/^\d{1,3}\.\d{1,3}$/.test(v)) return; const u = this.user(uid); if (u.p.news === v) return; u.p.news = v; this.save(u); },
     /** Titres révélés : ils ne seront plus annoncés. */
     vu(uid) { const u = this.user(uid); if (!u.p.fresh.length) return; u.p.fresh = []; this.save(u); },
