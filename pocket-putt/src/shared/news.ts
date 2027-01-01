@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.10', date: '2027-01-01', title: 'Améliorer, plus clair',
+    play: [['target', 'L’écran Améliorer sépare tes améliorations, jusqu’à 120 en Force et 100 en Précision, de ce que ta balle ajoute. Les tirs ne changent pas.']] },
   { v: '7.9', date: '2027-01-01', title: 'Des fins à la hauteur',
     play: [['cup', 'Fin de tournoi et de Ligue : tout le classement se dévoile de bas en haut jusqu’à ta place, avec le trophée et la couronne pour les gagnants. Les places encore en jeu se remplissent quand leurs matchs se terminent.'], ['target', 'Fin de tie-break : une fois le dernier tir joué, la vue s’approche de la cible, les distances apparaissent une par une et la balle la plus proche est couronnée.'], ['duo', 'Une flèche dorée montre le portrait de la personne qui doit jouer, dans tous les modes.']] },
   { v: '7.8', date: '2027-01-01', title: 'À chaque mode son entrée',
