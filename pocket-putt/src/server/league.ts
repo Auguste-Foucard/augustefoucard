@@ -536,11 +536,12 @@ export class League extends DurableObject<Env> {
   /** Classement après une rencontre : la force moyenne des deux camps décide des points, les mêmes pour toute l'équipe. Un joueur parti ou remplacé par un bot perd. */
   settle(m: Match, out: Record<string, Delta>) {
     const quit = (s: Slot) => !!s.left || !!s.relay, rows = m.slots.map((s) => (s.uid ? this.row(s.uid) : null)), side = [0, 1].map((t) => pr.teamElo(m.slots.flatMap((s, i) => (s.team === t ? [rows[i]?.rating ?? ratingOf(s.bot!)] : [])))), damp = this.damp(m);
+    const part = m.slots.map(() => 1); for (const t of [0, 1]) { const q = m.slots.flatMap((s, i) => (s.team === t && rows[i] ? [i] : [])); pr.teamShares(q.map((i) => rows[i]!.rating)).forEach((x, k) => { part[q[k]] = x; }); }
     m.slots.forEach((s, i) => {
       const r = rows[i], a = side[s.team], b = side[1 - s.team]; if (!r) return;
       const won = !quit(s) && (m.winner === s.team || m.slots.filter((o) => o.team !== s.team).every(quit)), was = r.rating;
       if (m.winner < 0 && !quit(s) && !won) return; // égalité : ni points, ni série perdue
-      const d = pr.eloDelta(m.mode, a, b, won, damp), extra = won ? pr.bonusFor(Math.max(0, r.streak) + 1, d, damp) : 0;
+      const d0 = pr.eloDelta(m.mode, a, b, won, damp), d = Math.sign(d0) * Math.min(pr.MAX_GAIN, Math.max(1, Math.round(Math.abs(d0) * (won ? part[i] : 2 - part[i])))), extra = won ? pr.bonusFor(Math.max(0, r.streak) + 1, d, damp) : 0;
       pr.applyRow(r, d + extra, won); this.putRow(s.uid!, r); this.track(s.uid!, r); out[s.uid!] = { d: r.rating - was, r: r.rating, ...(extra ? { b: extra } : {}), ...(r.streak > 1 ? { s: r.streak } : {}), ...(won && damp === 1 && pr.upset(a, b) ? { x: 1 } : {}) };
     });
     // Deux amis ensemble : on retient leurs victoires et leurs défaites communes.

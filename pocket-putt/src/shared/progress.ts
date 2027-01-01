@@ -329,6 +329,13 @@ export const damping = (again: number, friends: boolean) => Math.max(0.05, 0.6 *
 export function spreadElo(rnd: () => number): number { const u = rnd(), v = rnd(); if (u < 0.6) return Math.round((2 * v - 1) * 100); const d = rnd() < 0.2 ? 500 + 700 * v : 150 + 350 * v; return Math.round(u < 0.8 ? d : -d); }
 /** Force d'une équipe : la moyenne de ses joueurs. Mesuré avec le moteur du jeu : 1 000 + 2 000 fait à peu près jeu égal avec 1 500 + 1 500 (docs/BOTS.md). */
 export const teamElo = (l: number[]) => l.reduce((a, r) => a + force(r), 0) / l.length;
+/**
+ * Entre amis de la même équipe, les points ne se partagent pas à parts égales : le mieux classé gagne moins et perd plus que celui d'en dessous, jusqu'à 40 % d'écart avec la part moyenne.
+ * `l` : classements des vrais joueurs de l'équipe. Renvoie la part de chacun dans une victoire (1 : part moyenne) ; dans une défaite, c'est 2 moins cette part. Le total de l'équipe ne change pas.
+ */
+export function teamShares(l: number[]): number[] {
+  if (l.length < 2) return l.map(() => 1); const s = l.map((r, i) => 0.4 * Math.tanh(((r - l.reduce((a, x, j) => (j === i ? a : a + x), 0) / (l.length - 1)) * Math.LN10) / 800)), m = s.reduce((a, x) => a + x, 0) / l.length; return s.map((x) => 1 - x + m);
+}
 /** Victoire exceptionnelle : l'équipe battue avait au moins six chances sur sept de gagner. */
 export const upset = (mine: number, theirs: number) => expected(mine, theirs) <= 1 / 7;
 export const FOE_MIN = 800, FOE_MAX = FORCE_MAX;

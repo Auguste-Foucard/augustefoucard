@@ -33,3 +33,13 @@ test('chacun pour soi : les deux premiers prennent leurs points aux deux dernier
   // « a » a gagné sur le terrain mais a quitté la partie : il passe dernier.
   L.settle4.call(me, { mode: 'ffa', place: [0, 1, 2, 3], slots: ['a', 'b', 'c', 'd'].map((uid, team) => ({ uid, team, left: uid === 'a' })) }, out); assert.ok(out.a.d < out.d.d && out.d.d < 0 && out.c.d > 0 && out.b.d > out.c.d); assert.equal(rows.b.streak, 4); assert.equal(rows.c.streak, 3); assert.ok(rows.a.streak < 0 && rows.d.streak < 0); assert.equal(out.b.b, pr.bonusFor(4, 40));
 });
+
+test('en équipe entre amis : le mieux classé gagne moins et perd plus, sans rien créer ni perdre', async () => {
+  const { League } = await import('../src/server/league.ts');
+  for (const l of [[1000, 1000], [1500, 1400], [2742, 1000], [12000, 9000], [2000, 1500, 1000], [3100, 900, 900]]) { const p = pr.teamShares(l); assert.ok(Math.abs(p.reduce((a, x) => a + x, 0) - l.length) < 1e-9); l.forEach((r, i) => l.forEach((q, j) => { if (r > q) assert.ok(p[i] < p[j]); if (r === q) assert.ok(Math.abs(p[i] - p[j]) < 1e-9); })); assert.ok(p.every((x) => x > 0.45 && x < 1.55)); }
+  assert.deepEqual(pr.teamShares([1500]), [1]);
+  const joue = (r: number[], winner: number, mode = 'duo') => { const rows: Record<string, pr.LadderRow> = {}, me = { row: (u: string) => rows[u], putRow() {}, track() {}, damp: () => 1, duo: () => pr.freshRow(), putDuo() {} }, n = mode === 'duo' ? 2 : 3, slots = Array.from({ length: 2 * n }, (_, i) => { if (r[i]) rows['u' + i] = { ...pr.freshRow(), rating: r[i], peak: r[i] }; return { uid: r[i] ? 'u' + i : null, team: i < n ? 0 : 1, bot: r[i] ? undefined : { diff: 1, profile: 0, r: 1500 } }; }), out: Record<string, { d: number }> = {}; (League.prototype as unknown as { settle: Function }).settle.call(me, { mode, winner, slots, wins: [0, 0] }, out); return [0, 1].map((i) => out['u' + i]?.d); };
+  const [h, b] = joue([1900, 1100], 0), [H, B] = joue([1900, 1100], 1); assert.ok(h > 0 && b > h * 1.5 && H < B && B < 0, [h, b, H, B].join()); assert.ok(Math.abs(h + b - 120) <= 4 && Math.abs(H + B + 120) <= 4);
+  const [e, f] = joue([1500, 1500], 0); assert.equal(e, f); const [seul] = joue([1900, 0], 0), [seul2] = joue([1900, 0], 1); assert.ok(seul > 0 && seul2 < 0); // équipier virtuel : part entière
+  for (const w of [0, 1]) for (const x of joue([3000, 300], w)) assert.ok(x !== 0 && Math.abs(x) <= pr.MAX_GAIN);
+});
