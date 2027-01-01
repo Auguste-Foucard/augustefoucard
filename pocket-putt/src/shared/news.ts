@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.2', date: '2027-01-01', title: 'Les cadres chez tes amis',
+    play: [['friends', 'Les cadres de prestige apparaissent aussi dans ta liste d’amis et dans les demandes d’ami.']] },
   { v: '6.1', date: '2027-01-01', title: 'Ton profil en un geste',
     play: [['user', 'Touche ta photo à l’accueil : ton profil s’ouvre, avec ta photo en grand et toutes tes stats.'], ['friends', 'Les avatars dessinés ne sont proposés qu’aux joueurs sans photo.'], ['crown', 'Les cadres de prestige de tous les joueurs apparaissent dans le classement, et le tien quand tu changes ta photo.']],
     fix: [['wstar', 'Le niveau qui débloque chaque avatar dessiné est de nouveau indiqué.']] },

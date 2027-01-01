@@ -703,3 +703,6 @@ nav{background:var(--bar,#2b8a4a);box-shadow:inset 0 1px 0 rgba(170,240,190,.35)
 /* classement : chacun avec son cadre, sans changer la hauteur des lignes */
 :is(.lad,.myr) .face{width:42px;height:42px;display:grid;place-items:center}:is(.lad,.myr) .pfw{margin:0}:is(.lad,.myr) .pfw .av{width:31px;height:31px}.lad .who>b{padding-left:4px;margin-left:-4px}
 @media(max-width:350px){.phead:has(.sai) h1,h1:has(~.sai),:has(>.sai) h1,:has(>.sai) h2{font-size:25px}.tag.sai{padding-inline:7px;gap:5px;font-size:11.5px}}
+/* liste d'amis et demandes : même cadre, même place que le portrait seul */
+.fr .face{width:42px;height:42px;display:grid;place-items:center}:is(.fr .face,.dem)>.pfw{margin:0}.li.dem>.pfw{margin:5px}:is(.fr .face,.dem)>.pfw .av{width:32px;height:32px}
+.dem>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:480px){.li.dem{flex-wrap:wrap}.dem>b{flex:1 0 calc(100% - 64px)}.dem>.btn{flex:1}}
