@@ -19,3 +19,7 @@ export function ligTable(stages: LigPair[][], elo: (e: number) => number): LigRo
 }
 /** Récompenses de la 1re à la 4e place, en plus de celles de chaque match. Pas de balle : elle reste le prix des tournois. */
 export const LIG_PRIZE: { xp: number; coins: number; gems: number; chest?: number }[] = [{ xp: 90, coins: 250, gems: 5, chest: 3 }, { xp: 60, coins: 110, gems: 0, chest: 1 }, { xp: 35, coins: 60, gems: 0 }, { xp: 20, coins: 30, gems: 0 }];
+
+const ETAPES = ['Finale', 'Demi-finale', 'Quart de finale', 'Huitième de finale'];
+/** Nom de l'étape en cours : « Quart de finale », « Journée 2 sur 3 ». `of` : équipes engagées, `leg` : tours déjà passés. Vide si on ne la connaît pas. */
+export const etape = (m: { lig?: boolean; leg?: number; of?: number }): string => (m.leg === undefined ? '' : m.lig ? `Journée ${m.leg + 1} sur ${LIG_PLAN.length}` : m.of ? ETAPES[Math.log2(m.of) - 1 - m.leg] ?? '' : '');

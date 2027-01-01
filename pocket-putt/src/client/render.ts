@@ -4,7 +4,7 @@ import { type Bump, inPoly, inShape, sizeOf, type Course, type Force, type Shape
 import { compile, gateOpen, moverCaps, pulseOn, segDist2, surfaceAt, HOLE_R, BALL_R, PAD_R } from '../shared/physics.ts';
 import { teesOf } from '../shared/tee.ts';
 import { ballOf, type Ball } from '../shared/data.ts';
-import { art, effect, ready, texture } from './balls.ts';
+import { art, large, effect, ready, texture } from './balls.ts';
 import { idle } from './finish.ts';
 import { alentours, azur, lisiere } from './alentours.ts';
 import { biomeOf, natif } from './skins.ts';
@@ -379,15 +379,15 @@ export function flatSkin(b: Ball, n: number): HTMLCanvasElement {
 /** Dessin d'une balle immobile, dans les menus. `turn` incline le motif. */
 export function drawBall(g: Ctx, b: Ball, x: number, y: number, r: number, turn = 0, time = -1) {
   g.save(); g.translate(x, y); if (time >= 0) effect(g, b, r, time, 1, true);
-  if (b.img !== undefined) { g.save(); g.rotate(turn); const ok = art(g, b, r); g.restore(); if (ok) { if (time >= 0) { effect(g, b, r, time, 1, false); idle(g, b, r, time, 1, 1.32); } g.restore(); return; } }
+  if (b.img !== undefined) { const H = r > 100 ? large(b) : null; g.save(); if (H) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); } g.rotate(turn); const ok = H ? (g.imageSmoothingQuality = 'high', g.drawImage(H, -r / 0.935, -r / 0.935, (r * 2) / 0.935, (r * 2) / 0.935), true) : art(g, b, r); g.restore(); if (H) gloss(g, r, false); if (ok) { if (time >= 0) { effect(g, b, r, time, 1, false); idle(g, b, r, time, 1, 1.32); } g.restore(); return; } }
   g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = b.c1; g.fill(); g.save(); g.clip(); g.rotate(turn); pattern(g, b, r); g.restore();
   if (r > 20) { g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); for (let j = -5; j < 6; j++) for (let i = -5; i < 6; i++) { const x = (i + (j % 2 ? 0.5 : 0)) * r * 0.27, y = j * r * 0.235, d = Math.hypot(x, y) / r; if (d > 0.93) continue; const k = Math.sqrt(1 - d * d), a = Math.atan2(y, x); g.save(); g.translate(x, y); g.rotate(a); g.scale(Math.max(0.35, k), 1); disc(g, 0, 0, r * 0.082, 'rgba(20,20,60,.13)'); disc(g, 0, r * 0.024, r * 0.07, 'rgba(255,255,255,.15)'); g.restore(); } g.restore(); }
   gloss(g, r); g.restore();
 }
 /** Lumière fixe, venue d'en haut à gauche : elle ne tourne jamais avec la balle. */
-function gloss(g: Ctx, r: number) {
+function gloss(g: Ctx, r: number, arc = true) {
   const q = g.createRadialGradient(-r * 0.32, -r * 0.42, r * 0.08, 0, 0, r * 1.05); q.addColorStop(0, 'rgba(255,255,255,.7)'); q.addColorStop(0.32, 'rgba(255,255,255,.1)'); q.addColorStop(0.7, 'rgba(20,20,70,.05)'); q.addColorStop(1, 'rgba(15,15,60,.5)');
-  g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); if (r > 20) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-r * 0.36, -r * 0.52, r * 0.24, r * 0.13, -0.6, 0, 7); g.fill(); g.strokeStyle = 'rgba(160,220,255,.5)'; g.lineWidth = r * 0.07; g.beginPath(); g.arc(0, 0, r * 0.88, 0.5, 1.9); g.stroke(); } g.lineWidth = Math.max(0.8, r * 0.09); g.strokeStyle = 'rgba(25,20,40,.55)'; g.stroke();
+  g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); if (r > 20) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-r * 0.36, -r * 0.52, r * 0.24, r * 0.13, -0.6, 0, 7); g.fill(); if (arc) { g.strokeStyle = 'rgba(160,220,255,.5)'; g.lineWidth = r * 0.07; g.beginPath(); g.arc(0, 0, r * 0.88, 0.5, 1.9); g.stroke(); } } g.lineWidth = Math.max(0.8, r * (arc ? 0.09 : 0.03)); g.strokeStyle = 'rgba(25,20,40,.55)'; if (!arc) { g.beginPath(); g.arc(0, 0, r * 0.985, 0, 7); } g.stroke();
 }
 
 // ------------------------------------------------------------ balle qui roule
@@ -414,6 +414,17 @@ function marksOn(g: Ctx, b: Ball, TX: number) {
   for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.0472 + 0.52); g.translate(0, -h * 0.79); g.globalAlpha = Math.max(0.65, 0.9 - part); if (i % 2) { g.beginPath(); g.moveTo(0, -h * 0.19); g.lineTo(h * 0.13, 0); g.lineTo(0, h * 0.19); g.lineTo(-h * 0.13, 0); g.fill(); } else { g.lineWidth = h * 0.09; g.beginPath(); g.arc(0, h * 0.3, h * 0.36, -2.1, -1.04); g.stroke(); g.beginPath(); g.arc(0, h * 0.12, h * 0.06, 0, 7); g.fill(); } g.restore(); }
   g.restore();
 }
+/**
+ * Texture dépliée tirée du dessin en haute définition : même projection que la fiche en relief (vitrine.ts). Nulle tant que le dessin n'est pas arrivé.
+ * Les huit dernières suffisent : on ne regarde jamais plus de balles de près à la fois.
+ */
+const fines = new Map<string, Uint8ClampedArray>();
+function fineSkin(b: Ball, TX: number): Uint8ClampedArray | null {
+  const id = b.id + TX, d = fines.get(id); if (d) return d; const cv = large(b); if (!cv) return null; const N = TX > 200 ? 640 : 320; let g = cv.getContext('2d')!; if (N !== cv.width) { const c = document.createElement('canvas'); c.width = c.height = N; g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, N, N); }
+  const t = g.getImageData(0, 0, N, N).data, o = new Uint8ClampedArray(TX * TX * 4), h = TX / 2, H = N / 2;
+  for (let y = 0; y < TX; y++) for (let x = 0; x < TX; x++) { const X = (x + 0.5 - h) / h, Y = (y + 0.5 - h) / h, l = Math.max(1e-4, Math.hypot(X, Y)), e = Math.min(1, l), R = ((0.56 * Math.sin((e * Math.PI) / 2) + 0.375 * e) * H) / l, U = H + X * R - 0.5, V = H + Y * R - 0.5, u = U | 0, v = V | 0, a = U - u, c = V - v, i = (v * N + u) * 4, j = i + N * 4, k = (y * TX + x) * 4; for (let q = 0; q < 3; q++) o[k + q] = (t[i + q] * (1 - a) + t[i + 4 + q] * a) * (1 - c) + (t[j + q] * (1 - a) + t[j + 4 + q] * a) * c; o[k + 3] = 255; }
+  fines.set(id, o); if (fines.size > 8) fines.delete(fines.keys().next().value!); return o;
+}
 function skin(b: Ball, TX = 96): Uint8ClampedArray {
   const id = TX === 96 ? b.id : b.id + TX; let d = skins.get(id); if (d) return d; const cv = document.createElement('canvas'); cv.width = cv.height = TX; const g = cv.getContext('2d', { willReadFrequently: true })!, r = TX / 2; g.imageSmoothingQuality = 'high'; if (texture(g, b, TX)) { if (!b.solo) marksOn(g, b, TX); d = g.getImageData(0, 0, TX, TX).data; skins.set(id, d); return d; } g.fillStyle = b.c1; g.fillRect(0, 0, TX, TX); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
   for (let i = 0; i < 38; i++) { const u = Math.sqrt((i + 0.5) / 38) * r * 0.96, a = i * 2.39996; disc(g, Math.cos(a) * u, Math.sin(a) * u, r * 0.06, 'rgba(20,20,60,.16)'); } // alvéoles
@@ -431,7 +442,7 @@ export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses
   const n = fine ? Math.min(b.solo ? 320 : 256, Math.ceil(r * (b.solo ? 3 : 2))) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))), TX = !fine || (b.solo && n < 90) ? 96 : n > (b.solo ? 180 : 130) ? 384 : 192; let p = spheres.get(n)!, q = balls.get(who)!;
   if (!p) { p = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = ((i + 0.5) * 2) / n - 1, Y = ((j + 0.5) * 2) / n - 1, l = Math.hypot(X, Y), f = l > 0.999 ? 0.999 / l : 1, k = (j * n + i) * 4; p[k] = X * f; p[k + 1] = Y * f; p[k + 2] = Math.sqrt(Math.max(0, 1 - (l * f) ** 2)); p[k + 3] = l > 1.12 ? 0 : 1; } spheres.set(n, p); }
   if (q?.n !== n) { const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!; q = { n, cv, g: c, img: c.createImageData(n, n) }; balls.set(who, q); }
-  const t = skin(b, TX), o = q.img.data, h = TX / 2 - 0.01, w = 1 / poses.length;
+  const t = (fine && n >= 90 && fineSkin(b, TX)) || skin(b, TX), o = q.img.data, h = TX / 2 - 0.01, w = 1 / poses.length;
   for (let k = 0; k < p.length; k += 4) {
     if (!p[k + 3]) continue; const X = p[k], Y = p[k + 1], Z = p[k + 2]; let R = 0, G = 0, B = 0;
     if (fine) { // vu de près (accueil, fiches) : chaque point mélange ses quatre voisins, les bords du motif restent lisses
@@ -441,7 +452,7 @@ export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses
     for (const m of poses) { const z = Math.abs(X * m[6] + Y * m[7] + Z * m[8]), f = LIFT[Math.min(256, (z * 256) | 0)] * h, u = Math.max(0, Math.min(TX - 1, (h + (X * m[0] + Y * m[1] + Z * m[2]) * f) | 0)), v = Math.max(0, Math.min(TX - 1, (h + (X * m[3] + Y * m[4] + Z * m[5]) * f) | 0)), i = (v * TX + u) * 4; R += t[i]; G += t[i + 1]; B += t[i + 2]; }
     o[k] = R * w; o[k + 1] = G * w; o[k + 2] = B * w; o[k + 3] = 255;
   }
-  q.g.putImageData(q.img, 0, 0); g.save(); g.translate(x, y); g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); g.drawImage(q.cv, -r, -r, r * 2, r * 2); g.restore(); gloss(g, r); g.restore();
+  q.g.putImageData(q.img, 0, 0); g.save(); g.translate(x, y); g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); g.drawImage(q.cv, -r, -r, r * 2, r * 2); g.restore(); gloss(g, r, !(fine && n >= 90 && b.img !== undefined)); g.restore();
 }
 export function thumb(c0: Course, w: number): HTMLCanvasElement {
   const c = natif(c0);

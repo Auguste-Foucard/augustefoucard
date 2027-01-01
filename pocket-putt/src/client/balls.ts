@@ -1,6 +1,8 @@
 /** Illustrations des balles et effets par rareté : lueur, éclats, aura et éclairs. Aucun flou calculé en direct : tout reste fluide sur téléphone. */
 import { bare, ANCIENT, ELEMENT, LEGEND, MYTHIC, type Ball } from '../shared/data.ts';
 /** Adresses des trois planches, remplacées par la fabrication (scripts/build.mjs). */
+/** Chaque balle en haute définition (1024 points), chargée seulement quand on la voit en grand. */
+declare const __HD__: Record<number, string>;
 declare const __IMG__: { balls: string; aura: string; roll: string; crest: string; fins: string; reine: string };
 type Ctx = CanvasRenderingContext2D;
 const N = 208, M = 264, TEX = 96, COLS = 7, S = 1.36, load = (src: string) => { const i = new Image(); i.decoding = 'async'; i.src = src; return i; };
@@ -13,6 +15,12 @@ export const royal = (): HTMLImageElement | null => { if (!queen) { queen = load
 const cell = (b: Ball): [number, number] => [b.img! % COLS, Math.floor(b.img! / COLS)];
 /** Balle illustrée, reflet compris, pour les menus. Renvoie faux tant que l'image n'est pas chargée. */
 export function art(g: Ctx, b: Ball, r: number): boolean { if (b.solo) { const q = royal(); if (q) g.drawImage(q, 0, 0, 416, 416, -r, -r, r * 2, r * 2); return !!q; } if (b.img === undefined || !ok(sheet)) return false; const [i, j] = cell(b); g.drawImage(sheet, i * N, j * N, N, N, -r, -r, r * 2, r * 2); return true; }
+/** Dessin en haute définition, réduit une seule fois à 640 points. `onHd` : à faire quand il arrive. Seules les dernières balles vues restent en mémoire. */
+const larges = new Map<number, HTMLCanvasElement | null>(), KEEP = 10; export const onHd: (() => void)[] = [];
+export function large(b: Ball): HTMLCanvasElement | null {
+  const src = b.solo || b.img === undefined ? '' : __HD__[b.img]; if (!src) return null; const k = b.img!, q = larges.get(k); if (q !== undefined) { if (q) { larges.delete(k); larges.set(k, q); } return q; }
+  larges.set(k, null); const i = load(src); i.decode().then(() => { const c = document.createElement('canvas'); c.width = c.height = 640; const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, 640, 640); larges.set(k, c); for (const o of larges.keys()) { if (larges.size <= KEEP) break; if (o !== k && larges.get(o)) larges.delete(o); } for (const f of onHd) f(); }, () => setTimeout(() => larges.delete(k), 8000)); return null;
+}
 /** Texture dépliée, à poser sur la sphère quand la balle roule. */
 export function texture(g: Ctx, b: Ball, n: number): boolean { if (b.solo) { const q = royal(); if (q) g.drawImage(q, 0, 424, 384, 384, 0, 0, n, n); return !!q; } if (b.img === undefined || !ok(roll)) return false; const [i, j] = cell(b); g.drawImage(roll, i * TEX, j * TEX, TEX, TEX, 0, 0, n, n); return true; }
 

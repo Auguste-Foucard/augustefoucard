@@ -15,7 +15,7 @@ const ids = await Promise.all([A, B].map((p) => p.state(() => __ppl.S.me.id))); 
 const maps = [];
 for (let j = 0; j < 3; j++) {
   await A.wait((j) => __ppl.S.room.tour.stages.length === j + 1, j, 240000); await A.a('tourgo', 20000); await sleep(300); assert.equal(await A.state(() => !!__ppl.game.m), false, 'attend Bea'); await B.a('tourgo', 20000);
-  for (const p of [A, B]) await p.wait(() => !!__ppl.game.m); if (!j) { await sleep(500); await A.shot('l5-intro'); assert.match(await A.page.textContent('.intro h1'), /Ligue 2v2/); } await Promise.all([A.ready(), B.ready()]);
+  for (const p of [A, B]) await p.wait(() => !!__ppl.game.m); if (!j) { await sleep(500); await A.shot('l5-intro'); assert.match(await A.page.textContent('.intro h1'), /Journée 1 sur 3/); } await Promise.all([A.ready(), B.ready()]);
   const m = await A.state(() => ({ mode: __ppl.game.m.mode, c: __ppl.game.m.courses.slice(0, 2), teams: __ppl.game.m.slots.map((s) => [s.uid, s.team]) })); assert.equal(m.mode, 'duo'); assert.equal(new Set(m.teams.filter((s) => ids.includes(s[0])).map((s) => s[1])).size, 1); assert.ok(!m.c.some((c) => maps.includes(c))); maps.push(...m.c);
   await Promise.all([A.playMatch(600000), B.playMatch(600000)]); log('journée', j + 1, await A.state(() => document.querySelector('.board h1').textContent)); assert.ok(await A.state((u) => __ppl.S.last?.deltas?.[u] !== null, ids[0]));
   await sleep(4500); for (const p of [A, B]) { await p.a('toroom', 20000); await p.page.waitForSelector('.lgt'); } await sleep(300); await A.shot('l6-journee' + (j + 1));
