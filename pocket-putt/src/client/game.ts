@@ -36,7 +36,7 @@ interface Aim { dx: number; dy: number; p: number }
 type Ball = Match['balls'][number] & { set?: boolean };
 interface Ghost { /** rayon affiché : Colosse grossit, Miniature rétrécit */ r?: number; /** sous l'eau, poussée par un obstacle : elle va revenir */ under?: boolean; /** tombée dans le trou, poussée par un obstacle */ drop?: boolean; /** hauteur du vol après une catapulte, de 0 à 1 */ air?: number; /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; /** point de contact à montrer cette image */ touch?: [number, number]; /** place de son pseudo autour de la balle, et décalage affiché */ lab?: { k: number; x: number; y: number }; /** traînée native de sa balle */ path: Path; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
-interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** dernier choc montré à l'instant exact du contact */ snap?: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean; /** le calcul local diffère du serveur : sa position l'emporte à l'arrêt */ bad?: boolean }
+interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** dernier choc montré à l'instant exact du contact */ snap?: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean; /** tir au-delà de la Précision : jusqu'où l'avancer sans réponse */ stop?: number; /** le calcul local diffère du serveur : sa position l'emporte à l'arrêt */ bad?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
 export const cm = (d: number) => (d >= NOT_PLAYED ? 'pas joué' : d >= IN_WATER ? 'à l’eau' : (d * 0.3).toFixed(2).replace('.', ',') + ' cm');
 /** Ce qui arrête le trait plein de la visée : un choc, une sortie de portail ou le bord du trou. */
@@ -132,7 +132,7 @@ export class Game {
     this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
     if (!same) { this.shut(); this.zones.clear(); if (old?.id !== m.id) this.log = []; this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; this.hops = []; }
     const was = this.play, seg = m.balls.find((b) => b.seg)?.seg; // dernier tir : s'il était déjà à l'écran, il reprend là où il en était
-    const again = !!same && !!was && !was.pend && !!seg && was.seg.shot.tick === seg.shot.tick && was.seg.x === seg.x && was.seg.y === seg.y; if (same && was && !again) this.flush(was);
+    const again = !!same && !!was && !!seg && was.seg.shot.tick === seg.shot.tick && was.seg.x === seg.x && was.seg.y === seg.y; if (same && was && !again) this.flush(was);
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
     this.play = null; this.told = '';
     // L'orientation des balles survit aux manches, aux tours et aux resynchronisations.
@@ -220,7 +220,7 @@ export class Game {
     if (old?.pend && old.s === q.s) return this.confirm(old, seg);
     if (old && !same && !old.pend) this.flush(old);
     if (same) { const was = JSON.stringify([a!.acts, a!.anchor]), T = was === JSON.stringify([b.acts, b.anchor]) ? Infinity : b.anchor ?? b.acts?.at(-1)?.[0] ?? Infinity; this.blend(() => { const p = this.start(q.s, seg, old!.view); p.ev = T === Infinity ? old!.ev : p.r.events.filter((e) => e.t < T && e.t <= p.view).length; }); this.verify(this.play!, q.s, q); this.drawHud(); return; }
-    const p = this.start(q.s, seg, same ? old!.view : q.s === this.me && old?.s === q.s ? this.tick() : b.tick); if (same) p.ev = old!.ev; else if (seen && !old?.pend) this.gh.forEach((g, k) => { if (!g.tr || k === q.s) return; const X = seen[k][0] - g.tr.path[0], Y = seen[k][1] - g.tr.path[1]; if (Math.hypot(X, Y) < 60) { g.ox = X; g.oy = Y; } });
+    const p = this.start(q.s, seg, same ? old!.view : q.s === this.me && old?.s === q.s ? this.tick() : this.tick() - b.tick > 360 ? this.tick() : b.tick); if (same) p.ev = old!.ev; else if (seen && !old?.pend) this.gh.forEach((g, k) => { if (!g.tr || k === q.s) return; const X = seen[k][0] - g.tr.path[0], Y = seen[k][1] - g.tr.path[1]; if (Math.hypot(X, Y) < 60) { g.ox = X; g.oy = Y; } });
     if (!same && !wave) { const [dx, dy] = [b.dx, b.dy], f = energy(m.slots[q.s].P, b); this.kick(seg.x, seg.y, dx, dy, f, q.s); sfx('shot', f, 0.7); this.gh[q.s].hit = { t: clk.now(), a: Math.atan2(dy, dx), p: f }; delete this.gh[q.s].sit; }
     this.verify(p, q.s, q); this.drawHud();
   }
@@ -351,8 +351,8 @@ export class Game {
     if (!net.up) { this.flash('Reconnexion…'); return; }
     if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
-    this.shut(); const f0 = flags(b);
-    this.start(this.me, { x: b.x, y: b.y, shot, o: this.field(), ...this.home(b), ...(f0 ? { f: f0 } : {}), ...(m.areas ? { z: m.areas } : {}) }, this.tick()).pend = true; this.sent = true;
+    this.shut(); const f0 = flags(b), exact = !spread(aimP(m.slots[this.me].P, b), Math.hypot(shot.dx, shot.dy) / 1000), p = this.start(this.me, { x: b.x, y: b.y, shot, o: this.field(), ...this.home(b), ...(f0 ? { f: f0 } : {}), ...(m.areas ? { z: m.areas } : {}) }, this.tick()); this.sent = true;
+    p.pend = true; if (!exact) { const e = p.r.events.find((q) => q.k === 'hole' || q.k === 'splash'); if (e) p.stop = e.t - 3; }
     net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], sd: this.side, ...(at ? { at } : {}) }); this.armed.clear(); const f = energy(m.slots[this.me].P, shot); sfx('shot', f); buzz(Math.round(6 + 24 * f)); this.gh[this.me].hit = { t: clk.now(), a: Math.atan2(shot.dy, shot.dx), p: 0.3 + 0.7 * f }; this.kick(b.x, b.y, shot.dx, shot.dy, f, this.me); this.drawHud();
     setTimeout(() => { if (this.sent && this.m === m) void net.ask('sync').then((r) => { if (this.sent && r.match) this.setMatch(r.match, this.uid); }); }, 2500);
   }
@@ -377,15 +377,15 @@ export class Game {
 
   // ------------------------------------------------------------ boucle d'affichage
   private frame(t: number) {
-    requestAnimationFrame((n) => this.frame(n)); const real = Math.min(0.05, (t - this.last) / 1000 || 0.016), dt = real * clk.speed(); this.last = t; if (document.hidden) return; this.fps += (1 / real - this.fps) * 0.05; this.beat?.();
+    requestAnimationFrame((n) => this.frame(n)); const real = Math.min(0.05, (t - this.last) / 1000 || 0.016), dt = real * clk.speed(), d = ((t - this.last) / 1000) * HZ * clk.speed(); /* temps vraiment écoulé, en ticks : une image en retard ne ralentit ni n'accélère la balle */ this.last = t; if (document.hidden) return; this.fps += (1 / real - this.fps) * 0.05; this.beat?.();
     const g = this.g, v = this.v, time = clk.now() / 1000, k = this.dpr; this.tags.length = 0; let tick = this.tick(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
     const m = this.m; this.shake(dt); if (!m) return; const p = this.play, now = tick;
     if (p) {
       const was = p.view;
-      if (p.pend) {
-        // En attendant le serveur, la balle suit la direction visée ; si le réseau est lent, elle ralentit plutôt que de trop s'avancer.
-        const e = Math.max(0, tick - p.seg.shot.tick), w = e < 54 ? e : 54 + 50 * (1 - Math.exp((54 - e) / 50)), stop = p.r.events.find((q) => q.k === 'hole' || q.k === 'splash')?.t ?? p.r.end; p.view = Math.max(p.view, Math.min(p.seg.shot.tick + w, stop - 3));
-      } else { const lag = tick - p.view, d = dt * HZ; p.view = lag > 360 ? tick : Math.min(tick, p.view + d * (lag > d + 3 ? 1.22 : 1)); }
+      // La balle avance toujours à sa vitesse réelle, que le serveur ait déjà répondu ou non : ni frein en l'attendant, ni rattrapage ensuite.
+      // Un tir exact est le même des deux côtés ; au-delà de sa Précision seulement, on attend la réponse au bord du trou ou de l'eau.
+      if (p.pend) p.view = Math.min(p.view + d, p.stop ?? p.r.end - 0.01);
+      else p.view = m.film ? (tick - p.view > 360 ? tick : Math.min(tick, p.view + d)) : p.view + d;
       if (t < this.hold) p.view = was;
       while (p.ev < p.r.events.length && p.r.events[p.ev].t <= p.view) {
         const e = p.r.events[p.ev++]; this.event(e, p.s);
@@ -396,7 +396,7 @@ export class Game {
       if (p.view < p.r.end) tick = p.view;
     }
     // Entre deux tirs, le terrain continue de vivre ; après le tir d'un autre, il rattrape l'heure réelle en douceur.
-    if (p && !this.still) this.vt = p.view; else if (this.world) { const lag = tick - this.vt, d = dt * HZ; this.vt = lag > 360 || lag < 0 ? tick : Math.min(tick, this.vt + d * (lag > d + 3 ? 1.22 : 1)); tick = this.vt; this.live(Math.ceil(tick)); }
+    if (p && !this.still) this.vt = p.view; else if (this.world) { const lag = tick - this.vt; this.vt = lag > 360 || lag < 0 ? tick : Math.min(tick, this.vt + d * (lag > d + 3 ? 1.22 : 1)); tick = this.vt; this.live(Math.ceil(tick)); }
     this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g); this.areas(g, time, dt); this.flying(); this.states();
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), near = compile(this.c).holes.some(([x, y]) => items.some((o) => o.vis && Math.hypot(o.x - x, o.y - y) < 46));
     if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
@@ -444,7 +444,7 @@ export class Game {
     const w = this.still && !q.sit ? this.world?.of(i) : undefined;
     if (w) { const u = Math.max(0, Math.min(1, this.vt - this.world!.tick + 1)), X = w.x - w.px, Y = w.y - w.py, l = Math.hypot(X, Y); x = b.x; y = b.y; if (w.holed) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; } else { vis = !q.under; if (l < 26) { x = w.px + X * u; y = w.py + Y * u; } } }
     else if (q.drop && this.still) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; }
-    if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
+    if (q.ox || q.oy) { const k = Math.exp(-dt * Math.min(14, Math.max(3, 200 / Math.hypot(q.ox, q.oy)))); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
     q.air = 0; if (t && p) for (const e of p.r.events) if (e.k === 'leap' && (e.b ?? p.s) === i && p.view >= e.t && p.view < e.t + e.v) { const u = (p.view - e.t) / e.v; q.air = 4 * u * (1 - u); }
     if (t && p) for (const e of p.r.events) if (e.k === 'saut' && (e.b ?? p.s) === i && p.view >= e.t) { const end = p.r.events.find((z) => z.k === 'land' && z.t > e.t && (z.b ?? p.s) === i)?.t ?? e.t + e.v, u = (p.view - e.t) / Math.max(1, end - e.t); if (u < 1) q.air = 2.2 * u * (1 - u); }
     const step = Math.hypot(x - q.x, y - q.y), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null;

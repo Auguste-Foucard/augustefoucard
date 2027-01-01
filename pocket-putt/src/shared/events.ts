@@ -23,10 +23,12 @@ export interface EventDef {
   victories: typeof VICTORIES; deco: NonNullable<Course['deco']>; music?: 'noel'; flakes?: boolean; tour: string;
   track: { pts: number; r: Reward }[]; missions: { id: string; name: string; key: EvKey; goal: number; r: Reward }[];
 }
+/** Terrains d'événement tels qu'ils sont écrits, avant préparation. */
+export const EVENTS_BRUTS: Course[] = [];
 export const EVENTS = new Map<string, EventDef>();
 export const EV_AVATARS: Record<string, [string, string]> = {};
 export function register(e: EventDef) {
-  EVENTS.set(e.id, e); e.courses = e.courses.map(apprete); e.courses.forEach(addCourse); addDecorated(e.id, e.deco);
+  EVENTS.set(e.id, e); EVENTS_BRUTS.push(...e.courses); e.courses = e.courses.map(apprete); e.courses.forEach(addCourse); addDecorated(e.id, e.deco);
   for (const b of e.balls) BALL.set(b.id, { ...b, st: {}, skin: true });
   if (e.balls.length) ACH['col_' + e.id] = setAch(e.name, `Réunis les ${e.balls.length} balles de l’événement`, e.balls.map((b) => b.id), 1000, 25);
   Object.assign(VICTORIES, e.victories); Object.assign(EV_AVATARS, e.avatars);

@@ -75,6 +75,7 @@ const POSES: Record<string, Pose[]> = {
   'a-cite': [['coupole', 50, 30, 0.72], ['palmier', 314, 28, 0.85], ['poterie', 34, 374, 0.85], ['lanterne', 324, 300, 0.85]],
   'a-labyrinthe': [['coupole', 46, 46, 0.85], ['palmier', 314, 552, 0.85]],
   cible26: [['oasis', 290, 318, 0.95], ['lanterne', 214, 318, 0.9]],
+  cible33: [['oasis', 290, 318, 0.95], ['lanterne', 214, 318, 0.9]],
 };
 export const posesDe = (c: Course) => (POSES[c.id.split('~')[0]] ?? []).map(([k, x, y, s]) => ({ f: PIECES[k], x: c.id.endsWith('~m') ? 360 - x : x, y, s: s ?? 1 }));
 

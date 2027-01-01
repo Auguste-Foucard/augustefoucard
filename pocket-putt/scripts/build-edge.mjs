@@ -1,6 +1,7 @@
 // Version Supabase du jeu. `node scripts/build-edge.mjs` écrit la fonction (edge/server.js) et la page (../public/<slug>/).
 // Avec --local, la page vise le banc d'essai de test/edge-local.mjs et sort dans dist-edge/.
 import esbuild from 'esbuild'; import { builtinModules } from 'node:module'; import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+execFileSync('node', ['scripts/prets.mjs', '--check'], { stdio: 'inherit' }); // départs et flèches précalculés à jour
 const local = process.argv.includes('--local'), c = JSON.parse(readFileSync('edge/config.json'));
 if (local) Object.assign(c, { fn: '/fn', rt: '/rt' });
 else { // Chaque version publiée a sa note en français : un jeu modifié sans nouvelle note (src/shared/news.ts) n'est pas construit.

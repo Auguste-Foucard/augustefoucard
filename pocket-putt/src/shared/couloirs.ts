@@ -1,6 +1,7 @@
 import { inPoly, inShape, serrer, type Course, type Force, type V } from './course.ts';
 import { surfaceAt } from './physics.ts';
 import { teeFree } from './tee.ts';
+import { PRETS } from './prets.ts';
 
 /** Flèches : la même poussée partout, sur tous les terrains, pour que chaque joueur puisse l'anticiper (200 + 5 %). Les valeurs écrites dans les terrains ne servent plus que de trace. */
 export const FLECHES = 210;
@@ -65,5 +66,10 @@ function depart(c: Course): Course {
   return { ...c, tee: best };
 }
 const AIRE = 3100;
-/** Un parcours prêt à jouer : format commun, départ, flèches. */
-export const apprete = (c: Course): Course => { const r = serrer(c), s = r === c ? c : depart(r); return s.forces ? elargir({ ...s, forces: s.forces.map((f) => (f.k === 'wind' ? f : { ...f, k: 'boost' as const, f: FLECHES })) }) : s; };
+/** Un parcours prêt à jouer : format commun, départ, flèches. Calcul long (plus d'une seconde pour tous les terrains). */
+export const calcule = (c: Course): Course => { const r = serrer(c), s = r === c ? c : depart(r); return s.forces ? elargir({ ...s, forces: s.forces.map((f) => (f.k === 'wind' ? f : { ...f, k: 'boost' as const, f: FLECHES })) }) : s; };
+/**
+ * Le même, avec les départs et les flèches déjà calculés (prets.ts, écrit par scripts/prets.mjs) : refaire ce calcul à chaque démarrage épuisait
+ * le temps de calcul du serveur, qui redémarrait à chaque requête et confirmait chaque tir avec plus d'une seconde de retard.
+ */
+export const apprete = (c: Course): Course => { const p = PRETS[c.id]; if (!p) return calcule(c); const r = serrer(c); return p[0] || p[1] ? { ...r, ...(p[0] ? { tee: p[0] } : {}), ...(p[1] ? { forces: p[1] } : {}) } : r; };

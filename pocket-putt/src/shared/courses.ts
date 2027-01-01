@@ -159,7 +159,9 @@ export const CLASSICS: Course[] = [
 
 /** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
 /** Tous les parcours, y compris les parcours retirés (`old`) : leurs records et l'historique gardent leur nom. */
-export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7, ...TERRAINS8, ...TERRAINS9, ...TERRAINS10].map(apprete);
+/** Tels qu'ils sont écrits, avant préparation. */
+export const BRUTS: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7, ...TERRAINS8, ...TERRAINS9, ...TERRAINS10];
+export const EVERY: Course[] = BRUTS.map(apprete);
 /** Ceux que l'on joue. */
 export const COURSES = EVERY.filter((c) => !c.old);
 const byId = new Map<string, Course>();
@@ -168,7 +170,7 @@ export function addCourse(c: Course) { byId.set(c.id, c); const m = mirror(c); b
 EVERY.forEach(addCourse);
 /** Terrains de départage : pas de trou (rangé hors du terrain), une cible. Ils ne font pas partie des parcours. */
 const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], target: V, o: Partial<Course>): Course => ({ id, name: 'Départage', theme, diff: 1, tip: '', limit: 60, outline: [[22, 40], [338, 40], [338, 580], [22, 580]], start: [180, 544], tee: [44, 486, 272, 72], hole: NOWHERE, target, tie: true, ...o });
-[cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
+export const TIES: Course[] = [cible('cible1', 'jardin', [180, 180], { bars: [{ a: [146, 352], b: [214, 352], r: 6 }] }),
   cible('cible2', 'plage', [180, 190], { bumps: [{ x: 90, y: 330, r: 15, m: 'rubber' }, { x: 270, y: 330, r: 15, m: 'rubber' }] }),
   cible('cible3', 'montagne', [136, 190], { bars: [{ a: [22, 372], b: [150, 372], r: 6 }] }),
   // Terrain nu ; eau juste derrière la cible ; pan incliné qui oblige à une bande.
@@ -206,8 +208,15 @@ const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], ta
   cible('cible25', 'desert', [180, 146], { size: [360, 600], outline: [[72, 24], [288, 24], [336, 72], [336, 576], [24, 576], [24, 72]], start: [180, 536], tee: [110, 502, 140, 56], bars: [{ a: [24, 420], b: [236, 420], r: 6 }, { a: [124, 308], b: [336, 308], r: 6 }] }),
   cible('cible26', 'desert', [214, 142], { size: [360, 600], outline: [[72, 24], [300, 24], [336, 60], [336, 262], [172, 262], [172, 372], [300, 372], [336, 408], [336, 540], [300, 576], [60, 576], [24, 540], [24, 72]], start: [286, 500], tee: [232, 466, 90, 66], grounds: [{ s: 'sand', rect: [24, 300, 148, 70] }] }),
   cible('cible27', 'foret', [142, 134], { size: [360, 600], outline: [[52, 24], [236, 24], [264, 52], [264, 236], [336, 300], [336, 540], [300, 576], [60, 576], [24, 540], [24, 412], [200, 412], [200, 330], [24, 246], [24, 52]], start: [72, 530], tee: [46, 488, 92, 54], bumps: [{ x: 270, y: 486, r: 14, m: 'rubber' }] }),
-  cible('cible28', 'volcan', [180, 142], { size: [360, 600], outline: rond(24, 24, 336, 576, 36), start: [180, 540], tee: [110, 510, 140, 48], solids: [{ p: [[104, 418], [256, 418], [256, 444], [104, 444]] }, { p: [[24, 300], [136, 300], [136, 326], [24, 326]] }, { p: [[224, 300], [336, 300], [336, 326], [224, 326]] }], bumps: [{ x: 76, y: 384, r: 13, m: 'rubber' }, { x: 284, y: 384, r: 13, m: 'rubber' }] })].map(apprete).forEach((c) => byId.set(c.id, c));
-export const TARGETS = Array.from({ length: 28 }, (_, i) => 'cible' + (i === 21 ? 29 : i + 1));
+  cible('cible28', 'volcan', [180, 142], { size: [360, 600], outline: rond(24, 24, 336, 576, 36), start: [180, 540], tee: [110, 510, 140, 48], solids: [{ p: [[104, 418], [256, 418], [256, 444], [104, 444]] }, { p: [[24, 300], [136, 300], [136, 326], [24, 326]] }, { p: [[224, 300], [336, 300], [336, 326], [224, 326]] }], bumps: [{ x: 76, y: 384, r: 13, m: 'rubber' }, { x: 284, y: 384, r: 13, m: 'rubber' }] }),
+  // Cinq versions plus dures, presque toujours deux tirs ou plus, même pour les meilleurs : elles remplacent 19, 21, 23, 26 et 27, gardés pour les replays.
+  cible('cible30', 'jardin', [180, 216], { size: [360, 960], outline: rond(22, 40, 338, 940, 60), start: [180, 890], tee: [80, 836, 200, 66], solids: [{ p: [[22, 724], [244, 724], [244, 752], [22, 752]] }, { p: [[116, 566], [338, 566], [338, 594], [116, 594]] }, { p: [[22, 400], [244, 400], [244, 428], [22, 428]] }] }),
+  cible('cible31', 'plage', [230, 130], { size: [360, 600], outline: [[52, 24], [336, 24], [336, 238], [146, 238], [146, 576], [24, 576], [24, 52]], start: [85, 536], tee: [38, 500, 94, 56], grounds: [{ s: 'water', rect: [24, 340, 122, 62] }, { s: 'grass', look: 'planks', rect: [54, 332, 62, 78] }], bars: [{ a: [146, 242], b: [76, 262], r: 6 }, { a: [24, 446], b: [92, 446], r: 6 }, { a: [116, 24], b: [116, 172], r: 6 }] }),
+  cible('cible32', 'desert', [180, 216], { size: [360, 960], outline: rond(22, 40, 338, 940, 60), start: [180, 890], tee: [80, 836, 200, 66], grounds: [{ s: 'sand', rect: [22, 600, 160, 90] }, { s: 'sand', rect: [178, 440, 160, 90] }], bars: [{ a: [22, 724], b: [246, 724], r: 6 }, { a: [114, 566], b: [338, 566], r: 6 }, { a: [22, 404], b: [246, 404], r: 6 }] }),
+  cible('cible33', 'desert', [214, 142], { size: [360, 600], outline: [[72, 24], [300, 24], [336, 60], [336, 262], [172, 262], [172, 372], [300, 372], [336, 408], [336, 540], [300, 576], [60, 576], [24, 540], [24, 72]], start: [286, 500], tee: [232, 466, 90, 66], grounds: [{ s: 'sand', rect: [24, 300, 148, 70] }], bars: [{ a: [172, 264], b: [100, 264], r: 6 }, { a: [100, 24], b: [100, 204], r: 6 }, { a: [172, 372], b: [172, 500], r: 6 }] }),
+  cible('cible34', 'foret', [142, 134], { size: [360, 600], outline: [[52, 24], [236, 24], [264, 52], [264, 236], [336, 300], [336, 540], [300, 576], [60, 576], [24, 540], [24, 412], [200, 412], [200, 330], [24, 246], [24, 52]], start: [72, 530], tee: [46, 488, 92, 54], bumps: [{ x: 270, y: 486, r: 14, m: 'rubber' }], bars: [{ a: [264, 238], b: [206, 272], r: 6 }, { a: [200, 412], b: [276, 412], r: 6 }, { a: [336, 330], b: [258, 330], r: 6 }] })];
+TIES.map(apprete).forEach((c) => byId.set(c.id, c));
+export const TARGETS = Array.from({ length: 28 }, (_, i) => 'cible' + ({ 18: 30, 20: 31, 21: 29, 22: 32, 25: 33, 26: 34 }[i] ?? i + 1));
 /** Tie-breaks sur parcours de la version 5.14, retirés : les replays de ces parties retrouvent leur terrain. */
 const OLD_TIES = { double: 'potager maree lagune nenuphars oasis pas-japonais chapelet', tech: 'cyclone antichambre balancier volcan herse paravent trefle', long: 'g-flipper l-ruines l-passerelles g-labyrinthe l-cour g-citadelle g-delta l-dedale g-caldeira', maitre: 'archipel dunes versant nautile embranchement l-ricochet' };
 for (const [k, l] of Object.entries(OLD_TIES)) for (const id of l.split(' ')) byId.set(`${id}~tb-${k}`, { ...byId.get(id)!, id: `${id}~tb-${k}`, tie: true });

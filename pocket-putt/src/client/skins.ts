@@ -21,7 +21,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
   arabie: { tile: 'gres', mood: ['sable'], pal: { bg: '#eebb67', bg2: '#e0a655', g1: '#8fce6a', g2: '#82c25d', edge: '#cf9150', edgeTop: '#eebd7a', edgeDark: '#85502a', solid: '#cf9150', solidTop: '#f3cd90', solidDark: '#7d4a26', liquid: '#3fa9dc', liquid2: '#2b8cc4', shallow: '#86d6f0', foam: '#e4f8ff', sand: '#f7dc9c', sand2: '#e2bd72', props: [] } },
 };
 /** Terrains qui vivent toujours dans les Dunes d'Arabie : la série de terrains10.ts et les anciens terrains de dunes et d'oasis. Les autres peuvent y passer au hasard. */
-const DUNES = new Set('a-oasis a-dunes a-palais a-caravanes a-cite a-labyrinthe dunes l-dunes oasis losange canyon delta estuaire coup-de-frein trois-allees grande-roue boomerang cible4 cible8 cible23 cible25 cible26'.split(' '));
+const DUNES = new Set('a-oasis a-dunes a-palais a-caravanes a-cite a-labyrinthe dunes l-dunes oasis losange canyon delta estuaire coup-de-frein trois-allees grande-roue boomerang cible4 cible8 cible23 cible25 cible26 cible32 cible33'.split(' '));
 export const dansLesDunes = (id: string) => DUNES.has(id.replace(/~m$/, ''));
 const ALL = Object.keys(BIOMES) as BiomeId[];
 const skins = new Map<string, Course>(), worn = new WeakMap<Course, BiomeId>();
