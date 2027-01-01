@@ -132,7 +132,7 @@ export interface BotView {
   c: Course; x: number; y: number; /** premier tick où la balle est jouable */ from: number;
   P: Params; cfg: BotCfg; /** son équipe */ t?: number; /** il joue en équipe (2v2, 3v3) */ squad?: boolean; /** masque des pouvoirs « prochain tir » disponibles */ mods: number;
   /** un adversaire est tout près du trou : le bot accepte plus de risque */ behind: boolean;
-  /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean })[];
+  /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean; /** Bouclier : prendre sa place coûte la vie */ gar?: boolean })[];
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
   /** sa balle est à poser : zone de départ, et balles déjà présentes */ place?: { taken: [number, number][] };
   /** mode Mort : une balle adverse poussée dans l'eau repart de la zone de départ si sa place est prise */ mort?: boolean;
@@ -233,7 +233,7 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   /** Une balle poussée dans le trou est rentrée, avec les tirs de son propriétaire : un cadeau pour son camp. On évite d'y envoyer un adversaire. Pour un équipier, l'idée ne vient qu'une fois sur quelques-unes (HELP), et jamais si sa propre balle rentre : le choix, tiré de la position, reste le même si la réflexion est interrompue. */
   const kind = ((Math.round(v.x * 16) * 73856093) ^ (Math.round(v.y * 16) * 19349663)) >>> 0, helps = (kind % 1000) / 1000 < HELP;
   const gift = (r: SimResult) => { let s = 0; if (!goal && lv >= 700) for (const q of r.others) if (q.holed) s += v.others!.find((z) => z.k === q.k)!.foe ? 4 : helps && !r.holed ? -2.5 : 0; return s; };
-  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (o.foe && ousted(r, q) ? -Math.max(0.6, (dStart - d0) / 170 + 1) : 0) : q.holed ? 0 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk * st.atk + gift(r); };
+  const table = (r: SimResult) => { let s = 0; if (atk) for (const q of r.others) if (q.hit) { const o = v.others!.find((z) => z.k === q.k)!, d0 = distAt(n, o.x, o.y); s += (o.foe ? 1 : -1) * (q.killed ? -Math.max(0.6, (dStart - d0) / 170 + 1) : q.water ? (o.foe && ousted(r, q) ? (o.gar ? Math.max(0.6, (dStart - distAt(n, r.x, r.y)) / 170 + 1) : -Math.max(0.6, (dStart - d0) / 170 + 1)) : 0) : q.holed ? 0 : (d0 - distAt(n, q.x, q.y)) / 170); } return s * atk * st.atk + gift(r); };
   /** Départage : seule compte la distance finale au centre de la cible (en contournant les murs s'il ne la voit pas), le temps n'a aucune valeur. */
   const near = (r: SimResult) => (r.water || !r.stopped ? 50 : 0) + (clear(cc, r.x, r.y, tx, ty) ? Math.sqrt((r.x - tx) ** 2 + (r.y - ty) ** 2) : 40 + distAt(n, r.x, r.y)) / 20;
   // Défendre l'avance : pousser les adversaires qui peuvent encore répondre (dans l'eau si possible, jamais dans le trou), ou poser sa balle entre eux et le trou. Un débutant n'y pense pas.
@@ -241,7 +241,7 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   const hinder = (r: SimResult) => {
     let s = 3 + (r.water ? 0.3 : 0);
     for (const o of foes) {
-      const q = r.others.find((z) => z.k === o.k), x = q?.x ?? o.x, y = q?.y ?? o.y; if (q?.holed) { s += 4; continue; } if (q?.water && ousted(r, q)) { s -= 2; continue; }
+      const q = r.others.find((z) => z.k === o.k), x = q?.x ?? o.x, y = q?.y ?? o.y; if (q?.holed) { s += 4; continue; } if (q?.water && ousted(r, q)) { s += o.gar ? 2 : -2; continue; }
       const d = distAt(n, x, y); s -= Math.min(2, d / 260); if (d > 420 || r.holed || r.water || !clear(cc, x, y, tx, ty)) continue;
       if (segDist2(r.x, r.y, { ax: x, ay: y, bx: tx, by: ty }) < (2 * BALL_R) ** 2 && Math.hypot(r.x - x, r.y - y) > 2 * BALL_R) s -= 0.9;
     }

@@ -109,9 +109,9 @@ test('placement : dans la zone seulement, avant le premier tir, au départage au
   for (const c of [...COURSES.map((c) => c.id), ...COURSES.map((c) => c.id + '~m'), ...TARGETS]) { const k = course(c); assert.ok(k.tee && teeOk(k, ...k.start), c + ' départ'); for (const [x, y, w, h] of teesOf(k)) { assert.ok(w * h > 3000, `${c} ${w * h}`); for (let i = Math.ceil(x); i <= x + w; i += 2) for (let j = Math.ceil(y); j <= y + h; j += 2) assert.ok(teeFree(k, i, j), `${c} ${i},${j}`); } for (let i = 0; i < 100; i++) { const p = teeClamp(k, k.start[0] + (Math.random() - 0.5) * 300, k.start[1] + (Math.random() - 0.5) * 300); assert.ok(teeOk(k, ...p)); } }
 });
 /** Deux balles face à face sur L'Étang : la seconde (110 px plus loin que le bord) est poussée vers l'eau ou vers la pelouse. */
-const face = (mode: 'duel' | 'duo', mort: boolean, k: number, dx: number, y0 = 290) => {
+const face = (mode: 'duel' | 'duo', mort: boolean, k: number, dx: number, y0 = 290, prep: (m: Match) => void = () => {}) => {
   const m = mk(mode, mode === 'duo' ? [slot(0, 0, 'u'), slot(0, 0, 'w'), slot(1, 0, 'v'), slot(1, 0, 'z')] : [slot(0, 0, 'u'), slot(1, 0, 'v')], 1, mort), { r, at } = human(m); m.courses[0] = 'etang'; let t = 5; for (let n = 0; n < m.slots.length; n++) { assert.equal(r.shoot(m.turn!.i, 0, -30, t, [], at(t)), null); t = m.turn!.at; }
-  m.balls.forEach((b, i) => Object.assign(b, { x: 300, y: 60 + 40 * i, out: undefined })); Object.assign(m.balls[0], { x: 50, y: y0 }); Object.assign(m.balls[k], { x: 78, y: 290, prev: [50, 460] }); m.turn = { i: 0, at: t, end: t + TURN };
+  m.balls.forEach((b, i) => Object.assign(b, { x: 300, y: 60 + 40 * i, out: undefined })); Object.assign(m.balls[0], { x: 50, y: y0 }); Object.assign(m.balls[k], { x: 78, y: 290, prev: [50, 460] }); m.turn = { i: 0, at: t, end: t + TURN }; prep(m);
   assert.equal(r.shoot(0, dx, 0, t, [], at(t)), null); return { m, r, at, b: m.balls[k] };
 };
 test('balle poussée qui reste sur le terrain : personne n’est éliminé, elle joue de sa nouvelle position', () => {
@@ -131,6 +131,23 @@ test('mode Mort : poussée dans l’eau, une balle revient à sa place et garde 
     if (k === 1) { mates++; assert.ok(!b.place, 'un équipier n’élimine jamais'); } else if (taken) { dead++; assert.ok(b.out && b.place); assert.ok(teeOk(r.course, b.x, b.y)); } else { home++; assert.ok(!b.out && !b.place); assert.deepEqual([b.x, b.y], [78, 290]); }
   }
   console.log('poussées à l’eau : revenues', home, 'place prise', dead, 'équipier', mates); assert.ok(home > 3 && dead > 3 && mates > 3, [home, dead, mates].join());
+});
+test('Bouclier : celui qui te pousse à l’eau et prend ta place est éliminé, toi tu restes, et il ne peut plus te tuer de la manche', () => {
+  let n = 0, spared = 0; const near = (m: Match) => Math.hypot(m.balls[0].x - 78, m.balls[0].y - 290) < 2 * BALL_R;
+  for (let y = 277; y <= 303; y += 2) for (const dx of [140, 200, 260, 420, 700]) {
+    const plain = face('duel', true, 1, dx, y); if (!plain.b.place) { const z = face('duel', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }); assert.deepEqual([z.b.x, z.b.y, z.m.balls[0].x, z.m.balls[0].y, !!z.m.balls[0].place], [plain.b.x, plain.b.y, plain.m.balls[0].x, plain.m.balls[0].y, false]); continue; }
+    n++; const { m, r, at, b } = face('duel', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }), a = m.balls[0];
+    assert.ok(!b.out && !b.place); assert.deepEqual([b.x, b.y], [78, 290]); assert.ok(a.out && a.place && !near(m)); assert.ok(teeOk(r.course, a.x, a.y)); assert.equal(a.shots, 2, 'ses tirs restent comptés'); assert.equal(b.shots, 1); assert.equal(b.fx?.gar, 1, 'il tient toute la manche');
+    // Le même recommence : encore lui. Puis il rejoue normalement, de la zone de départ.
+    Object.assign(a, { x: 50, y, out: undefined, place: undefined }); const t = Math.max(m.turn!.at, a.rest, b.rest); m.turn = { i: 0, at: t, end: t + TURN }; assert.equal(r.shoot(0, dx, 0, t, [], at(t)), null); assert.ok(a.place && !b.place); m.turn = { i: 0, at: a.rest, end: a.rest + TURN }; assert.equal(r.shoot(0, 0, -60, a.rest, [], at(a.rest), [Math.round(a.x), Math.round(a.y)]), null); assert.ok(!a.place && !a.out);
+    const i = face('duel', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; m.balls[0].inv = 1; }); assert.ok(!i.m.balls[0].place && !i.b.place, 'Invincible : aucun des deux'); assert.deepEqual([i.b.x, i.b.y], [50, 460]); spared++;
+    const q = face('duo', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }); assert.ok(!q.b.place && !q.m.balls[0].place, 'un équipier n’est jamais éliminé');
+    const off = face('duel', false, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }); assert.ok(!off.b.place && !off.m.balls[0].place, 'mode Mort coupé');
+  }
+  assert.ok(n > 3 && spared > 3, String(n));
+});
+test('Bouclier : actif dès le tir, même si ce tir finit à l’eau, dépensé une fois, oublié à la manche suivante', () => {
+  for (const dx of [0, 700]) { const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 2), { r, at } = human(m); m.courses[0] = 'etang'; const k = m.slots[0].powers.indexOf('bouclier'); assert.equal(r.shoot(0, dx, dx ? 0 : -60, 5, [k], at(5)), null); assert.equal(m.balls[0].fx?.gar, 1); assert.equal(m.balls[0].uses[k], 0); let t = m.turn!.at; assert.equal(r.shoot(1, 0, -30, t, [], at(t)), null); assert.ok((m.balls[1].seg!.o?.[0]?.[3] ?? 0) & 64 || m.balls[0].out, 'visible dans le film'); r.startRound(at(t + 9999), 1); assert.equal(m.balls[0].fx, undefined); }
 });
 test('sans le mode Mort, une balle poussée dans l’eau revient à sa position précédente', () => { const { b } = face('duel', false, 1, 260); assert.ok(!b.place); assert.ok((b.x === 78 && b.y === 290) || (b.out && b.x === 50 && b.y === 460)); assert.equal(b.shots, 1); });
 test('les adversaires virtuels choisissent leur place dans la zone', () => {

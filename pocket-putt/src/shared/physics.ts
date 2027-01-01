@@ -225,7 +225,8 @@ export interface OtherRes { k: number; x: number; y: number; /** touchée pendan
 export const HIT_E = 0.95;
 
 /** Balle `q` tombée à l'eau ou dans le vide pendant le tir de `i` : un adversaire s'est-il arrêté à la place où elle devait revenir ? `foe` dit si la balle k est son adversaire. */
-export const seized = (r: SimResult, q: OtherRes, i: number, foe: (k: number) => boolean) => q.water && [{ k: i, x: r.x, y: r.y, holed: r.holed, killed: false }, ...r.others].some((z) => z.k !== q.k && !z.holed && !z.killed && foe(z.k) && (z.x - q.x) ** 2 + (z.y - q.y) ** 2 < 4 * BALL_R * BALL_R);
+export const takers = (r: SimResult, q: OtherRes, i: number, foe: (k: number) => boolean): number[] => (q.water ? [{ k: i, x: r.x, y: r.y, holed: r.holed, killed: false }, ...r.others].filter((z) => z.k !== q.k && !z.holed && !z.killed && foe(z.k) && (z.x - q.x) ** 2 + (z.y - q.y) ** 2 < 4 * BALL_R * BALL_R).map((z) => z.k) : []);
+export const seized = (r: SimResult, q: OtherRes, i: number, foe: (k: number) => boolean) => takers(r, q, i, foe).length > 0;
 interface Body {
   k: number; P: Params; x: number; y: number; vx: number; vy: number; px: number; py: number; ox: number; oy: number;
   on: boolean; dead: boolean; holed: boolean; water: boolean; hit: boolean; at: number;

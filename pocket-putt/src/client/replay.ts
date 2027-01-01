@@ -11,7 +11,7 @@ const LEAD = 0.75, REST = 0.45, HOLE = 1.7, OPEN = 1.9, SCORE = 2.6;
 /** Ce que le lecteur annonce : résultat d'une manche (ou rien, pour l'effacer), puis la fin. */
 export interface Show { round: (m: Match, r: RoundRes | null) => void; done: () => void }
 /** Pouvoirs portés par une balle au moment du tir, d'après le film. */
-const worn = (q: Match['balls'][number], f: number) => { if (f & 56) q.fx = { ...(f & 8 ? { col: 1 } : {}), ...(f & 16 ? { mir: 1 } : {}), ...(f & 32 ? { ctr: 1 as const } : {}) }; else delete q.fx; };
+const worn = (q: Match['balls'][number], f: number) => { if (f & 120) q.fx = { ...(f & 8 ? { col: 1 } : {}), ...(f & 16 ? { mir: 1 } : {}), ...(f & 32 ? { ctr: 1 as const } : {}), ...(f & 64 ? { gar: 1 as const } : {}) }; else delete q.fx; };
 export class Replay {
   readonly f: Film; private g: Game; private k = -1; private due = Infinity; private todo: () => void = () => {}; private m!: Match; private show: Show; private mine = ''; /** dernière manche dont le résultat a été montré */ private told = -1;
   constructor(g: Game, f: Film, show: Show) { this.f = f; this.g = g; this.show = show; clk.setSpeed(1); this.mine = 'film' + performance.now(); g.nextShot = () => this.skip(); g.beat = () => { if (clk.now() >= this.due) { this.due = Infinity; this.todo(); } }; this.next(); }
@@ -65,7 +65,7 @@ export class Replay {
   private shoot() {
     if (!this.on) return; const f = this.f, t = f.takes[this.k], m = this.m, s = t[1], seg = segOf(t), r = rerun(f, t), c = course(f.courses[t[0]]), balls = m.balls.map((q) => ({ ...q })), b = balls[s];
     if (!isWave(t)) b.shots++; b.seg = seg; b.x = r.x; b.y = r.y; b.vx = r.vx; b.vy = r.vy; b.rest = r.end; b.fin = r.holed ? r.at : null; b.prev = [seg.x, seg.y]; if (r.water && m.tb) b.wet = 0; else delete b.wet; if (seg.shot.mods & 128 && !r.holed && !r.water) b.rep = 1; if (seg.shot.anchor !== undefined && !r.holed && !r.water) b.anc = 1;
-    for (const q of r.others) { const o = balls[q.k]; o.x = q.x; o.y = q.y; o.vx = q.vx; o.vy = q.vy; if (q.holed) o.fin = q.at; if (o.fx && (q.mir || q.ctr)) worn(o, (q.mir ? 0 : o.fx.mir ? 16 : 0) + (q.ctr ? 0 : o.fx.ctr ? 32 : 0) + (o.fx.col ? 8 : 0)); if (q.killed || q.water) { delete o.rep; delete o.anc; delete o.fx; if (q.killed) { o.out = o.place = true; [o.x, o.y] = teeClamp(c, ...c.start); } } }
+    for (const q of r.others) { const o = balls[q.k]; o.x = q.x; o.y = q.y; o.vx = q.vx; o.vy = q.vy; if (q.holed) o.fin = q.at; if (o.fx && (q.mir || q.ctr)) worn(o, (q.mir ? 0 : o.fx.mir ? 16 : 0) + (q.ctr ? 0 : o.fx.ctr ? 32 : 0) + (o.fx.col ? 8 : 0) + (o.fx.gar ? 64 : 0)); if (q.killed || q.water) { delete o.rep; delete o.anc; delete o.fx; if (q.killed) { o.out = o.place = true; [o.x, o.y] = teeClamp(c, ...c.start); } } }
     this.base = { ...m, balls: balls.map((q) => ({ ...q })), w: r.end }; this.g.onShot({ s, seg, balls, turn: m.turn, w: r.end, areas: (seg.z ?? []).filter((z) => !r.used?.includes(z.id)) }); this.m = this.g.m!;
     const end = ((r.end - seg.shot.tick) / HZ + (r.holed || r.others.some((o) => o.holed) ? HOLE : REST)) * 1000; this.after(end, () => this.next());
   }
