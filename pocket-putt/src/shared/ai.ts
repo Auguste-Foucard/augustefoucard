@@ -139,7 +139,7 @@ export interface BotView {
   /** son dernier essai de la manche : une balle est déjà rentrée, il faut rentrer la sienne maintenant */ last?: boolean;
   /** en équipe : un équipier a déjà rentré sa balle, et ces adversaires (`k`) peuvent encore répondre. Rentrer la sienne n'apporte plus rien, il faut les gêner. */
   guard?: number[];
-  /** pouvoirs déjà sur sa balle (Colosse) et zones posées sur le terrain : il les voit comme tout le monde */ own?: number; areas?: readonly Area[];
+  /** pouvoirs déjà sur sa balle (Colosse, Bouclier, Assassin actif) et zones posées sur le terrain : il les voit comme tout le monde */ own?: number; areas?: readonly Area[];
   /** tirs de suite tombés à l'eau depuis cet endroit : il se méfie de plus en plus et change d'idée */ wet?: number;
   /** forme du jour, tirée au sort au début de la rencontre et sans lien avec le joueur d'en face : sa main tremble un peu plus (> 1) ou un peu moins */ form?: number;
   /** simple comparaison de positions : réflexion abrégée */ brief?: boolean;
@@ -258,7 +258,7 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   let used = 0;
   /** Huile disponible, et assez de surfaces spéciales pour qu'elle vaille la peine d'y penser. */
   const slick = !goal && lv >= 1150 && !!(v.mods & MODS.oil) && (!!v.c.forces?.length || !!v.c.grounds?.some((g) => g.s !== 'grass' && g.s !== 'water')), oilCost = 0.75 * st.card;
-  const test = (a: number, p: number, w: number, mods = 0) => { p = Math.max(0.05, Math.min(1, p)); used++; const r = run(a, p, w, mods), s = score(r, w) + (mods & (MODS.oil | MODS.kill | MODS.swap) ? oilCost : 0); cands.push({ a, p, w, s, mods, r, q: s - (sees && !goal && !guard && !r.holed && r.miss < 70 ? 1.3 * (1 - r.miss / 70) : 0) }); };
+  const test = (a: number, p: number, w: number, mods = 0) => { p = Math.max(0.05, Math.min(1, p)); used++; const r = run(a, p, w, mods), s = score(r, w) + (mods & (MODS.oil | MODS.swap) ? oilCost : 0); cands.push({ a, p, w, s, mods, r, q: s - (sees && !goal && !guard && !r.holed && r.miss < 70 ? 1.3 * (1 - r.miss / 70) : 0) }); };
   // Il n'attend que s'il y a une raison d'attendre : un obstacle mobile ou une force intermittente.
   const timed = !goal && (!!v.c.movers?.length || !!v.c.forces?.some((f) => f.pulse)), wait = () => (timed && sk.wait && rnd() < 0.6 ? rnd() * sk.wait : 0);
   /** Note l'avancement tous les 60 tirs ; à la reprise, seules les meilleures idées sont rejouées. */
@@ -289,8 +289,8 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
     }
   }
   // Assassin ou Échange en main : il vise les adversaires mieux placés que lui, s'il a une ligne de tir.
-  const blade = v.mods & MODS.swap || v.mods & MODS.kill, hunts = !!blade && !goal && !v.brief && lv >= 1200;
-  if (hunts && !back) for (const o of (v.others ?? []).filter((o) => o.foe && clear(cc, v.x, v.y, o.x, o.y)).sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 2)) { const l = Math.hypot(o.x - v.x, o.y - v.y) || 1, a = Math.atan2(o.y - v.y, o.x - v.x), p = speedFor(l, v.P) / v.P.vmax; for (const k of [1.15, 1.6, 2.2]) for (const e of [0, BALL_R / l, -BALL_R / l]) test(a + e, p * k, 0, blade); yield; }
+  const blade = v.mods & MODS.swap || (v.own ?? 0) & MODS.kill, hunts = !!blade && !goal && !v.brief && lv >= 1200;
+  if (hunts && !back) for (const o of (v.others ?? []).filter((o) => o.foe && clear(cc, v.x, v.y, o.x, o.y)).sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 2)) { const l = Math.hypot(o.x - v.x, o.y - v.y) || 1, a = Math.atan2(o.y - v.y, o.x - v.x), p = speedFor(l, v.P) / v.P.vmax; for (const k of [1.15, 1.6, 2.2]) for (const e of [0, BALL_R / l, -BALL_R / l]) test(a + e, p * k, 0, blade & MODS.swap); yield; }
   // 2 ter. Il protège l'avance de son équipe : choc sur l'adversaire le plus menaçant, ou balle posée sur sa route.
   if (guard && !back) for (const o of [...foes].sort((a, b) => distAt(n, a.x, a.y) - distAt(n, b.x, b.y)).slice(0, 3)) {
     const l = Math.hypot(o.x - v.x, o.y - v.y) || 1, a = Math.atan2(o.y - v.y, o.x - v.x), p = speedFor(l, v.P) / v.P.vmax; for (const k of [1.5, 2.3]) for (const e of [0, BALL_R / l, -BALL_R / l]) test(a + e, p * k, 0); yield;
@@ -373,7 +373,7 @@ export function* think(v: BotView, rnd: Rng, memo?: Memo): Generator<void, Plan>
   let mods = best.mods;
   if (v.mods && !mods && !goal && lv >= 1200) {
     const need = st.card, s0 = evalAt(best.a, best.p, best.w, 0); let b = s0 - need;
-    for (const m of [MODS.boost, MODS.protect, MODS.bounce, MODS.assist, MODS.shield, MODS.soft, MODS.thaw, MODS.terrain, MODS.mini, MODS.magnet, ...(v.others?.length ? [MODS.ghost, MODS.heavy, MODS.kill, MODS.swap] : [])]) if (v.mods & m) { const s = evalAt(best.a, best.p, best.w, m); if (s < b) { mods = m; b = s; } }
+    for (const m of [MODS.boost, MODS.protect, MODS.bounce, MODS.assist, MODS.soft, MODS.thaw, MODS.terrain, MODS.mini, MODS.magnet, ...(v.others?.length ? [MODS.ghost, MODS.heavy, MODS.swap] : [])]) if (v.mods & m) { const s = evalAt(best.a, best.p, best.w, m); if (s < b) { mods = m; b = s; } }
     // Effet latéral : il compense la courbe en visant à côté. Poids plume : il appuie davantage.
     if (v.mods & SPIN) for (const m of [MODS.spinL, MODS.spinR]) for (const d of [0.1, 0.2, 0.3]) { const a = best.a + (m === MODS.spinL ? d : -d), s = evalAt(a, best.p, best.w, m); if (s < b) { mods = m; b = s; best = { ...best, a }; } }
     if (v.mods & MODS.feather) for (const k of [1.25, 1.45, 1.7]) { const q = Math.min(1, best.p * k), s = evalAt(best.a, q, best.w, MODS.feather); if (s < b + 0.15) { mods = MODS.feather; b = s; best = { ...best, p: q }; } }

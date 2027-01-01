@@ -10,17 +10,17 @@ import { aside, type Match, type RoundRes, type Seg, type Slot } from './match.t
 import type { Coup, Faits } from './titres.ts';
 
 /** Un tir : manche, joueur, balle, tir, puis les autres balles et l'endroit sec d'où venait une balle à l'eau. */
-export type Take = [round: number, s: number, x: number, y: number, tick: number, dx: number, dy: number, mods: number, o: NonNullable<Seg['o']>, h?: [number, number] | 0, /** zones au sol, cartes jouées en roulant, Ancrage */ e?: { z?: Seg['z']; a?: Act[]; k?: number }];
+export type Take = [round: number, s: number, x: number, y: number, tick: number, dx: number, dy: number, mods: number, o: NonNullable<Seg['o']>, h?: [number, number] | 0, /** zones au sol, cartes jouées en roulant, Ancrage */ e?: { z?: Seg['z']; a?: Act[]; k?: number; /** effets déjà sur sa balle */ f?: number }];
 export type FilmSlot = Pick<Slot, 'uid' | 'name' | 'avatar' | 'ph' | 'ball' | 'lvl' | 'team' | 'P' | 'powers' | 'pres' | 'title' | 'gr'> & { bot?: 1 };
 export interface Film { mode: Match['mode']; kind: Match['kind']; ts: number; /** rang de celui à qui appartient ce film */ me: number; slots: FilmSlot[]; courses: string[]; sig: string[]; wins: number[]; winner: number; /** chacun pour soi : classement final */ place?: number[]; /** gagnant de chaque manche */ res: number[]; /** résultat complet de chaque manche */ rs?: RoundRes[]; takes: Take[]; /** match de tournoi */ tour?: string; leg?: number; /** événement de la semaine */ sem?: Match['sem']; /** beau coup : ce qui le distingue */ tag?: string; /** beau coup : parcours de la rencontre et manche, pour retrouver le même décor */ look?: [string[], number] }
 /** Ce que montre la liste, sans les tirs. */
 export interface FilmCard { id: string; kind: 0 | 1; ts: number; mode: Match['mode']; course: string; tag?: string; win: boolean; score: string; vs: string; shots: number }
 
 export const takeOf = (round: number, s: number, g: Seg): Take => {
-  const k = g.shot, e = g.z || k.acts || k.anchor !== undefined ? { ...(g.z ? { z: g.z } : {}), ...(k.acts ? { a: k.acts } : {}), ...(k.anchor === undefined ? {} : { k: k.anchor }) } : null;
+  const k = g.shot, e = g.z || g.f || k.acts || k.anchor !== undefined ? { ...(g.z ? { z: g.z } : {}), ...(g.f ? { f: g.f } : {}), ...(k.acts ? { a: k.acts } : {}), ...(k.anchor === undefined ? {} : { k: k.anchor }) } : null;
   return [round, s, g.x, g.y, k.tick, k.dx, k.dy, k.mods, g.o ?? [], ...(g.h || e ? [g.h ?? 0] : []), ...(e ? [e] : [])] as unknown as Take;
 };
-export const segOf = (t: Take): Seg => ({ x: t[2], y: t[3], shot: { tick: t[4], dx: t[5], dy: t[6], mods: t[7], ...(t[10]?.a ? { acts: t[10].a } : {}), ...(t[10]?.k !== undefined ? { anchor: t[10].k } : {}) }, o: t[8], ...(t[9] ? { h: t[9] } : {}), ...(t[10]?.z ? { z: t[10].z } : {}) });
+export const segOf = (t: Take): Seg => ({ x: t[2], y: t[3], shot: { tick: t[4], dx: t[5], dy: t[6], mods: t[7], ...(t[10]?.a ? { acts: t[10].a } : {}), ...(t[10]?.k !== undefined ? { anchor: t[10].k } : {}) }, o: t[8], ...(t[9] ? { h: t[9] } : {}), ...(t[10]?.z ? { z: t[10].z } : {}), ...(t[10]?.f ? { f: t[10].f } : {}) });
 /** Raz-de-marée : une onde, pas un tir. */
 export const isWave = (t: Take) => !!(t[7] & MODS.tide);
 

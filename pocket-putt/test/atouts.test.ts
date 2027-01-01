@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { addCourse } from '../src/shared/courses.ts'; import type { Course } from '../src/shared/course.ts';
 import { newMatch, playOut, Runner, type Mode, type Slot } from '../src/shared/match.ts';
 import { BALL_R, compile, dazed, spread, FIELD_R, HZ, MODS, simulate, type SimResult } from '../src/shared/physics.ts';
-import { params, POWERS, STANDARD, statsOf, type PowerId } from '../src/shared/data.ts';
+import { segOf } from '../src/shared/film.ts'; import { params, POWERS, STANDARD, statsOf, type PowerId } from '../src/shared/data.ts';
 
 const P = STANDARD, base: Course = { id: 'essai', name: 'Essai', theme: 'jardin', diff: 1, tip: '', limit: 60, outline: [[20, 20], [340, 20], [340, 580], [20, 580]], start: [180, 520], hole: [60, 60], tee: [100, 490, 160, 70] };
 const lac: Course = { ...base, id: 'essai-lac', grounds: [{ s: 'water', rect: [20, 200, 320, 160] }] }; addCourse(base); addCourse(lac); addCourse({ ...base, id: 'essai-cible', target: [180, 100] });
@@ -14,7 +14,8 @@ function setup(mode: Mode, slots: Slot[], id = 'essai') {
   const put = (i: number, x: number, y: number) => Object.assign(m.balls[i], { x, y, prev: [x, y], shots: 1, place: undefined, out: undefined }) && (delete m.balls[i].place, delete m.balls[i].out);
   const turn = (i: number) => { m.turn = { i, at: m.turn!.at, end: m.turn!.at + 3000 }; m.balls[i].rest = m.turn.at; };
   const shoot = (i: number, dx: number, dy: number, pw: number[] = []) => { turn(i); const t = m.turn!.at; assert.equal(r.shoot(i, dx, dy, t, pw, at(t)), null); };
-  return { m, r, out, put, turn, shoot, at };
+  const card = (i: number, k = 0) => { turn(i); const t = m.turn!.at; return r.power(i, k, t, at(t)); };
+  return { m, r, out, put, turn, shoot, at, card };
 }
 
 test('Répulsion : l’onde pousse les adversaires, épargne l’équipier, et le champ tient jusqu’au tir suivant', () => {
@@ -38,8 +39,8 @@ test('Incoulable : flotte, repart de l’eau, puis l’effet disparaît', () => 
 });
 test('Assassin : le premier adversaire touché repart du départ, tirs gardés ; l’équipier n’a rien', () => {
   const g = setup('duo', [slot(0, ['assassin']), slot(0, []), slot(1, []), slot(1, [])]), b = g.m.balls; g.put(0, 180, 480); g.put(1, 180, 430); g.put(2, 60, 300); g.put(3, 300, 300); b[2].shots = 3;
-  g.shoot(0, 0, -300, [0]); assert.ok(!b[1].out && b[1].y < 425, 'équipier poussé normalement');
-  b[0].uses[0] = 1; g.put(0, 60, 480); g.put(2, 60, 380); b[2].shots = 3; g.shoot(0, 0, -400, [0]); assert.ok(b[2].out && b[2].place && b[2].shots === 3, JSON.stringify(b[2])); assert.ok(b[0].y < 370, 'sa balle poursuit sa route');
+  b[0].fx = { kil: 1 }; g.shoot(0, 0, -300); assert.ok(!b[1].out && b[1].y < 425, 'équipier poussé normalement'); assert.equal(b[0].fx, undefined, 'un seul tir, même sans victime');
+  b[0].fx = { kil: 1 }; g.put(0, 60, 480); g.put(2, 60, 380); b[2].shots = 3; g.shoot(0, 0, -400); assert.ok(b[2].out && b[2].place && b[2].shots === 3, JSON.stringify(b[2])); assert.ok(b[0].y < 370, 'sa balle poursuit sa route');
   const c = compile(base), r = simulate(c, 60, 500, { tick: 0, dx: 0, dy: -700, mods: MODS.kill }, P, { t: 0, others: [{ k: 1, x: 60, y: 420, P, t: 1 }, { k: 2, x: 60, y: 340, P, t: 1 }] }); assert.deepEqual(r.others.map((o) => !!o.killed), [true, false], 'une seule élimination par tir');
 });
 test('Fantôme traverse, Bélier propulse, Échange permute', () => {
@@ -54,14 +55,40 @@ test('Fantôme traverse, Bélier propulse, Échange permute', () => {
   no(() => { b[1].inv = 1; }); no(() => { b[1].anc = 1; }); assert.deepEqual([b[1].x, b[1].y], [180, 380]); no(() => { b[1].fx = { ctr: 1 }; }); assert.equal(b[1].fx?.ctr, undefined, 'Contre-sort dépensé');
   const d = setup('duo', [slot(0, ['echange']), slot(0, []), slot(1, []), slot(1, [])]); d.put(0, 180, 500); d.put(1, 180, 380); d.put(2, 40, 90); d.put(3, 320, 90); d.shoot(0, 0, -420, [0]); assert.ok(d.m.balls[1].y < 380, 'un équipier est poussé, pas échangé');
 });
+test('Assassin : en préparation pendant son tir, actif au début de son tour suivant, éteint après ce tir', () => {
+  const g = setup('duo', [slot(0, ['assassin']), slot(0, []), slot(1, []), slot(1, [])]), b = g.m.balls; [[60, 480], [300, 540], [60, 380], [330, 300]].forEach(([x, y], i) => g.put(i, x, y));
+  assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)) === null, g.m.turn!.i === 0, 'à son tour seulement'); b[0].uses[0] = 1; delete b[0].fx;
+  assert.equal(g.card(0), null); assert.deepEqual([b[0].fx, b[0].uses[0]], [{ pre: 1 }, 0]); assert.equal(g.out.at(-1)!.t, 'cast', 'tous les joueurs le voient'); assert.equal(g.out.at(-1)!.balls[0].fx.pre, 1);
+  g.r.shoot(0, 0, -400, g.m.turn!.at, [], g.at(g.m.turn!.at)); assert.ok(!b[2].out && b[2].y < 380, 'pendant la préparation, un simple choc'); assert.equal(b[0].seg!.f! & 128, 128, 'visible dans le film');
+  for (let n = 0; n < 3; n++) { assert.deepEqual(b[0].fx, { pre: 1 }); assert.notEqual(g.m.turn!.i, 0); g.shoot(g.m.turn!.i, 0, -20); } assert.equal(g.m.turn!.i, 0); assert.deepEqual(b[0].fx, { kil: 1 }, 'actif au début de son tour');
+  assert.ok(g.card(0), 'une seule fois'); g.put(0, 60, 480); g.put(2, 60, 380); g.shoot(0, 0, -400); assert.ok(b[2].out && b[2].place); assert.equal(b[0].fx, undefined);
+  // Le temps s'écoule : il est perdu avec le tour. Dernier tir de la manche : la carte est refusée, et gardée.
+  const s = setup('duel', [slot(0, ['assassin']), slot(1, [])]); s.put(0, 60, 480); s.put(1, 300, 300); s.turn(0); s.m.balls[0].fx = { kil: 1 }; s.r.advance(s.at(s.m.turn!.end + 200)); assert.equal(s.m.turn!.i, 1); assert.equal(s.m.balls[0].fx, undefined);
+  s.m.balls[0].shots = 99; assert.match(s.card(0)!, /Trop tard/); assert.equal(s.m.balls[0].uses[0], 1); s.m.balls[0].shots = 1; s.m.balls[1].fin = 5; assert.match(s.card(0)!, /adversaire/); assert.equal(s.m.balls[0].uses[0], 1);
+});
+test('Protections : actives dès l’activation, pendant tous les tours des autres, éteintes au début de son prochain tour', () => {
+  for (const [id, key] of [['bouclier', 'gar'], ['miroir', 'mir'], ['colosse', 'col']] as const) for (const mode of ['duel', 'duo', 'ffa', 'trio'] as const) {
+    const n = { duel: 2, duo: 4, ffa: 4, trio: 6 }[mode], g = setup(mode, Array.from({ length: n }, (_, i) => slot(mode === 'duo' ? i >> 1 : mode === 'trio' ? Math.floor(i / 3) : i, i ? [] : [id]))), b = g.m.balls; b.forEach((_, i) => g.put(i, 50 + i * 50, 300 + (i % 2) * 200));
+    assert.equal(g.card(0), null, id); assert.ok(b[0].fx?.[key], 'tout de suite'); assert.ok(g.card(0), 'pas deux fois'); g.r.shoot(0, 30, -60, g.m.turn!.at, [], g.at(g.m.turn!.at));
+    for (let k = 1; k < n; k++) { assert.ok(b[0].fx?.[key], `${id} ${mode} tour ${k}`); assert.notEqual(g.m.turn!.i, 0); g.shoot(g.m.turn!.i, 20, -20); } assert.equal(g.m.turn!.i, 0); assert.equal(b[0].fx, undefined, `${id} ${mode}`);
+  }
+  // Un joueur rentre entre-temps : la protection ne dure pas un tour de trop.
+  const g = setup('ffa', [0, 1, 2, 3].map((i) => slot(i, i ? [] : ['miroir']))), b = g.m.balls; b.forEach((_, i) => g.put(i, 60 + i * 70, 400)); g.card(0); g.r.shoot(0, 0, -30, g.m.turn!.at, [], g.at(g.m.turn!.at)); b[2].fin = 9; b[3].fin = 9; g.shoot(1, 0, -20); assert.equal(g.m.turn!.i, 0); assert.equal(b[0].fx, undefined);
+});
+test('Zones posées : elles disparaissent au début du bon tour, même si un joueur a fini entre-temps', () => {
+  for (const [id, laps] of [['verglas', 2], ['piege', 2], ['singularite', 1], ['eclipse', 1]] as const) for (const out of [false, true]) {
+    const g = setup('ffa', [0, 1, 2, 3].map((i) => slot(i, i ? [] : [id]))), b = g.m.balls; b.forEach((_, i) => g.put(i, 60 + i * 75, 540)); g.turn(0); const t = g.m.turn!.at; assert.equal(g.r.power(0, 0, t, g.at(t), 1, [200, 300]), null, id);
+    for (let l = 1; l <= laps; l++) { for (let k = 0; k < (out && l > 1 ? 3 : 4); k++) { assert.ok(g.m.areas?.length, `${id} tour ${l}.${k}`); g.shoot(g.m.turn!.i, 10, 0); } assert.equal(g.m.turn!.i, 0); if (out && l === 1) b[3].fin = 9; } assert.equal(g.m.areas, undefined, `${id} ${out}`);
+  }
+});
 test('Bouclier : Assassin devient un simple choc, jusqu’à son prochain tour, sans user le Contre-sort', () => {
   const c = compile(base), hit = (o: object, mods: number = MODS.kill) => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -500, mods }, P, { record: true, t: 0, others: [{ k: 1, x: 180, y: 420, P, t: 1, ...o }] });
   assert.ok(hit({}).others[0].killed); const r = hit({ gar: true }), n = hit({}, 0); assert.ok(!r.others[0].killed && r.others[0].hit); assert.deepEqual([r.x, r.y, r.others[0].x, r.others[0].y], [n.x, n.y, n.others[0].x, n.others[0].y], 'le même choc que sans carte'); assert.equal(r.events.filter((e) => e.k === 'garde').length, 1); assert.ok(!hit({ gar: true, ctr: true }).others[0].ctr, 'Contre-sort gardé');
-  const g = setup('duel', [slot(0, ['bouclier']), slot(1, ['assassin'])]), b = g.m.balls; g.put(0, 180, 480); g.put(1, 60, 540); g.shoot(0, 0, -200, [0]); assert.equal(b[0].fx?.gar, 1);
-  g.put(0, 180, 300); g.put(1, 180, 400); g.turn(1); g.shoot(1, 0, -300, [0]); assert.ok(!b[0].out && !b[0].place && b[0].y < 300, 'toujours là'); assert.equal(b[1].uses[0], 0, 'Assassin est dépensé'); assert.equal(g.m.turn!.i, 0); assert.equal(b[0].fx?.gar, undefined, 'éteint à son tour');
-  g.shoot(0, 0, -20); g.put(0, 180, 300); g.put(1, 180, 400); b[1].uses[0] = 1; g.shoot(1, 0, -300, [0]); assert.ok(b[0].out && b[0].place, 'plus protégé');
+  const g = setup('duel', [slot(0, ['bouclier']), slot(1, ['assassin'])]), b = g.m.balls; g.put(0, 180, 480); g.put(1, 60, 540); assert.equal(g.card(0), null); assert.equal(b[0].fx?.gar, 1, 'avant même de tirer'); g.shoot(0, 0, -200); assert.ok(b[0].seg!.shot.mods & MODS.shield, 'son tir traverse les obstacles mobiles'); assert.equal(b[0].fx?.gar, 1);
+  g.put(0, 180, 300); g.put(1, 180, 400); g.turn(1); b[1].fx = { kil: 1 }; g.shoot(1, 0, -300); assert.ok(!b[0].out && !b[0].place && b[0].y < 300, 'toujours là'); assert.equal(b[1].fx, undefined, 'Assassin est dépensé'); assert.equal(g.m.turn!.i, 0); assert.equal(b[0].fx?.gar, undefined, 'éteint à son tour');
+  g.shoot(0, 0, -20); g.put(0, 180, 300); g.put(1, 180, 400); b[1].fx = { kil: 1 }; g.shoot(1, 0, -300); assert.ok(b[0].out && b[0].place, 'plus protégé');
   // À quatre : il tient pendant les tours des deux adversaires et de l'équipier.
-  const q = setup('duo', [slot(0, ['bouclier']), slot(0, []), slot(1, []), slot(1, [])]), z = q.m.balls; [[180, 480], [60, 540], [300, 540], [330, 540]].forEach(([x, y], i) => q.put(i, x, y)); q.turn(0); q.shoot(0, 0, -100, [0]); const seen: unknown[] = []; for (let n = 0; n < 3; n++) { seen.push(z[0].fx?.gar); q.shoot(q.m.turn!.i, 0, -20); } assert.deepEqual(seen, [1, 1, 1]); assert.equal(q.m.turn!.i, 0); assert.equal(z[0].fx, undefined);
+  const q = setup('duo', [slot(0, ['bouclier']), slot(0, []), slot(1, []), slot(1, [])]), z = q.m.balls; [[180, 480], [60, 540], [300, 540], [330, 540]].forEach(([x, y], i) => q.put(i, x, y)); q.card(0); q.shoot(0, 0, -100); const seen: unknown[] = []; for (let n = 0; n < 3; n++) { seen.push(z[0].fx?.gar); q.shoot(q.m.turn!.i, 0, -20); } assert.deepEqual(seen, [1, 1, 1]); assert.equal(q.m.turn!.i, 0); assert.equal(z[0].fx, undefined);
 });
 test('Invincible : ni Assassin, ni poussée, ni pénalité d’eau, jusqu’à la fin de la manche', () => {
   const g = setup('duel', [slot(0, ['invincible']), slot(1, ['assassin'])], 'essai-lac'), b = g.m.balls, cast = (i: number) => g.r.power(i, 0, 0, g.at(g.m.turn!.at)); g.put(0, 180, 420); g.put(1, 180, 480);
@@ -93,7 +120,7 @@ test('Ancrage : immobile jusqu’à son prochain tir, mais Assassin l’élimine
   const g = setup('duel', [slot(0, ['ancrage']), slot(1, ['assassin', 'echange'])]), b = g.m.balls; g.put(0, 180, 500); g.put(1, 60, 540); const t = g.m.turn!.at;
   g.shoot(0, 0, -600); assert.equal(b[0].anc, undefined); assert.equal(g.r.power(0, 0, t + 30, g.at(t + 30)), null); assert.equal(b[0].anc, 1); const p = [b[0].x, b[0].y];
   g.put(1, p[0], p[1] + 70); g.turn(1); g.shoot(1, 0, -900, [1]); assert.deepEqual([b[0].x, b[0].y], p); assert.equal(b[0].anc, 1);
-  g.put(1, p[0], p[1] + 70); g.shoot(1, 0, -500, [0]); assert.ok(b[0].out && b[0].place && !b[0].anc, 'éliminée par Assassin');
+  g.put(1, p[0], p[1] + 70); b[1].fx = { kil: 1 }; g.shoot(1, 0, -500); assert.ok(b[0].out && b[0].place && !b[0].anc, 'éliminée par Assassin');
   g.put(0, 180, 300); b[0].anc = 1; g.shoot(0, 0, -50); assert.equal(b[0].anc, undefined, 'libre dès son tir suivant');
 });
 test('Les bots jouent vraiment leurs cartes immédiates, au début de leur tour, avant de viser', () => {
@@ -105,4 +132,8 @@ test('Les bots jouent vraiment leurs cartes immédiates, au début de leur tour,
     r.startRound(1, 0); while (m.phase !== 'done') { while (r.work(() => false, now)); now = r.nextWake(now); r.advance(now); }
   }
   console.log('cartes immédiates jouées par les bots', JSON.stringify(n)); assert.ok(n.invincible > 4 && n.confusion > 4, JSON.stringify(n));
+});
+test('Bouclier en solo : actif tout de suite, éteint après le tir ; les effets en cours se retrouvent dans le film', () => {
+  const g = setup('solo', [slot(0, ['bouclier', 'assassin'])]), b = g.m.balls[0]; g.put(0, 180, 480); assert.equal(g.r.power(0, 0, 500, g.at(500)), null); assert.equal(b.fx?.gar, 1); assert.ok(g.r.power(0, 1, 500, g.at(500)), 'Assassin ne sert à rien seul'); assert.equal(b.uses[1], 1);
+  assert.equal(g.r.shoot(0, 0, -200, 510, [], g.at(510)), null); assert.ok(b.seg!.shot.mods & MODS.shield); assert.equal(b.fx, undefined); const t = g.m.film!.at(-1)!; assert.equal(segOf(t).f, 64); assert.deepEqual(segOf(JSON.parse(JSON.stringify(t))), { ...b.seg!, o: [] });
 });

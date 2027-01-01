@@ -92,7 +92,7 @@ export const TUNE = {
 export type ActKind = 'frein' | 'saut' | 'rafale' | 'boomerang' | 'surcharge';
 export type Act = [t: number, k: ActKind, v?: number];
 /** Zone posée sur le terrain par une carte. `n` : tirs restants avant qu'elle disparaisse. */
-export interface Area { id: number; k: 'verglas' | 'piege' | 'singularite' | 'eclipse'; x: number; y: number; r: number; /** joueur qui l'a posée */ s: number; n: number }
+export interface Area { id: number; k: 'verglas' | 'piege' | 'singularite' | 'eclipse'; x: number; y: number; r: number; /** joueur qui l'a posée */ s: number; /** tirs restants */ n: number; /** tours de table restants */ l?: number }
 const within = (z: Area, x: number, y: number) => (x - z.x) * (x - z.x) + (y - z.y) * (y - z.y) < z.r * z.r;
 /** Sous une Éclipse, les surfaces spéciales sont neutres. */
 const calm = (zs: readonly Area[], x: number, y: number) => { for (const z of zs) if (z.k === 'eclipse' && within(z, x, y)) return true; return false; };

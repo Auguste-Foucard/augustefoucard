@@ -7,9 +7,10 @@ import { drawBubble, drawField, drawMoor, drawRam, drawAegis, drawDizzy, drawRip
 import { inTee, teeClamp } from '../shared/tee.ts';
 import { ACT, BALL, cardTint, PORTAL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
 import { spotErr } from '../shared/cartes.ts';
-import { hex, paintDock, paintFly, paintNote, paintSpot, type Played, type View as CardView } from './dock.ts';
+import { drawAura } from './auras.ts';
+import { ETAT, hex, paintDock, paintFly, paintNote, paintSpot, type Etat, type Played, type View as CardView } from './dock.ts';
 import { drawArea, drawBadge, drawGiant, drawMirror, drawReach, drawSpot, drawWard, spotR } from './pouvoirs.ts';
-import { aimP, aside, doomed, mark, modOf, radius, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, type Match, type Seg, type Slot } from '../shared/match.ts';
+import { aimP, aside, doomed, mark, marks as flags, modOf, radius, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { biomeOf, pickBiome, skin } from './skins.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
@@ -170,27 +171,27 @@ export class Game {
   private show2(v: CardView) { this.spot = null; this.card = { ...v, more: this.log.length > 0 && !v.list }; paintDock(this.card, this.away(Math.max(0, this.me))); }
   /** Pourquoi cette carte ne peut pas être activée maintenant ; vide si elle peut. */
   private bar(k: number): string {
-    const m = this.m!, id = m.slots[this.me].powers[k], b = m.balls[this.me], q = POWERS[id]; if (m.tb) return 'Pas de carte au tie-break.'; if (b.uses[k] <= 0) return 'Déjà utilisée dans ce match.'; if (b.fin !== null) return 'Ta balle est rentrée.'; if (q.vs && !m.turn) return 'Cette carte ne sert que face à d’autres balles.';
+    const m = this.m!, id = m.slots[this.me].powers[k], b = m.balls[this.me], q = POWERS[id]; if (m.tb) return 'Pas de carte au tie-break.'; if (b.uses[k] <= 0) { const e = this.etat(this.me, k); return e === 'prepa' ? 'En préparation : elle sera active à ton prochain tour.' : e === 'active' ? this.active(this.me).find((z) => z.id === id)?.left ?? 'Active en ce moment.' : 'Déjà utilisée dans ce match.'; } if (b.fin !== null) return 'Ta balle est rentrée.'; if (q.vs && !m.turn) return 'Cette carte ne sert que face à d’autres balles.';
     if (q.not && (q.not === 'colosse' ? b.fx?.col : [...this.armed].some((j) => m.slots[this.me].powers[j] === q.not))) return `Pas en même temps que ${POWERS[q.not].name}.`;
     if (q.when === 'now' && !this.mine()) return 'À activer à ton tour.'; return (id === 'colosse' || id === 'portail') && (b.place || b.out) ? 'Tire d’abord une fois.' : '';
   }
   /** Toucher une de mes cartes : elle s'affiche, rien de plus. */
   usePower(k: number) {
-    const m = this.m; if (!m || this.me < 0) return; const id = m.slots[this.me].powers[k]; if (!id) return; if (this.card?.k === k && !this.card.list) { this.shut(); return; } const on = this.armed.has(k), note = on ? '' : this.bar(k); sfx('click'); this.aim = null; this.show2({ id, k, on, side: this.side, can: !note, ...(note ? { note } : {}) });
+    const m = this.m; if (!m || this.me < 0) return; const id = m.slots[this.me].powers[k]; if (!id) return; if (this.card?.k === k && !this.card.list) { this.shut(); return; } const on = this.armed.has(k), note = on ? '' : this.bar(k); sfx('click'); this.aim = null; this.show2({ id, k, on, side: this.side, st: this.etat(this.me, k), can: !note, ...(note ? { note } : {}) });
   }
   /** Boutons du panneau et des avis. */
   dock(a: string) {
     const m = this.m; if (!m) return; const [w, v] = a.split(':'), c = this.card, k = this.spot?.k ?? c?.k ?? -1, id = this.me >= 0 ? m.slots[this.me].powers[k] : undefined; buzz(8);
     if (w === 'x') { this.shut(); sfx('click'); return; } if (w === 'hist') { this.show2({ list: this.log }); return; } if (w === 'h') { const p = (c?.list ?? this.log)[Number(v)]; if (p) this.show2({ id: p.id }); return; } if (!id) return;
     if (w === 'off') { this.armed.delete(k); this.shut(); sfx('click'); this.drawHud(); return; }
-    const no = this.bar(k); if (no) { this.show2({ id, k, note: no }); sfx('error'); return; }
+    const no = this.bar(k); if (no) { this.show2({ id, k, note: no, st: this.etat(this.me, k) }); sfx('error'); return; }
     if (w === 'spot') { this.card = null; this.spot = { k, id, err: null }; this.spotUi(); return; }
     if (w === 'ok') { const s = this.spot; if (s?.x !== undefined && !s.err) this.play1(k, id, [s.x, s.y!]); return; }
     if (w !== 'go') return; if (POWERS[id].when === 'next') { if (POWERS[id].pick) this.side = Number(v); this.armed.add(k); this.shut(); sfx('power'); this.pvKey = ''; this.drawHud(); } else if (POWERS[id].when === 'now') this.play1(k, id);
   }
   /** Demande l'activation : c'est le serveur qui vérifie, puis consomme. En cas de refus, la carte est gardée. */
   private play1(k: number, id: PowerId, to?: [number, number]) {
-    const m = this.m; void net.ask('power', { slot: k, tick: Math.floor(this.tick()), ...(to ? { to } : {}) }).then((r) => { if (this.m?.id !== m?.id) return; if (r.error) { if (this.spot) { this.spot.err = r.error; this.spotUi(); } else this.show2({ id, k, note: r.error }); sfx('error'); } else { this.shut(); this.drawHud(); } });
+    const m = this.m; void net.ask('power', { slot: k, tick: Math.floor(this.tick()), ...(to ? { to } : {}) }).then((r) => { if (this.m?.id !== m?.id) return; if (r.error) { if (this.spot) { this.spot.err = r.error; this.spotUi(); } else this.show2({ id, k, note: r.error, st: this.etat(this.me, k) }); sfx('error'); } else { this.shut(); this.drawHud(); } });
   }
   private spotUi() { const s = this.spot!; paintSpot(s.id, s.x === undefined ? 'none' : s.err ? 'bad' : 'ok', s.x === undefined ? 'Touche l’endroit voulu' : s.err ?? 'Bon endroit. Confirme ou déplace.', this.away(s.y === undefined ? Math.max(0, this.me) : -1) || (s.y !== undefined && s.y * this.v.s + this.v.oy < innerHeight * 0.5)); }
   private aimSpot(px: number, py: number) { const s = this.spot!, [x, y] = this.at(px, py), m = this.m!, b = m.balls[this.me], on = !b.place && !b.out; s.x = Math.round(x); s.y = Math.round(y); s.err = s.id === 'portail' && !on ? 'Tire d’abord une fois.' : spotErr(this.c, s.id, s.x, s.y, { x: on ? b.x : -999, y: on ? b.y : -999, r: radius(b), balls: m.balls.flatMap((o, k) => (k !== this.me && !o.out && !o.place && o.fin === null ? [{ x: o.x, y: o.y, r: radius(o) }] : [])), areas: m.areas ?? [], tick: Math.floor(this.tick()) }); }
@@ -264,8 +265,9 @@ export class Game {
   /** Envoie ma visée aux autres, au plus huit fois par seconde et seulement quand elle change. */
   private share() {
     const m = this.m!, a = this.aim, o = this.sentAim, t = performance.now(); if (!m.turn || !this.crowd()) return;
-    if (!a?.ok) { if (o.on) { o.on = false; net.aim(this.me, null); } return; }
-    const x = Math.round(a.dx * a.p * 1e5) / 1e5, y = Math.round(a.dy * a.p * 1e5) / 1e5, k = this.shotFor().mods; if (t - o.t < 125 || (o.on && x === o.x && y === o.y && k === o.m && t - o.t < 1500)) return;
+    const on = !!a?.ok; if (!on && !(this.armed.size && this.mine())) { if (o.on) { o.on = false; net.aim(this.me, null); } return; }
+    // Une carte engagée se voit tout de suite chez les autres, même avant de viser.
+    const x = on ? Math.round(a!.dx * a!.p * 1e5) / 1e5 : 0, y = on ? Math.round(a!.dy * a!.p * 1e5) / 1e5 : 0, k = this.mods(this.me); if (t - o.t < 125 || (o.on && x === o.x && y === o.y && k === o.m && t - o.t < 1500)) return;
     Object.assign(o, { t, x, y, m: k, on: true }); net.aim(this.me, [x, y, k]);
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
@@ -334,7 +336,7 @@ export class Game {
   }
   /** Micro-tir prêt : les petites forces se dosent deux fois plus finement. */
   private fine() { return [...this.armed].some((k) => this.m!.slots[this.me].powers[k] === 'microtir'); }
-  private shotFor(): Shot { const a = this.aim!; let dx = grain(a.dx * a.p * 1000), dy = grain(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= modOf(this.m!.slots[this.me].powers[k], this.side); return { tick: Math.floor(this.tick()), dx, dy, mods }; }
+  private shotFor(): Shot { const a = this.aim!; let dx = grain(a.dx * a.p * 1000), dy = grain(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= modOf(this.m!.slots[this.me].powers[k], this.side); mods |= this.own(this.me); return { tick: Math.floor(this.tick()), dx, dy, mods }; }
   private up(e: PointerEvent) {
     if (this.drag === e.pointerId) { this.drag = null; if (this.spot) this.spotUi(); return; } if (this.poke?.id === e.pointerId) { const z = this.poke; this.poke = null; this.aim = null; this.show2({ id: z.p, left: z.left }); sfx('click'); return; }
     if (this.drop === e.pointerId) { this.drop = null; if (this.canPlace()) this.sharePlace(true); return; }
@@ -345,8 +347,8 @@ export class Game {
     if (!net.up) { this.flash('Reconnexion…'); return; }
     if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
-    if (b.fx?.col) shot.mods |= MODS.big; this.shut();
-    this.start(this.me, { x: b.x, y: b.y, shot, o: this.field(), ...this.home(b), ...(m.areas ? { z: m.areas } : {}) }, this.tick()).pend = true; this.sent = true;
+    this.shut(); const f0 = flags(b);
+    this.start(this.me, { x: b.x, y: b.y, shot, o: this.field(), ...this.home(b), ...(f0 ? { f: f0 } : {}), ...(m.areas ? { z: m.areas } : {}) }, this.tick()).pend = true; this.sent = true;
     net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], sd: this.side, ...(at ? { at } : {}) }); this.armed.clear(); const f = energy(m.slots[this.me].P, shot); sfx('shot', f); buzz(Math.round(6 + 24 * f)); this.gh[this.me].hit = { t: clk.now(), a: Math.atan2(shot.dy, shot.dx), p: 0.3 + 0.7 * f }; this.kick(b.x, b.y, shot.dx, shot.dy, f, this.me); this.drawHud();
     setTimeout(() => { if (this.sent && this.m === m) void net.ask('sync').then((r) => { if (this.sent && r.match) this.setMatch(r.match, this.uid); }); }, 2500);
   }
@@ -391,7 +393,7 @@ export class Game {
     }
     // Entre deux tirs, le terrain continue de vivre ; après le tir d'un autre, il rattrape l'heure réelle en douceur.
     if (p && !this.still) this.vt = p.view; else if (this.world) { const lag = tick - this.vt, d = dt * HZ; this.vt = lag > 360 || lag < 0 ? tick : Math.min(tick, this.vt + d * (lag > d + 3 ? 1.22 : 1)); tick = this.vt; this.live(Math.ceil(tick)); }
-    this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g); this.areas(g, time, dt); this.flying();
+    this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g); this.areas(g, time, dt); this.flying(); this.states();
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), near = compile(this.c).holes.some(([x, y]) => items.some((o) => o.vis && Math.hypot(o.x - x, o.y - y) < 46));
     if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
@@ -545,8 +547,10 @@ export class Game {
     }
     g.globalAlpha = 1;
   }
+  /** Ce que ses effets en cours ajoutent à son tir : Colosse, Bouclier, Assassin actif. */
+  private own(i: number): number { const f = this.m!.balls[i].fx; return f ? (f.col ? MODS.big : 0) | (f.gar ? MODS.shield : 0) | (f.kil ? MODS.kill : 0) : 0; }
   /** Atouts actifs sur une balle : pendant son tir, et pendant la visée quand la carte est armée. */
-  private mods(i: number): number { const p = this.play; if (p && !this.still) return p.s === i ? p.seg.shot.mods : 0; if (this.m!.turn && this.m!.turn.i !== i) return 0; return i === this.me ? [...this.armed].reduce((a, k) => a | modOf(this.m!.slots[i].powers[k], this.side), 0) : this.far?.s === i ? this.far.mods : this.bot?.s === i ? this.bot.shot.mods : 0; }
+  private mods(i: number): number { const p = this.play; if (p && !this.still) return p.s === i ? p.seg.shot.mods : 0; if (this.m!.turn && this.m!.turn.i !== i) return 0; return this.own(i) | (i === this.me ? [...this.armed].reduce((a, k) => a | modOf(this.m!.slots[i].powers[k], this.side), 0) : this.far?.s === i ? this.far.mods : this.bot?.s === i ? this.bot.shot.mods : 0); }
   private oily(i: number) { return !!(this.mods(i) & MODS.oil); }
   /** Le champ de Répulsion de cette balle est-il levé, à l'instant affiché ? */
   private fielded(i: number): boolean { const p = this.play, m = this.m!; if (m.balls[i].fin !== null && this.still) return false; if (!p || this.still) return !!m.balls[i].rep; return p.s === i ? !!(p.seg.shot.mods & MODS.repel) && !p.r.holed && !p.r.water && p.view >= p.r.at : !!((p.seg.o?.find((o) => o[0] === i)?.[3] ?? 0) & 1); }
@@ -569,15 +573,23 @@ export class Game {
   /** Endroit en cours de choix, avec la vraie taille de l'effet. */
   private target(g: CanvasRenderingContext2D, time: number) { const s = this.spot!, b = this.m!.balls[this.me]; if (!this.mine()) { this.shut(); return; } if (s.id === 'portail') drawReach(g, b.x, b.y, PORTAL.far); if (s.x !== undefined) drawSpot(g, s.x, s.y!, s.id === 'portail' ? radius(b) + 2 : spotR(s.id), !s.err, time); }
   /** Effets actifs d'une balle à l'instant affiché, et ce qu'il en reste. */
-  private active(i: number): { id: PowerId; left: string }[] {
-    const m = this.m!, p = this.play, b = m.balls[i], run = p && !this.still, o = run ? p.seg.o?.find((z) => z[0] === i)?.[3] ?? 0 : 0, gone = (k: string) => !!run && p.r.events.some((e) => e.k === k && e.b === i && e.t <= p.view), out: { id: PowerId; left: string }[] = [], on = !!run && p.s !== i, turns = (n?: number) => (n && n > 1 ? `Encore ${n} tirs.` : 'Jusqu’à la fin de ce tir.');
-    if (b.fin !== null && !run) return out; const add = (id: PowerId, left: string, v: unknown) => { if (v) out.push({ id, left }); };
-    add('invincible', 'Jusqu’à la fin de la manche.', b.inv); add('ancrage', 'Jusqu’à son prochain tir.', this.moored(i)); add('repulsion', 'Jusqu’à son prochain tir.', this.fielded(i)); add('colosse', turns(b.fx?.col), on ? o & 8 : run ? p.seg.shot.mods & MODS.big : b.fx?.col); add('miroir', turns(b.fx?.mir), (on ? o & 16 : b.fx?.mir) && !gone('miroir')); add('contresort', 'Jusqu’au prochain pouvoir adverse.', (on ? o & 32 : b.fx?.ctr) && !gone('contre')); add('confusion', 'Pour son prochain tir.', b.daze); add('bouclier', 'Jusqu’à son prochain tour.', on ? o & 64 : b.fx?.gar);
-    const w = this.mods(i); if (w) for (const id of m.slots[i].powers) if (POWERS[id].when === 'next' && w & POWERS[id].mod && !out.some((e) => e.id === id)) add(id, 'Pour ce tir.', true); return out;
+  private active(i: number): { id: PowerId; left: string; prep?: boolean }[] {
+    const m = this.m!, p = this.play, b = m.balls[i], run = p && !this.still, o = !run ? flags(b) : p.s === i ? p.seg.f ?? (p.seg.shot.mods & MODS.big ? 8 : 0) : p.seg.o?.find((z) => z[0] === i)?.[3] ?? 0, gone = (k: string) => !!run && p.r.events.some((e) => e.k === k && e.b === i && e.t <= p.view), out: { id: PowerId; left: string; prep?: boolean }[] = [], mine = i === this.me, next = mine ? 'Jusqu’au début de ton prochain tour.' : 'Jusqu’au début de son prochain tour.', w = run && p.s === i && p.view >= p.r.at ? 0 : this.mods(i);
+    if (b.fin !== null && !run) return out; const add = (id: PowerId, left: string, v: unknown, prep = false) => { if (v) out.push({ id, left, ...(prep ? { prep } : {}) }); };
+    add('assassin', mine ? 'En préparation : actif à ton prochain tour.' : 'En préparation : actif à son prochain tour.', o & 128, true); add('assassin', 'Actif pour ce tir.', w & MODS.kill && !this.struck(i));
+    add('invincible', 'Jusqu’à la fin de la manche.', b.inv); add('bouclier', next, o & 64); add('ancrage', mine ? 'Jusqu’à ton prochain tir.' : 'Jusqu’à son prochain tir.', this.moored(i)); add('repulsion', next, this.fielded(i)); add('colosse', next, o & 8); add('miroir', next, o & 16 && !gone('miroir')); add('contresort', 'Jusqu’au prochain pouvoir adverse.', o & 32 && !gone('contre')); add('confusion', mine ? 'Pour ton prochain tir.' : 'Pour son prochain tir.', b.daze);
+    if (w) for (const id of m.slots[i].powers) if (POWERS[id].when === 'next' && w & POWERS[id].mod && !out.some((e) => e.id === id)) add(id, 'Pour ce tir.', true); return out;
   }
+  /** Où en est cette carte, chez n'importe quel joueur. */
+  private etat(i: number, k: number): Etat {
+    const m = this.m!, id = m.slots[i].powers[k], left = m.balls[i].uses[k] > 0; if (id === 'confusion') return left ? 'libre' : m.balls.some((o, j) => o.daze && o.fin === null && m.slots[j].team !== m.slots[i].team) ? 'active' : 'finie';
+    const e = this.active(i).find((z) => z.id === id); if (e) return e.prep ? 'prepa' : 'active'; if (!left && (m.areas?.some((z) => z.k === (id as string) && z.s === i))) return 'active'; return left ? 'libre' : 'finie';
+  }
+  /** Les états changent aussi sans message du serveur : fin d'un tir, carte engagée par un autre. */
+  private stKey = ''; private states() { const m = this.m!; if (m.tb) return; const key = m.slots.map((s, i) => s.powers.map((_, k) => this.etat(i, k)[0]).join('')).join(); if (key !== this.stKey) { this.stKey = key; this.drawHud(); } }
   /** Petites pastilles des effets actifs, à côté de chaque balle. Les toucher explique l'effet. */
   private effects(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[]) {
-    this.badges = []; const r = 7.6 * this.u; for (const o of items) { if (!o.vis || o.q.sunk || this.gauged(o.i)) continue; const l = this.active(o.i).slice(0, 4); if (!l.length) continue; const R = (o.q.r ?? BALL_R) + r + 3, flip = o.x + R + l.length * r * 1.85 > this.see[2] - 4 ? -1 : 1; g.globalAlpha = this.aim ? 0.55 : 1; l.forEach((e, k) => { const x = o.x + flip * (R + k * r * 1.85), y = o.y; drawBadge(g, e.id, x, y, r); this.badges.push({ x, y, r, s: o.i, ...e }); }); g.globalAlpha = 1; }
+    this.badges = []; const r = 7.6 * this.u; for (const o of items) { if (!o.vis || o.q.sunk || this.gauged(o.i)) continue; const l = this.active(o.i).slice(0, 4); if (!l.length) continue; const R = (o.q.r ?? BALL_R) + r + 7, flip = o.x + R + l.length * r * 1.85 > this.see[2] - 4 ? -1 : 1; g.globalAlpha = this.aim ? 0.55 : 1; l.forEach((e, k) => { const x = o.x + flip * (R + k * r * 1.85), y = o.y; drawBadge(g, e.id, x, y, r); this.badges.push({ x, y, r, s: o.i, ...e }); }); g.globalAlpha = 1; }
   }
   /** Rayon à afficher, à l'instant montré. */
   private size(i: number): number { const p = this.play, run = p && !this.still, big = run ? (p.s === i ? p.seg.shot.mods & MODS.big : (p.seg.o?.find((z) => z[0] === i)?.[3] ?? 0) & 8) : this.m!.balls[i].fx?.col; if (big) return TUNE.big.r; return this.mods(i) & MODS.mini && !(run && p.view >= p.r.at) ? TUNE.mini.r : BALL_R; }
@@ -586,7 +598,7 @@ export class Game {
   private struck(i: number) { const p = this.play; return !!p && !this.still && p.s === i && p.r.events.some((e) => e.k === 'kill' && e.t <= p.view); }
   /** Par-dessus les balles : bulle, voile, pointes, spectres. */
   private above(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[], time: number) {
-    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o), fx = this.active(o.i), is = (id: PowerId) => fx.some((e) => e.id === id), rr = o.q.r ?? BALL_R; if (is('colosse')) drawGiant(g, o.x, o.y, rr); if (is('miroir')) drawMirror(g, o.x, o.y, rr, time); if (is('contresort')) drawWard(g, o.x, o.y, rr, time); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (this.moored(o.i)) drawMoor(g, o.x, o.y, BALL_R, time, 1); if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
+    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o), fx = this.active(o.i), is = (id: PowerId) => fx.some((e) => e.id === id), rr = o.q.r ?? BALL_R; for (const e of fx) if (!(e.id === 'repulsion' && this.fielded(o.i))) drawAura(g, e.id, o.x, o.y, rr, time, e.prep); if (is('colosse')) drawGiant(g, o.x, o.y, rr); if (is('miroir')) drawMirror(g, o.x, o.y, rr, time); if (is('contresort')) drawWard(g, o.x, o.y, rr, time); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (this.moored(o.i)) drawMoor(g, o.x, o.y, BALL_R, time, 1); if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
     this.wraiths = this.wraiths.filter((w) => { const u = (clk.now() - w.t) / 1250; if (u >= 1) return false; drawWraith(g, w.x, w.y, u); return true; });
   }
   /**
@@ -602,11 +614,12 @@ export class Game {
     const ramp = (o: number, dark = false) => { const q = g.createLinearGradient(...at(d0, 0), ...at(reach, 0)); for (const [u, k] of [[0, 1], [0.3, 0.9], [0.62, 0.6], [0.85, 0.24], [1, 0]]) q.addColorStop(u, `rgba(${dark ? '24,38,34' : mix(heat * Math.min(1, u * 1.5) * 0.85)},${(o * k * (1 - 0.35 * heat * u)).toFixed(3)})`); return q; };
     const band = (e: number) => { const h = (d: number) => BEAM * this.u + 0.08 * BALL_R * heat + e + d * open; g.beginPath(); const N = k0 ? 16 : 1; for (let i = 0; i <= N; i++) { const d = d0 + ((reach - d0) * i) / N; g[i ? 'lineTo' : 'moveTo'](...at(d, h(d))); } for (let i = N; i >= 0; i--) { const d = d0 + ((reach - d0) * i) / N; g.lineTo(...at(d, -h(d))); } g.closePath(); };
     g.save(); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; g.setLineDash([]);
+    const pow = m.slots[i].powers.find((id) => POWERS[id].mod & s.mods & ~MODS.big); if (pow) { band(1); g.strokeStyle = POWERS[pow].color; g.globalAlpha = 0.85; g.lineWidth = 1.8; g.stroke(); g.globalAlpha = 1; } // une carte engagée colore le bord du trait
     band(0.4); g.strokeStyle = ramp(0.34, true); g.lineWidth = 0.9; g.stroke(); band(0); g.fillStyle = ramp(0.95); g.fill();
     // Repères : seulement s'ils peuvent servir, et recalculés seulement quand la visée change.
     const near = this.field(i).some(([, x, y]) => { const u = (x - b.x) * a.dx + (y - b.y) * a.dy; return u > 0 && u < reach + 40 && Math.abs((y - b.y) * a.dx - (x - b.x) * a.dy) < 60; });
     if (near || s.mods & 32) {
-      const key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join(); if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, b.fx?.col ? { ...s, mods: s.mods | MODS.big } : s, P, { record: true, maxTicks: HZ * (s.mods & 32 ? 9 : 3), others: aside(m.slots, { x: b.x, y: b.y, shot: s, o: this.field(i) }), t: m.slots[i].team, home: b.land, areas: m.areas }); }
+      const key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join(); if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, { ...s, mods: s.mods | this.own(i) }, P, { record: true, maxTicks: HZ * (s.mods & 32 ? 9 : 3), others: aside(m.slots, { x: b.x, y: b.y, shot: s, o: this.field(i) }), t: m.slots[i].team, home: b.land, areas: m.areas }); }
       const pv = this.pv!, p = pv.path, n = p.length / 2, stop = pv.events.find((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, stop ? Math.max(1, stop.t - this.pvAt) : n - 1);
       // Pouvoir Prisme : lui seul montre la suite de la course, rebonds compris.
       if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); }
@@ -668,7 +681,7 @@ export class Game {
   drawHud() {
     const m = this.m; if (!m) return; const t = m.turn, now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1, me = m.slots[this.me], mb = m.balls[this.me];
     const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}${s.uid ? '' : `<i class="vb">${icon('bot')}</i>`}</button>`; };
-    const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, m.balls[i].uses[k] > 0 ? '' : 'off')).join('')}</span>`);
+    const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, { libre: '', prepa: 'pre', active: 'act', finie: 'off' }[this.etat(i, k)])).join('')}</span>`);
     const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = (!!m.tb && !m.tb.includes(s.team)) || !!m.gone?.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}" data-a="card:slot:${i}" role="button" aria-label="Classement et statistiques de ${esc(s.name)}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${turn ? '<em class="tm num" aria-label="Secondes restantes"></em>' : ''}${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small>${m.sem === 'survie' ? '' : `<strong>${m.wins[s.team]}</strong>`}</div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
     const last = !!t && t.i >= 0 && m.phase === 'play' && this.decisive(), cap = this.local ? 'Tutoriel' : m.film ? 'Replay' : this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : t && t.i >= 0 && m.phase === 'play' && stake(m, t.i) ? `Pour la ${stake(m, t.i)}e place` : m.sem ? (m.sem === 'survie' && m.tb ? 'Finale' : SEM.get(m.sem)!.name) : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? (m.mode === 'ffa' ? 'Chacun pour soi' : 'Vrais joueurs') : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
@@ -677,7 +690,7 @@ export class Game {
     const say = [0, 1, 2].map((k) => { const r = k < 2 ? done[k < live ? k : 9] : tie; return r ? (r.win < 0 ? 'nul' : 'won') : k === now3 && !end ? 'cur' : ''; }), dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb && !aim ? `Manche 3 sur 3, ${m.sem ? 'finale' : 'tie-break'}` : `Manche ${Math.min(3, now3 + 1)} sur 3`}">${say.map((c, k) => { const r = k < 2 ? done[k] : tie; return `<i class="${c}"${c === 'won' ? ` style="--w:${TEAM[r!.win]}"` : ''}></i>`; }).join('')}</span>` : '';
     $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
     $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
-    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}${mb.uses[k] > 0 && mb.fin === null ? '' : ' off'}" data-pw="${k}" style="--rc:${cardTint(p)}" aria-label="${POWERS[p].name}">${hex(p)}${mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
+    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => { const e = this.etat(this.me, k); return `<button class="pw ${e}${mb.fin === null ? '' : ' off'}" data-pw="${k}" style="--rc:${cardTint(p)}" aria-label="${POWERS[p].name}, ${ETAT[e]}">${hex(p)}${e !== 'libre' ? `<u class="et ${e}">${e === 'prepa' ? 'Prépare' : ETAT[e]}</u>` : mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`; }).join('') : '';
     if (!t) this.clockNow();
   }
   /** Compte à rebours des cinq dernières secondes de mon tour, même pendant la visée. Il s'arrête dès que le tir part. */

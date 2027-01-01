@@ -31,7 +31,7 @@ test('tirs invalides refusés, chacun son tour, latence bornée', () => {
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.courses[0] = 'chenes'; const { r, at } = human(m);
   assert.equal(m.turn!.i, 0); assert.ok(r.shoot(1, 0, -300, 0, [], at(120)), 'pas son tour');
   assert.ok(r.shoot(0, 2000, 0, 0, [], at(120))); assert.ok(r.shoot(0, NaN, 0, 0, [], at(120))); assert.ok(r.shoot(0, 0, 0, 0, [], at(120)));
-  assert.equal(r.shoot(0, 0, -300, 0, [0, 1], at(120)), null);
+  assert.equal(r.power(0, 1, 0, at(60)), null); assert.equal(r.shoot(0, 0, -300, 0, [0, 1], at(120)), null);
   assert.equal(m.balls[0].seg!.shot.tick, 120 - 42); assert.equal(m.balls[0].seg!.shot.mods, 17); assert.deepEqual(m.balls[0].uses, [0, 0]); assert.equal(m.turn!.i, 1);
   assert.ok(r.shoot(0, 0, -300, 100, [], at(125)), 'pas de second tir de suite'); assert.ok(r.shoot(1, 0, -300, 130, [], at(130)), 'la balle adverse roule encore');
   assert.equal(r.shoot(1, 0, -300, m.turn!.at, [], at(m.turn!.at)), null); assert.equal(m.turn!.i, 0);
@@ -146,8 +146,8 @@ test('Bouclier : celui qui te pousse à l’eau et prend ta place est éliminé,
   }
   assert.ok(n > 3 && spared > 3, String(n));
 });
-test('Bouclier : actif dès le tir, même si ce tir finit à l’eau, dépensé une fois, oublié à la manche suivante', () => {
-  for (const dx of [0, 700]) { const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 2), { r, at } = human(m); m.courses[0] = 'etang'; const k = m.slots[0].powers.indexOf('bouclier'); assert.equal(r.shoot(0, dx, dx ? 0 : -60, 5, [k], at(5)), null); assert.equal(m.balls[0].fx?.gar, 1); assert.equal(m.balls[0].uses[k], 0); let t = m.turn!.at; assert.equal(r.shoot(1, 0, -30, t, [], at(t)), null); assert.ok((m.balls[1].seg!.o?.[0]?.[3] ?? 0) & 64 || m.balls[0].out, 'visible dans le film'); r.startRound(at(t + 9999), 1); assert.equal(m.balls[0].fx, undefined); }
+test('Bouclier : actif dès l’activation, même si ce tir finit à l’eau, dépensé une fois, oublié à la manche suivante', () => {
+  for (const dx of [0, 700]) { const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')], 2), { r, at } = human(m); m.courses[0] = 'etang'; const k = m.slots[0].powers.indexOf('bouclier'); assert.equal(r.power(0, k, 5, at(5)), null); assert.equal(r.shoot(0, dx, dx ? 0 : -60, 5, [], at(5)), null); assert.equal(m.balls[0].fx?.gar, 1); assert.equal(m.balls[0].uses[k], 0); let t = m.turn!.at; assert.equal(r.shoot(1, 0, -30, t, [], at(t)), null); assert.ok((m.balls[1].seg!.o?.[0]?.[3] ?? 0) & 64 || m.balls[0].out, 'visible dans le film'); r.startRound(at(t + 9999), 1); assert.equal(m.balls[0].fx, undefined); }
 });
 test('sans le mode Mort, une balle poussée dans l’eau revient à sa position précédente', () => { const { b } = face('duel', false, 1, 260); assert.ok(!b.place); assert.ok((b.x === 78 && b.y === 290) || (b.out && b.x === 50 && b.y === 460)); assert.equal(b.shots, 1); });
 test('les adversaires virtuels choisissent leur place dans la zone', () => {

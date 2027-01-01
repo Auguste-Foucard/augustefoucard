@@ -25,7 +25,7 @@ let ok = false;
 try {
   for (let essai = 0; essai < 6 && !ok; essai++) {
     const { A, B, W, all } = await duel('etang', ['bouclier', 'rebond'], ['bouclier', 'rebond']), p = await turn([A, B]), q = p === A ? B : A, v = await p.state(() => __ppl.game.me), a = 1 - v;
-    await p.tap('[data-pw="0"]'); await sleep(200); assert.match(await dock(p), /éliminé/); await inside(p, '#dock'); await p.shot('fiche'); await p.tap('[data-d="go:1"]'); await sleep(200); assert.ok((await uses(p))[0] > 0, 'rien de dépensé avant le tir');
+    await p.tap('[data-pw="0"]'); await sleep(200); assert.match(await dock(p), /éliminé/); await inside(p, '#dock'); await p.shot('fiche'); await p.tap('[data-d="go:1"]'); await sleep(200); await sleep(300); assert.equal((await uses(p))[0], 0); for (const x of all) assert.equal(await x.state((v) => __ppl.game.m.balls[v].fx?.gar, v), 1, 'actif avant même de tirer'); await p.shot('actif');
     await p.drag(0, -(Number(process.env.PULL ?? 130) + essai * 6)); await sleep(300); await settle(all); await sleep(300); const s0 = await view(p); log('posée', JSON.stringify(s0)); assert.equal((await uses(p))[0], 0); for (const x of all) assert.equal((await x.state((v) => __ppl.game.m.balls[v].fx?.gar, v)), 1, 'protégée partout');
     for (const x of all) assert.ok((await x.state((v) => __ppl.game.active(v).filter((e) => e.id === 'bouclier').length, v)) === 1, 'une seule pastille');
     await turn([q]); await W.shot('protegee'); const T = await q.state(() => { const G = __ppl.game, m = G.m.balls[G.me], o = G.m.balls[1 - G.me]; return [o.x - m.x, o.y - m.y]; }), L = Math.hypot(...T);
