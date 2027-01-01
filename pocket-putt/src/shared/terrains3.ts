@@ -1,4 +1,5 @@
 import type { Bar, Course, Force, Ground, Shape, V } from './course.ts';
+import { vortex } from './terrains4.ts';
 
 /**
  * Quatrième série : les courants. Peu d'obstacles, une seule idée par terrain, et du gazon fléché qui dévie la balle.
@@ -74,7 +75,7 @@ const LOT: Course[] = [
   { // un anneau qui tourne autour d'un trou au calme
     id: 'manege', name: 'Le Manège', theme: 'chateau', diff: 3, limit: 85, tip: 'L’anneau tourne sans fin. Entre dedans et sors au bon moment, ou coupe tout droit avec force.',
     outline: cut(24, 60, 336, 560, 60), tee: [90, 496, 180, 48], start: [180, 520], hole: [180, 262],
-    forces: [cour([[60, 142], [260, 142], [220, 202], [100, 202]], RIGHT, 200), cour([[300, 142], [300, 342], [240, 302], [240, 182]], DOWN, 200), cour([[300, 382], [100, 382], [140, 322], [260, 322]], LEFT, 200), cour([[60, 382], [60, 182], [120, 222], [120, 342]], UP, 200)],
+    forces: vortex(180, 262, 56, 104, 1, 200, 0.15, 12, 125, 415),
   },
   // --- circuits à rebonds
   { // quatre pans coupés se renvoient la balle

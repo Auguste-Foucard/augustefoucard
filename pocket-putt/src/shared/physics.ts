@@ -485,7 +485,9 @@ function step(cc: Compiled, b: Body, tick: number, movers: Mover[], ev: Ev, zs: 
       vx += (tx * 90 - vx) * 0.2; vy += (ty * 90 - vy) * 0.2;
     } else {
       const fr = wet ? AFLOAT : FRICTION[surf as Exclude<Surface, 'water'>], ease = Math.min(1, b.inn / EASE), lat = 1.6 * Math.max(0, Math.min(1, (400 - v0) / 240)); // une balle vive traverse et dévie ; lente, elle s'aligne sur le courant
+      let pris = false; // deux zones qui se recouvrent ne s'ajoutent pas : les flèches poussent partout pareil
       for (const f of flowsAt(cc, x, y)) if (inShape(f, x, y)) {
+        if (f.k !== 'wind') { if (pris) continue; pris = true; }
         const [dx, dy] = f.dir, al = vx * dx + vy * dy, up = f.k === 'boost' ? 1 + (P.dyn ?? 0) : 1; let g = f.k !== 'belt' && pulseOn(f.pulse, tick) ? f.f * GUST * up : 0;
         if (al < 0) g += 80; else if (al < drift(f) * up) g += fr.a + fr.k * v0 + 240;
         let ax = (dx * g - (vx - al * dx) * lat) * ease, ay = (dy * g - (vy - al * dy) * lat) * ease;

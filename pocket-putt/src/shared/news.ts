@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.3', date: '2027-01-01', title: 'Des terrains plus beaux et plus lisibles',
+    more: [['flag', 'Huit nouveaux terrains avec des flèches et des boules rebondissantes : Le Canon, Le Carrousel, Les Deux Toupies, Le Serpentin, Le Jackpot, La Fleur, Le Yoyo et La Grande Roue.']],
+    play: [['target', 'Tous les terrains sont à la même échelle : même taille de balle, même trou, et un tir à 50 % va aussi loin partout. Les grands parcours ont été redessinés pour tenir en entier à l’écran.'], ['spark', 'Toutes les flèches poussent ta balle exactement de la même façon, sur tous les terrains. Elles suivent les virages et prennent toute la largeur des couloirs, sans zone morte au bord.'], ['wstar', 'Les boules qui relancent ta balle ont toutes le même dessin rose et or. Elles s’enfoncent et vibrent quand tu tapes dedans.'], ['sapin', 'Le décor autour des terrains est refait : sable, neige, forêt, désert, roche, dalles, avec plus de plantes et des ombres plus douces.']] },
   { v: '7.2', date: '2027-01-01', title: 'Tes titres, bien rangés',
     play: [['user', 'Dans « Ton apparence », tes titres sont rangés par rareté : plus besoin de faire défiler toute la liste. Ta photo et ton titre restent visibles en haut pendant que tu choisis.']] },
   { v: '7.1', date: '2027-01-01', title: 'Des parties moins expédiées',

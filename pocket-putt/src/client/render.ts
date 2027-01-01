@@ -6,6 +6,7 @@ import { teesOf } from '../shared/tee.ts';
 import { ballOf, type Ball } from '../shared/data.ts';
 import { art, effect, ready, texture } from './balls.ts';
 import { idle } from './finish.ts';
+import { alentours, azur, lisiere } from './alentours.ts';
 import { biomeOf } from './skins.ts';
 import { Ambience, DECOR, depth, post, pour, wall, water, type Water } from './biomes.ts';
 
@@ -18,7 +19,7 @@ const P = (o: Partial<Pal>): Pal => ({
 });
 export const PAL: Record<Theme, Pal> = {
   jardin: P({}),
-  plage: P({ bg: '#f0d793', bg2: '#e6c97e', edge: '#e9e2d0', edgeTop: '#fffaf0', edgeDark: '#a99a78', props: ['palm', 'shell', 'parasol', 'shell'] }),
+  plage: P({ bg: '#f3cf92', bg2: '#e9bd7c', edge: '#e6d6b8', edgeTop: '#fff7e6', edgeDark: '#a98557', props: ['palm', 'shell', 'parasol', 'shell'] }),
   foret: P({ bg: '#3b7440', bg2: '#336638', g1: '#79b84e', g2: '#6dac45', edge: '#8a5a34', edgeTop: '#ad7a49', edgeDark: '#54341d', solid: '#7a5230', solidTop: '#c79a62', solidDark: '#4a2f1a', props: ['pine', 'tree', 'pine', 'mush'] }),
   desert: P({ bg: '#e2a95f', bg2: '#d69a50', g1: '#a9c65a', g2: '#9dbb50', edge: '#c96f42', edgeTop: '#e89464', edgeDark: '#86412a', sand: '#f7d58d', sand2: '#e4b969', props: ['cactus', 'rock', 'cactus', 'rock'] }),
   montagne: P({ bg: '#7f9a6d', bg2: '#728d61', g1: '#93cb67', g2: '#87c05c', edge: '#8b8f94', edgeTop: '#b5babf', edgeDark: '#565b62', solid: '#878d95', solidTop: '#aab0b8', solidDark: '#535962', props: ['rock', 'pine', 'rock', 'pine'] }),
@@ -90,16 +91,18 @@ function gear(g: Ctx, x: number, y: number, r: number, a: string, b: string, rot
 
 // ---------------------------------------------------------------- courants
 interface Arrow { x: number; y: number; /** 1 : grande, 0 : petite */ z: number; /** position le long du courant */ u: number }
-const field = new WeakMap<Force, Arrow[]>();
+const field = new WeakMap<Force, Arrow[]>(), semis = new WeakMap<Course, Arrow[]>();
 /** Semis de flèches d'un courant : en quinconce, aligné sur la plus longue arête de la zone, jamais coupé par un bord, un mur ou l'eau. */
 function arrows(c: Course, f: Force): Arrow[] {
   const had = field.get(f); if (had) return had; const cc = compile(c), [bx, by, bw, bh] = bbox(f), P: V[] = 'poly' in f ? f.poly : [[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]]; let ex = 1, ey = 0, top = 0;
   if ('poly' in f) P.forEach((a, i) => { const b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > top + 1) { top = l; ex = (b[0] - a[0]) / l; ey = (b[1] - a[1]) / l; } });
+  // Courant qui tourne : ses tronçons sont courts, leurs flèches se répartissent toutes ensemble.
+  const run = P.length === 4 && 'poly' in f, seme = semis.get(c) ?? []; semis.set(c, seme);
   const U = P.map((q) => q[0] * ex + q[1] * ey), V2 = P.map((q) => q[1] * ex - q[0] * ey), u0 = Math.min(...U), u1 = Math.max(...U), v0 = Math.min(...V2), v1 = Math.max(...V2), nu = Math.max(1, Math.round((u1 - u0) / 18)), nv = Math.max(1, Math.round((v1 - v0) / 15)), out: Arrow[] = [], [dx, dy] = f.dir;
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     const a = u0 + ((i + (nv > 1 ? 0.25 + (j % 2) * 0.5 : 0.5)) * (u1 - u0)) / nu, b = v0 + ((j + 0.5) * (v1 - v0)) / nv, x = a * ex - b * ey, y = a * ey + b * ex;
     if (![[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].every(([p, q]) => inShape(f, x + p, y + q) && inPoly(c.outline, x + p, y + q) && surfaceAt(c, x + p, y + q) !== 'water') || c.solids?.some((s) => inPoly(s.p, x, y)) || cc.caps.some((k) => segDist2(x, y, k) < (k.r + 6) ** 2)) continue;
-    out.push({ x, y, z: (i + j) % 2 ? 0 : 1, u: x * dx + y * dy });
+    if (run && seme.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < 150)) continue; const a1 = { x, y, z: run ? (seme.length % 3 ? 0 : 1) : (i + j) % 2 ? 0 : 1, u: x * dx + y * dy }; out.push(a1); seme.push(a1);
   }
   field.set(f, out); return out;
 }
@@ -113,20 +116,14 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   g.setTransform(v.s * dpr, 0, 0, v.s * dpr, v.ox * dpr, v.oy * dpr);
   const x0 = -v.ox / v.s, y0 = -v.oy / v.s, x1 = x0 + v.w / v.s, y1 = y0 + v.h / v.s;
   if (props) {
-    for (let i = 0; i < 26; i++) { g.fillStyle = p.bg2; g.beginPath(); g.ellipse(x0 + r() * (x1 - x0), y0 + r() * (y1 - y0), 26 + r() * 50, 14 + r() * 26, 0, 0, 7); g.fill(); }
-    const far = (x: number, y: number) => { for (const k of cc.caps) if (segDist2(x, y, k) < 38 * 38) return false; return true; };
-    for (let y = Math.floor(y0 / 54) * 54; y < y1 + 30; y += 54) for (let x = Math.floor(x0 / 54) * 54; x < x1 + 30; x += 54) {
-      const px = x + r() * 34, py = y + r() * 34, name = p.props[Math.floor(r() * p.props.length)];
-      if (inPoly(c.outline, px, py) || !far(px, py) || r() < 0.18) continue;
-      if (c.deco && Math.abs(Math.round(px * 7 + py * 3)) % 10 < 4) { if (c.deco.dust) { g.fillStyle = c.deco.dust; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(px, py + 9, 24, 11, 0, 0, 7); g.fill(); g.globalAlpha = 1; } const q = c.deco.props[Math.abs(Math.round(px + py)) % c.deco.props.length]; g.save(); g.translate(px, py); (PROPS[q] ?? PROPS.bush)(g, () => (Math.abs(px * 13.7) % 1)); g.restore(); continue; }
-      g.save(); g.translate(px, py); const k = 0.8 + r() * 0.4; g.scale(k, k); (PROPS[name] ?? DECOR[name])(g, r); g.restore();
-    }
+    const deco = c.deco; alentours(g, r, [x0, y0, x1, y1], c.theme, p.bg, (x, y, d) => !inPoly(c.outline, x, y) && cc.caps.every((k) => segDist2(x, y, k) >= d * d), deco ? (x, y) => { if (Math.abs(Math.round(x * 7 + y * 3)) % 10 >= 4) return false; if (deco.dust) { g.fillStyle = deco.dust; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(x, y + 9, 24, 11, 0, 0, 7); g.fill(); g.globalAlpha = 1; } const q = deco.props[Math.abs(Math.round(x + y)) % deco.props.length]; g.save(); g.translate(x, y); (PROPS[q] ?? PROPS.bush)(g, () => Math.abs(x * 13.7) % 1); g.restore(); return true; } : undefined, bio || c.theme === 'iles' || c.pal ? p.props.map((n) => PROPS[n] ?? DECOR[n]) : undefined, bio === 'lagon');
   }
   // Neige décorative : un liseré au pied des bordures, toujours à l'extérieur du terrain.
   if (c.deco?.dust || (c.theme === 'neige' && c.id[0] === 'x')) { const m = c.outline; g.fillStyle = c.deco?.dust ?? '#ffffff'; for (let i = 0; i < m.length; i++) { const a = m[i], b = m[(i + 1) % m.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 10; d < l; d += 46) { const x = a[0] + ((b[0] - a[0]) * d) / l, y = a[1] + ((b[1] - a[1]) * d) / l; g.beginPath(); g.ellipse(x, y + 8, 15 + (d % 7), 13, 0, 0, 7); g.fill(); } } }
   // Bordure
   g.lineJoin = 'round'; g.lineCap = 'round';
   if (c.theme !== 'iles') {
+    if (props) lisiere(g, (dy) => poly(g, c.outline, dy));
     poly(g, c.outline, 9); g.strokeStyle = 'rgba(30,25,45,.25)'; g.lineWidth = 27; g.stroke();
     poly(g, c.outline, 4); g.strokeStyle = p.edgeDark; g.lineWidth = 25; g.stroke();
     poly(g, c.outline); g.strokeStyle = p.edge; g.lineWidth = 25; g.stroke();
@@ -137,10 +134,10 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
     poly(g, c.outline); g.strokeStyle = p.edgeDark; g.lineWidth = 4; g.stroke();
   }
   g.save(); poly(g, c.outline); g.clip();
-  g.fillStyle = p.g1; g.fillRect(0, 0, W, H);
+  const vide = props && c.theme === 'iles' && bio !== 'lagon' && !!c.grounds?.some((q) => q.s === 'water'); g.fillStyle = vide ? azur(g, y0, y1, p.bg) : p.g1; g.fillRect(-9, -9, W + 18, H + 18);
   // Pelouse en losanges : deux tontes croisées, dans les tons du thème.
   const mow = () => { const q = 44, d = q * Math.SQRT2; for (const k of [1, -1]) { g.save(); g.globalAlpha = 0.55; g.translate(W / 2, H / 2); g.rotate((k * Math.PI) / 4); g.fillStyle = p.g2; for (let y = -(8 + H / 70) * d; y < (8 + H / 70) * d; y += 2 * q) g.fillRect(-W * 1.5 - H, y, W * 3 + 2 * H, q); g.restore(); } };
-  mow();
+  if (!vide) mow();
   for (const s of c.grounds ?? []) {
     if (s.s === 'grass') {
       if (s.look === 'planks') { planks(g, s); continue; }
@@ -151,7 +148,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
       continue;
     }
     const col = s.s === 'sand' ? [p.sand, p.sand2] : s.s === 'ice' ? ['#cdeefb', '#a9dcf1'] : s.s === 'snow' ? ['#ffffff', '#a9c4d8'] : s.s === 'mud' ? ['#94714a', '#7b5b39'] : s.s === 'tape' ? ['#f59a23', '#c96a0c'] : [p.liquid, p.liquid2];
-    if (c.theme === 'iles' && s.s === 'water' && bio !== 'lagon') { g.fillStyle = p.bg; g.fillRect(-9, -9, W + 18, H + 18); for (let i = 0; i < 13; i++) { g.save(); g.translate(62 + r() * (W - 124), 56 + r() * (H - 112)); g.scale(1.3, 1.1); PROPS.cloud(g, r); g.restore(); } continue; }
+    if (c.theme === 'iles' && s.s === 'water' && bio !== 'lagon') { g.fillStyle = props ? azur(g, y0, y1, p.bg) : p.bg; g.fillRect(-9, -9, W + 18, H + 18); for (let i = 0; i < 13; i++) { g.save(); g.translate(62 + r() * (W - 124), 56 + r() * (H - 112)); g.scale(1.3, 1.1); PROPS.cloud(g, r); g.restore(); } continue; }
     shape(g, s); g.fillStyle = col[1]; g.fill(); g.save(); g.clip();
     if (s.s === 'water' && sea) pour(g, sea); else { shape(g, s, 3); g.fillStyle = col[0]; g.fill(); }
     const [bx, by, bw, bh] = bbox(s), n = Math.min(90, (bw * bh) / 90);
@@ -170,7 +167,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   }
   // Courants : l'herbe est couchée, un ton plus sombre, sans contour. De petites flèches y sont tondues.
   const tint = (g.save(), new Path2D()); for (const f of c.forces ?? []) if (f.k !== 'wind') { if ('rect' in f) tint.rect(...f.rect); else if ('circle' in f) { tint.moveTo(f.circle[0] + f.circle[2], f.circle[1]); tint.arc(f.circle[0], f.circle[1], f.circle[2], 0, 7); } else { f.poly.forEach((q, i) => (i ? tint.lineTo(q[0], q[1]) : tint.moveTo(q[0], q[1]))); tint.closePath(); } } g.shadowColor = 'rgba(10,60,35,.5)'; g.shadowBlur = 5 * v.s * dpr; g.fillStyle = 'rgba(10,60,35,.13)'; g.fill(tint); g.restore(); // d'un seul tenant : aucune couture entre deux tronçons
-  for (const f of c.forces ?? []) if (f.k !== 'wind') { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = f.f > 400 ? 'rgba(255,255,255,.46)' : 'rgba(240,255,235,.36)'; for (const z of [0, 1]) { g.lineWidth = z ? 1.9 : 1.5; g.beginPath(); for (const a of arrows(c, f)) if (a.z === z) arrow(g, a, f); g.stroke(); } }
+  for (const f of c.forces ?? []) if (f.k !== 'wind') { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = 'rgba(248,255,242,.42)'; for (const z of [0, 1]) { g.lineWidth = z ? 1.9 : 1.5; g.beginPath(); for (const a of arrows(c, f)) if (a.z === z) arrow(g, a, f); g.stroke(); } }
   // Ombre portée de la bordure vers l'intérieur : donne le léger relief.
   if (c.theme !== 'iles') { g.save(); g.shadowColor = 'rgba(25,30,40,.55)'; g.shadowBlur = 7 * v.s * dpr; g.shadowOffsetY = 6 * v.s * dpr; poly(g, c.outline); g.strokeStyle = p.edgeDark; g.lineWidth = 3; g.stroke(); g.restore(); }
   // Zone de départ : l'herbe tondue en damier, un ton plus sombre. Ni contour ni repère.
@@ -196,8 +193,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   for (const b of c.bumps ?? []) {
     disc(g, b.x + 2, b.y + 8, b.r, 'rgba(30,25,45,.22)');
     if (b.look) { bumpLook(g, b.x, b.y, b.r, b.look); continue; }
-    if (b.m === 'spring') { disc(g, b.x, b.y + 2.5, b.r, '#8f1d5e'); disc(g, b.x, b.y, b.r, '#ff3f8e'); disc(g, b.x, b.y, b.r * 0.78, '#ffffff'); disc(g, b.x, b.y, b.r * 0.62, '#ffd257'); star(g, b.x, b.y, b.r * 0.42, b.r * 0.19, 5, '#ff3f8e'); }
-    else if (b.m === 'rubber') { disc(g, b.x, b.y + 2, b.r, '#8c1f2b'); disc(g, b.x, b.y, b.r, '#e23f45'); disc(g, b.x, b.y, b.r * 0.68, '#fff6ea'); disc(g, b.x, b.y, b.r * 0.36, '#e23f45'); }
+    if (b.m === 'spring' || b.m === 'rubber') boule(g, b);
     else if (bio) post(g, b, bio);
     else if (c.brick) { disc(g, b.x, b.y + 2.5, b.r, p.solidDark); disc(g, b.x, b.y, b.r, p.solidTop); g.fillStyle = bricks(g); g.beginPath(); g.arc(b.x, b.y + 0.6, b.r - 0.8, 0, 7); g.fill(); g.strokeStyle = p.solidDark; g.lineWidth = 1; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke(); }
     else if (c.theme === 'foret') { disc(g, b.x, b.y + 2, b.r, '#4a2f1a'); disc(g, b.x, b.y, b.r, '#7a5230'); disc(g, b.x, b.y, b.r - 3.5, '#d8ae74'); g.strokeStyle = '#b98a52'; g.lineWidth = 1.5; for (let q = b.r - 8; q > 2; q -= 5) { g.beginPath(); g.arc(b.x + 1, b.y, q, 0, 7); g.stroke(); } }
@@ -230,6 +226,16 @@ function solidLook(g: Ctx, p: V[], look: string) {
   // Chalet vu de dessus : toit de neige à deux pentes, cheminée, fenêtres éclairées.
   g.fillStyle = '#7a4630'; g.fillRect(x, y + 2, w, h); g.fillStyle = '#ffd45e'; for (let i = 0; i < 3; i++) g.fillRect(x + w * (0.18 + i * 0.27), y + h - 3, 9, 4); g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(x, y, w, h - 3, 5); g.fill(); g.fillStyle = '#d3e4ef'; g.beginPath(); g.roundRect(x, y + h / 2 - 1, w, h / 2 - 2, [0, 0, 5, 5]); g.fill(); g.strokeStyle = '#a9c4d8'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x + 2, y + h / 2 - 1); g.lineTo(x + w - 2, y + h / 2 - 1); g.stroke(); g.fillStyle = '#a9493c'; g.fillRect(x + w * 0.68, y + 7, 13, 13); g.fillStyle = '#5a2a28'; g.fillRect(x + w * 0.68 + 3, y + 10, 7, 7); g.strokeStyle = '#7fa0b6'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(x, y, w, h, 5); g.stroke();
 }
+/**
+ * La boule qui relance : la même partout, rose et or, pour la reconnaître d'un coup d'œil.
+ * `a` : enfoncement (1 au choc, puis il oscille jusqu'à 0) dans la direction (dx, dy). `feu` : éclat du choc.
+ */
+export function boule(g: Ctx, { x, y, r }: { x: number; y: number; r: number }, a = 0, dx = 0, dy = 0, feu = 0) {
+  disc(g, x, y + 2.5, r, '#8f1d5e'); disc(g, x, y, r, '#c42a77');
+  g.save(); g.translate(x + dx * a * r * 0.2, y + dy * a * r * 0.2); const t = Math.atan2(dy, dx); g.rotate(t); g.scale(1 - 0.17 * a, 1 + 0.1 * a); g.rotate(-t);
+  disc(g, 0, 0, r * 0.96, '#ff3f8e'); disc(g, 0, 0, r * 0.78, '#ffffff'); disc(g, 0, 0, r * 0.62, feu > 0 ? '#ffe88a' : '#ffd257'); g.rotate(a * 0.35); star(g, 0, 0, r * (0.42 + 0.1 * feu), r * (0.19 + 0.05 * feu), 5, '#ff3f8e');
+  if (feu > 0) { g.globalAlpha = feu * 0.55; disc(g, 0, 0, r * 0.8, '#ffffff'); g.globalAlpha = 1; } g.restore();
+}
 function bumpLook(g: Ctx, x: number, y: number, r: number, look: string) {
   if (look === 'gift') { disc(g, x, y + 2, r, '#9db9cc'); disc(g, x, y, r, '#ffffff'); giftBox(g, x - r * 0.68, y - r * 0.68, r * 1.36, r * 1.36, Math.round(x + y)); return; }
   if (look === 'ornament') { disc(g, x, y + 2, r, '#7d1a2a'); disc(g, x, y, r, '#e23f45'); g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.strokeStyle = '#ffd45e'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 9; i++) g.lineTo(x - r + (i * r) / 4, y + (i % 2 ? 4 : -4)); g.stroke(); g.restore(); disc(g, x - r * 0.35, y - r * 0.4, r * 0.24, 'rgba(255,255,255,.8)'); disc(g, x, y - r, 3.4, '#ffd45e'); return; }
@@ -253,7 +259,7 @@ export interface DrawBall { x: number; y: number; ball: Ball; lvl?: number; team
 const PAIRS = ['#7a4fd0', '#ef7d1a', '#0f9d8c', '#e0407b', '#2f6fe0', '#c79a00'];
 export class Scene {
   ripples: { x: number; y: number; o: number }[] = []; private sea: Water | null; private air: Ambience; private splashes: { x: number; y: number; t: number; hot: boolean }[] = [];
-  parts: Particle[] = []; /** bumpers touchés à l'instant */ lit: { b: Bump; t: number }[] = [];
+  parts: Particle[] = []; /** bumpers touchés à l'instant */ lit: { b: Bump; t: number; dx: number; dy: number }[] = [];
   c: Course;
   constructor(c: Course) {
     this.c = c;
@@ -295,7 +301,7 @@ export class Scene {
     g.globalAlpha = 1;
     for (const f of c.forces ?? []) {
       if (f.k !== 'wind') { // une vague de lumière remonte les flèches dans le sens du courant : on voit d'un coup d'œil où il mène
-        const L = arrows(c, f), w = 92, sp = f.f > 400 ? 150 : 74; g.strokeStyle = '#fff'; g.lineWidth = 2;
+        const L = arrows(c, f), w = 92, sp = 105; g.strokeStyle = '#fff'; g.lineWidth = 2;
         for (let l = 0; l < 3; l++) { g.globalAlpha = [0.12, 0.26, 0.42][l]; g.beginPath(); let any = false; for (const a of L) { const d = ((((a.u - time * sp) % w) + w) % w) / w, h = 1 - Math.abs(d - 0.5) * 5.2, q = h <= 0 ? -1 : h < 0.34 ? 0 : h < 0.7 ? 1 : 2; if (q === l) { arrow(g, a, f); any = true; } } if (any) g.stroke(); }
         g.globalAlpha = 1; continue;
       }
@@ -318,10 +324,10 @@ export class Scene {
     }
   }
   /** Le bumper touché s'allume et gonfle un instant. */
-  ping(x: number, y: number) { let best: Bump | null = null, d = 1e9; for (const b of this.c.bumps ?? []) { const e = Math.hypot(b.x - x, b.y - y) - b.r; if (e < d) { d = e; best = b; } } if (best && d < 16) this.lit.push({ b: best, t: performance.now() }); }
+  ping(x: number, y: number) { let best: Bump | null = null, d = 1e9; for (const b of this.c.bumps ?? []) { if (b.look || (b.m !== 'spring' && b.m !== 'rubber')) continue; const e = Math.hypot(b.x - x, b.y - y) - b.r; if (e < d) { d = e; best = b; } } if (!best || d >= 16) return; const l = Math.hypot(best.x - x, best.y - y) || 1, b = best; this.lit = this.lit.filter((q) => q.b !== b); this.lit.push({ b, t: performance.now(), dx: (b.x - x) / l, dy: (b.y - y) / l }); }
   over(g: Ctx, tick: number, time: number, near: boolean) {
     const c = this.c;
-    this.lit = this.lit.filter(({ b, t }) => { const u = (performance.now() - t) / 260; if (u >= 1) return false; const r = b.r * (1 + 0.22 * Math.sin(u * Math.PI)); disc(g, b.x, b.y, r, '#ff3f8e'); disc(g, b.x, b.y, r * 0.8, '#ffffff'); disc(g, b.x, b.y, r * 0.62, '#ffe88a'); star(g, b.x, b.y, r * 0.42, r * 0.19, 5, '#ff3f8e'); g.globalAlpha = 1 - u; g.strokeStyle = '#ffd257'; g.lineWidth = 4 * (1 - u); g.beginPath(); g.arc(b.x, b.y, r + 14 * u, 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
+    this.lit = this.lit.filter(({ b, t, dx, dy }) => { const u = (performance.now() - t) / 620; if (u >= 1) return false; const a = Math.exp(-4.2 * u) * Math.cos(u * 21); g.globalAlpha = (1 - u) ** 2; g.strokeStyle = '#ffd257'; g.lineWidth = 1 + 3.5 * (1 - u); g.beginPath(); g.arc(b.x, b.y, b.r + 3 + 15 * (1 - (1 - u) ** 3), 0, 7); g.stroke(); g.globalAlpha = 1; boule(g, b, a, dx, dy, Math.max(0, 1 - u * 2.4)); return true; });
     for (const m of c.movers ?? []) {
       if (m.k === 'gate') {
         if (m.look === 'garland') { const on = gateOpen(m, tick), u = (tick / 120 / m.period + (m.phase ?? 0)) % 1, l = on ? 1 - (u * m.period) / m.open : 0; for (const e of [m.a, m.b]) { disc(g, e[0], e[1] + 1.5, m.r, '#1f3b2c'); disc(g, e[0], e[1], m.r, '#2f9d57'); disc(g, e[0], e[1], m.r * 0.55, on ? (l < 0.25 ? '#f6b52c' : '#9dffb0') : '#ff5a4a'); } if (!on) { g.strokeStyle = 'rgba(20,20,50,.25)'; g.lineWidth = 9; ln(g, m.a, m.b, 7); candy(g, m.a, m.b, m.r); } continue; }

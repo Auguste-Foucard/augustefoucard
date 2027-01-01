@@ -18,7 +18,7 @@ const side = (p: V[], w: number): V[] => p.map((v, i) => { const n = nor(p, i); 
 /** Couloir de demi-largeur w le long d'un chemin, bouts arrondis. */
 export const tube = (p: V[], w: number): V[] => { const cap = (i: number, s: number): V[] => { const n = nor(p, i), [x, y] = p[i]; return [-60, -30, 0, 30, 60].map((d) => { const a = (d * Math.PI) / 180, c = Math.cos(a), z = Math.sin(a) * s; return [q(x + w * (n[1] * s * c + n[0] * z)), q(y + w * (-n[0] * s * c + n[1] * z))] as V; }); }; return [...side(p, -w), ...cap(p.length - 1, 1), ...side(p, w).reverse(), ...cap(0, -1)]; };
 /** Courant qui suit un chemin : une bande par tronçon, toujours dans l'axe. */
-export const flux = (p: V[], w: number, f = 180, k: Force['k'] = 'slope', step = 2): Force[] => { const A = side(p, -w), B = side(p, w), out: Force[] = []; for (let i = 0; i < p.length - 1; i += step) { const j = Math.min(p.length - 1, i + step), l = Math.hypot(p[j][0] - p[i][0], p[j][1] - p[i][1]); if (l < 1) continue; const poly: V[] = []; for (let m = i; m <= j; m++) poly.push(A[m]); for (let m = j; m >= i; m--) poly.push(B[m]); out.push({ k, f, dir: [(p[j][0] - p[i][0]) / l, (p[j][1] - p[i][1]) / l], poly }); } return out; };
+export const flux = (p: V[], w: number, f = 180, k: Force['k'] = 'slope', step = 1): Force[] => { const A = side(p, -w), B = side(p, w), out: Force[] = []; for (let i = 0; i < p.length - 1; i += step) { const j = Math.min(p.length - 1, i + step), l = Math.hypot(p[j][0] - p[i][0], p[j][1] - p[i][1]); if (l < 1) continue; const poly: V[] = []; for (let m = i; m <= j; m++) poly.push(A[m]); for (let m = j; m >= i; m--) poly.push(B[m]); out.push({ k, f, dir: [(p[j][0] - p[i][0]) / l, (p[j][1] - p[i][1]) / l], poly }); } return out; };
 /** Zone simple. */
 export const cour = (z: V[] | [number, number, number, number], dir: V, f = 180, k: Force['k'] = 'slope'): Force => { const l = Math.hypot(...dir); return { k, f, dir: [dir[0] / l, dir[1] / l], ...(Array.isArray(z[0]) ? { poly: z as V[] } : { rect: z as [number, number, number, number] }) }; };
 export const turbo = (z: V[] | [number, number, number, number], dir: V, f = 620) => cour(z, dir, f, 'boost');
@@ -85,7 +85,7 @@ export const TERRAINS4: Course[] = [
     outline: tube(S1, 52), tee: [144, 480, 72, 66], start: [180, 522], hole: [112, 80], forces: flux(S1.slice(9, 48), 48, 170) },
   { id: 'bobsleigh', name: 'Le Bobsleigh', theme: 'neige', diff: 3, limit: 85, edge: rail, tip: 'Sur la glace, rien ne freine. Laisse les parois relevées tenir ta trajectoire.',
     outline: tube(BOB, 42), tee: [70, 44, 88, 60], start: [88, 74], hole: [268, 510],
-    grounds: BOB.slice(9, 52).map((v) => ({ s: 'ice' as const, circle: [v[0], v[1], 60] as [number, number, number] })), forces: [...flux(BOB.slice(7, 20), 38, 240), ...flux(BOB.slice(24, 34), 38, 160), ...flux(BOB.slice(36, 56), 38, 160)] },
+    grounds: [{ s: 'ice', poly: tube(BOB.slice(9, 52), 46) }], forces: [...flux(BOB.slice(7, 20), 38, 240), ...flux(BOB.slice(24, 34), 38, 160), ...flux(BOB.slice(36, 56), 38, 160)] },
   { id: 'cascade', name: 'La Cascade', theme: 'foret', diff: 3, limit: 85, edge: rail, tip: 'Trois bassins, trois chutes. Laisse-toi tomber du bon côté à chaque marche.',
     outline: rond(24, 24, 336, 576, 60), tee: [90, 46, 180, 54], start: [180, 74], hole: [180, 520],
     bars: [...murs(curve([[24, 190], [90, 176], [170, 186], [226, 150]])), ...murs(curve([[336, 340], [270, 326], [190, 336], [134, 300]])), ...murs(curve([[24, 474], [70, 462], [116, 440]]))],

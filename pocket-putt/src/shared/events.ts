@@ -4,6 +4,7 @@
  * tant qu'il réutilise les surfaces, habillages et animations déjà connus du moteur.
  */
 import { earn } from './titres.ts';
+import { apprete } from './couloirs.ts';
 import { addCourse, addDecorated, baseId, COURSES, course } from './courses.ts';
 import { inPoly, type Course } from './course.ts';
 import { surfaceAt } from './physics.ts';
@@ -25,7 +26,7 @@ export interface EventDef {
 export const EVENTS = new Map<string, EventDef>();
 export const EV_AVATARS: Record<string, [string, string]> = {};
 export function register(e: EventDef) {
-  EVENTS.set(e.id, e); e.courses.forEach(addCourse); addDecorated(e.id, e.deco);
+  EVENTS.set(e.id, e); e.courses = e.courses.map(apprete); e.courses.forEach(addCourse); addDecorated(e.id, e.deco);
   for (const b of e.balls) BALL.set(b.id, { ...b, st: {}, skin: true });
   if (e.balls.length) ACH['col_' + e.id] = setAch(e.name, `Réunis les ${e.balls.length} balles de l’événement`, e.balls.map((b) => b.id), 1000, 25);
   Object.assign(VICTORIES, e.victories); Object.assign(EV_AVATARS, e.avatars);

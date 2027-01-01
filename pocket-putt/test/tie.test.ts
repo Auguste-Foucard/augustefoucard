@@ -12,7 +12,7 @@ test('terrains de tie-break : du tout près au très loin, et la cible toujours 
     const c = course(id), cc = compile(c), [tx, ty] = c.target!, [x, y] = c.start; assert.equal(c.id, id); assert.ok(c.tie); far.push(Math.hypot(tx - x, ty - y)); let best = 1e9;
     for (let a = 0; a < 360; a += 1.5) for (let p = 100; p <= 1000; p += 25) { const r = simulate(cc, x, y, { tick: 0, dx: Math.trunc(Math.cos(a / 57.2958) * p), dy: Math.trunc(Math.sin(a / 57.2958) * p), mods: 0 }, NEW); if (!r.water) best = Math.min(best, Math.hypot(r.x - tx, r.y - ty)); }
     assert.ok(best < 60, `${id} : au mieux à ${best}`);
-  } assert.ok(TARGETS.length >= 18); assert.ok(Math.min(...far) < 230); assert.ok(Math.max(...far) > 600); assert.ok(far.filter((d) => d > 400).length >= 4);
+  } assert.ok(TARGETS.length >= 18); assert.ok(Math.min(...far) < 230); assert.ok(Math.max(...far) > 400); assert.ok(far.filter((d) => d > 350).length >= 8);
 });
 test('longs tie-breaks : cible entière sur le terrain, atteinte en quelques tirs par des joueurs virtuels, au même nombre de tirs', () => {
   const near = (r: number) => [...RIVALS].sort((a, b) => Math.abs(a.r - r) - Math.abs(b.r - r)).slice(0, 6);
