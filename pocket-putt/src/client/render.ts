@@ -428,12 +428,16 @@ const LIFT = Float32Array.from({ length: 257 }, (_, i) => { const z = Math.min(0
  * `poses` contient plusieurs orientations quand elle tourne vite : leur moyenne donne un filé, comme sur une vraie balle. `px` : taille d'une unité à l'écran.
  */
 export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses: Rot[], px: number, fine = false, who: object = g.canvas) {
-  const n = fine ? Math.min(b.solo ? 320 : 160, Math.ceil(r * (b.solo ? 3 : 2))) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))), TX = !fine || (b.solo && n < 90) ? 96 : b.solo && n > 180 ? 384 : 192; let p = spheres.get(n)!, q = balls.get(who)!;
+  const n = fine ? Math.min(b.solo ? 320 : 256, Math.ceil(r * (b.solo ? 3 : 2))) : Math.max(16, Math.min(96, Math.ceil(BALL_R * 2 * px))), TX = !fine || (b.solo && n < 90) ? 96 : n > (b.solo ? 180 : 130) ? 384 : 192; let p = spheres.get(n)!, q = balls.get(who)!;
   if (!p) { p = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = ((i + 0.5) * 2) / n - 1, Y = ((j + 0.5) * 2) / n - 1, l = Math.hypot(X, Y), f = l > 0.999 ? 0.999 / l : 1, k = (j * n + i) * 4; p[k] = X * f; p[k + 1] = Y * f; p[k + 2] = Math.sqrt(Math.max(0, 1 - (l * f) ** 2)); p[k + 3] = l > 1.12 ? 0 : 1; } spheres.set(n, p); }
   if (q?.n !== n) { const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!; q = { n, cv, g: c, img: c.createImageData(n, n) }; balls.set(who, q); }
   const t = skin(b, TX), o = q.img.data, h = TX / 2 - 0.01, w = 1 / poses.length;
   for (let k = 0; k < p.length; k += 4) {
     if (!p[k + 3]) continue; const X = p[k], Y = p[k + 1], Z = p[k + 2]; let R = 0, G = 0, B = 0;
+    if (fine) { // vu de près (accueil, fiches) : chaque point mélange ses quatre voisins, les bords du motif restent lisses
+      const m = poses[0], z = Math.min(255.99, Math.abs(X * m[6] + Y * m[7] + Z * m[8]) * 256), e = z | 0, f = (LIFT[e] + (LIFT[e + 1] - LIFT[e]) * (z - e)) * h, U = Math.max(0, Math.min(TX - 1.01, h + (X * m[0] + Y * m[1] + Z * m[2]) * f - 0.5)), V = Math.max(0, Math.min(TX - 1.01, h + (X * m[3] + Y * m[4] + Z * m[5]) * f - 0.5)), u = U | 0, v = V | 0, a = U - u, c = V - v, i = (v * TX + u) * 4, j = i + TX * 4, A = (1 - a) * (1 - c), D = a * (1 - c), E = (1 - a) * c, F = a * c;
+      o[k] = t[i] * A + t[i + 4] * D + t[j] * E + t[j + 4] * F; o[k + 1] = t[i + 1] * A + t[i + 5] * D + t[j + 1] * E + t[j + 5] * F; o[k + 2] = t[i + 2] * A + t[i + 6] * D + t[j + 2] * E + t[j + 6] * F; o[k + 3] = 255; continue;
+    }
     for (const m of poses) { const z = Math.abs(X * m[6] + Y * m[7] + Z * m[8]), f = LIFT[Math.min(256, (z * 256) | 0)] * h, u = Math.max(0, Math.min(TX - 1, (h + (X * m[0] + Y * m[1] + Z * m[2]) * f) | 0)), v = Math.max(0, Math.min(TX - 1, (h + (X * m[3] + Y * m[4] + Z * m[5]) * f) | 0)), i = (v * TX + u) * 4; R += t[i]; G += t[i + 1]; B += t[i + 2]; }
     o[k] = R * w; o[k + 1] = G * w; o[k + 2] = B * w; o[k + 3] = 255;
   }

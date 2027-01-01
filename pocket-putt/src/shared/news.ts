@@ -6,6 +6,7 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '8.2', date: '2027-01-01', title: 'Des fiches bien nettes', fix: [['user', 'Sur la fiche d’un joueur, sa balle et ses effets restent dans leur case.'], ['spark', 'Le dessin des balles est bien plus net sur l’accueil et sur les fiches.'], ['check', 'Après une défaite, la série actuelle affiche 0, plus jamais un nombre négatif.']] },
   { v: '8.1', date: '2027-01-01', title: 'Des ressorts qui renvoient vraiment', play: [['spark', 'Les ressorts ronds renvoient la balle bien plus fort, sur tous les terrains, même quand tu les touches doucement ou à pleine force.']], fix: [['flag', 'La zone de départ ne déborde plus sur les flèches : six terrains corrigés, dont Le Serpent.'], ['user', 'Pendant un replay, touche un joueur du tableau de marque : sa fiche s’ouvre, le replay continue.']] },
   { v: '8.0', date: '2027-01-01', title: 'Tous les joueurs ont leur fiche',
     feat: [['friends', 'Touche le nombre de joueurs en ligne, à l’accueil : tu vois tous ceux qui jouent en ce moment, amis ou non. Invite-les, ajoute-les ou regarde leur partie.'], ['user', 'Touche un pseudo ou une photo n’importe où, même en pleine partie : la fiche du joueur s’ouvre, avec sa balle, son classement, ses séries et ses trois dernières parties.']],
