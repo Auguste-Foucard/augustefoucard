@@ -2,11 +2,14 @@
 import { SEM } from '../shared/semaine.ts';
 import { course } from '../shared/courses.ts';
 import { H, sizeOf, W, type Course } from '../shared/course.ts';
-import { BALL_R, MODS, WAVE_R, compile, flowAt, HOLE_R, HZ, forceOf, grain, seized, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimEvent, type SimResult, type World } from '../shared/physics.ts';
+import { BALL_R, HZ, MODS, SPIN, TUNE, WAVE_R, type Act, type Area, compile, flowAt, HOLE_R, forceOf, grain, seized, simulate, speedOf, spread, surfaceAt, type Params, type Shot, type SimEvent, type SimResult, type World } from '../shared/physics.ts';
 import { drawBubble, drawField, drawMoor, drawRam, drawAegis, drawDizzy, drawRipples, drawShade, drawVeil, drawWave, drawWraith, type Ripple } from './atouts.ts';
 import { inTee, teeClamp } from '../shared/tee.ts';
-import { BALL, POWERS, QUICK, type PowerId, RARITIES } from '../shared/data.ts';
-import { aimP, aside, mark, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, type Match, type Seg, type Slot } from '../shared/match.ts';
+import { ACT, BALL, cardTint, PORTAL, POWERS, QUICK, type PowerId } from '../shared/data.ts';
+import { spotErr } from '../shared/cartes.ts';
+import { hex, paintDock, paintFly, paintNote, paintSpot, type Played, type View as CardView } from './dock.ts';
+import { drawArea, drawBadge, drawGiant, drawMirror, drawReach, drawSpot, drawWard, spotR } from './pouvoirs.ts';
+import { aimP, aside, mark, modOf, radius, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { biomeOf, pickBiome, skin } from './skins.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
@@ -21,8 +24,7 @@ import * as clk from './clock.ts';
 
 /** Durée de l'alerte de fin de tour, en secondes. */
 const HURRY = 5;
-/** Un atout dans son hexagone, comme sur sa carte. */
-export const hex = (id: PowerId, c = '') => `<span class="hex ${c}" style="color:${POWERS[id].color}"><i>${icon(id)}</i></span>`;
+export { hex };
 export const TEAM = ['#2f86d6', '#e23f45', '#f0a21f', '#3f9d5a'];
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Trajet d'une balle pendant le tir en cours. */
@@ -31,7 +33,7 @@ interface Track { path: number[]; at: number; holed: boolean; water: boolean; ki
 interface Aim { dx: number; dy: number; p: number }
 /** Balle côté client : `set` = posée dans la zone de départ mais encore déplaçable. */
 type Ball = Match['balls'][number] & { set?: boolean };
-interface Ghost { /** sous l'eau, poussée par un obstacle : elle va revenir */ under?: boolean; /** tombée dans le trou, poussée par un obstacle */ drop?: boolean; /** hauteur du vol après une catapulte, de 0 à 1 */ air?: number; /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; /** point de contact à montrer cette image */ touch?: [number, number]; /** place de son pseudo autour de la balle, et décalage affiché */ lab?: { k: number; x: number; y: number }; /** traînée native de sa balle */ path: Path; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
+interface Ghost { /** rayon affiché : Colosse grossit, Miniature rétrécit */ r?: number; /** sous l'eau, poussée par un obstacle : elle va revenir */ under?: boolean; /** tombée dans le trou, poussée par un obstacle */ drop?: boolean; /** hauteur du vol après une catapulte, de 0 à 1 */ air?: number; /** adversaire virtuel : ses gestes de placement à venir, [x, y, tick], et sa balle apparaît */ sit?: [number, number, number][]; pop?: number; /** visible à l'image précédente */ seen?: boolean; tr: Track | null; x: number; y: number; /** orientation de la balle, et ses poses intermédiaires sur cette image */ rot: Rot; poses: Rot[]; /** vitesse de la surface de la balle : elle rejoint sa vitesse de déplacement plus ou moins vite selon le sol */ sx: number; sy: number; /** choc : la balle s'écrase un instant contre ce qu'elle touche */ hit: { t: number; a: number; p: number } | null; mark: [number, number] | null; sunk: number; puff: boolean; /** point de contact à montrer cette image */ touch?: [number, number]; /** place de son pseudo autour de la balle, et décalage affiché */ lab?: { k: number; x: number; y: number }; /** traînée native de sa balle */ path: Path; /** entraînée par une zone à flèches : intensité de l'effet et sens */ flow: number; dir: readonly [number, number]; /** écart d'affichage qui se résorbe quand le serveur confirme un tir */ ox: number; oy: number; /** vitesse affichée (unités/s) et direction */ v: number; a: number; say?: { t: number; text: string } }
 /** Tir affiché : une seule balle est frappée à la fois, les autres suivent si elles sont percutées. */
 interface Play { s: number; seg: Seg; r: SimResult; view: number; ev: number; /** dernier choc montré à l'instant exact du contact */ snap?: number; /** mon tir, pas encore confirmé : la dispersion est tirée par le serveur */ pend?: boolean; /** le calcul local diffère du serveur : sa position l'emporte à l'arrêt */ bad?: boolean }
 /** Distance au centre de la cible, à l'échelle d'une vraie balle. */
@@ -43,21 +45,23 @@ export const BEAM = 0.25 * BALL_R;
 export const beamReach = (n: number) => BALL_R + (n < 100 ? 2.9 * n : 290 + 1.8 * (n - 100));
 /** Du geste (points d'écran) au pourcentage : le même pour tout le monde. Un point vaut 0,3 % au départ et 0,75 % à 100 % ; plus de Force se tire plus loin, sans rendre le doigt nerveux. */
 export const pull = (l: number) => l * (0.3 + 0.0011 * l);
+/** Micro-tir : jusqu'à 40 %, le doigt parcourt deux fois plus ; le reste de la course mène au même maximum. */
+export const finer = (u: number, f: number) => { const T = travel(f), a = travel(Math.min(40, f / 2)), L = u * T; return L < 2 * a ? pull(L / 2) : pull(a + ((L - 2 * a) * (T - a)) / (T - 2 * a)); };
 /** L'inverse : la course du doigt pour un pourcentage. */
 export const travel = (n: number) => (Math.sqrt(0.09 + 0.0044 * n) - 0.3) / 0.0022;
 /** Énergie ressentie d'un tir, de 0 à 1 : sa vraie vitesse de départ, donc la Force de la balle autant que le geste. Règle le son, l'onde, les éclats et la vibration. */
 export const energy = (P: Params, s: { dx: number; dy: number; mods?: number }) => Math.min(1, 0.12 + (0.88 * P.vmax * Math.hypot(s.dx, s.dy) * ((s.mods ?? 0) & 1 ? 1.25 : 1)) / 1000 / 1570);
 const SHOCK = ['wall', 'stone', 'mover', 'rubber', 'candy', 'spring', 'hit'], CALM = matchMedia('(prefers-reduced-motion: reduce)');
-const STOPS = ['wall', 'stone', 'rubber', 'candy', 'mover', 'hit', 'portal', 'lip'];
+const STOPS = ['wall', 'stone', 'rubber', 'candy', 'mover', 'hit', 'swap', 'portal', 'lip'];
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 
 export class Game {
-  /** agrandissement des textes et du trait de visée sur un terrain affiché plus petit */ private u = 1; /** champs de Répulsion affichés, et leurs contacts ; ondes et spectres en cours */ private shields: { k: number; hits: Ripple[] }[] = []; private waves: { x: number; y: number; t: number }[] = []; private wraiths: { x: number; y: number; t: number }[] = [];
+  /** agrandissement des textes et du trait de visée sur un terrain affiché plus petit */ private u = 1; /** champs de Répulsion affichés, et leurs contacts ; ondes et spectres en cours */ private shields: { k: number; hits: Ripple[] }[] = []; private waves: { x: number; y: number; t: number; R?: number }[] = []; private wraiths: { x: number; y: number; t: number }[] = [];
   bg = $('#bg') as unknown as HTMLCanvasElement; fg = $('#fg') as unknown as HTMLCanvasElement; g = this.fg.getContext('2d')!; hud = $('#hud');
   v: View = { s: 1, ox: 0, oy: 0, w: 1, h: 1 }; dpr = 1; c: Course = course('potager'); scene = new Scene(this.c);
   m: Match | null = null; /** traces laissées sur le sol */ private marks: { x: number; y: number; X: number; Y: number; s: string; t: number }[] = []; /** dernière position pas encore montrée aux amis */ private owe = false; private elim: { x: number; y: number; t: number; c: string } | null = null; me = -1; gh: Ghost[] = []; play: Play | null = null; uid = ''; overlay = false;
   /** doigt qui pose la balle ; lumière du damier, et dernier toucher hors de la zone */ private drop: number | null = null; private lit = 0; private call = -1e9;
-  aim: { id: number; x: number; y: number; /** dernier point pris en compte */ X?: number; Y?: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number; /** le doigt a déjà quitté cette zone : ce n'est plus une simple pression */ far: boolean } | null = null; armed = new Set<number>(); sent = false;
+  aim: { id: number; x: number; y: number; /** dernier point pris en compte */ X?: number; Y?: number; dx: number; dy: number; p: number; ok: boolean; max: number; /** en deçà, relâcher annule le tir */ dead: number; /** le doigt a déjà quitté cette zone : ce n'est plus une simple pression */ far: boolean } | null = null; armed = new Set<number>(); sent = false; /** côté choisi pour Effet latéral */ private side = 1;
   /** une toile par balle, voir drawRoll */ private discs: object[] = [];
   /** rectangle du terrain visible sous le tableau de marque, en unités du terrain */ private see = [0, 0, W, H]; private last = 0; private begun = false; private hudKey = ''; fps = 60;
   /** appelé quand le terrain est prêt : la présentation s'efface */ intro: () => void = () => {}; private told = ''; private secs = 0;
@@ -121,7 +125,7 @@ export class Game {
     // Un autre est en train de placer sa balle : une remise à jour ne la fait pas disparaître.
     if (same && old) m.balls.forEach((b, i) => { const o = old.balls[i] as Ball; if (i !== mine && b.place && o?.place && o.set) Object.assign(b, { x: o.x, y: o.y, set: true }); });
     this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
-    if (!same) { this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; this.hops = []; }
+    if (!same) { this.shut(); this.zones.clear(); if (old?.id !== m.id) this.log = []; this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; this.hops = []; }
     const was = this.play, seg = m.balls.find((b) => b.seg)?.seg; // dernier tir : s'il était déjà à l'écran, il reprend là où il en était
     const again = !!same && !!was && !was.pend && !!seg && was.seg.shot.tick === seg.shot.tick && was.seg.x === seg.x && was.seg.y === seg.y; if (same && was && !again) this.flush(was);
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
@@ -134,37 +138,85 @@ export class Game {
   }
   /** Prépare l'affichage d'un tir : même calcul que le serveur, balles percutées comprises. */
   private start(s: number, seg: Seg, view: number): Play {
-    const m = this.m!, r = simulate(compile(this.c), seg.x, seg.y, seg.shot, m.slots[s].P, { record: true, others: aside(m.slots, seg), t: m.slots[s].team, home: seg.h });
+    const m = this.m!, r = simulate(compile(this.c), seg.x, seg.y, seg.shot, m.slots[s].P, { record: true, others: aside(m.slots, seg), t: m.slots[s].team, home: seg.h, areas: seg.z });
     for (const g of this.gh) g.tr = null; const set = (k: number, t: Track) => { const g = this.gh[k]; g.tr = t; g.puff = false; g.sunk = 0; };
     set(s, { path: r.path, at: r.at, holed: r.holed, water: r.water, hit: true, x: r.x, y: r.y }); for (const o of r.others) set(o.k, o);
     return (this.play = { s, seg, r, view, ev: 0 });
   }
   /** Le tir affiché est-il fini, balles immobiles ? */
   get still() { return !this.play || this.play.view >= this.play.r.end; }
-  /** Atouts déjà annoncés, et annonces qui attendent leur tour. */
-  private told2 = new Set<string>(); private cards: { s: number; ids: PowerId[]; y: number }[] = []; private showing = 0;
-  /** Un atout vient d'être utilisé, par un joueur ou par un bot : sa carte s'affiche en grand chez tout le monde. `n` : numéro du tir, pour n'annoncer qu'une fois une carte vue à la visée puis au tir. */
+  /** Cartes déjà annoncées, et avis qui attendent leur tour. */
+  private told2 = new Set<string>(); private cards: Played[] = []; private showing = 0; /** cartes jouées pendant la partie, la dernière en premier */ private log: Played[] = [];
+  /** Une carte vient d'être jouée : un avis discret chez les autres. `n` : numéro du tir, pour n'annoncer qu'une fois une carte vue à la visée puis au tir. */
   private announce(s: number, ids: PowerId[], n?: number) {
     const m = this.m; if (!m) return; const key = (id: PowerId) => [m.id, m.round, s, n, id].join(); if (n !== undefined) { ids = ids.filter((id) => !this.told2.has(key(id))); for (const id of ids) this.told2.add(key(id)); } if (!ids.length) return;
-    if (n !== undefined && s !== this.me) sfx('power'); this.cards.push({ s, ids, y: this.gh[s]?.y ?? 0 }); if (!this.showing) this.nextCard();
+    for (const id of ids) { const p = { s, id, name: s === this.me ? 'Toi' : m.slots[s].name, c: TEAM[m.slots[s].team] }; this.log.unshift(p); if (s !== this.me) this.cards.push(p); } if (this.log.length > 8) this.log.length = 8;
+    if (n !== undefined && s !== this.me) sfx('power'); if (!this.showing) this.nextCard();
   }
-  /** Atouts engagés dans un tir. */
-  private announceShot(s: number, shot: Shot, n: number) { this.announce(s, [...this.m!.slots[s].powers.filter((id) => POWERS[id].when === 'next' && shot.mods & POWERS[id].mod), ...(shot.anchor === undefined ? [] : ['ancrage' as PowerId])], n); }
+  /** Cartes engagées dans un tir. */
+  private announceShot(s: number, shot: Shot, n: number) { this.announce(s, this.m!.slots[s].powers.filter((id) => (POWERS[id].when === 'next' ? shot.mods & POWERS[id].mod : id === 'ancrage' ? shot.anchor !== undefined : shot.acts?.some((a) => a[1] === ACT[id]))), n); }
   private nextCard() {
-    const e = $('#atv'), c = this.cards.shift(), m = this.m; if (!c || !m) { this.showing = 0; e.innerHTML = ''; return; }
-    // Du côté opposé à la balle qui joue, pour ne pas la cacher.
-    e.className = c.y * this.v.s + this.v.oy < innerHeight * 0.45 ? 'low' : ''; const s = m.slots[c.s];
-    e.innerHTML = `<div class="atv" style="--t:${TEAM[s.team]}"><div class="row">${c.ids.map((id) => `<div class="atc a${POWERS[id].rar} xl" style="--c:${RARITIES[POWERS[id].rar].color}">${hex(id)}<b>${POWERS[id].name}</b></div>`).join('')}</div><p>${s.name.replace(/[&<>"]/g, (x) => `&#${x.charCodeAt(0)};`)}</p></div>`;
-    this.showing = window.setTimeout(() => { e.firstElementChild?.classList.add('bye'); this.showing = window.setTimeout(() => this.nextCard(), 200); }, this.cards.length ? 1000 : 1500);
+    const c = this.cards.shift(), m = this.m; if (!c || !m) { this.showing = 0; paintNote(null, '', false, 0); return; }
+    paintNote(c, pic(m.slots[c.s], c.c), this.away(c.s), this.log.indexOf(c)); this.showing = window.setTimeout(() => { $('#atv').firstElementChild?.classList.add('bye'); this.showing = window.setTimeout(() => this.nextCard(), 200); }, this.cards.length ? 1700 : 3000);
   }
-  private hush() { clearTimeout(this.showing); this.showing = 0; this.cards = []; this.told2.clear(); $('#atv').innerHTML = ''; }
+  /** Du côté opposé à cette balle, pour ne pas la cacher : en bas si elle est en haut. */
+  private away(i: number) { const g = this.gh[i], b = this.m?.balls[i], y = b?.out || b?.place || !g ? this.c.start[1] : g.y; return y * this.v.s + this.v.oy < innerHeight * 0.5; }
+  private hush() { clearTimeout(this.showing); this.showing = 0; this.cards = []; this.told2.clear(); paintNote(null, '', false, 0); this.shut(); }
+
+  // ------------------------------------------------------------ cartes : consulter, puis activer
+  private card: CardView | null = null; /** endroit en cours de choix */ private spot: { k: number; id: PowerId; x?: number; y?: number; err: string | null } | null = null; private drag: number | null = null; private flyKey = ''; /** tir en cours, et côté des boutons : il ne change pas pendant ce tir */ private flySide = [-1, 0]; /** cartes déclenchées, en attente du serveur */ private flown = new Set<number>();
+  /** toucher en attente : pastille d'effet sous le doigt */ private poke: { id: number; x: number; y: number; s: number; p: PowerId; left: string } | null = null; private badges: { x: number; y: number; r: number; s: number; id: PowerId; left: string }[] = [];
+  private shut() { if (this.card || this.spot) { this.card = this.spot = null; this.drag = null; paintDock(null, false); } }
+  private show2(v: CardView) { this.spot = null; this.card = { ...v, more: this.log.length > 0 && !v.list }; paintDock(this.card, this.away(Math.max(0, this.me))); }
+  /** Pourquoi cette carte ne peut pas être activée maintenant ; vide si elle peut. */
+  private bar(k: number): string {
+    const m = this.m!, id = m.slots[this.me].powers[k], b = m.balls[this.me], q = POWERS[id]; if (m.tb) return 'Pas de carte au tie-break.'; if (b.uses[k] <= 0) return 'Déjà utilisée pour cette manche.'; if (b.fin !== null) return 'Ta balle est rentrée.'; if (q.vs && !m.turn) return 'Cette carte ne sert que face à d’autres balles.';
+    if (q.not && (q.not === 'colosse' ? b.fx?.col : [...this.armed].some((j) => m.slots[this.me].powers[j] === q.not))) return `Pas en même temps que ${POWERS[q.not].name}.`;
+    if (q.when === 'now' && !this.mine()) return 'À activer à ton tour.'; return (id === 'colosse' || id === 'portail') && (b.place || b.out) ? 'Tire d’abord une fois.' : '';
+  }
+  /** Toucher une de mes cartes : elle s'affiche, rien de plus. */
+  usePower(k: number) {
+    const m = this.m; if (!m || this.me < 0) return; const id = m.slots[this.me].powers[k]; if (!id) return; if (this.card?.k === k && !this.card.list) { this.shut(); return; } const on = this.armed.has(k), note = on ? '' : this.bar(k); sfx('click'); this.aim = null; this.show2({ id, k, on, side: this.side, can: !note, ...(note ? { note } : {}) });
+  }
+  /** Boutons du panneau et des avis. */
+  dock(a: string) {
+    const m = this.m; if (!m) return; const [w, v] = a.split(':'), c = this.card, k = this.spot?.k ?? c?.k ?? -1, id = this.me >= 0 ? m.slots[this.me].powers[k] : undefined; buzz(8);
+    if (w === 'x') { this.shut(); sfx('click'); return; } if (w === 'hist') { this.show2({ list: this.log }); return; } if (w === 'h') { const p = (c?.list ?? this.log)[Number(v)]; if (p) this.show2({ id: p.id }); return; } if (!id) return;
+    if (w === 'off') { this.armed.delete(k); this.shut(); sfx('click'); this.drawHud(); return; }
+    const no = this.bar(k); if (no) { this.show2({ id, k, note: no }); sfx('error'); return; }
+    if (w === 'spot') { this.card = null; this.spot = { k, id, err: null }; this.spotUi(); return; }
+    if (w === 'ok') { const s = this.spot; if (s?.x !== undefined && !s.err) this.play1(k, id, [s.x, s.y!]); return; }
+    if (w !== 'go') return; if (POWERS[id].when === 'next') { if (POWERS[id].pick) this.side = Number(v); this.armed.add(k); this.shut(); sfx('power'); this.pvKey = ''; this.drawHud(); } else if (POWERS[id].when === 'now') this.play1(k, id);
+  }
+  /** Demande l'activation : c'est le serveur qui vérifie, puis consomme. En cas de refus, la carte est gardée. */
+  private play1(k: number, id: PowerId, to?: [number, number]) {
+    const m = this.m; void net.ask('power', { slot: k, tick: Math.floor(this.tick()), ...(to ? { to } : {}) }).then((r) => { if (this.m?.id !== m?.id) return; if (r.error) { if (this.spot) { this.spot.err = r.error; this.spotUi(); } else this.show2({ id, k, note: r.error }); sfx('error'); } else { this.shut(); this.drawHud(); } });
+  }
+  private spotUi() { const s = this.spot!; paintSpot(s.id, s.x === undefined ? 'none' : s.err ? 'bad' : 'ok', s.x === undefined ? 'Touche l’endroit voulu' : s.err ?? 'Bon endroit. Confirme ou déplace.', this.away(s.y === undefined ? Math.max(0, this.me) : -1) || (s.y !== undefined && s.y * this.v.s + this.v.oy < innerHeight * 0.5)); }
+  private aimSpot(px: number, py: number) { const s = this.spot!, [x, y] = this.at(px, py), m = this.m!, b = m.balls[this.me], on = !b.place && !b.out; s.x = Math.round(x); s.y = Math.round(y); s.err = s.id === 'portail' && !on ? 'Tire d’abord une fois.' : spotErr(this.c, s.id, s.x, s.y, { x: on ? b.x : -999, y: on ? b.y : -999, r: radius(b), balls: m.balls.flatMap((o, k) => (k !== this.me && !o.out && !o.place && o.fin === null ? [{ x: o.x, y: o.y, r: radius(o) }] : [])), areas: m.areas ?? [], tick: Math.floor(this.tick()) }); }
+  /** Cartes que je peux déclencher maintenant : ma balle roule, et le serveur a confirmé le tir. */
+  private flying() {
+    const p = this.play, m = this.m!; let l: { k: number; id: PowerId }[] = []; if (p && p.s === this.me && !p.pend && !this.still && !m.tb && !m.film && !this.local && p.view < p.r.at - 2 && p.seg.shot.anchor === undefined) l = m.slots[this.me].powers.flatMap((id, k) => (POWERS[id].when === 'fly' && m.balls[this.me].uses[k] > 0 && !this.flown.has(k) ? [{ k, id }] : []));
+    const key = l.map((e) => e.k).join() + (l.length ? p!.seg.shot.tick : ''); if (key === this.flyKey) return; this.flyKey = key; if (p && p.seg.shot.tick !== this.flySide[0]) this.flySide = [p.seg.shot.tick, p.r.x > this.c.outline.reduce((a, q) => a + q[0], 0) / this.c.outline.length ? 1 : 0]; paintFly(l, !!this.flySide[1]);
+  }
+  /** Joue une carte pendant que ma balle roule. L'effet se voit tout de suite ; le serveur refait le même calcul et fait autorité. */
+  fly(k: number, side: number) {
+    const p = this.play, m = this.m; if (!p || !m || p.s !== this.me || p.pend || this.still || this.flown.has(k)) return; const id = m.slots[this.me].powers[k], kind = ACT[id], g = p.seg.shot, t = Math.ceil(p.view) + 1, acts = g.acts ?? []; if (t >= p.r.at || (acts.length && t < acts.at(-1)![0])) return;
+    const shot: Shot = kind ? { ...g, acts: [...acts, (POWERS[id].pick ? [t, kind, side] : [t, kind]) as Act] } : { ...g, anchor: t }, old = p.seg, ev = p.ev; this.flown.add(k); this.start(this.me, { ...old, shot }, p.view).ev = ev; buzz(14); if (!kind) sfx('anchor'); this.flying();
+    void net.ask('power', { slot: k, tick: t, sd: side }).then((r) => { this.flown.delete(k); this.flyKey = '-'; if (!r.error || this.m !== m) return; const q = this.play; if (q?.seg.shot === shot) this.blend(() => { this.start(this.me, old, q.view).ev = ev; }); sfx('error'); });
+  }
+  /** Change le calcul du tir en cours sans que les balles sautent à l'écran. */
+  private blend(f: () => void) {
+    const at = this.gh.map((g) => [g.x, g.y]); f(); const p = this.play!; this.gh.forEach((g, k) => { const t = g.tr; if (!t) return; const i = Math.min(t.path.length / 2 - 1, Math.max(0, Math.round(p.view - p.seg.shot.tick))), ox = at[k][0] - t.path[i * 2], oy = at[k][1] - t.path[i * 2 + 1]; if (Math.hypot(ox, oy) < 90) { g.ox = ox; g.oy = oy; } });
+  }
   onShot(q: any) {
-    const m = this.m; if (!m) return; this.announceShot(q.s, q.seg.shot, q.balls[q.s].shots); if (q.s0 !== undefined) m.s0 = q.s0; const old = this.play, seg: Seg = q.seg, a = old?.seg.shot, b = seg.shot, same = !!old && old.s === q.s && a!.tick === b.tick && a!.dx === b.dx && a!.dy === b.dy && a!.mods === b.mods;
+    const m = this.m; if (!m) return; const wave = !!(q.seg.shot.mods & MODS.tide); if (wave) this.announce(q.s, ['raz']); else this.announceShot(q.s, q.seg.shot, q.balls[q.s].shots); if (q.areas) { if (q.areas.length) m.areas = q.areas; else delete m.areas; } if (q.s !== this.me || wave) this.shut(); if (q.s0 !== undefined) m.s0 = q.s0; const old = this.play, seg: Seg = q.seg, a = old?.seg.shot, b = seg.shot, same = !!old && old.s === q.s && a!.tick === b.tick && a!.dx === b.dx && a!.dy === b.dy && a!.mods === b.mods;
     const seen = this.world ? this.gh.map((g) => [g.x, g.y]) : null; m.balls = q.balls; m.turn = q.turn; m.w = q.w; this.far = this.bot = null; if (q.s === this.me) this.sent = false; this.rebase();
     if (old?.pend && old.s === q.s) return this.confirm(old, seg);
     if (old && !same && !old.pend) this.flush(old);
+    if (same) { const was = JSON.stringify([a!.acts, a!.anchor]), T = was === JSON.stringify([b.acts, b.anchor]) ? Infinity : b.anchor ?? b.acts?.at(-1)?.[0] ?? Infinity; this.blend(() => { const p = this.start(q.s, seg, old!.view); p.ev = T === Infinity ? old!.ev : p.r.events.filter((e) => e.t < T && e.t <= p.view).length; }); this.verify(this.play!, q.s, q); this.drawHud(); return; }
     const p = this.start(q.s, seg, same ? old!.view : q.s === this.me && old?.s === q.s ? this.tick() : b.tick); if (same) p.ev = old!.ev; else if (seen && !old?.pend) this.gh.forEach((g, k) => { if (!g.tr || k === q.s) return; const X = seen[k][0] - g.tr.path[0], Y = seen[k][1] - g.tr.path[1]; if (Math.hypot(X, Y) < 60) { g.ox = X; g.oy = Y; } });
-    if (!same) { const [dx, dy] = [b.dx, b.dy], f = energy(m.slots[q.s].P, b); this.kick(seg.x, seg.y, dx, dy, f, q.s); sfx('shot', f, 0.7); this.gh[q.s].hit = { t: clk.now(), a: Math.atan2(dy, dx), p: f }; delete this.gh[q.s].sit; }
+    if (!same && !wave) { const [dx, dy] = [b.dx, b.dy], f = energy(m.slots[q.s].P, b); this.kick(seg.x, seg.y, dx, dy, f, q.s); sfx('shot', f, 0.7); this.gh[q.s].hit = { t: clk.now(), a: Math.atan2(dy, dx), p: f }; delete this.gh[q.s].sit; }
     this.verify(p, q.s, q); this.drawHud();
   }
   /** Le serveur donne la direction réelle, dans la zone affichée. La balle est déjà partie : elle rejoint sa vraie trajectoire en douceur. */
@@ -180,17 +232,15 @@ export class Game {
   onBall(q: any) { const m = this.m; if (!m) return; if (q.id) this.announce(q.s, [q.id]); m.balls = q.balls ?? m.balls; m.balls[q.s] = q.b; m.w = q.w; const g = this.gh[q.s]; g.tr = null; g.x = q.b.x; g.y = q.b.y; g.path = newPath(); if (q.s === this.me) { this.sent = false; this.play = null; for (const o of this.gh) o.tr = null; } this.rebase(); this.drawHud(); }
   /** Un obstacle a poussé une balle dans le trou. */
   onWorld(q: any) { const m = this.m; if (!m) return; const drop = this.gh.map((g) => g.drop); m.balls = q.balls; m.turn = q.turn; m.w = q.w; if (this.aim && m.turn?.i !== this.me) this.aim = null; this.rebase(); this.gh.forEach((g, k) => { if (drop[k]) g.drop = true; else if (m.balls[k].fin === q.w - 1) { g.tr = null; g.drop = true; this.hole({ t: q.w, x: m.balls[k].x, y: m.balls[k].y }, k); } }); this.drawHud(); }
-  /** Invincible ou Confusion : la carte agit tout de suite, sur les balles posées. */
+  /** Une carte agit tout de suite : sur les balles posées, sur le chrono ou sur le terrain. */
   onCast(q: any) {
-    const m = this.m; if (!m) return; this.announce(q.s, [q.id]); m.balls = q.balls; m.w = q.w; this.rebase(); this.pvKey = ''; const gold = q.id === 'invincible', c = gold ? ['#ffd54a', '#ffffff', '#ffa91f'] : ['#b06bff', '#ffffff', '#6a1fc0'];
-    m.balls.forEach((b, k) => { if (gold ? k !== q.s : !b.daze) return; if (!b.out && !b.place) { this.scene.burst(b.x, b.y, 22, c, 140, 2.6, 0.7); this.rings.push({ x: b.x, y: b.y, t: clk.now(), p: 1 }); } });
-    sfx(q.id); const hit = !gold && !!m.balls[this.me]?.daze; if (gold ? q.s === this.me : hit) buzz(hit ? 60 : 30); this.drawHud();
-  }
-  /** Échange : les deux balles se croisent d'un bond. */
-  onSwap(q: any) {
-    const m = this.m; if (!m) return; this.announce(q.s, ['echange']); m.balls = q.balls; m.w = q.w; this.rebase(); this.play = null; this.sent = false; this.aim = null; this.pvKey = '';
-    for (const k of [q.s, q.o]) { const g = this.gh[k], b = m.balls[k]; for (const [x, y] of [[g.x, g.y]]) this.scene.burst(x, y, 16, ['#ff7ad9', '#ffffff', '#c23a9a'], 130, 2.4, 0.55); g.x = b.x; g.y = b.y; g.ox = g.oy = 0; g.path = newPath(); g.pop = clk.now(); this.rings.push({ x: b.x, y: b.y, t: clk.now(), p: 0.9 }); }
-    for (const g of this.gh) g.tr = null; sfx('swap'); if (q.o === this.me) buzz(40); this.drawHud();
+    const m = this.m; if (!m) return; const id = q.id as PowerId, was = m.balls[q.s], from = [this.gh[q.s].x, this.gh[q.s].y]; this.announce(q.s, [id]); m.balls = q.balls; if (q.w !== undefined) m.w = q.w; if (q.turn) m.turn = q.turn; if (q.areas) { if (q.areas.length) m.areas = q.areas; else delete m.areas; } const me = this.me, b = m.balls[q.s], g = this.gh[q.s];
+    if (q.s === me && was.place && b.place) Object.assign(b, { x: was.x, y: was.y, set: (was as Ball).set }); // ma place choisie reste la mienne
+    this.rebase(); this.pvKey = ''; const c = [POWERS[id].color, '#ffffff', cardTint(id)], puff = (x: number, y: number, n = 22) => { this.scene.burst(x, y, n, c, 140, 2.6, 0.7); this.rings.push({ x, y, t: clk.now(), p: 1 }); }, seen = (k: number) => !m.balls[k].out && !m.balls[k].place;
+    if (id === 'colosse' || id === 'portail') { if (this.still) { this.play = null; for (const o of this.gh) o.tr = null; } if (id === 'portail') { puff(from[0], from[1], 16); g.x = b.x; g.y = b.y; g.ox = g.oy = 0; g.path = newPath(); g.pop = clk.now(); } puff(b.x, b.y, 16); }
+    else if (id === 'confusion') m.balls.forEach((o, k) => { if (o.daze && seen(k)) puff(o.x, o.y); }); else if (POWERS[id].pick === 'spot') { const z = m.areas?.at(-1); if (z) puff(z.x, z.y); } else if (seen(q.s)) puff(b.x, b.y);
+    for (const k of (q.stop ?? []) as number[]) { this.announce(k, ['contresort']); if (seen(k)) { this.scene.burst(m.balls[k].x, m.balls[k].y, 24, ['#ffe08a', '#ffffff', '#8b5cf0'], 150, 2.6, 0.7); this.rings.push({ x: m.balls[k].x, y: m.balls[k].y, t: clk.now(), p: 1.1 }); } sfx('contre'); }
+    sfx(id); if (id === 'confusion' && m.balls[me]?.daze) buzz(60); else if (q.s === me) buzz(30); if (id === 'chronos') this.flash('+5 secondes'); this.drawHud();
   }
   /** Replay : l'atout armé se voit avant le tir, comme en direct. */
   preview(s: number, shot: Seg['shot']) { this.far = null; this.bot = { s, shot, from: this.tick() + 12, side: shot.dx & 1 ? 1 : -1 }; this.announceShot(s, shot, this.m!.balls[s].shots + 1); }
@@ -202,7 +252,7 @@ export class Game {
   onLive(q: any) {
     const m = this.m, d = q.d; if (!m?.turn || q.s === this.me || q.s !== m.turn.i || !m.slots[q.s]?.uid) return; if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite)) { this.far = null; return; }
     if (d[2] === -1) { const b = m.balls[q.s]; if (b.place) this.put(q.s, d[0], d[1]); return; } // il place sa balle
-    let [x, y] = d; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const f = this.far; this.far = f && f.s === q.s ? { ...f, tx: x, ty: y, mods: d[2] & 4095, t: clk.now() } : { s: q.s, x, y, tx: x, ty: y, mods: d[2] & 4095, t: clk.now() };
+    let [x, y] = d; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const f = this.far; this.far = f && f.s === q.s ? { ...f, tx: x, ty: y, mods: d[2] & 0xbfffff, t: clk.now() } : { s: q.s, x, y, tx: x, ty: y, mods: d[2] & 0xbfffff, t: clk.now() };
   }
   /** Le canal des visées en direct ne sert que si quelqu'un d'autre regarde : un autre joueur ou un spectateur. */
   private crowd() { const m = this.m!; return this.me < 0 || (m.eyes ?? 0) > 0 || m.slots.filter((s) => s.uid && !s.left && !s.away).length > 1; }
@@ -256,6 +306,8 @@ export class Game {
   private down(e: PointerEvent) {
     if (this.aim?.id === -7) this.aim = null; /* visée de démonstration */ if (this.m?.film && !this.local) { e.preventDefault(); this.nextShot?.(); return; }
     e.preventDefault(); if (this.aim) { this.aim = null; return; } const m = this.m; if (!m) return;
+    if (this.spot) { if (this.mine()) { this.drag = e.pointerId; try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ } this.aimSpot(e.clientX, e.clientY); } return; }
+    { const [x, y] = this.at(e.clientX, e.clientY), z = this.badges.find((q) => Math.hypot(q.x - x, q.y - y) < q.r + 9 / this.v.s); this.poke = z ? { id: e.pointerId, x: e.clientX, y: e.clientY, s: z.s, p: z.id, left: z.left } : null; if (!z) this.shut(); }
     if (!this.canShoot()) { if (m.phase === 'play' && m.turn && m.turn.i >= 0 && m.turn.i !== this.me && this.me >= 0) this.nope(); return; }
     $('#flash').classList.remove('on'); try { this.fg.setPointerCapture(e.pointerId); } catch { /* pointeur synthétique */ }
     if (this.waiting) {
@@ -271,16 +323,20 @@ export class Game {
   /** Point du terrain sous le doigt. */
   private at(px: number, py: number): [number, number] { return [(px - this.v.ox) / this.v.s, (py - this.v.oy) / this.v.s]; }
   private move(e: PointerEvent) {
+    if (this.drag === e.pointerId) { if (this.spot) this.aimSpot(e.clientX, e.clientY); return; } if (this.poke && Math.hypot(e.clientX - this.poke.x, e.clientY - this.poke.y) > 9) { this.poke = null; this.shut(); }
     if (this.drop === e.pointerId) { if (this.canPlace() && this.put(this.me, ...this.at(e.clientX, e.clientY))) this.sharePlace(); return; }
     const a = this.aim; if (!a || a.id !== e.pointerId) return;
     // La visée est exactement sous le doigt : aucun lissage, aucun retard.
     const x = a.x - e.clientX, y = a.y - e.clientY, l = Math.hypot(x, y), was = Math.round(a.p * 10);
-    a.X = e.clientX; a.Y = e.clientY; a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), P = aimP(this.m!.slots[this.me].P, this.m!.balls[this.me]), top = P.vmax, f = forceOf(top), t = u === 1 ? 1 : speedOf(pull(u * travel(f))) / top, open = spread(P, a.p) > 0;
+    a.X = e.clientX; a.Y = e.clientY; a.ok = l > a.dead; if (!a.ok) { a.p = 0; return; } a.far = true; const u = Math.min(1, (l - a.dead) / (a.max - a.dead)), P = aimP(this.m!.slots[this.me].P, this.m!.balls[this.me]), top = P.vmax, f = forceOf(top), t = u === 1 ? 1 : speedOf(this.fine() ? finer(u, f) : pull(u * travel(f))) / top, open = spread(P, a.p) > 0;
     a.p = Math.max(speedOf(1) / top, t); a.dx = x / l; a.dy = y / l; if (open !== spread(P, a.p) > 0) buzz(9); // le doigt sent passer sa Précision
     if (Math.round(a.p * 10) !== was) { sfx('aim', a.p); buzz(a.p === 1 ? 14 : 4); }
   }
-  private shotFor(): Shot { const a = this.aim!; let dx = grain(a.dx * a.p * 1000), dy = grain(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= POWERS[this.m!.slots[this.me].powers[k]].mod; return { tick: Math.floor(this.tick()), dx, dy, mods }; }
+  /** Micro-tir prêt : les petites forces se dosent deux fois plus finement. */
+  private fine() { return [...this.armed].some((k) => this.m!.slots[this.me].powers[k] === 'microtir'); }
+  private shotFor(): Shot { const a = this.aim!; let dx = grain(a.dx * a.p * 1000), dy = grain(a.dy * a.p * 1000), mods = 0; for (const k of this.armed) mods |= modOf(this.m!.slots[this.me].powers[k], this.side); return { tick: Math.floor(this.tick()), dx, dy, mods }; }
   private up(e: PointerEvent) {
+    if (this.drag === e.pointerId) { this.drag = null; if (this.spot) this.spotUi(); return; } if (this.poke?.id === e.pointerId) { const z = this.poke; this.poke = null; this.aim = null; this.show2({ id: z.p, left: z.left }); sfx('click'); return; }
     if (this.drop === e.pointerId) { this.drop = null; if (this.canPlace()) this.sharePlace(true); return; }
     const a = this.aim; if (!a || a.id !== e.pointerId) return; if (a.X === undefined || Math.hypot(e.clientX - a.X, e.clientY - a.Y!) > 7) this.move(e); /* un doigt qui se lève glisse de quelques points : le tir reste celui qu'on voyait */ if (!a.ok || !this.canShoot()) { this.aim = null; if (!a.far) this.tap(a.x, a.y); return; }
     if (this.tick() < 0) { this.aim = null; this.flash('Attends le départ !'); return; }
@@ -289,8 +345,9 @@ export class Game {
     if (!net.up) { this.flash('Reconnexion…'); return; }
     if (at) { [b.x, b.y] = at; delete b.place; delete b.out; prefs.shots++; if (prefs.shots < 6) savePrefs(); } if (!m.turn) m.s0 ??= shot.tick;
     // Prédiction : la balle part tout de suite. Le serveur recalcule le même tir et fait autorité.
-    this.start(this.me, { x: b.x, y: b.y, shot, o: this.field(), ...this.home(b) }, this.tick()).pend = true; this.sent = true;
-    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], ...(at ? { at } : {}) }); this.armed.clear(); const f = energy(m.slots[this.me].P, shot); sfx('shot', f); buzz(Math.round(6 + 24 * f)); this.gh[this.me].hit = { t: clk.now(), a: Math.atan2(shot.dy, shot.dx), p: 0.3 + 0.7 * f }; this.kick(b.x, b.y, shot.dx, shot.dy, f, this.me); this.drawHud();
+    if (b.fx?.col) shot.mods |= MODS.big; this.shut();
+    this.start(this.me, { x: b.x, y: b.y, shot, o: this.field(), ...this.home(b), ...(m.areas ? { z: m.areas } : {}) }, this.tick()).pend = true; this.sent = true;
+    net.send('shoot', { dx: shot.dx, dy: shot.dy, tick: shot.tick, pw: [...this.armed], sd: this.side, ...(at ? { at } : {}) }); this.armed.clear(); const f = energy(m.slots[this.me].P, shot); sfx('shot', f); buzz(Math.round(6 + 24 * f)); this.gh[this.me].hit = { t: clk.now(), a: Math.atan2(shot.dy, shot.dx), p: 0.3 + 0.7 * f }; this.kick(b.x, b.y, shot.dx, shot.dy, f, this.me); this.drawHud();
     setTimeout(() => { if (this.sent && this.m === m) void net.ask('sync').then((r) => { if (this.sent && r.match) this.setMatch(r.match, this.uid); }); }, 2500);
   }
   /** Frappe : onde au sol, éclats projetés vers l'arrière, d'autant plus vifs que le tir est fort. */
@@ -309,12 +366,6 @@ export class Game {
     const d = this.dash; if (!d) return; const u = (clk.now() - d.t) / (90 + 130 * d.p), q = this.gh[d.k]; if (u >= 1 || !q) { this.dash = null; return; }
     const X = q.x - d.x, Y = q.y - d.y, l = Math.hypot(X, Y); if (l < 4 || l > 420 || this.play?.s !== d.k || this.play.r.events.some((e) => SHOCK.includes(e.k) && e.t < this.play!.view)) return;
     const w = BALL_R * (0.45 + 0.6 * d.p) * (1 - u), nx = (-Y / l) * w, ny = (X / l) * w, f = g.createLinearGradient(d.x, d.y, q.x, q.y); f.addColorStop(0, 'rgba(255,255,255,0)'); f.addColorStop(1, `rgba(255,255,255,${(0.25 + 0.5 * d.p) * (1 - u)})`); g.fillStyle = f; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(q.x + nx, q.y + ny); g.lineTo(q.x - nx, q.y - ny); g.fill();
-  }
-  usePower(k: number) {
-    const m = this.m; if (!m || this.me < 0) return; const id = m.slots[this.me].powers[k], b = m.balls[this.me]; if (!id || b.uses[k] <= 0 || b.fin !== null || this.sent || (POWERS[id].vs && !m.turn)) return; const w = POWERS[id].when;
-    if (w === 'next') { if (this.armed.has(k)) this.armed.delete(k); else this.armed.add(k); sfx('power'); }
-    else void net.ask('power', { slot: k, tick: Math.floor(this.tick()) }).then((r) => { if (r.error) { this.flash(r.error); sfx('error'); } else sfx(w === 'fly' ? 'anchor' : 'power'); });
-    buzz(8); this.drawHud();
   }
   flash(t: string) { const e = $('#flash'); e.textContent = t; e.classList.toggle('long', t.length > 7); e.style.setProperty('--k', String(Math.max(6, 136 / t.length))); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 
@@ -340,7 +391,7 @@ export class Game {
     }
     // Entre deux tirs, le terrain continue de vivre ; après le tir d'un autre, il rattrape l'heure réelle en douceur.
     if (p && !this.still) this.vt = p.view; else if (this.world) { const lag = tick - this.vt, d = dt * HZ; this.vt = lag > 360 || lag < 0 ? tick : Math.min(tick, this.vt + d * (lag > d + 3 ? 1.22 : 1)); tick = this.vt; this.live(Math.ceil(tick)); }
-    this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g);
+    this.scene.under(g, tick, time); this.glow(g, time, dt); this.ground(g); this.areas(g, time, dt); this.flying();
     const items = this.gh.map((q, i) => ({ q, i, ...this.advance(q, i, dt) })), near = compile(this.c).holes.some(([x, y]) => items.some((o) => o.vis && Math.hypot(o.x - x, o.y - y) < 46));
     if (this.aim && !this.canShoot()) this.aim = null; if (this.owe) { if (this.canPlace()) this.sharePlace(); else this.owe = false; }
     const top = items.reduce((a, o) => (o.vis && o.q.v > a.v ? o.q : a), { v: 0, x: 0, y: 0 } as Ghost); rolling(top.v > 8 ? surfaceAt(this.c, top.x, top.y) : 'grass', top.v);
@@ -352,6 +403,7 @@ export class Game {
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     this.above(g, items, time); if (this.elim) this.skull(g);
     this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (clk.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s, (f.y - this.see[1]) / HOLE_R); return true; }); this.names(g, items, dt); this.scene.particles(g, dt);
+    this.effects(g, items); if (this.spot) this.target(g, time);
     this.aims(g, dt); // en dernier : la visée passe au-dessus du terrain, des obstacles et des balles
     for (const o of items) if (o.q.say && clk.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 27, o.q.say.text, TEAM[m.slots[o.i].team]);
     this.clock(now);
@@ -382,6 +434,7 @@ export class Game {
     else if (q.drop && this.still) { q.sunk = Math.min(1, q.sunk + dt * 5); vis = q.sunk < 1; }
     if (q.ox || q.oy) { const k = Math.exp(-dt * 14); q.ox *= k; q.oy *= k; if (Math.abs(q.ox) + Math.abs(q.oy) < 0.15) q.ox = q.oy = 0; x += q.ox; y += q.oy; }
     q.air = 0; if (t && p) for (const e of p.r.events) if (e.k === 'leap' && (e.b ?? p.s) === i && p.view >= e.t && p.view < e.t + e.v) { const u = (p.view - e.t) / e.v; q.air = 4 * u * (1 - u); }
+    if (t && p) for (const e of p.r.events) if (e.k === 'saut' && (e.b ?? p.s) === i && p.view >= e.t) { const end = p.r.events.find((z) => z.k === 'land' && z.t > e.t && (z.b ?? p.s) === i)?.t ?? e.t + e.v, u = (p.view - e.t) / Math.max(1, end - e.t); if (u < 1) q.air = 2.2 * u * (1 - u); }
     const step = Math.hypot(x - q.x, y - q.y), zone = !!t && vis && step > 0.2 ? flowAt(this.c, x, y) : null;
     q.flow += ((zone ? 1 : 0) - q.flow) * Math.min(1, dt * 9); if (zone) { q.dir = zone.dir; if (Math.random() < dt * 26) { const [dx, dy] = zone.dir, k = (Math.random() - 0.5) * 16; this.scene.parts.push({ x: x - dy * k - dx * 6, y: y + dx * k - dy * 6, vx: dx * (70 + Math.random() * 70), vy: dy * (70 + Math.random() * 70), life: 0.42, max: 0.42, r: 1.3 + Math.random(), c: Math.random() < 0.5 ? '#ffffff' : '#fff3b0', g: 0 }); } }
     const sp = step > Math.max(60, dt * 3000) || dt <= 0 ? 0 : step / dt; q.v += (sp - q.v) * 0.5; if (step > 0.2 && step < 60) q.a = Math.atan2(y - q.y, x - q.x); this.spin(q, x - q.x, y - q.y, dt, vis); q.x = x; q.y = y; // la traînée s'éteint en approchant du trou, pour ne jamais le cacher
@@ -440,17 +493,21 @@ export class Game {
     else if (e.k === 'hit') { s.burst(e.x, e.y, Math.round(8 + p * 12), ['#ffe27a', '#ffffff', '#ff8f24'], 90 + 140 * p, 2.6, 0.4); if (i === this.me || this.play?.r.others.some((o) => o.hit && o.k === this.me)) buzz(Math.round(10 + 20 * p)); }
     else if (e.k === 'float') s.burst(e.x, e.y, 14, ['#bfefff', '#ffffff', '#5cc8ee'], 80, 2.4, 0.6, 40); else if (e.k === 'wave') { this.waves.push({ x: e.x, y: e.y, t: clk.now() }); buzz(24); }
     else if (e.k === 'repel') { const p = this.play!, f = p.r.others.find((o) => o.k === i), at = [e.x, e.y]; void f; let best: { k: number; hits: Ripple[] } | null = null, d = 1e9; for (const z of this.shields) { const g = this.gh[z.k], q = Math.hypot(g.x - at[0], g.y - at[1]); if (q < d && z.k !== i) { d = q; best = z; } } if (best) { const g = this.gh[best.k]; best.hits.push({ x: at[0], y: at[1], a: Math.atan2(at[1] - g.y, at[0] - g.x), t: 0 }); if (best.hits.length > 5) best.hits.shift(); } }
+    else if (e.k === 'tide') { this.waves.push({ x: e.x, y: e.y, t: clk.now(), R: TUNE.tide.r }); this.push(0, 1, 0.7); buzz(30); }
+    else if (e.k === 'frein') s.burst(e.x, e.y, 12, ['#ffffff', '#c9b79a'], 70, 2.2, 0.45); else if (e.k === 'saut') s.burst(e.x, e.y, 10, ['#d8f5b0', '#ffffff'], 90, 2, 0.35); else if (e.k === 'rafale') s.burst(e.x, e.y, 16, ['#e3f6ff', '#9fd8ff'], 150, 2, 0.45); else if (e.k === 'boomerang' || e.k === 'surcharge') { s.burst(e.x, e.y, 18, [POWERS[e.k].color, '#ffffff'], 150, 2.4, 0.45); this.rings.push({ x: e.x, y: e.y, t: clk.now(), p: 0.8 }); }
+    else if (e.k === 'piege') s.burst(e.x, e.y, 18, ['#c9ef4a', '#8fbf1f', '#f2ffbf'], 80, 3, 0.6); else if (e.k === 'miroir') { s.burst(e.x, e.y, 20, ['#ffffff', '#cfe9ff', '#7fa8c8'], 160, 2.6, 0.55); this.rings.push({ x: e.x, y: e.y, t: clk.now(), p: 1 }); } else if (e.k === 'contre') { s.burst(e.x, e.y, 24, ['#ffe08a', '#ffffff', '#8b5cf0'], 150, 2.6, 0.7); this.announce(i, ['contresort']); } else if (e.k === 'attire') s.burst(e.x, e.y, 6, ['#c48bff', '#f1e2ff'], 40, 1.8, 0.5);
+    else if (e.k === 'swap') { s.burst(e.x, e.y, 20, ['#ff7ad9', '#ffffff', '#c23a9a'], 140, 2.5, 0.6); this.rings.push({ x: e.x, y: e.y, t: clk.now(), p: 1 }); this.gh[i].pop = clk.now(); this.gh[i].path = newPath(); if (i === this.me) buzz(40); }
     else if (e.k === 'splash') { if (this.c.theme === 'iles' && biomeOf(this.c) !== 'lagon') s.burst(e.x, e.y, 22, '#fff', 110, 3, 0.7, 60); else s.splash(e.x, e.y, vol); } else if (e.k === 'portal') { s.burst(e.x, e.y, 14, ['#7a4fd0', '#c9b3ff', '#ffffff'], 110, 2.4, 0.4); this.rings.push({ x: e.x, y: e.y, t: clk.now(), p: 0.55 }); if (e.v) this.gh[i].pop = clk.now() - 90; } else if (e.k === 'land') s.burst(e.x, e.y, 8, '#d8f5b0', 70, 2); else if (e.k === 'anchor') s.burst(e.x, e.y, 14, '#2f6f8f', 80, 2.4);
     else if (e.k === 'hole') this.hole(e, i);
     if (i === this.me && p > 0.4 && e.k !== 'hit' && SHOCK.includes(e.k)) buzz(Math.round(3 + 9 * p));
   }
   private drawOne(g: CanvasRenderingContext2D, o: { q: Ghost; i: number; x: number; y: number }, time: number) {
-    const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], air = o.q.air ?? 0, r = BALL_R * (1 - o.q.sunk * 0.6) * (1 + 0.75 * air), mine = o.i === this.me;
+    const m = this.m!, s = m.slots[o.i], c = TEAM[s.team], air = o.q.air ?? 0, R = (o.q.r = (o.q.r ?? BALL_R) + (this.size(o.i) - (o.q.r ?? BALL_R)) * 0.22), r = R * (1 - o.q.sunk * 0.6) * (1 + 0.75 * air), mine = o.i === this.me;
     const B = ballOf(s.ball), fx = (1 - o.q.sunk) * (this.aim ? 0.55 : 0.85);
     // Entraînée par une zone à flèches : trois chevrons filent autour d'elle dans le sens du mouvement.
     if (o.q.flow > 0.05) { const [dx, dy] = o.q.dir; g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.lineCap = g.lineJoin = 'round'; for (let k = 0; k < 3; k++) { const u = (time * 1.9 + k / 3) % 1, d = -13 + u * 30, w = 5.5 + 3 * Math.sin(u * Math.PI); g.globalAlpha = Math.sin(u * Math.PI) * 0.75 * o.q.flow; g.beginPath(); g.moveTo(o.x + dx * (d - 4) - dy * w, o.y + dy * (d - 4) + dx * w); g.lineTo(o.x + dx * d, o.y + dy * d); g.lineTo(o.x + dx * (d - 4) + dy * w, o.y + dy * (d - 4) - dx * w); g.stroke(); } g.globalAlpha = 1; }
     if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, true); g.restore(); }
-    g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, BALL_R * 0.95 * (1 - o.q.sunk * 0.6), BALL_R * 0.7, 0, 0, 7); g.fill(); if (air) o = { ...o, y: o.y - 34 * air };
+    g.fillStyle = 'rgba(25,25,45,.3)'; g.beginPath(); g.ellipse(o.x + 2, o.y + 4, R * 0.95 * (1 - o.q.sunk * 0.6), R * 0.7, 0, 0, 7); g.fill(); if (air) o = { ...o, y: o.y - 34 * air };
     g.lineWidth = 2.4; g.strokeStyle = c; g.beginPath(); g.arc(o.x, o.y, r + 2.4, 0, 7); g.stroke();
     const h = o.q.hit, e = h ? clk.now() - h.t : 0, z = h && e < 260 ? h.p * 0.3 * Math.exp(-e / 70) * Math.cos(e / 38) : 0, px = this.v.s * this.dpr; if (h && e >= 260) o.q.hit = null; g.save(); g.translate(o.x, o.y); if (z) { g.rotate(h!.a); g.scale(1 - z, 1 + z * 0.6); g.rotate(-h!.a); } const st = Math.min(0.14, Math.max(0, o.q.v - 420) / 6500); if (st) { g.rotate(o.q.a); g.scale(1 + st, 1 - st * 0.7); g.rotate(-o.q.a); } if (o.q.pop) { const u = (clk.now() - o.q.pop) / 340; if (u >= 1) o.q.pop = undefined; else { const k = u < 0.6 ? 0.2 + u * 1.65 : 1.19 - (u - 0.6) * 0.475; g.scale(k, k); } } drawRoll(g, B, 0, 0, r, o.q.poses, px, false, (this.discs[o.i] ??= {})); g.restore(); g.globalAlpha = 1; if (fx > 0 && B.rar > 1) { g.save(); g.translate(o.x, o.y); effect(g, B, r + 1.5, time, fx, false); g.restore(); }
     const calm = fx * Math.max(0, 1 - o.q.v / 200) * (this.aim ? 0.7 : 1); if (calm > 0.03) { g.save(); g.translate(o.x, o.y); idle(g, B, r + 2.6, time + o.i * 0.7, calm); g.restore(); }
@@ -483,7 +540,7 @@ export class Game {
     g.globalAlpha = 1;
   }
   /** Atouts actifs sur une balle : pendant son tir, et pendant la visée quand la carte est armée. */
-  private mods(i: number): number { const p = this.play; if (p && !this.still) return p.s === i ? p.seg.shot.mods : 0; if (this.m!.turn && this.m!.turn.i !== i) return 0; return i === this.me ? [...this.armed].reduce((a, k) => a | (POWERS[this.m!.slots[i].powers[k]]?.mod ?? 0), 0) : this.far?.s === i ? this.far.mods : this.bot?.s === i ? this.bot.shot.mods : 0; }
+  private mods(i: number): number { const p = this.play; if (p && !this.still) return p.s === i ? p.seg.shot.mods : 0; if (this.m!.turn && this.m!.turn.i !== i) return 0; return i === this.me ? [...this.armed].reduce((a, k) => a | modOf(this.m!.slots[i].powers[k], this.side), 0) : this.far?.s === i ? this.far.mods : this.bot?.s === i ? this.bot.shot.mods : 0; }
   private oily(i: number) { return !!(this.mods(i) & MODS.oil); }
   /** Le champ de Répulsion de cette balle est-il levé, à l'instant affiché ? */
   private fielded(i: number): boolean { const p = this.play, m = this.m!; if (m.balls[i].fin !== null && this.still) return false; if (!p || this.still) return !!m.balls[i].rep; return p.s === i ? !!(p.seg.shot.mods & MODS.repel) && !p.r.holed && !p.r.water && p.view >= p.r.at : !!((p.seg.o?.find((o) => o[0] === i)?.[3] ?? 0) & 1); }
@@ -495,15 +552,35 @@ export class Game {
       const on = o.vis && this.fielded(o.i); let z = this.shields.find((s) => s.k === o.i); if (on && !z) this.shields.push((z = { k: o.i, hits: [] })); if (!z) continue; const f = (z as { a?: number }).a ?? 0, a = f + ((on ? 1 : 0) - f) * Math.min(1, dt * 7); (z as { a?: number }).a = a; if (!on && a < 0.03) { this.shields = this.shields.filter((s) => s !== z); continue; }
       for (const h of z.hits) h.t += dt; z.hits = z.hits.filter((h) => h.t < 0.8); drawField(g, o.x, o.y, time, a * (this.aim ? 0.7 : 1), z.hits);
     }
-    this.waves = this.waves.filter((w) => { const u = (clk.now() - w.t) / 620; if (u >= 1) return false; drawWave(g, w.x, w.y, u, WAVE_R); return true; });
+    this.waves = this.waves.filter((w) => { const u = (clk.now() - w.t) / 620; if (u >= 1) return false; drawWave(g, w.x, w.y, u, w.R ?? WAVE_R); return true; });
     for (const o of items) if (o.vis) { if (this.wet(o)) drawRipples(g, o.x, o.y, time, 1); if (this.mods(o.i) & MODS.kill && !this.struck(o.i)) drawShade(g, o.x, o.y, BALL_R, time, 1); }
   }
+  /** Zones posées par des cartes, telles que le tir affiché les trouve : un piège disparaît quand une balle s'y prend. */ private zones = new Map<number, { z: Area; a: number; on: boolean }>();
+  private areas(g: CanvasRenderingContext2D, time: number, dt: number) {
+    const p = this.play, l = p && !this.still ? (p.seg.z ?? []).filter((z) => !p.r.events.some((e) => e.k === 'piege' && e.t <= p.view && Math.hypot(e.x - z.x, e.y - z.y) < z.r + 2 && z.k === 'piege')) : this.m!.areas ?? []; for (const q of this.zones.values()) q.on = false;
+    for (const z of l) { const q = this.zones.get(z.id); if (q) { q.z = z; q.on = true; } else this.zones.set(z.id, { z, a: 0, on: true }); } for (const [k, q] of this.zones) { q.a = Math.max(0, Math.min(1, q.a + (q.on ? dt * 3.5 : -dt * 4))); if (!q.a && !q.on) this.zones.delete(k); else drawArea(g, q.z, time, q.a); }
+  }
+  /** Endroit en cours de choix, avec la vraie taille de l'effet. */
+  private target(g: CanvasRenderingContext2D, time: number) { const s = this.spot!, b = this.m!.balls[this.me]; if (!this.mine()) { this.shut(); return; } if (s.id === 'portail') drawReach(g, b.x, b.y, PORTAL.far); if (s.x !== undefined) drawSpot(g, s.x, s.y!, s.id === 'portail' ? radius(b) + 2 : spotR(s.id), !s.err, time); }
+  /** Effets actifs d'une balle à l'instant affiché, et ce qu'il en reste. */
+  private active(i: number): { id: PowerId; left: string }[] {
+    const m = this.m!, p = this.play, b = m.balls[i], run = p && !this.still, o = run ? p.seg.o?.find((z) => z[0] === i)?.[3] ?? 0 : 0, gone = (k: string) => !!run && p.r.events.some((e) => e.k === k && e.b === i && e.t <= p.view), out: { id: PowerId; left: string }[] = [], on = !!run && p.s !== i, turns = (n?: number) => (n && n > 1 ? `Encore ${n} tirs.` : 'Jusqu’à la fin de ce tir.');
+    if (b.fin !== null && !run) return out; const add = (id: PowerId, left: string, v: unknown) => { if (v) out.push({ id, left }); };
+    add('invincible', 'Jusqu’à la fin de la manche.', b.inv); add('ancrage', 'Jusqu’à son prochain tir.', this.moored(i)); add('repulsion', 'Jusqu’à son prochain tir.', this.fielded(i)); add('colosse', turns(b.fx?.col), on ? o & 8 : run ? p.seg.shot.mods & MODS.big : b.fx?.col); add('miroir', turns(b.fx?.mir), (on ? o & 16 : b.fx?.mir) && !gone('miroir')); add('contresort', 'Jusqu’au prochain pouvoir adverse.', (on ? o & 32 : b.fx?.ctr) && !gone('contre')); add('confusion', 'Pour son prochain tir.', b.daze);
+    const w = this.mods(i); if (w) for (const id of m.slots[i].powers) if (POWERS[id].when === 'next' && w & POWERS[id].mod) add(id, 'Pour ce tir.', true); return out;
+  }
+  /** Petites pastilles des effets actifs, à côté de chaque balle. Les toucher explique l'effet. */
+  private effects(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[]) {
+    this.badges = []; const r = 7.6 * this.u; for (const o of items) { if (!o.vis || o.q.sunk || this.gauged(o.i)) continue; const l = this.active(o.i).slice(0, 4); if (!l.length) continue; const R = (o.q.r ?? BALL_R) + r + 3, flip = o.x + R + l.length * r * 1.85 > this.see[2] - 4 ? -1 : 1; g.globalAlpha = this.aim ? 0.55 : 1; l.forEach((e, k) => { const x = o.x + flip * (R + k * r * 1.85), y = o.y; drawBadge(g, e.id, x, y, r); this.badges.push({ x, y, r, s: o.i, ...e }); }); g.globalAlpha = 1; }
+  }
+  /** Rayon à afficher, à l'instant montré. */
+  private size(i: number): number { const p = this.play, run = p && !this.still, big = run ? (p.s === i ? p.seg.shot.mods & MODS.big : (p.seg.o?.find((z) => z[0] === i)?.[3] ?? 0) & 8) : this.m!.balls[i].fx?.col; if (big) return TUNE.big.r; return this.mods(i) & MODS.mini && !(run && p.view >= p.r.at) ? TUNE.mini.r : BALL_R; }
   private wet(o: { i: number; x: number; y: number }) { return !this.gh[o.i].air && surfaceAt(this.c, o.x, o.y) === 'water'; }
   /** Son Assassin a déjà servi pendant ce tir. */
   private struck(i: number) { const p = this.play; return !!p && !this.still && p.s === i && p.r.events.some((e) => e.k === 'kill' && e.t <= p.view); }
   /** Par-dessus les balles : bulle, voile, pointes, spectres. */
   private above(g: CanvasRenderingContext2D, items: { q: Ghost; i: number; x: number; y: number; vis: boolean }[], time: number) {
-    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (this.moored(o.i)) drawMoor(g, o.x, o.y, BALL_R, time, 1); if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
+    for (const o of items) if (o.vis) { const b = this.mods(o.i), w = this.wet(o), fx = this.active(o.i), is = (id: PowerId) => fx.some((e) => e.id === id), rr = o.q.r ?? BALL_R; if (is('colosse')) drawGiant(g, o.x, o.y, rr); if (is('miroir')) drawMirror(g, o.x, o.y, rr, time); if (is('contresort')) drawWard(g, o.x, o.y, rr, time); if (w || b & MODS.float) drawBubble(g, o.x, o.y, BALL_R, time, w ? 1 : 0.7); if (b & MODS.ghost) drawVeil(g, o.x, o.y, BALL_R, time, 1); if (b & MODS.heavy) drawRam(g, o.x, o.y, BALL_R, time, 1); const z = this.m!.balls[o.i]; if (this.moored(o.i)) drawMoor(g, o.x, o.y, BALL_R, time, 1); if (z.inv && z.fin === null) drawAegis(g, o.x, o.y, BALL_R, time, 1); if (z.daze && z.fin === null) drawDizzy(g, o.x, o.y, BALL_R, time, 1); }
     this.wraiths = this.wraiths.filter((w) => { const u = (clk.now() - w.t) / 1250; if (u >= 1) return false; drawWraith(g, w.x, w.y, u); return true; });
   }
   /**
@@ -512,22 +589,23 @@ export class Game {
    */
   private drawAim(g: CanvasRenderingContext2D, i: number, a: Aim, s: Shot) {
     const m = this.m!, b = m.balls[i], P = aimP(m.slots[i].P, b), mine = i === this.me, n = forceOf(a.p * P.vmax), reach = beamReach(n), open = Math.tan(spread(P, a.p)), d0 = BALL_R + 0.5;
-    const at = (d: number, w: number): [number, number] => [b.x + a.dx * d - a.dy * w, b.y + a.dy * d + a.dx * w], line = mine ? '#fff' : TEAM[m.slots[i].team];
+    // Effet latéral : le même trait, courbé comme le sera la course.
+    const k0 = s.mods & SPIN ? (s.mods & MODS.spinL ? 1 : -1) / TUNE.spin : 0, at = (d: number, w: number): [number, number] => { if (!k0) return [b.x + a.dx * d - a.dy * w, b.y + a.dy * d + a.dx * w]; const t = k0 * d, X = Math.sin(t) / k0 + w * Math.sin(t), Y = (Math.cos(t) - 1) / k0 + w * Math.cos(t); return [b.x + a.dx * X - a.dy * Y, b.y + a.dy * X + a.dx * Y]; }, line = mine ? '#fff' : TEAM[m.slots[i].team];
     // Teinte : crème pour moi, couleur d'équipe éclaircie pour les autres ; elle chauffe avec l'écart entre la force et la Précision.
     const base = mine ? [255, 249, 232] : [1, 3, 5].map((k) => (parseInt(line.slice(k, k + 2), 16) + 255) / 2), heat = Math.min(1, open / 0.075), mix = (k: number) => base.map((v, q) => Math.round(v + ([226, 142, 104][q] - v) * k)).join();
     const ramp = (o: number, dark = false) => { const q = g.createLinearGradient(...at(d0, 0), ...at(reach, 0)); for (const [u, k] of [[0, 1], [0.3, 0.9], [0.62, 0.6], [0.85, 0.24], [1, 0]]) q.addColorStop(u, `rgba(${dark ? '24,38,34' : mix(heat * Math.min(1, u * 1.5) * 0.85)},${(o * k * (1 - 0.35 * heat * u)).toFixed(3)})`); return q; };
-    const band = (e: number) => { const h = (d: number) => BEAM * this.u + 0.08 * BALL_R * heat + e + d * open; g.beginPath(); g.moveTo(...at(d0, h(d0))); g.lineTo(...at(reach, h(reach))); g.lineTo(...at(reach, -h(reach))); g.lineTo(...at(d0, -h(d0))); g.closePath(); };
+    const band = (e: number) => { const h = (d: number) => BEAM * this.u + 0.08 * BALL_R * heat + e + d * open; g.beginPath(); const N = k0 ? 16 : 1; for (let i = 0; i <= N; i++) { const d = d0 + ((reach - d0) * i) / N; g[i ? 'lineTo' : 'moveTo'](...at(d, h(d))); } for (let i = N; i >= 0; i--) { const d = d0 + ((reach - d0) * i) / N; g.lineTo(...at(d, -h(d))); } g.closePath(); };
     g.save(); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; g.setLineDash([]);
     band(0.4); g.strokeStyle = ramp(0.34, true); g.lineWidth = 0.9; g.stroke(); band(0); g.fillStyle = ramp(0.95); g.fill();
     // Repères : seulement s'ils peuvent servir, et recalculés seulement quand la visée change.
     const near = this.field(i).some(([, x, y]) => { const u = (x - b.x) * a.dx + (y - b.y) * a.dy; return u > 0 && u < reach + 40 && Math.abs((y - b.y) * a.dx - (x - b.x) * a.dy) < 60; });
     if (near || s.mods & 32) {
-      const key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join(); if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, s, P, { record: true, maxTicks: HZ * (s.mods & 32 ? 9 : 3), others: aside(m.slots, { x: b.x, y: b.y, shot: s, o: this.field(i) }), t: m.slots[i].team, home: b.land }); }
+      const key = [i, s.dx, s.dy, s.mods, this.c.movers ? s.tick >> 3 : 0, b.x, b.y].join(); if (key !== this.pvKey) { this.pvKey = key; this.pvAt = s.tick; this.pv = simulate(compile(this.c), b.x, b.y, b.fx?.col ? { ...s, mods: s.mods | MODS.big } : s, P, { record: true, maxTicks: HZ * (s.mods & 32 ? 9 : 3), others: aside(m.slots, { x: b.x, y: b.y, shot: s, o: this.field(i) }), t: m.slots[i].team, home: b.land, areas: m.areas }); }
       const pv = this.pv!, p = pv.path, n = p.length / 2, stop = pv.events.find((e) => STOPS.includes(e.k)), k1 = Math.min(n - 1, stop ? Math.max(1, stop.t - this.pvAt) : n - 1);
       // Pouvoir Prisme : lui seul montre la suite de la course, rebonds compris.
       if (s.mods & 32) { g.beginPath(); g.moveTo(b.x, b.y); for (let k = 1, e = Math.min(n - 1, k1 + Math.round((14 + P.aim * 2.2) * 3)); k <= e; k++) { const x = p[k * 2], y = p[k * 2 + 1]; if (Math.hypot(x - p[k * 2 - 2], y - p[k * 2 - 1]) > 26) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 1.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); }
       // Une balle sur la route : un court trait, du même blanc, dit vers où elle partira.
-      const o = stop?.k === 'hit' ? pv.others.find((q) => q.hit) : null, q = o && this.field(i).find(([k]) => k === o.k);
+      const o = stop?.k === 'hit' || stop?.k === 'swap' ? pv.others.find((q) => q.hit) : null, q = o && this.field(i).find(([k]) => k === o.k);
       if (o && q && Math.hypot(p[k1 * 2] - b.x, p[k1 * 2 + 1] - b.y) < reach) { const z = Math.min(o.path.length / 2 - 1, k1 + 12), ex = o.path[z * 2] - q[1], ey = o.path[z * 2 + 1] - q[2], l = Math.hypot(ex, ey) || 1, L = 10 + Math.max(16, Math.min(40, l * 1.2)), U = q[1] + (ex / l) * L, V = q[2] + (ey / l) * L, f = g.createLinearGradient(q[1], q[2], U, V); f.addColorStop(0.25, 'rgba(255,255,255,.8)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = 1; g.strokeStyle = f; g.lineWidth = 1.7; g.beginPath(); g.moveTo(q[1] + (ex / l) * 10, q[2] + (ey / l) * 10); g.lineTo(U, V); g.stroke(); }
     }
     g.restore();
@@ -593,7 +671,7 @@ export class Game {
     const say = [0, 1, 2].map((k) => { const r = k < 2 ? done[k < live ? k : 9] : tie; return r ? (r.win < 0 ? 'nul' : 'won') : k === now3 && !end ? 'cur' : ''; }), dots = t && m.bo > 1 ? `<span class="dots" role="img" aria-label="${m.tb && !aim ? `Manche 3 sur 3, ${m.sem ? 'finale' : 'tie-break'}` : `Manche ${Math.min(3, now3 + 1)} sur 3`}">${say.map((c, k) => { const r = k < 2 ? done[k] : tie; return `<i class="${c}"${c === 'won' ? ` style="--w:${TEAM[r!.win]}"` : ''}></i>`; }).join('')}</span>` : '';
     $('#band').innerHTML = `${dots}${eyes}<b>${esc(cap)}</b>`;
     $('#board').className = m.mode; $('#board').innerHTML = t ? rows.map(line).join('') : `<div class="sr solo" style="--c:${TEAM[0]}"><div id="clock"></div><small>${m.balls[Math.max(0, this.me)].shots}</small></div>`;
-    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}" data-pw="${k}" ${mb.uses[k] > 0 && mb.fin === null && (m.turn || !POWERS[p].vs) ? '' : 'disabled'} style="--rc:${RARITIES[POWERS[p].rar].color}" aria-label="${POWERS[p].name}">${hex(p)}${mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
+    $('#powers').innerHTML = me && !m.tb ? me.powers.map((p, k) => `<button class="pw${this.armed.has(k) ? ' on' : ''}${mb.uses[k] > 0 && mb.fin === null ? '' : ' off'}" data-pw="${k}" style="--rc:${cardTint(p)}" aria-label="${POWERS[p].name}">${hex(p)}${mb.left ? `<em>${mb.left[k]}</em>` : mb.uses[k] > 1 ? `<em>${mb.uses[k]}</em>` : ''}</button>`).join('') : '';
     if (!t) this.clockNow();
   }
   /** Compte à rebours des cinq dernières secondes de mon tour, même pendant la visée. Il s'arrête dès que le tir part. */

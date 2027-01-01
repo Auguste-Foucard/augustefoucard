@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { MURS, SEMAINES, SEM_TRACK, hands, semAdvance, semEnd, semOf, semSlot, semState, type SemId } from '../src/shared/semaine.ts';
 import { COURSES, TARGETS, baseId } from '../src/shared/courses.ts'; import { newMatch, playOut, pickCourses, ranks, Runner, type Slot } from '../src/shared/match.ts';
-import { CAP, POWERS, params, precious, speedOf } from '../src/shared/data.ts'; import { freshProfile, noGains } from '../src/shared/progress.ts'; import { filmOf, rerun } from '../src/shared/film.ts'; import { rng } from './partie.ts';
+import { CAP, POWERS, POWER_IDS, params, precious, speedOf } from '../src/shared/data.ts'; import { freshProfile, noGains } from '../src/shared/progress.ts'; import { filmOf, rerun } from '../src/shared/film.ts'; import { rng } from './partie.ts';
 
 const P = params({ pow: 90, pre: 60 }), slot = (team: number, uid: string | null = null): Slot => ({ uid, name: 'j' + team, avatar: '', ball: 'atlas', lvl: 1, team, st: { pow: 90, pre: 60 }, P, powers: ['impulsion', 'bouclier'], ...(uid ? {} : { bot: { diff: 2, profile: team % 5 } }) });
 const mk = (sem: SemId, k: number, r = Math.random) => { const n = sem === 'survie' ? 4 : 2; return newMatch({ id: 'sem' + sem + k, room: '', mode: n === 4 ? 'ffa' : 'duel', kind: 'ranked', std: false, bo: 2, mort: true, sem, slots: Array.from({ length: n }, (_, i) => semSlot(sem, slot(i))), courses: sem === 'precision' ? TARGETS.slice(k, k + 3) : pickCourses(2, null, r, sem === 'murs' ? { id: 'murs', courses: MURS, mix: [0, 0], only: true } : null, n) }); };
@@ -14,7 +14,7 @@ test('sept événements, un par semaine, du lundi minuit au dimanche soir à l�
 test('terrains de Maître des rebonds : tous existent, sans doublon', () => { assert.equal(new Set(MURS).size, MURS.length); for (const id of MURS) assert.ok(COURSES.some((c) => c.id === id && !c.rest), id); });
 test('Pleine puissance : la même Force pour tous, la Précision ne change pas', () => { const s = semSlot('puissance', slot(0)); assert.equal(s.P.vmax, speedOf(CAP.pow)); assert.equal(s.st!.pow, CAP.pow); assert.equal(s.P.sure, P.sure); });
 test('Chaos : mêmes raretés pour tous, deux cartes différentes, une précieuse au plus, et toutes les cartes sortent', () => {
-  const r = rng(5), seen = new Set<string>(); for (let i = 0; i < 4000; i++) { const h = hands(2, r); for (const [a, b] of h) { assert.notEqual(a, b); assert.ok(!(precious(a) && precious(b))); seen.add(a); seen.add(b); } for (const k of [0, 1]) assert.equal(POWERS[h[0][k]].rar, POWERS[h[1][k]].rar); } assert.equal(seen.size, 14);
+  const r = rng(5), seen = new Set<string>(); for (let i = 0; i < 4000; i++) { const h = hands(2, r); for (const [a, b] of h) { assert.notEqual(a, b); assert.ok(!(precious(a) && precious(b))); seen.add(a); seen.add(b); } for (const k of [0, 1]) assert.equal(POWERS[h[0][k]].rar, POWERS[h[1][k]].rar); } assert.equal(seen.size, POWER_IDS.length - 3);
   const m = mk('chaos', 1), hand: string[] = [], R = new Runner(m, Math.random, (x) => { if (x.t === 'match') hand.push(JSON.stringify(m.slots.map((s) => s.powers))); }); R.startRound(1, 0); R.startRound(1, 1); assert.equal(hand.length, 2); assert.ok(m.slots.every((s) => s.powers.length === 2 && s.have === undefined)); assert.ok(m.balls.every((b) => b.uses.every((u) => u === 1) && b.left === undefined), 'la réserve du joueur ne bouge pas');
 });
 test('chaque événement va au bout, avec un gagnant et trois manches au plus', () => {

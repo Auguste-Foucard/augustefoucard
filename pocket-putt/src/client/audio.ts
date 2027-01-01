@@ -64,6 +64,23 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'invincible': [523, 784, 1047, 1568].forEach((f, i) => { tone('ball', f, t + i * 0.06, { v: 0.17 * v, d: 0.5, type: 'triangle' }); tone('ball', f * 2, t + i * 0.06, { v: 0.06 * v, d: 0.6 }); }); noise('ball', t, { v: 0.12 * v, d: 0.6, f: 3000, to: 8000 }); break;
     case 'confusion': for (let i = 0; i < 6; i++) tone('ball', 520 - 45 * i, t + i * 0.09, { v: 0.15 * v, d: 0.16, to: (520 - 45 * i) * (i % 2 ? 0.72 : 1.35) }); noise('ball', t, { v: 0.14 * v, d: 0.7, f: 1800, q: 2, to: 260 }); break;
     case 'swap': tone('ball', 330, t, { v: 0.2 * v, d: 0.24, to: 990 }); tone('ball', 990, t + 0.1, { v: 0.18 * v, d: 0.26, to: 330 }); tone('ball', 1320, t + 0.3, { v: 0.12 * v, d: 0.2 }); break;
+    // Cartes : un son court et reconnaissable chacun.
+    case 'frein': noise('ball', t, { v: 0.35 * v, d: 0.3, f: 2600, q: 3, to: 700 }); tone('ball', 340, t, { v: 0.14 * v, d: 0.28, to: 120 }); break;
+    case 'saut': tone('ball', 260, t, { v: 0.24 * v, d: 0.2, type: 'triangle', to: 820 }); break;
+    case 'rafale': noise('ball', t, { v: 0.42 * v, d: 0.5, f: 500, q: 1.2, to: 2800 }); break;
+    case 'boomerang': tone('ball', 700, t, { v: 0.18 * v, d: 0.16, to: 330 }); tone('ball', 330, t + 0.14, { v: 0.2 * v, d: 0.22, to: 880 }); break;
+    case 'surcharge': noise('ball', t, { v: 0.3 * v, d: 0.28, f: 900, q: 2, to: 4200 }); tone('ball', 180, t, { v: 0.3 * v, d: 0.3, type: 'triangle', to: 720 }); break;
+    case 'piege': noise('field', t, { v: 0.4 * v, d: 0.34, f: 500, q: 2, to: 140 }); tone('field', 190, t, { v: 0.2 * v, d: 0.3, to: 80 }); break;
+    case 'miroir': [1568, 2093, 2637].forEach((f, i) => tone('ball', f, t + i * 0.035, { v: 0.11 * v, d: 0.35, type: 'triangle' })); break;
+    case 'contre': case 'contresort': [880, 1320, 1760].forEach((f, i) => tone('ball', f, t + i * 0.05, { v: 0.12 * v, d: 0.4, type: 'triangle' })); tone('ball', 220, t, { v: 0.16 * v, d: 0.4 }); break;
+    case 'tide': noise('ball', t, { v: 0.5 * v, d: 0.8, f: 260, q: 0.6, to: 1500 }); tone('ball', 80, t, { v: 0.45 * v, d: 0.6, to: 42 }); break;
+    case 'attire': tone('ball', 110, t, { v: 0.2 * v, d: 0.6, to: 55 }); break;
+    case 'colosse': tone('ball', 130, t, { v: 0.4 * v, d: 0.45, type: 'triangle', to: 65 }); noise('ball', t, { v: 0.2 * v, d: 0.3, f: 220, q: 1 }); break;
+    case 'chronos': [0, 0.13, 0.26].forEach((o, i) => tone('ball', i % 2 ? 1180 : 1480, t + o, { v: 0.14 * v, d: 0.06, type: 'triangle' })); break;
+    case 'portail': tone('ball', 300, t, { v: 0.2 * v, d: 0.3, to: 1300 }); tone('ball', 1300, t + 0.16, { v: 0.14 * v, d: 0.3, to: 450 }); break;
+    case 'verglas': noise('ball', t, { v: 0.2 * v, d: 0.5, f: 5200, q: 4 }); tone('ball', 1760, t, { v: 0.1 * v, d: 0.4, type: 'triangle', to: 2350 }); break;
+    case 'singularite': tone('ball', 65, t, { v: 0.45 * v, d: 1, to: 38 }); tone('ball', 196, t, { v: 0.12 * v, d: 0.9, to: 98 }); break;
+    case 'eclipse': tone('ball', 440, t, { v: 0.14 * v, d: 0.8, type: 'triangle', to: 110 }); tone('ball', 660, t + 0.1, { v: 0.08 * v, d: 0.8, to: 165 }); break;
     case 'power': tone('ball', 520, t, { v: 0.2, d: 0.18, to: 1040 }); break;
     case 'click': tone('ui', 620, t, { v: 0.16, d: 0.05, type: 'triangle', to: 420 }); break;
     case 'open': tone('ui', 420, t, { v: 0.12, d: 0.1, to: 640 }); break;

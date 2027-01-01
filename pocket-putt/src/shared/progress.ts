@@ -33,11 +33,13 @@ export const freshProfile = (): Profile => ({
 /** Réserve offerte pour chaque atout débloqué avant que les cartes soient comptées. */
 const OLD_GIFT: Partial<Record<PowerId, number>> = { ancrage: 8, prisme: 4, protection: 12, impulsion: 8, huile: 2, rebond: 12, assistance: 4, retour: 8, bouclier: 12 };
 /** Une mise à jour du jeu ajoute des champs mais ne retire jamais rien : les valeurs enregistrées priment toujours. */
+/** Les neuf premiers atouts du jeu, dans leur ordre d'origine : ce que les très anciens profils pouvaient avoir. */
+const FIRST: PowerId[] = ['ancrage', 'prisme', 'protection', 'impulsion', 'huile', 'rebond', 'assistance', 'retour', 'bouclier'];
 export function hydrate(raw: Partial<Profile> & { stats?: Record<string, number>; trail?: string; trails?: string[] }): Profile {
   const f = freshProfile(), old = !raw.up && raw.stats ? convert(raw.stats) : null;
   const p: Profile = { ...f, ...raw, ...(old ? { coins: (raw.coins ?? f.coins) + old.coins } : {}), up: { ...f.up, ...old?.up, ...raw.up }, tot: { ...f.tot, ...raw.tot }, login: { ...f.login, ...raw.login }, missions: { ...f.missions, ...raw.missions } };
   // Avant les cartes, les atouts se débloquaient par niveau : chacun garde tous ceux qu'il avait déjà.
-  if (!raw.cards) p.cards = POWER_IDS.slice(0, 9).filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
+  if (!raw.cards) p.cards = FIRST.filter((id) => POWERS[id].lvl <= levelOf(p.xp).lvl || p.powers.includes(id));
   // Les cartes ne sont plus illimitées : chaque carte déjà possédée devient une réserve de départ.
   p.stock = { ...(raw.stock ?? Object.fromEntries(p.cards.map((id) => [id, OLD_GIFT[id] ?? 1]))) };
   // Une seule carte précieuse équipée : la seconde retourne dans la réserve, sans rien perdre.
@@ -135,12 +137,14 @@ export const PITY = [20, 80] as const;
 export const CHEST_DROP = [44, 29, 15, 7.5, 3.5, 1];
 export const dropChest = (rnd: () => number) => { let q = rnd() * 100, i = 0; while (i < CHEST_DROP.length - 1 && (q -= CHEST_DROP[i]) > 0) i++; return i; };
 export interface ChestLoot { type: number; coins: number; gems: number; /** balle trouvée, vide s'il n'y en a pas */ ball: string; rar: number; isNew: boolean; /** éclats reçus pour un doublon */ shards: number; /** obtenue grâce à la garantie */ sure?: boolean; /** coffres restants avant la prochaine épique garantie */ left: number; /** cartes d'atout, de la moins à la plus rare ; éclats pour celles qui dépassent la réserve maximale */ cards: { id: PowerId; isNew: boolean; n: number; have: number; shards: number }[]; /** titre trouvé en plus */ title?: { t: string; rar: number } }
-/** Chances (%) de rareté d'une carte d'atout, de Commune à Mythique, pour chaque coffre. Affichées telles quelles aux joueurs. */
-export const CARD_W = [[70, 25, 4.5, 0.45, 0.05], [58, 33, 8, 0.9, 0.1], [46, 38, 14, 1.8, 0.2], [32, 42, 22, 3.6, 0.4], [18, 42, 32, 7, 1], [6, 36, 44, 12, 2]];
+/** Chances (%) de rareté d'une carte d'atout, de Commune à Ancestrale, pour chaque coffre. Affichées telles quelles aux joueurs. */
+export const CARD_W = [[70, 25, 4.5, 0.45, 0.04, 0.01], [58, 33, 8, 0.9, 0.08, 0.02], [46, 38, 14, 1.8, 0.15, 0.05], [32, 42, 22, 3.6, 0.3, 0.1], [18, 42, 32, 7, 0.7, 0.3], [6, 36, 44, 12, 1.4, 0.6]];
 /** Tire la rareté, puis une carte de cette rareté ; celle qu'on n'a jamais trouvée sort deux fois plus souvent que ses semblables. La première trouvée est toujours nouvelle. */
 function drawCard(p: Profile, type: number, not: PowerId | undefined, rnd: () => number): ChestLoot['cards'][number] {
   const w = CARD_W[type] ?? CARD_W[0]; let q = rnd() * 100, r = 0; while (r < w.length - 1 && (q -= w[r]) >= 0) r++;
-  let pool: PowerId[] = []; for (; !pool.length; r--) pool = POWER_IDS.filter((id) => id !== not && POWERS[id].rar === r && (p.cards.length > 2 || !p.cards.includes(id))).flatMap((id) => (p.cards.includes(id) ? [id] : [id, id])); r++; // deux fois la même carte unique : la seconde descend d'un rang
+  // Les débutants découvrent d'abord les pouvoirs simples. La rareté tirée, elle, ne change jamais.
+  const lv = levelOf(p.xp).lvl, soon = (id: PowerId) => p.cards.includes(id) || POWERS[id].lvl <= lv + 5, can = (id: PowerId) => id !== not && POWERS[id].rar === r && (p.cards.length > 2 || !p.cards.includes(id));
+  let pool: PowerId[] = []; for (; !pool.length; r--) pool = (POWER_IDS.some((id) => can(id) && soon(id)) ? POWER_IDS.filter((id) => can(id) && soon(id)) : POWER_IDS.filter(can)).flatMap((id) => (p.cards.includes(id) ? [id] : [id, id])); r++; // deux fois la même carte unique : la seconde descend d'un rang
   const id = pool[Math.floor(rnd() * pool.length)], had = p.stock[id] ?? 0, isNew = !p.cards.includes(id), n = Math.max(0, Math.min(CARD_PACK[r], CARD_CAP[r] - had)), shards = Math.round((RARITIES[r].dup * (CARD_PACK[r] - n)) / CARD_PACK[r]);
   if (isNew) p.cards.push(id); p.stock[id] = had + n; p.shards += shards; return { id, isNew, n, have: had + n, shards };
 }

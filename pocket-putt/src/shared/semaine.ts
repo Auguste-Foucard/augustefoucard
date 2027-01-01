@@ -2,7 +2,7 @@
  * Événement de la semaine : sept jeux en rotation, du lundi au dimanche soir (heure de Paris). Un seul à la fois, à un seul endroit de l'accueil.
  * Il change la règle d'une partie, jamais la progression. Aucun effet sur le classement, sauf la Coupe royale, qui est un vrai tournoi.
  */
-import { CAP, POWERS, precious, speedOf, type PowerId } from './data.ts';
+import { CAP, POWER_IDS, POWERS, precious, speedOf, type PowerId } from './data.ts';
 import { grant, weekOf, type Gains, type Profile } from './progress.ts';
 import { earn } from './titres.ts';
 import type { Slot } from './match.ts';
@@ -34,7 +34,7 @@ export function semSlot(id: SemId, s: Slot): Slot {
   if (id === 'puissance') return { ...s, ...(s.st ? { st: { ...s.st, pow: CAP.pow } } : {}), P: { ...s.P, vmax: speedOf(CAP.pow) } };
   return id === 'chaos' || id === 'puriste' ? { ...s, powers: [] } : s;
 }
-const DECK: PowerId[] = ['impulsion', 'protection', 'huile', 'assistance', 'bouclier', 'rebond', 'repulsion', 'incoulable', 'assassin', 'fantome', 'belier', 'echange', 'invincible', 'confusion'];
+const DECK: PowerId[] = POWER_IDS.filter((id) => !['ancrage', 'prisme', 'retour'].includes(id));
 /** Chaos : deux cartes par joueur, au plus une précieuse. Les raretés sont tirées une seule fois, pour tout le monde. */
 export function hands(n: number, rnd: () => number): PowerId[][] {
   const any = <T>(l: T[]) => l[Math.floor(rnd() * l.length)], a = any(DECK), b = any(DECK.filter((c) => c !== a && !(precious(a) && precious(c)) && DECK.some((d) => d !== c && POWERS[d].rar === POWERS[c].rar))), like = (c: PowerId, not?: PowerId) => { const l = DECK.filter((d) => d !== not && POWERS[d].rar === POWERS[c].rar); return any(l.length ? l : [c]); };

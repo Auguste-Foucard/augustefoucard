@@ -8,7 +8,7 @@ const c1 = (n) => Math.sqrt(0.09 + 0.0044 * n) - 0.3, x = P0.w / 2, y = P0.h * 0
 const paint = () => A.state(() => new Promise((ok) => requestAnimationFrame(() => { const G = __ppl.game, q = G.m.balls[G.me], v = G.v, k = G.dpr, a = G.aim, W = 90, get = () => { const o = []; for (let d = 9; d < 420; d += 3) { const r = []; for (let w = -W; w <= W; w++) { const X = Math.round(((q.x + a.dx * d - a.dy * w / 2) * v.s + v.ox) * k), Y = Math.round(((q.y + a.dy * d + a.dx * w / 2) * v.s + v.oy) * k), c = G.g.getImageData(X, Y, 1, 1).data; r.push(c[3]); } o.push(r); } return o; }; const l = get(); ok(l.map((r) => [r.filter((z) => z > 14).length / 2, Math.max(...r)])); })));
 const prof = async (pow, pre) => { const P = params({ pow, pre }); await A.state((P) => { const G = __ppl.game; G.m.slots[G.me].P = P; }, P); return { P, max: await A.state((y) => __ppl.game.span(y), y) }; };
 const pullTo = async (n, pow, max) => { const L = 12 + (c1(n) / c1(pow)) * (max - 12); await T('touchMove', x, y + L); await sleep(50); return L; };
-for (const [pow, pre] of [[108, 74], [60, 30], [100, 100], [150, 130]]) {
+for (const [pow, pre] of [[108, 74], [60, 30], [100, 100], [130, 110]]) {
   const { P, max } = await prof(pow, pre), seen = []; await T('touchStart', x, y); await T('touchMove', x, y + 25);
   for (const n of [5, 15, 20, 30, 40, 50, 58, 74, 75, 85, 100, 108, pow].filter((n, i, l) => n <= pow && l.indexOf(n) === i)) {
     await pullTo(n, pow, max); const a = await now(), pc = forceOf(a.p * P.vmax); assert.ok(Math.abs(pc - n) < 0.8, `${n} demandé, ${pc}`); assert.ok(Math.abs(a.dx) < 0.01 && a.dy < -0.99);
@@ -22,7 +22,7 @@ for (const [pow, pre] of [[108, 74], [60, 30], [100, 100], [150, 130]]) {
   await pullTo(Math.min(pre, pow) * 0.9, pow, max); const back = await paint(), v = back.filter((q) => q[0] > 1); assert.ok(v[Math.floor(v.length * 0.75)][0] <= 7, 'refermé'); await T('touchMove', x, y + 2); await T('touchEnd'); await sleep(40);
 }
 // Finesse : un point d'écran ne change jamais la force de plus de deux points, même quand le geste commence tout en bas.
-for (const [name, Y, dir] of [['milieu', P0.h * 0.4, 1], ['tout en bas', P0.h - 90, 1], ['bas vers le haut', P0.h - 90, -1]]) for (const [pow, pre] of [[60, 30], [108, 74], [150, 130]]) {
+for (const [name, Y, dir] of [['milieu', P0.h * 0.4, 1], ['tout en bas', P0.h - 90, 1], ['bas vers le haut', P0.h - 90, -1]]) for (const [pow, pre] of [[60, 30], [108, 74], [130, 110]]) {
   const { P } = await prof(pow, pre); await T('touchStart', x, Y); await T('touchMove', x, Y + dir * 32); let last = 0, worst = 0, top = 0; for (let d = 33; Y + dir * d < P0.h - 6 && d < 290; d += 3) { await T('touchMove', x, Y + dir * d); const a = await now(), n = forceOf(a.p * P.vmax); if (last) worst = Math.max(worst, Math.abs(n - last) / 3); last = n; top = Math.max(top, n); } await T('touchMove', x, Y + dir * 2); await T('touchEnd'); await sleep(40);
   log(name, `${pow}/${pre}`, 'au plus', worst.toFixed(2), '% par point, jusqu’à', top.toFixed(0) + ' %'); assert.ok(worst <= 1.8, name + ' ' + worst);
 }

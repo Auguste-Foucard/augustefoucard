@@ -46,7 +46,13 @@ test('Fantôme traverse, Bélier propulse, Échange permute', () => {
   const c = compile(base), hit = (mods: number, x = 180): SimResult => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -330, mods }, P, { t: 0, others: [{ k: 1, x, y: 420, P, t: 1 }] });
   const n = hit(0), f = hit(MODS.ghost), h = hit(MODS.heavy); assert.ok(!f.others[0].hit && f.y < 400); assert.ok(h.others[0].y < n.others[0].y - 40 && h.y < n.y - 40, JSON.stringify([n.y, h.y, n.others[0].y, h.others[0].y]));
   for (let v = 100; v < 500; v += 7) { const r = simulate(c, 180, 500, { tick: 0, dx: 0, dy: -v, mods: MODS.ghost }, P, { t: 0, others: [{ k: 1, x: 180, y: 400, P, t: 1 }] }); assert.ok(Math.hypot(r.x - r.others[0].x, r.y - r.others[0].y) > 2 * BALL_R - 0.6, `jamais deux balles l’une sur l’autre (${v})`); }
-  const g = setup('duel', [slot(0, ['echange']), slot(1, [])]); g.put(0, 180, 500); g.put(1, 80, 90); g.turn(0); assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), null); assert.deepEqual([g.m.balls[0].x, g.m.balls[0].y, g.m.balls[1].x, g.m.balls[1].y], [80, 90, 180, 500]); assert.equal(g.m.turn!.i, 0, 'il joue ensuite'); assert.equal(g.out.at(-1)!.t, 'swap');
+  // Échange : rien sans contact ; au contact, sa balle prend la place de l'autre, qui part là où le tir a commencé.
+  const g = setup('duel', [slot(0, ['echange']), slot(1, [])]), b = g.m.balls; g.put(0, 180, 500); g.put(1, 80, 90); g.turn(0); assert.match(g.r.power(0, 0, 0, g.at(g.m.turn!.at)) ?? '', /prochain tir/, 'plus jamais à distance'); assert.equal(b[0].uses[0], 1);
+  g.shoot(0, 0, -200, [0]); assert.equal(b[0].uses[0], 0); assert.deepEqual([b[1].x, b[1].y], [80, 90], 'manqué : chacun reste où il est');
+  for (const [dx, off] of [[0, 0], [12, 8], [-20, -6]]) { b[0].uses[0] = 1; g.put(0, 180, 500); g.put(1, 180 + off, 380); g.shoot(0, dx, -420, [0]); assert.deepEqual([b[0].x, b[0].y, b[1].x, b[1].y], [180 + off, 380, 180, 500], `échange ${dx}`); assert.equal(b[0].shots >= 1, true); }
+  const no = (f: () => void) => { b[0].uses[0] = 1; g.put(0, 180, 500); g.put(1, 180, 380); delete b[1].fx; delete b[1].inv; delete b[1].anc; f(); g.shoot(0, 0, -420, [0]); assert.ok(!(b[0].x === 180 && b[0].y === 380 && b[1].y === 500)); };
+  no(() => { b[1].inv = 1; }); no(() => { b[1].anc = 1; }); assert.deepEqual([b[1].x, b[1].y], [180, 380]); no(() => { b[1].fx = { ctr: 1 }; }); assert.equal(b[1].fx?.ctr, undefined, 'Contre-sort dépensé');
+  const d = setup('duo', [slot(0, ['echange']), slot(0, []), slot(1, []), slot(1, [])]); d.put(0, 180, 500); d.put(1, 180, 380); d.put(2, 40, 90); d.put(3, 320, 90); d.shoot(0, 0, -420, [0]); assert.ok(d.m.balls[1].y < 380, 'un équipier est poussé, pas échangé');
 });
 test('Invincible : ni Assassin, ni poussée, ni pénalité d’eau, jusqu’à la fin de la manche', () => {
   const g = setup('duel', [slot(0, ['invincible']), slot(1, ['assassin'])], 'essai-lac'), b = g.m.balls, cast = (i: number) => g.r.power(i, 0, 0, g.at(g.m.turn!.at)); g.put(0, 180, 420); g.put(1, 180, 480);
@@ -77,17 +83,17 @@ test('Ancrage : immobile jusqu’à son prochain tir, mais Assassin l’élimine
   for (let v = 100; v < 500; v += 7) { const r = simulate(c, 180, 500, { tick: 0, dx: 0, dy: -v, mods: MODS.ghost }, P, { t: 0, others: [{ k: 1, x: 180, y: 400, P, t: 1, anc: true }] }); assert.ok(at(r).join() === '180,400' && Math.hypot(r.x - 180, r.y - 400) > 2 * BALL_R - 0.6, `fantôme arrêté dessus (${v})`); }
   const g = setup('duel', [slot(0, ['ancrage']), slot(1, ['assassin', 'echange'])]), b = g.m.balls; g.put(0, 180, 500); g.put(1, 60, 540); const t = g.m.turn!.at;
   g.shoot(0, 0, -600); assert.equal(b[0].anc, undefined); assert.equal(g.r.power(0, 0, t + 30, g.at(t + 30)), null); assert.equal(b[0].anc, 1); const p = [b[0].x, b[0].y];
-  g.put(1, p[0], p[1] + 70); g.turn(1); assert.match(g.r.power(1, 1, 0, g.at(g.m.turn!.at)) ?? '', /Aucun/, 'Échange ne la déplace pas'); g.shoot(1, 0, -900); assert.deepEqual([b[0].x, b[0].y], p); assert.equal(b[0].anc, 1);
+  g.put(1, p[0], p[1] + 70); g.turn(1); g.shoot(1, 0, -900, [1]); assert.deepEqual([b[0].x, b[0].y], p); assert.equal(b[0].anc, 1);
   g.put(1, p[0], p[1] + 70); g.shoot(1, 0, -500, [0]); assert.ok(b[0].out && b[0].place && !b[0].anc, 'éliminée par Assassin');
   g.put(0, 180, 300); b[0].anc = 1; g.shoot(0, 0, -50); assert.equal(b[0].anc, undefined, 'libre dès son tir suivant');
 });
 test('Les bots jouent vraiment leurs cartes immédiates, au début de leur tour, avant de viser', () => {
-  const n: Record<string, number> = { invincible: 0, confusion: 0, echange: 0 };
-  for (let g = 0; g < 14; g++) for (const id of ['invincible', 'confusion', 'echange'] as PowerId[]) {
+  const n: Record<string, number> = { invincible: 0, confusion: 0 };
+  for (let g = 0; g < 14; g++) for (const id of ['invincible', 'confusion'] as PowerId[]) {
     const S = [0, 1].map((team): Slot => ({ uid: null, name: 'B' + team, avatar: 'balle', ball: 'atlas', lvl: 1, team, P: params(statsOf({ pow: 10, pre: 10 }, 'atlas', 1)), powers: [id], bot: { diff: 1, profile: team, r: 1000 } }));
     const m = newMatch({ id: 'carte' + g, room: 'r', mode: 'duel', kind: 'friendly', std: true, bo: 2, slots: S, courses: ['archipel', 'essai-lac'], mort: true }); let now = 1, aimed = -1;
     const r = new Runner(m, Math.random, (e: any) => { if (e.t === 'aim') aimed = m.turn!.at; if (e.t === 'cast' || e.t === 'swap') { n[id]++; assert.ok(r.tick(now) >= m.turn!.at, 'pas avant son tour'); assert.notEqual(aimed, m.turn!.at, 'avant de viser'); } });
     r.startRound(1, 0); while (m.phase !== 'done') { while (r.work(() => false, now)); now = r.nextWake(now); r.advance(now); }
   }
-  console.log('cartes immédiates jouées par les bots', JSON.stringify(n)); assert.ok(n.invincible > 4 && n.confusion > 4 && n.echange > 0, JSON.stringify(n));
+  console.log('cartes immédiates jouées par les bots', JSON.stringify(n)); assert.ok(n.invincible > 4 && n.confusion > 4, JSON.stringify(n));
 });
