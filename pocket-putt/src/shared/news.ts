@@ -6,6 +6,10 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.5', date: '2027-01-01', title: 'Tes balles, sous tous les angles',
+    feat: [['spark', 'Ouvre la fiche d’une balle et pose ton doigt dessus : tu la fais tourner librement, dans tous les sens. Elle garde son élan quand tu la lâches, puis reprend sa rotation lente. Ça marche aussi avec les balles que tu n’as pas encore.'], ['gem', 'Chaque rareté a sa mise en scène, d’un éclairage simple pour les communes jusqu’à une vraie scène de prestige pour les ancestrales, avec les motifs propres à chaque balle.']],
+    play: [['target', 'Toutes les balles illustrées ont été refaites en haute définition pour leur fiche : motifs, gravures et contours bien nets.'], ['check', 'Barre du bas plus légère : juste les icônes, sans leurs titres.']],
+    fix: [['check', 'La balle n’est plus coupée en haut de sa fiche.']] },
   { v: '7.4', date: '2027-01-01', title: 'Des cartes claires, actives tout de suite',
     play: [['check', 'Une carte agit dès que tu l’actives, avant même de tirer : « Utiliser pour ce tir » ou « Activer maintenant ». Son effet se voit aussitôt sur ta balle et sur ton trait de visée.'], ['target', 'Assassin se prépare pendant ton tour, et tout le monde le voit. Il devient actif à ton tour suivant, pour un seul tir : les autres ont le temps de s’éloigner ou de se protéger.'], ['clock', 'Bouclier, Miroir, Colosse et Répulsion tiennent pendant le tour de tous les autres, jusqu’au début de ton prochain tour, même à quatre, en 2v2 ou en 3v3.']],
     feat: [['spark', 'Chaque carte montre son état : disponible, en préparation, active ou consommée. Chacune a son propre effet autour de la balle, visible par tous les joueurs et dans les replays.']],

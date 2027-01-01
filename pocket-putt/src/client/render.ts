@@ -370,6 +370,11 @@ function pattern(g: Ctx, b: Ball, r: number) {
   else if (b.pat === 'saison') { g.save(); g.scale(r, r); g.lineCap = g.lineJoin = 'round'; SAISON_ART[b.id]?.(g); g.restore(); }
   else if (b.pat === 'img') { g.globalAlpha = 0.5; g.beginPath(); g.arc(0, 0, r * 0.5, 0, 7); g.fill(); g.globalAlpha = 1; } // le temps que l'illustration arrive
 }
+/** Motif tracé par le jeu, vu de face, à la taille voulue : net même en grand. Sert à la vitrine des balles sans illustration. */
+export function flatSkin(b: Ball, n: number): HTMLCanvasElement {
+  const cv = document.createElement('canvas'), r = n / 2, g = cv.getContext('2d')!; cv.width = cv.height = n; g.fillStyle = b.c1; g.fillRect(0, 0, n, n); g.translate(r, r); g.save(); pattern(g, b, r); g.restore();
+  for (let i = 0; i < 110; i++) { const u = Math.sqrt((i + 0.5) / 110) * r, a = i * 2.39996; disc(g, Math.cos(a) * u, Math.sin(a) * u, r * 0.05, 'rgba(20,20,60,.1)'); disc(g, Math.cos(a) * u + r * 0.007, Math.sin(a) * u + r * 0.009, r * 0.043, 'rgba(255,255,255,.12)'); } return cv;
+}
 /** Dessin d'une balle immobile, dans les menus. `turn` incline le motif. */
 export function drawBall(g: Ctx, b: Ball, x: number, y: number, r: number, turn = 0, time = -1) {
   g.save(); g.translate(x, y); if (time >= 0) effect(g, b, r, time, 1, true);
