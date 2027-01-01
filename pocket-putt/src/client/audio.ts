@@ -156,33 +156,36 @@ function playSong(c: AudioContext) {
   s.connect(f).connect(g).connect(out); s.start(t, a); s.stop(t + d + FADE); at = t + d + (p === 3 ? 1.5 : 0); part++;
 }
 function stopSong(c: AudioContext, slow = 0.25) { if (!out) return; const o = out; out = null; o.gain.cancelScheduledValues(c.currentTime); o.gain.setTargetAtTime(0, c.currentTime, slow); setTimeout(() => o.disconnect(), slow * 8000); }
-// Musique des parties : deux morceaux qui alternent, d'une partie à l'autre puis à la fin de chacun, toujours en fondu. Un seul reste en mémoire,
+// Musique des parties : deux morceaux par ambiance (terrains habituels, Dunes d'Arabie) qui alternent, d'une partie à l'autre puis à la fin de chacun, toujours en fondu. Un seul reste en mémoire,
 // et tant qu'il n'est pas arrivé, celui du menu continue.
 declare const __JEU__: string[];
 interface Tune { k: number; out: GainNode; src: AudioBufferSourceNode; end: number }
-const CROSS = 3; let tune: Tune | null = null, turn = Math.floor(Math.random() * 2), ready: { k: number; buf: AudioBuffer } | null = null, busy = false, wait = 0;
+const CROSS = 3, AIRS = { jeu: [0, 1], desert: [2, 3] }, turn = { jeu: Math.floor(Math.random() * 2), desert: 0 }; let tune: Tune | null = null, ready: { k: number; buf: AudioBuffer } | null = null, busy = false, wait = 0;
 async function fetchTune(k: number) {
   if (busy || Date.now() < wait) return; busy = true;
-  try { const r = await fetch(__JEU__[k]); if (!r.ok) throw new Error(); const buf = await ctx!.decodeAudioData(await r.arrayBuffer()); if (track === 'jeu') ready = { k, buf }; } catch { wait = Date.now() + 20e3; } finally { busy = false; }
+  try { const r = await fetch(__JEU__[k]); if (!r.ok) throw new Error(); const buf = await ctx!.decodeAudioData(await r.arrayBuffer()); if (enJeu(track)) ready = { k, buf }; } catch { wait = Date.now() + 20e3; } finally { busy = false; }
 }
-function playTune(c: AudioContext) {
-  const t = c.currentTime, k = turn % __JEU__.length; if (tune && t < tune.end - 20) return;
+const enJeu = (t: Theme): t is 'jeu' | 'desert' => t === 'jeu' || t === 'desert';
+function playTune(c: AudioContext, q: 'jeu' | 'desert') {
+  // `autre` : le morceau en cours vient d'une autre ambiance ; on glisse vers le nouveau dès qu'il est prêt.
+  const t = c.currentTime, k = AIRS[q][turn[q] % 2], autre = !!tune && !AIRS[q].includes(tune.k); if (tune && !autre && t < tune.end - 20) return;
   if (ready?.k !== k) { void fetchTune(k); if (!tune || t > tune.end) { tune = null; playSong(c); } return; }
-  if (tune && t < tune.end - CROSS) return; const g = c.createGain(), s = c.createBufferSource(), d = ready.buf.duration, soft = tune || out ? CROSS : 1.2; stopSong(c, 0.8); s.buffer = ready.buf; ready = null; turn++;
+  if (tune && !autre && t < tune.end - CROSS) return; const air = ready!.buf, soft = tune || out ? CROSS : 1.2; if (autre) stopTune(c, CROSS); const g = c.createGain(), s = c.createBufferSource(), d = air.duration; stopSong(c, 0.8); s.buffer = air; ready = null; turn[q]++;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(LEVEL, t + soft); g.gain.setValueAtTime(LEVEL, t + d - CROSS); g.gain.linearRampToValueAtTime(0, t + d); s.connect(g).connect(bus.music); s.onended = () => g.disconnect(); s.start(t); tune = { k, out: g, src: s, end: t + d };
 }
-function stopTune(c: AudioContext) { ready = null; if (!tune) return; const { out: g, src } = tune, t = c.currentTime; tune = null; const v = g.gain.value; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + 1.6); src.stop(t + 1.7); }
-type Theme = 'base' | 'noel' | 'jeu';
+function stopTune(c: AudioContext, slow = 1.6) { ready = null; if (!tune) return; const { out: g, src } = tune, t = c.currentTime; tune = null; const v = g.gain.value; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + slow); src.stop(t + slow + 0.1); }
+type Theme = 'base' | 'noel' | 'jeu' | 'desert';
 let next = 0, step = 0, track: Theme = 'base';
 export const playing = () => ({ track, song: !!song, on: !!out, tune: tune ? tune.k : -1 });
-export function setTrack(t: Theme) { if (t !== track) { track = t; step = 0; } }
+/** `air` : lequel des deux morceaux du désert ouvre la rencontre. */
+export function setTrack(t: Theme, air = 0) { if (t !== track) { track = t; step = 0; if (t === 'desert') turn.desert = Math.max(0, air); } }
 // Thème de Noël original : mélodie de célesta en fa, grelots et basse. [degré MIDI, doubles croches] sur huit mesures.
 const XM: [number, number][] = [[77, 4], [81, 2], [84, 2], [82, 4], [81, 4], [79, 4], [82, 2], [86, 2], [84, 8], [81, 4], [84, 2], [89, 2], [88, 4], [86, 4], [84, 6], [82, 2], [81, 8], [82, 4], [86, 2], [89, 2], [86, 4], [82, 4], [81, 4], [84, 2], [89, 2], [84, 8], [79, 4], [81, 2], [82, 2], [84, 4], [76, 4], [77, 12], [0, 4]], XT = new Map<number, number>(); { let at = 0; for (const [n, d] of XM) { if (n) XT.set(at, n); at += d; } }
 const XC = [[53, 60, 65, 69], [55, 58, 62, 67], [50, 57, 62, 65], [48, 60, 64, 67], [58, 62, 65, 70], [53, 60, 65, 69], [48, 58, 64, 67], [53, 60, 65, 69]];
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 setInterval(() => {
   if (!ctx || ctx.state !== 'running' || prefs.music <= 0.01) { if (ctx) next = ctx.currentTime + 0.2; return; }
-  if (track === 'jeu') { playTune(ctx); next = ctx.currentTime + 0.6; return; } stopTune(ctx);
+  if (enJeu(track)) { playTune(ctx, track); next = ctx.currentTime + 0.6; return; } stopTune(ctx);
   if (track === 'base') { playSong(ctx); next = ctx.currentTime + 0.6; return; } stopSong(ctx);
   while (next < ctx.currentTime + 0.4) {
     const s = step % 16, c = XC[Math.floor(step / 16) % 8], t = next, n = XT.get(step % 128), rest = Math.floor(step / 128) % 3 === 2; if (s % 8 === 0) tone('music', hz(c[0] - (s ? 5 : 12)), t, { v: 0.3, d: 0.6, type: 'triangle' }); if (s % 8 === 4) for (const q of c.slice(1)) tone('music', hz(q), t, { v: 0.07, d: 0.35, type: 'triangle' }); if (s % 4 === 0) { noise('music', t, { v: 0.09, d: 0.09, f: 8200, q: 3 }); noise('music', t + 0.15, { v: 0.04, d: 0.06, f: 9000, q: 3 }); } if (n && !rest) { tone('music', hz(n), t, { v: 0.19, d: 0.8 }); tone('music', hz(n) * 2, t, { v: 0.07, d: 0.5 }); tone('music', hz(n) * 4.02, t, { v: 0.03, d: 0.18 }); } if (rest && s % 2 === 0) tone('music', hz(c[1 + ((s / 2) % 3)] + 12), t, { v: 0.09, d: 0.4 }); next += 0.142; step++;

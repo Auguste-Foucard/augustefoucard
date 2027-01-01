@@ -9,7 +9,7 @@ import { migrate } from './db.ts';
 import * as auth from './auth.ts';
 import { BALL, ballOf, passives, BALLS, diffOf, POWER_IDS, POWERS, precious, params, QUICK, STANDARD, statsOf, STATS, STD, TRAIN_ELO, type PowerId, type Stat, type StatLevels } from '../shared/data.ts';
 import { ratingOf } from '../shared/ai.ts';
-import { baseId, CLASSICS, COURSES as ALL, EVERY, TARGETS } from '../shared/courses.ts';
+import { baseId, CLASSICS, COURSES as ALL, EVERY, TARGETS } from '../shared/courses.ts'; import { TERRAINS10 } from '../shared/terrains10.ts';
 import { MURS, semAdvance, semMode, semOf, semPoints, semSlot, type SemId } from '../shared/semaine.ts';
 import { activeEvent, advance, BUILTIN, checkEvent, courseOpen, EVENTS, matchPoints, poolAt, register, tourPoints, type EventDef } from '../shared/events.ts';
 import { newMatch, podium, ranks, pickCourses, playOut, ROUNDS, Runner, TEAM, teamOf, type Clock, type Match, type Mode, type Recent, type Slot, type Talk } from '../shared/match.ts';
@@ -688,7 +688,8 @@ export class League extends DurableObject<Env> {
   /** Les nouveaux parcours entrent dans le défi le 30 décembre 2026 : jamais de changement en cours de journée. */
   /** File de l'événement de la semaine : à part, puisque la règle change. La Coupe royale partage celle des tournois. */
   semQueue(id: SemId): QMode { return id === 'survie' ? 'sem4' : id === 'coupe' ? 'tour' : 'sem'; }
-  dailyCourse(now: number) { const d = pr.dayOf(now), [l, k] = d < 20817 ? [CLASSICS, 7] : [d < 20818 ? EVERY : ALL, 11]; return l[(d * k) % l.length].id + (Math.floor(d / 10) % 2 ? '~m' : ''); }
+  /** Le défi du jour ne change pas le jour où la liste s'allonge : on tire encore, ce jour-là, dans celle d'avant les Dunes d'Arabie. */
+  dailyCourse(now: number) { const d = pr.dayOf(now), [l, k] = d < 20817 ? [CLASSICS, 7] : [d < 20818 ? EVERY : d < 20820 ? ALL.filter((c) => !TERRAINS10.some((x) => x.id === c.id)) : ALL, 11]; return l[(d * k) % l.length].id + (Math.floor(d / 10) % 2 ? '~m' : ''); }
   dailyDone(u: User, o: { t: number | null; shots: number; pen: number } | undefined, g: pr.Gains, now: number) {
     if (o?.t == null) return; const day = pr.dayOf(now), score = Math.round((o.t + 2 * o.shots + 3 * o.pen) * 100) / 100, r = this.sql.exec('SELECT score FROM daily WHERE day=? AND uid=?', day, u.id).toArray()[0];
     if (!r || r.score === null) { pr.grant(u.p, g, { coins: 80, xp: 50 }); u.p.tot.dailies++; pr.track(u.p, now, { daily: 1 }); }

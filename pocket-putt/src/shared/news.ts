@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.6', date: '2027-01-01', title: 'Les Dunes d’Arabie',
+    more: [['flag', 'Un nouvel environnement dans le désert : dunes dorées, palmiers, petites oasis, lanternes, zelliges et murs de grès. Des terrains que tu connais déjà s’y jouent aussi.'], ['target', 'Six nouveaux terrains : L’Oasis, Les Dunes éternelles, Le Palais des sables, La Cité oubliée, La Route des caravanes et Le Labyrinthe du sultan. Les plus courts se jouent en 2 ou 3 coups, le Labyrinthe en demande souvent 7 à 10.'], ['music', 'Deux musiques exclusives. Quand ta partie commence dans le désert, l’une des deux est tirée au sort et t’accompagne jusqu’à la fin.'], ['duel', 'Quatre nouveaux terrains de tie-break, tous à jouer en plusieurs tirs.']],
+    play: [['check', 'Un ancien terrain de tie-break se terminait trop souvent en un seul tir : un mur de plus oblige à contourner.']] },
   { v: '7.5', date: '2027-01-01', title: 'Tes balles, sous tous les angles',
     feat: [['spark', 'Ouvre la fiche d’une balle et pose ton doigt dessus : tu la fais tourner librement, dans tous les sens. Elle garde son élan quand tu la lâches, puis reprend sa rotation lente. Ça marche aussi avec les balles que tu n’as pas encore.'], ['gem', 'Chaque rareté a sa mise en scène, d’un éclairage simple pour les communes jusqu’à une vraie scène de prestige pour les ancestrales, avec les motifs propres à chaque balle.']],
     play: [['target', 'Toutes les balles illustrées ont été refaites en haute définition pour leur fiche : motifs, gravures et contours bien nets.'], ['check', 'Barre du bas plus légère : juste les icônes, sans leurs titres.']],

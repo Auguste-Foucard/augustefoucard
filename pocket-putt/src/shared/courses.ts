@@ -9,6 +9,7 @@ import { TERRAINS6 } from './terrains6.ts';
 import { TERRAINS7 } from './terrains7.ts';
 import { TERRAINS8 } from './terrains8.ts';
 import { TERRAINS9 } from './terrains9.ts';
+import { TERRAINS10 } from './terrains10.ts';
 import { revoir } from './retouches.ts';
 
 /**
@@ -158,7 +159,7 @@ export const CLASSICS: Course[] = [
 
 /** Tous les parcours permanents : les dix premiers, puis ceux de terrains.ts, terrains2.ts et terrains3.ts. */
 /** Tous les parcours, y compris les parcours retirés (`old`) : leurs records et l'historique gardent leur nom. */
-export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7, ...TERRAINS8, ...TERRAINS9].map(apprete);
+export const EVERY: Course[] = [...[...CLASSICS, ...TERRAINS, ...TERRAINS2, ...TERRAINS3].map(revoir), ...TERRAINS4, ...TERRAINS5, ...TERRAINS6, ...TERRAINS7, ...TERRAINS8, ...TERRAINS9, ...TERRAINS10].map(apprete);
 /** Ceux que l'on joue. */
 export const COURSES = EVERY.filter((c) => !c.old);
 const byId = new Map<string, Course>();
@@ -197,9 +198,16 @@ const NOWHERE: V = [-900, -900], cible = (id: string, theme: Course['theme'], ta
   cible('cible20', 'chateau', [232, 468], { edge: 'stone', size: [360, 600], outline: [[50, 24], [310, 24], [336, 50], [336, 576], [128, 576], [128, 170], [112, 170], [112, 576], [24, 576], [24, 50]], start: [68, 536], tee: [36, 502, 64, 56] }),
   cible('cible21', 'plage', [230, 130], { size: [360, 600], outline: [[52, 24], [336, 24], [336, 238], [146, 238], [146, 576], [24, 576], [24, 52]], start: [85, 536], tee: [38, 500, 94, 56], grounds: [{ s: 'water', rect: [24, 330, 122, 62] }, { s: 'grass', look: 'planks', rect: [54, 322, 62, 78] }] }),
   cible('cible22', 'montagne', [130, 130], { size: [360, 600], outline: [[24, 24], [236, 24], [236, 236], [312, 236], [336, 260], [336, 576], [210, 576], [210, 372], [48, 372], [24, 348]], start: [273, 536], tee: [224, 500, 98, 56] }),
+  // Le même, avec un mur qui ferme la diagonale : il remplace cible22, trop souvent fini en un tir. L'ancien reste pour les replays.
+  cible('cible29', 'montagne', [130, 130], { size: [360, 600], outline: [[24, 24], [236, 24], [236, 236], [312, 236], [336, 260], [336, 576], [210, 576], [210, 372], [48, 372], [24, 348]], start: [273, 536], tee: [224, 500, 98, 56], bars: [{ a: [236, 240], b: [108, 300], r: 6 }] }),
   cible('cible23', 'desert', [180, 216], { size: [360, 960], outline: rond(22, 40, 338, 940, 60), start: [180, 890], tee: [80, 836, 200, 66], grounds: [{ s: 'sand', rect: [22, 640, 200, 100] }, { s: 'sand', rect: [138, 440, 200, 100] }], bars: [{ a: [120, 590], b: [240, 590], r: 6 }] }),
-  cible('cible24', 'usine', [349, 204], { size: [540, 900], outline: rond(30, 40, 510, 860, 60), start: [140, 806], tee: [70, 750, 150, 76], solids: [{ p: [[30, 600], [300, 600], [300, 640], [30, 640]] }, { p: [[220, 372], [510, 372], [510, 410], [220, 410]] }], bumps: [{ x: 400, y: 530, r: 18, m: 'rubber' }] })].map(apprete).forEach((c) => byId.set(c.id, c));
-export const TARGETS = Array.from({ length: 24 }, (_, i) => 'cible' + (i + 1));
+  cible('cible24', 'usine', [349, 204], { size: [540, 900], outline: rond(30, 40, 510, 860, 60), start: [140, 806], tee: [70, 750, 150, 76], solids: [{ p: [[30, 600], [300, 600], [300, 640], [30, 640]] }, { p: [[220, 372], [510, 372], [510, 410], [220, 410]] }], bumps: [{ x: 400, y: 530, r: 18, m: 'rubber' }] }),
+  // Quatre de plus, tous en plusieurs tirs : cour du palais derrière son mur, détour par l'oasis, lacet et ruines. Les deux premiers sont dans les Dunes d'Arabie.
+  cible('cible25', 'desert', [180, 146], { size: [360, 600], outline: [[72, 24], [288, 24], [336, 72], [336, 576], [24, 576], [24, 72]], start: [180, 536], tee: [110, 502, 140, 56], bars: [{ a: [24, 420], b: [236, 420], r: 6 }, { a: [124, 308], b: [336, 308], r: 6 }] }),
+  cible('cible26', 'desert', [214, 142], { size: [360, 600], outline: [[72, 24], [300, 24], [336, 60], [336, 262], [172, 262], [172, 372], [300, 372], [336, 408], [336, 540], [300, 576], [60, 576], [24, 540], [24, 72]], start: [286, 500], tee: [232, 466, 90, 66], grounds: [{ s: 'sand', rect: [24, 300, 148, 70] }] }),
+  cible('cible27', 'foret', [142, 134], { size: [360, 600], outline: [[52, 24], [236, 24], [264, 52], [264, 236], [336, 300], [336, 540], [300, 576], [60, 576], [24, 540], [24, 412], [200, 412], [200, 330], [24, 246], [24, 52]], start: [72, 530], tee: [46, 488, 92, 54], bumps: [{ x: 270, y: 486, r: 14, m: 'rubber' }] }),
+  cible('cible28', 'volcan', [180, 142], { size: [360, 600], outline: rond(24, 24, 336, 576, 36), start: [180, 540], tee: [110, 510, 140, 48], solids: [{ p: [[104, 418], [256, 418], [256, 444], [104, 444]] }, { p: [[24, 300], [136, 300], [136, 326], [24, 326]] }, { p: [[224, 300], [336, 300], [336, 326], [224, 326]] }], bumps: [{ x: 76, y: 384, r: 13, m: 'rubber' }, { x: 284, y: 384, r: 13, m: 'rubber' }] })].map(apprete).forEach((c) => byId.set(c.id, c));
+export const TARGETS = Array.from({ length: 28 }, (_, i) => 'cible' + (i === 21 ? 29 : i + 1));
 /** Tie-breaks sur parcours de la version 5.14, retirés : les replays de ces parties retrouvent leur terrain. */
 const OLD_TIES = { double: 'potager maree lagune nenuphars oasis pas-japonais chapelet', tech: 'cyclone antichambre balancier volcan herse paravent trefle', long: 'g-flipper l-ruines l-passerelles g-labyrinthe l-cour g-citadelle g-delta l-dedale g-caldeira', maitre: 'archipel dunes versant nautile embranchement l-ricochet' };
 for (const [k, l] of Object.entries(OLD_TIES)) for (const id of l.split(' ')) byId.set(`${id}~tb-${k}`, { ...byId.get(id)!, id: `${id}~tb-${k}`, tie: true });

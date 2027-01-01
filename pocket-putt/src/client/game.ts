@@ -11,7 +11,7 @@ import { drawAura } from './auras.ts';
 import { ETAT, hex, paintDock, paintFly, paintNote, paintSpot, type Etat, type Played, type View as CardView } from './dock.ts';
 import { drawArea, drawBadge, drawGiant, drawMirror, drawReach, drawSpot, drawWard, spotR } from './pouvoirs.ts';
 import { aimP, aside, doomed, mark, marks as flags, modOf, radius, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, type Match, type Seg, type Slot } from '../shared/match.ts';
-import { biomeOf, pickBiome, skin } from './skins.ts';
+import { airDuDesert, biomeOf, natif, pickBiome, skin } from './skins.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
 import { drawFinish, idle, lasts } from './finish.ts';
@@ -83,7 +83,11 @@ export class Game {
   /** Heure de la partie : celle du serveur, ou celle du lecteur pendant un replay. */ private time() { return this.m?.film ? clk.now() : net.now(); }
   tick() { return this.m ? ((this.time() - this.m.t0) * HZ) / 1000 : (clk.now() * HZ) / 1000; }
   /** Même parcours, habillé pour cette manche : tous les joueurs, les spectateurs et les ralentis voient le même décor. */
-  private dressed(id: string) { const m = this.m as (Match & { look?: [string[], number] }) | null, c = course(id); if (!m || m.courses[m.round] !== id || m.kind === 'daily') return c; const [l, r] = m.look ?? [m.courses, m.round]; return skin(c, pickBiome(l[0] + (m.tour ? m.tour + m.leg : m.slots.map((s) => s.name).join()), r, l.map((x) => course(x)))); }
+  private dressed(id: string) { const m = this.m as (Match & { look?: [string[], number] }) | null, c = course(id); if (!m || m.courses[m.round] !== id || m.kind === 'daily') return natif(c); return skin(c, this.biome((m.look ?? [m.courses, m.round])[1])); }
+  private biome(r: number) { const m = this.m as Match & { look?: [string[], number] }, l = m.look?.[0] ?? m.courses; return pickBiome(l[0] + (m.tour ? m.tour + m.leg : m.slots.map((s) => s.name).join()), r, l.map((x) => course(x))); }
+  private zik: [string, number] = ['', -1];
+  /** Morceau du désert pour cette rencontre, ou -1. Décidé une fois, sur la première manche. */
+  air() { const m = this.m; if (!m) return -1; const k = m.id + m.courses[0]; if (this.zik[0] !== k) this.zik = [k, airDuDesert(m.id, m.kind === 'daily' ? biomeOf(natif(course(m.courses[0]))) : this.biome(0))]; return this.zik[1]; }
   show(id: string) { this.c = this.dressed(id); this.scene = new Scene(this.c); this.layout(); }
   /**
    * Hauteur de l'écran. Au lancement de l'appli installée, l'iPhone annonce une page trop courte (il lui manque la barre d'état), puis l'agrandit

@@ -7,7 +7,8 @@ import { ballOf, type Ball } from '../shared/data.ts';
 import { art, effect, ready, texture } from './balls.ts';
 import { idle } from './finish.ts';
 import { alentours, azur, lisiere } from './alentours.ts';
-import { biomeOf } from './skins.ts';
+import { biomeOf, natif } from './skins.ts';
+import { allume, posesDe } from './arabie.ts';
 import { Ambience, DECOR, depth, post, pour, wall, water, type Water } from './biomes.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -116,7 +117,7 @@ export function paintStatic(g: Ctx, c: Course, v: View, dpr: number, props = tru
   g.setTransform(v.s * dpr, 0, 0, v.s * dpr, v.ox * dpr, v.oy * dpr);
   const x0 = -v.ox / v.s, y0 = -v.oy / v.s, x1 = x0 + v.w / v.s, y1 = y0 + v.h / v.s;
   if (props) {
-    const deco = c.deco; alentours(g, r, [x0, y0, x1, y1], c.theme, p.bg, (x, y, d) => !inPoly(c.outline, x, y) && cc.caps.every((k) => segDist2(x, y, k) >= d * d), deco ? (x, y) => { if (Math.abs(Math.round(x * 7 + y * 3)) % 10 >= 4) return false; if (deco.dust) { g.fillStyle = deco.dust; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(x, y + 9, 24, 11, 0, 0, 7); g.fill(); g.globalAlpha = 1; } const q = deco.props[Math.abs(Math.round(x + y)) % deco.props.length]; g.save(); g.translate(x, y); (PROPS[q] ?? PROPS.bush)(g, () => Math.abs(x * 13.7) % 1); g.restore(); return true; } : undefined, bio || c.theme === 'iles' || c.pal ? p.props.map((n) => PROPS[n] ?? DECOR[n]) : undefined, bio === 'lagon');
+    const deco = c.deco, mis = alentours(g, r, [x0, y0, x1, y1], c.theme, p.bg, (x, y, d) => !inPoly(c.outline, x, y) && cc.caps.every((k) => segDist2(x, y, k) >= d * d), deco ? (x, y) => { if (Math.abs(Math.round(x * 7 + y * 3)) % 10 >= 4) return false; if (deco.dust) { g.fillStyle = deco.dust; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(x, y + 9, 24, 11, 0, 0, 7); g.fill(); g.globalAlpha = 1; } const q = deco.props[Math.abs(Math.round(x + y)) % deco.props.length]; g.save(); g.translate(x, y); (PROPS[q] ?? PROPS.bush)(g, () => Math.abs(x * 13.7) % 1); g.restore(); return true; } : undefined, bio || c.theme === 'iles' || c.pal ? p.props.map((n) => PROPS[n] ?? DECOR[n]) : undefined, bio === 'lagon', bio === 'arabie' ? posesDe(c) : undefined); if (bio === 'arabie') allume(c, mis);
   }
   // Neige décorative : un liseré au pied des bordures, toujours à l'extérieur du terrain.
   if (c.deco?.dust || (c.theme === 'neige' && c.id[0] === 'x')) { const m = c.outline; g.fillStyle = c.deco?.dust ?? '#ffffff'; for (let i = 0; i < m.length; i++) { const a = m[i], b = m[(i + 1) % m.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 10; d < l; d += 46) { const x = a[0] + ((b[0] - a[0]) * d) / l, y = a[1] + ((b[1] - a[1]) * d) / l; g.beginPath(); g.ellipse(x, y + 8, 15 + (d % 7), 13, 0, 0, 7); g.fill(); } } }
@@ -438,7 +439,8 @@ export function drawRoll(g: Ctx, b: Ball, x: number, y: number, r: number, poses
   }
   q.g.putImageData(q.img, 0, 0); g.save(); g.translate(x, y); g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); g.drawImage(q.cv, -r, -r, r * 2, r * 2); g.restore(); gloss(g, r); g.restore();
 }
-export function thumb(c: Course, w: number): HTMLCanvasElement {
+export function thumb(c0: Course, w: number): HTMLCanvasElement {
+  const c = natif(c0);
   const cv = document.createElement('canvas'), k = 2, h = Math.round((w * 620) / 380); cv.width = w * k; cv.height = h * k; cv.style.aspectRatio = '380/620';
   const [cw, ch] = sizeOf(c), s = Math.min(w / (cw + 20), h / (ch + 20)), v = { s, ox: (w - cw * s) / 2, oy: (h - ch * s) / 2, w, h }, g = cv.getContext('2d')!; paintStatic(g, c, v, k); g.setTransform(s * k, 0, 0, s * k, v.ox * k, v.oy * k); const sc = new Scene(c); sc.under(g, 260, 0); sc.over(g, 260, 0, false); return cv;
 }

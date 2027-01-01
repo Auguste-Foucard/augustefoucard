@@ -3,12 +3,13 @@
  * Les objets sont semés sans jamais se chevaucher ni toucher le jeu ; les plus grands passent au-dessus des petits.
  */
 import type { Theme } from '../shared/course.ts';
+import { ARABIE } from './arabie.ts';
 type Ctx = CanvasRenderingContext2D;
-type Rnd = () => number;
-const dot = (g: Ctx, x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+export type Rnd = () => number;
+export const dot = (g: Ctx, x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 /** Ombre douce : plus dense sous l'objet, fondue au bord. */
 let nuit = '122,74,38'; // teinte des ombres du thème en cours
-const ombre = (g: Ctx, x: number, y: number, w: number, h: number, a = 0.3) => { g.save(); g.translate(x, y); g.scale(w, h); const q = g.createRadialGradient(0, 0, 0.25, 0, 0, 1); q.addColorStop(0, `rgba(${nuit},${a})`); q.addColorStop(1, `rgba(${nuit},0)`); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
+export const ombre = (g: Ctx, x: number, y: number, w: number, h: number, a = 0.3) => { g.save(); g.translate(x, y); g.scale(w, h); const q = g.createRadialGradient(0, 0, 0.25, 0, 0, 1); q.addColorStop(0, `rgba(${nuit},${a})`); q.addColorStop(1, `rgba(${nuit},0)`); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
 /** Une palme vue de dessus : nervure courbe et folioles effilées, éclairée d'un côté. */
 function palme(g: Ctx, a: number, l: number, w: number, c: readonly string[]) {
   g.save(); g.rotate(a); const n = 8, bend = l * 0.16, y = (t: number) => bend * 4 * t * (t - 1) * -0.5 + bend * t * t;
@@ -16,12 +17,12 @@ function palme(g: Ctx, a: number, l: number, w: number, c: readonly string[]) {
   g.strokeStyle = c[2]; g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i <= n; i++) g.lineTo((l * i) / n, y(i / n)); g.stroke(); g.restore();
 }
 const VERTS = [['#57b465', '#35924f', '#a6dc8d'], ['#74bd5b', '#4d9a47', '#c2e593'], ['#3fa670', '#26825a', '#93d8a3']] as const;
-function palmier(g: Ctx, r: Rnd, s: number) {
+export function palmier(g: Ctx, r: Rnd, s: number) {
   const c = VERTS[Math.floor(r() * 3)], n = 7 + Math.floor(r() * 3), a0 = r() * 6.28, l = 31 * s; ombre(g, 9 * s, 13 * s, 36 * s, 25 * s, 0.34);
   for (const [k, q] of [[1, 0], [0.72, 0.5]] as const) for (let i = 0; i < n - (k < 1 ? 2 : 0); i++) palme(g, a0 + ((i + q) * 6.283) / (n - (k < 1 ? 2 : 0)) + (r() - 0.5) * 0.25, l * k * (0.9 + r() * 0.2), 7.2 * s * k, k < 1 ? c : [c[1], c[1], c[0]]);
   for (const [x, y] of r() < 0.6 ? [[-3, 1.5], [3, 0], [0, -3.4]] : [[0, 0]]) { dot(g, x * s, y * s + 0.8, 3 * s, '#6d4424'); dot(g, x * s - 0.6, y * s - 0.2, 2.3 * s, '#a87443'); }
 }
-function rocher(g: Ctx, r: Rnd, s: number, P: readonly string[] = ['#8f7a66', '#b8a48c', '#d6c5ab'], coiffe?: string) {
+export function rocher(g: Ctx, r: Rnd, s: number, P: readonly string[] = ['#8f7a66', '#b8a48c', '#d6c5ab'], coiffe?: string) {
   ombre(g, 4 * s, 8 * s, 24 * s, 12 * s, 0.38); const une = (x: number, y: number, q: number) => { const n = 7, a0 = r() * 6, p = Array.from({ length: n }, (_, i) => { const a = a0 + (i * 6.283) / n, k = q * (0.84 + r() * 0.22); return [x + Math.cos(a) * k * 1.18, y + Math.sin(a) * k * 0.84]; }); for (const [d, c, k] of [[2.4, P[0], 1], [0, P[1], 1], [-1.6, coiffe ?? P[2], 0.72]] as const) { g.fillStyle = c; g.beginPath(); for (const [X, Y] of p) g.lineTo(x + (X - x) * k - (1 - k) * 4, y + (Y - y) * k + d); g.closePath(); g.lineJoin = 'round'; g.fill(); } };
   une(-5 * s, 0, 11 * s); une(9 * s, 4 * s, 7 * s); if (r() < 0.6) une(3 * s, -8 * s, 5 * s);
 }
@@ -35,7 +36,7 @@ function plante(g: Ctx, r: Rnd, s: number) { ombre(g, 3, 5, 20 * s, 13 * s, 0.32
 function parasol(g: Ctx, r: Rnd) { ombre(g, 8, 13, 32, 21, 0.36); g.rotate(r() * 0.8); const c = r() < 0.5 ? ['#f0785f', '#fff4e2'] : ['#38a9ac', '#fff4e2']; for (let i = 0; i < 8; i++) { g.fillStyle = c[i % 2]; g.beginPath(); g.moveTo(0, 0); const a = i * 0.7854; g.lineTo(Math.cos(a) * 23, Math.sin(a) * 23); g.quadraticCurveTo(Math.cos(a + 0.39) * 25, Math.sin(a + 0.39) * 25, Math.cos(a + 0.7854) * 23, Math.sin(a + 0.7854) * 23); g.fill(); } g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(-3, -4, 15, 0, 7); g.fill(); dot(g, 0, 0, 2.6, '#f7c95c'); }
 
 /** Sable : lumière chaude, dunes fondues, rides du vent et grains épars. */
-function sable(g: Ctx, r: Rnd, x0: number, y0: number, x1: number, y1: number, T = ['#f8dca6', '#f3cf92', '#eec384', '190,132,70', '255,246,216', '214,158,92', '178,120,62']) {
+export function sable(g: Ctx, r: Rnd, x0: number, y0: number, x1: number, y1: number, T = ['#f8dca6', '#f3cf92', '#eec384', '190,132,70', '255,246,216', '214,158,92', '178,120,62']) {
   const w = x1 - x0, h = y1 - y0, q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, T[0]); q.addColorStop(0.55, T[1]); q.addColorStop(1, T[2]); g.fillStyle = q; g.fillRect(x0, y0, w, h);
   for (let i = 0; i < 12; i++) { const x = x0 + r() * w, y = y0 + r() * h, R = 60 + r() * 80, clair = i % 2; g.save(); g.translate(x, y); g.rotate(-0.35); g.scale(1, 0.42); const d = g.createRadialGradient(0, 0, 0, 0, 0, R); d.addColorStop(0, clair ? `rgba(${T[4]},.5)` : `rgba(${T[5]},.26)`); d.addColorStop(1, clair ? `rgba(${T[4]},0)` : `rgba(${T[5]},0)`); g.fillStyle = d; g.fillRect(-R, -R, 2 * R, 2 * R); g.restore(); }
   g.lineCap = 'round'; for (let i = 0; i < (w * h) / 9000; i++) { const x = x0 + r() * w, y = y0 + r() * h, l = 22 + r() * 26, n = 2 + Math.floor(r() * 3); for (let k = 0; k < n; k++) { const Y = y + k * 6.5, L = l * (1 - Math.abs(k - (n - 1) / 2) * 0.28); for (const [d, c] of [[0, `rgba(${T[3]},.24)`], [1.5, `rgba(${T[4]},.55)`]] as const) { g.strokeStyle = c; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x - L, Y + d + 2); g.bezierCurveTo(x - L * 0.4, Y + d - 4, x + L * 0.3, Y + d + 5, x + L, Y + d - 2); g.stroke(); } } }
@@ -103,7 +104,7 @@ function rouage(g: Ctx, r: Rnd, s: number) { ombre(g, 5, 7, 27 * s, 21 * s, 0.38
 function cone(g: Ctx) { ombre(g, 2, 4, 13, 10, 0.36); g.fillStyle = '#b9501f'; g.beginPath(); g.roundRect(-8, -7, 16, 16, 3); g.fill(); g.fillStyle = '#f0793a'; g.beginPath(); g.roundRect(-8, -8, 16, 16, 3); g.fill(); dot(g, 0, 0, 5.6, '#fff4e6'); dot(g, 0, 0, 4, '#f0793a'); dot(g, 0, 0, 1.8, '#a8441a'); }
 
 type Semis = [n: number, rayon: number, bord: number, f: (g: Ctx, r: Rnd, s: number) => void];
-type Lieu = { ombre: string; sol: (g: Ctx, r: Rnd, x0: number, y0: number, x1: number, y1: number, bg: string) => void; semis: Semis[] };
+export type Lieu = { ombre: string; sol: (g: Ctx, r: Rnd, x0: number, y0: number, x1: number, y1: number, bg: string) => void; semis: Semis[] };
 const GRIS = ['#63686f', '#8d939a', '#b6bcc2'], ROUX = ['#8c5232', '#bf7a4c', '#e0a273'], NOIR = ['#231a1d', '#43353a', '#66545a'], FETE = ['#ffd84a', '#ff8a7a', '#ffffff', '#e98bd0', '#8fb6ff'];
 /** Un petit paysage par thème. Du plus bas au plus haut : ce qui dépasse passe devant. Quantités pour un écran de 540 × 560 unités. */
 export const LIEUX: Partial<Record<Theme, Lieu>> = {
@@ -117,15 +118,18 @@ export const LIEUX: Partial<Record<Theme, Lieu>> = {
   volcan: { ombre: '10,4,8', sol: croute, semis: [[3, 32, 42, lave], [8, 28, 36, (g, r, s) => rocher(g, r, s, NOIR)], [5, 22, 30, (g, r, s) => rocher(g, r, s * 0.6, ['#231a1d', '#54434a', '#7d6a70'])]] },
   usine: { ombre: '38,28,20', sol: dalles, semis: [[3, 32, 42, rouage], [6, 24, 32, tonneau], [6, 28, 36, caisse], [3, 18, 28, (g) => cone(g)]] },
 };
-/** Décor complet. `libre` : place hors du terrain, à cette distance de ses murs. `pose` : décor d'événement, qui garde la priorité. `autres` : objets propres à un environnement. */
-export function alentours(g: Ctx, r: Rnd, [x0, y0, x1, y1]: [number, number, number, number], theme: Theme, bg: string, libre: (x: number, y: number, d: number) => boolean, pose?: (x: number, y: number) => boolean, autres?: ((g: Ctx, r: Rnd) => void)[], plat = false) {
-  const l = autres ? undefined : LIEUX[theme], w = x1 - x0, h = y1 - y0, clair = rgb(bg).reduce((a, v) => a + v, 0) > 330; nuit = l?.ombre ?? (clair ? '40,50,45' : '6,8,20');
+/** Objet posé : son dessin, sa place, sa taille. */
+export type Pose = { f: (g: Ctx, r: Rnd, s: number) => void; x: number; y: number; s: number };
+/** Décor complet. `arabie` : objets à place fixe de cet environnement. `libre` : place hors du terrain, à cette distance de ses murs. `pose` : décor d'événement, qui garde la priorité. `autres` : objets propres à un environnement. */
+export function alentours(g: Ctx, r: Rnd, [x0, y0, x1, y1]: [number, number, number, number], theme: Theme, bg: string, libre: (x: number, y: number, d: number) => boolean, pose?: (x: number, y: number) => boolean, autres?: ((g: Ctx, r: Rnd) => void)[], plat = false, arabie?: Pose[]): Pose[] {
+  const l = arabie ? ARABIE : autres ? undefined : LIEUX[theme], w = x1 - x0, h = y1 - y0, clair = rgb(bg).reduce((a, v) => a + v, 0) > 330; nuit = l?.ombre ?? (clair ? '40,50,45' : '6,8,20');
   if (l) l.sol(g, r, x0, y0, x1, y1, bg); else if (plat) { g.fillStyle = bg; g.fillRect(x0, y0, w, h); } else if (theme === 'iles') ciel(g, x0, y0, x1, y1, bg); else prairie(g, r, x0, y0, x1, y1, bg, 0.7);
-  const mis: [number, number, number][] = [], u = (w * h) / 300000, tous: [number, number, number, number, Semis[3]][] = [];
+  const mis: [number, number, number][] = (arabie ?? []).map((o) => [o.x, o.y, (o.f === ARABIE.semis[7][3] ? 62 : 26) * o.s]), fait: Pose[] = [...(arabie ?? [])], u = (w * h) / 300000, tous: [number, number, number, number, Semis[3]][] = [];
   // Les grands choisissent leur place en premier ; on dessine ensuite des plus bas aux plus hauts.
   const S: Semis[] = l ? l.semis : (autres ?? []).map((f) => [Math.ceil(20 / autres!.length), 31, 38, (q, t, s) => { q.scale(s, s); f(q, t); }] as Semis);
-  S.map((s, i) => [s, i] as const).sort((a, b) => b[0][1] - a[0][1]).forEach(([[n, rayon, bord], i]) => { for (let k = 0, m = 0; m < Math.round(n * u) && k < 110; k++) { const x = x0 + r() * w, y = y0 + r() * h; if (!libre(x, y, bord) || mis.some((q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 < (q[2] + rayon) ** 2)) continue; mis.push([x, y, rayon]); m++; tous.push([i, x, y, 0.85 + r() * 0.35, S[i][3]]); } });
-  tous.sort((a, b) => a[0] - b[0] || a[2] - b[2]).forEach(([, x, y, s, f]) => { if (pose?.(x, y)) return; g.save(); g.translate(x, y); f(g, r, s); g.restore(); });
+  S.map((s, i) => [s, i] as const).sort((a, b) => b[0][1] - a[0][1]).forEach(([[n, rayon, bord], i]) => { for (let k = 0, m = 0; m < Math.round(n * u) && k < 110; k++) { const x = x0 + r() * w, y = y0 + r() * h; if (!libre(x, y, bord) || mis.some((q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 < (q[2] + rayon) ** 2)) continue; mis.push([x, y, rayon]); m++; const s = 0.85 + r() * 0.35; tous.push([i, x, y, s, S[i][3]]); if (arabie) fait.push({ f: S[i][3], x, y, s }); } });
+  for (const o of arabie ?? []) { g.save(); g.translate(o.x, o.y); o.f(g, r, o.s); g.restore(); }
+  tous.sort((a, b) => a[0] - b[0] || a[2] - b[2]).forEach(([, x, y, s, f]) => { if (pose?.(x, y)) return; g.save(); g.translate(x, y); f(g, r, s); g.restore(); }); return fait;
 }
 /** Pied de la bordure : sol tassé et ombre fondue, pour poser le terrain dans son décor. */
 export function lisiere(g: Ctx, trace: (dy: number) => void) { g.lineJoin = 'round'; for (const [w, a] of [[50, 0.07], [42, 0.09], [35, 0.12]]) { trace(6); g.strokeStyle = `rgba(${nuit},${a})`; g.lineWidth = w; g.stroke(); } }

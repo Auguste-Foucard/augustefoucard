@@ -1,5 +1,6 @@
 /** Dessin des environnements : matières, décor, eau et ambiance. Le choix de l'environnement est dans skins.ts. */
 import { arbre } from './alentours.ts';
+import { feux } from './arabie.ts';
 import { inPoly, sizeOf, type Bump, type Course, type V } from '../shared/course.ts';
 import { surfaceAt } from '../shared/physics.ts';
 import { disc, poly, shade } from './render.ts';
@@ -18,6 +19,7 @@ const TILES: Record<Tile, [number, number, (q: Ctx) => void]> = {
   nuit: [24, 24, (q) => { q.fillStyle = '#4c61a8'; q.fillRect(0, 0, 24, 24); q.fillStyle = '#5b72bd'; q.fillRect(0, 0, 12, 12); q.fillRect(12, 12, 12, 12); disc(q, 6, 18, 1.5, '#ffe08a'); disc(q, 18, 6, 1.5, '#ffe08a'); }],
   mousse: [28, 22, (q) => { q.fillStyle = '#4b3a68'; q.fillRect(0, 0, 28, 22); const b = (x: number, y: number, w: number, c: string) => { q.fillStyle = c; q.beginPath(); q.roundRect(x, y, w, 9.6, 3); q.fill(); }; b(0.7, 0.6, 15, '#8a72ad'); b(17, 0.6, 10.4, '#7c659e'); b(-6, 11.6, 14, '#7c659e'); b(9.4, 11.6, 12, '#9079b4'); b(22, 11.6, 14, '#7c659e'); for (const [x, y, r] of [[5, 1.6, 2.4], [8, 1, 1.8], [19, 12.4, 2.4], [15, 12, 1.7]]) disc(q, x, y, r, '#63b57e'); }],
   nacre: [30, 20, (q) => { q.fillStyle = '#c5bde0'; q.fillRect(0, 0, 30, 20); const b = (x: number, y: number, w: number, c: string) => { q.fillStyle = c; q.beginPath(); q.roundRect(x, y, w, 9, 2.4); q.fill(); }; b(0.5, 0.5, 29, '#ffffff'); b(-14.5, 10.5, 29, '#f3effc'); b(15.5, 10.5, 29, '#ffffff'); q.fillStyle = '#f3cc62'; q.fillRect(13, 3.6, 4, 2.8); q.fillRect(-2, 13.6, 4, 2.8); q.fillRect(28, 13.6, 4, 2.8); }],
+  gres: [40, 20, (q) => { q.fillStyle = '#b37a42'; q.fillRect(0, 0, 40, 20); const b = (x: number, y: number, w: number, c: string) => { q.fillStyle = c; q.beginPath(); q.roundRect(x, y, w, 9, 1.6); q.fill(); q.fillStyle = 'rgba(255,240,205,.5)'; q.fillRect(x + 1, y, w - 2, 1.3); }, z = (x: number, y: number) => { q.fillStyle = '#1f8a8c'; q.beginPath(); q.moveTo(x - 3.2, y); q.lineTo(x, y - 3.2); q.lineTo(x + 3.2, y); q.lineTo(x, y + 3.2); q.fill(); disc(q, x, y, 1, '#f6ead0'); }; b(0.5, 0.5, 19, '#ecbd7c'); b(20.5, 0.5, 19, '#e3b06b'); b(-9.5, 10.5, 19, '#e6b471'); b(10.5, 10.5, 19, '#f0c588'); b(30.5, 10.5, 19, '#e6b471'); z(30, 5); z(0, 15); z(40, 15); }],
 };
 export function wall(g: Ctx, b: BiomeId): CanvasPattern | string {
   const id = BIOMES[b].tile, [w, h, draw] = TILES[id], k = 5; let t = tiles.get(id);
@@ -35,6 +37,7 @@ export function post(g: Ctx, b: Bump, id: BiomeId) {
   else if (id === 'antique') { g.strokeStyle = p.solidDark; g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * 0.5236; g.moveTo(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8); g.lineTo(x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97); } g.stroke(); disc(g, x, y, r * 0.78, p.solidTop); disc(g, x, y, r * 0.42, p.solid); disc(g, x, y, r * 0.32, p.solidTop); }
   else if (id === 'nuit') { disc(g, x, y, r * 0.8, '#2a3768'); disc(g, x, y, r * 0.62, '#ffd66e'); disc(g, x - r * 0.12, y - r * 0.14, r * 0.34, '#fff4c9'); }
   else if (id === 'enchantee') { disc(g, x, y, r, '#8d4fc0'); disc(g, x - r * 0.08, y - r * 0.1, r * 0.8, '#b173e0'); for (const [a, d, q] of [[0.4, 0.5, 0.17], [2, 0.55, 0.14], [3.6, 0.45, 0.19], [5.2, 0.58, 0.13]]) disc(g, x + Math.cos(a) * r * d, y + Math.sin(a) * r * d, r * q, '#f1e2ff'); }
+  else if (id === 'arabie') { disc(g, x, y, r * 0.84, p.solidTop); disc(g, x, y, r * 0.64, '#1f8a8c'); for (const [q, c] of [[0.56, '#f6ead0'], [0.36, '#c8553d']] as const) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, d = r * q * (i % 2 ? 0.765 : 1); g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.fill(); } }
   else { disc(g, x, y, r * 0.86, '#ffffff'); disc(g, x, y, r * 0.56, '#f3cc62'); disc(g, x, y, r * 0.4, '#fff3cf'); }
 }
 
@@ -102,7 +105,7 @@ export function pour(g: Ctx, o: Water) { g.imageSmoothingEnabled = true; g.image
 // ---------------------------------------------------------------- ambiance
 interface Bit { x: number; y: number; o: number; s: number; k: number }
 const NATURAL: Partial<Record<Course['theme'], Mood[]>> = { jardin: ['papillons'], foret: ['vertes'], neige: ['flocons'], iles: ['nuages'], volcan: ['braises'] };
-const COUNT: Record<Mood, number> = { petales: 9, braises: 9, feuilles: 9, olives: 6, vertes: 6, lucioles: 12, etoiles: 16, nuages: 4, flocons: 12, papillons: 3, houle: 12 };
+const COUNT: Record<Mood, number> = { petales: 9, braises: 9, feuilles: 9, olives: 6, vertes: 6, lucioles: 12, etoiles: 16, nuages: 4, flocons: 12, papillons: 3, houle: 12, sable: 20 };
 const LEAF: Partial<Record<Mood, string[]>> = { petales: ['#f7b3cb', '#ffd9e5'], feuilles: ['#d9602c', '#efb23c', '#b0431f'], olives: ['#8ca25c', '#b3c486'], vertes: ['#8fc45a', '#5f9a3f'] };
 let glow: HTMLCanvasElement | null = null;
 /** Une seule petite image de lueur pour toutes les lucioles : bien moins cher qu'un flou à chaque image. */
@@ -118,7 +121,10 @@ export class Ambience {
   /** `box` : partie visible du terrain, en unités. */
   draw(g: Ctx, t: number, box: number[]) {
     const [x0, y0, x1, y1] = box, w = x1 - x0 + 60, h = y1 - y0 + 60, mod = (a: number, b: number) => ((a % b) + b) % b, at = (x: number, y: number) => [x0 - 30 + mod(x - x0 + 30, w), y0 - 30 + mod(y - y0 + 30, h)];
+    if (biomeOf(this.c) === 'arabie') { g.save(); g.clip(this.out, 'evenodd'); feux(g, this.c, t); g.restore(); }
     for (const { m, l } of this.bits) {
+      // Sable porté par le vent : de fins filets, en deux teintes, toujours hors du terrain.
+      if (m === 'sable') { g.save(); g.clip(this.out, 'evenodd'); g.lineCap = 'round'; for (const c of [0, 1]) { g.strokeStyle = c ? '#fff1c9' : '#c98544'; g.lineWidth = c ? 1.5 : 1.1; g.globalAlpha = 0.55 + 0.2 * Math.sin(t * 0.6 + c * 2); g.beginPath(); for (const q of l) { if (q.k % 2 !== c) continue; const [x, y] = at(q.x * w + t * 46 * q.s, q.y * h + t * 7 + Math.sin(t * 0.9 + q.o) * 7), e = 5 + 9 * Math.abs(Math.sin(t * 0.7 + q.o)); g.moveTo(x - e, y - e * 0.16); g.quadraticCurveTo(x, y + 1.6, x + e, y + e * 0.1); } g.stroke(); } g.restore(); g.globalAlpha = 1; continue; }
       if (m === 'nuages') { g.save(); g.clip(this.out, 'evenodd'); for (const q of l) { const [x, y] = [x0 - 60 + mod(q.x * 1.4 * w + t * (5 + q.k * 2), w + 120), y0 + ((q.k + 0.5) / l.length) * h]; g.fillStyle = '#ffffff'; g.globalAlpha = 0.6; g.beginPath(); for (const [a, b, r] of [[-20, 3, 11], [0, -3, 16], [19, 3, 12], [2, 6, 13]]) { g.moveTo(x + (a + r) * q.s, y + b * q.s); g.arc(x + a * q.s, y + b * q.s, r * q.s, 0, 7); } g.fill(); } g.restore(); g.globalAlpha = 1; continue; }
       if (m === 'houle') { g.save(); g.clip(this.out, 'evenodd'); g.strokeStyle = '#eafffb'; g.lineWidth = 2; g.lineCap = 'round'; for (const q of l) { const u = (t * 0.28 + q.o) % 1.6; if (u > 1) continue; const [x, y] = at(q.x * w + x0, q.y * h + y0), e = 7 + u * 9; g.globalAlpha = Math.sin(u * Math.PI) * 0.7; g.beginPath(); g.moveTo(x - e, y); g.quadraticCurveTo(x - e / 2, y - 5, x, y); g.quadraticCurveTo(x + e / 2, y - 5, x + e, y); g.stroke(); } g.restore(); g.globalAlpha = 1; continue; }
       for (const q of l) {
