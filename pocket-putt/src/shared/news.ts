@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.8', date: '2027-01-01', title: 'Bouclier contre Assassin',
+    play: [['check', 'Bouclier arrête aussi Assassin : ta balle est poussée comme par un choc normal, mais elle n’est plus éliminée. La protection tient jusqu’à la fin de la manche.']] },
   { v: '6.7', date: '2027-01-01', title: 'Le Bouclier te protège',
     play: [['check', 'Bouclier : si un adversaire te pousse à l’eau et prend ta place, c’est lui qui est éliminé, et toi tu restes où tu étais. La protection tient jusqu’à la fin de la manche.'], ['flag', 'Ta balle traverse toujours les obstacles mobiles pendant le tir où tu l’utilises.']] },
   { v: '6.6', date: '2027-01-01', title: '40 cartes de pouvoir',

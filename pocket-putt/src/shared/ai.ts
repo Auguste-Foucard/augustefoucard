@@ -132,7 +132,7 @@ export interface BotView {
   c: Course; x: number; y: number; /** premier tick où la balle est jouable */ from: number;
   P: Params; cfg: BotCfg; /** son équipe */ t?: number; /** il joue en équipe (2v2, 3v3) */ squad?: boolean; /** masque des pouvoirs « prochain tir » disponibles */ mods: number;
   /** un adversaire est tout près du trou : le bot accepte plus de risque */ behind: boolean;
-  /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean; /** Bouclier : prendre sa place coûte la vie */ gar?: boolean })[];
+  /** autres balles posées, visibles de tous : elles peuvent gêner, ou être chassées */ others?: (Other & { foe: boolean })[];
   /** départage : centre de la cible. Le bot cherche alors à s'y arrêter au plus près. */ target?: [number, number];
   /** sa balle est à poser : zone de départ, et balles déjà présentes */ place?: { taken: [number, number][] };
   /** mode Mort : une balle adverse poussée dans l'eau repart de la zone de départ si sa place est prise */ mort?: boolean;

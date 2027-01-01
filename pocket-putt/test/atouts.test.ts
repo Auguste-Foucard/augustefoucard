@@ -54,6 +54,12 @@ test('Fantôme traverse, Bélier propulse, Échange permute', () => {
   no(() => { b[1].inv = 1; }); no(() => { b[1].anc = 1; }); assert.deepEqual([b[1].x, b[1].y], [180, 380]); no(() => { b[1].fx = { ctr: 1 }; }); assert.equal(b[1].fx?.ctr, undefined, 'Contre-sort dépensé');
   const d = setup('duo', [slot(0, ['echange']), slot(0, []), slot(1, []), slot(1, [])]); d.put(0, 180, 500); d.put(1, 180, 380); d.put(2, 40, 90); d.put(3, 320, 90); d.shoot(0, 0, -420, [0]); assert.ok(d.m.balls[1].y < 380, 'un équipier est poussé, pas échangé');
 });
+test('Bouclier : Assassin devient un simple choc, toute la manche, sans user le Contre-sort', () => {
+  const c = compile(base), hit = (o: object, mods: number = MODS.kill) => simulate(c, 180, 500, { tick: 0, dx: 0, dy: -500, mods }, P, { record: true, t: 0, others: [{ k: 1, x: 180, y: 420, P, t: 1, ...o }] });
+  assert.ok(hit({}).others[0].killed); const r = hit({ gar: true }), n = hit({}, 0); assert.ok(!r.others[0].killed && r.others[0].hit); assert.deepEqual([r.x, r.y, r.others[0].x, r.others[0].y], [n.x, n.y, n.others[0].x, n.others[0].y], 'le même choc que sans carte'); assert.equal(r.events.filter((e) => e.k === 'garde').length, 1); assert.ok(!hit({ gar: true, ctr: true }).others[0].ctr, 'Contre-sort gardé');
+  const g = setup('duel', [slot(0, ['bouclier']), slot(1, ['assassin'])]), b = g.m.balls; g.put(0, 180, 480); g.put(1, 60, 540); g.shoot(0, 0, -200, [0]); assert.equal(b[0].fx?.gar, 1);
+  for (let k = 0; k < 2; k++) { g.put(0, 180, 300); g.put(1, 180, 400); b[1].uses[0] = 1; g.shoot(1, 0, -300, [0]); assert.ok(!b[0].out && !b[0].place && b[0].y < 300, 'toujours là, tir ' + k); assert.equal(b[1].uses[0], 0, 'Assassin est dépensé'); assert.equal(b[0].fx?.gar, 1); }
+});
 test('Invincible : ni Assassin, ni poussée, ni pénalité d’eau, jusqu’à la fin de la manche', () => {
   const g = setup('duel', [slot(0, ['invincible']), slot(1, ['assassin'])], 'essai-lac'), b = g.m.balls, cast = (i: number) => g.r.power(i, 0, 0, g.at(g.m.turn!.at)); g.put(0, 180, 420); g.put(1, 180, 480);
   g.turn(1); assert.ok(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), 'seulement à son tour'); g.turn(0); assert.equal(cast(0), null); assert.equal(b[0].inv, 1); assert.equal(b[0].uses[0], 0); assert.equal(g.out.at(-1)!.t, 'cast'); assert.equal(g.m.turn!.i, 0, 'il joue ensuite');

@@ -72,7 +72,7 @@ export function sfx(k: string, p = 0.5, far = 1) {
     case 'surcharge': noise('ball', t, { v: 0.3 * v, d: 0.28, f: 900, q: 2, to: 4200 }); tone('ball', 180, t, { v: 0.3 * v, d: 0.3, type: 'triangle', to: 720 }); break;
     case 'piege': noise('field', t, { v: 0.4 * v, d: 0.34, f: 500, q: 2, to: 140 }); tone('field', 190, t, { v: 0.2 * v, d: 0.3, to: 80 }); break;
     case 'miroir': [1568, 2093, 2637].forEach((f, i) => tone('ball', f, t + i * 0.035, { v: 0.11 * v, d: 0.35, type: 'triangle' })); break;
-    case 'contre': case 'contresort': [880, 1320, 1760].forEach((f, i) => tone('ball', f, t + i * 0.05, { v: 0.12 * v, d: 0.4, type: 'triangle' })); tone('ball', 220, t, { v: 0.16 * v, d: 0.4 }); break;
+    case 'contre': case 'garde': case 'contresort': [880, 1320, 1760].forEach((f, i) => tone('ball', f, t + i * 0.05, { v: 0.12 * v, d: 0.4, type: 'triangle' })); tone('ball', 220, t, { v: 0.16 * v, d: 0.4 }); break;
     case 'tide': noise('ball', t, { v: 0.5 * v, d: 0.8, f: 260, q: 0.6, to: 1500 }); tone('ball', 80, t, { v: 0.45 * v, d: 0.6, to: 42 }); break;
     case 'attire': tone('ball', 110, t, { v: 0.2 * v, d: 0.6, to: 55 }); break;
     case 'colosse': tone('ball', 130, t, { v: 0.4 * v, d: 0.45, type: 'triangle', to: 65 }); noise('ball', t, { v: 0.2 * v, d: 0.3, f: 220, q: 1 }); break;
