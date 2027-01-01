@@ -18,7 +18,7 @@ export interface Fiche { uid?: string | null; name: string; avatar: string; ph?:
 export interface Plan { /** chacun pour soi, tournoi, Ligue, équipes */ k: 'ffa' | 'tour' | 'lig' | 'eq'; nom: string; /** places du tableau, ou joueurs par équipe */ n: number; /** joueurs par place du tableau */ team: number; /** moi d'abord, puis mes amis déjà là */ moi: Fiche[][]; /** fin des inscriptions, en clair */ reste?: () => string }
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!), nap = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
-const bot = (f: Fiche) => (f.uid ? '' : `<i class="vb" title="Joueur virtuel" aria-label="Joueur virtuel">${icon('bot')}</i>`), pts = (n: number) => n.toLocaleString('fr-FR');
+export const bot = (f: Fiche) => (f.uid ? '' : `<i class="vb" title="Joueur virtuel" aria-label="Joueur virtuel">${icon('bot')}</i>`), pts = (n: number) => n.toLocaleString('fr-FR');
 /** Joueur en entier : portrait, pseudo, titre, emblème et points. */
 const carte = (f: Fiche) => `<span class="fw">${framed(f.pres, face(f, '#fff'))}${bot(f)}</span><b>${esc(f.name)}</b>${titre(f.title)}${f.gr === undefined ? '' : `<span class="pp">${emblem(tierOf(f.gr))}<span class="cr num">${pts(f.gr)}</span></span>`}`;
 /** Ligne du tableau : portraits, pseudos et points. */

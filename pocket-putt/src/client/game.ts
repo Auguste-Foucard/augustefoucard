@@ -10,7 +10,7 @@ import { spotErr } from '../shared/cartes.ts';
 import { drawAura } from './auras.ts';
 import { ETAT, hex, paintDock, paintFly, paintNote, paintSpot, type Etat, type Played, type View as CardView } from './dock.ts';
 import { drawArea, drawBadge, drawGiant, drawMirror, drawReach, drawSpot, drawWard, spotR } from './pouvoirs.ts';
-import { aimP, aside, doomed, mark, marks as flags, modOf, radius, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, type Match, type Seg, type Slot } from '../shared/match.ts';
+import { aimP, aside, doomed, mark, marks as flags, modOf, radius, worldOf, type Mark, IN_WATER, NOT_PLAYED, TEAM as TEAMS, podium, scored, stake, arrivee, type RoundRes, type Match, type Seg, type Slot } from '../shared/match.ts';
 import { airDuDesert, biomeOf, natif, pickBiome, skin } from './skins.ts';
 import { ballOf, drawRoll, paintStatic, palOf, rolled, Scene, teeGlow, upright, type Rot, type View } from './render.ts';
 import { effect } from './balls.ts';
@@ -26,6 +26,7 @@ import * as clk from './clock.ts';
 /** Durée de l'alerte de fin de tour, en secondes. */
 const HURRY = 5;
 export { hex };
+const TAU = Math.PI * 2;
 export const TEAM = ['#2f86d6', '#e23f45', '#f0a21f', '#3f9d5a'];
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Trajet d'une balle pendant le tir en cours. */
@@ -103,10 +104,73 @@ export class Game {
     // Le terrain occupe tout l'écran sous le tableau de marque.
     const top = st + (parseFloat(cs.getPropertyValue('--hh')) || 104), bot = sb + (this.m.film ? 74 : 6), X = this.c.outline.map((p) => p[0]), Y = this.c.outline.map((p) => p[1]), x0 = Math.min(...X) - 13, x1 = Math.max(...X) + 13, y0 = Math.min(...Y) - 13, y1 = Math.max(...Y) + 15, fw = w - 4, fh = h - top - bot, s = Math.min(fw / (ROOM[0] + 26), fh / (ROOM[1] + 28)); // la même échelle partout : balle, trou et distances gardent leur taille d'un terrain à l'autre
     this.u = Math.max(1, Math.min(1.5, Math.min(fw / 344, fh / 560) / s));
-    this.v = { s, ox: w / 2 - (s * (x0 + x1)) / 2, oy: top + fh / 2 - (s * (y0 + y1)) / 2, w, h }; this.see = [-this.v.ox / s, (top - this.v.oy) / s, (w - this.v.ox) / s, (h - sb - this.v.oy) / s];
-    const d = devicePixelRatio || 1, k = Math.min(d, 2.5); this.dpr = Math.min(d, 2);
+    this.v = { s, ox: w / 2 - (s * (x0 + x1)) / 2, oy: top + fh / 2 - (s * (y0 + y1)) / 2, w, h }; this.see = [-this.v.ox / s, (top - this.v.oy) / s, (w - this.v.ox) / s, (h - sb - this.v.oy) / s]; this.repos = { v: this.v, top, bas: h - sb }; if (this.cam) this.cadre();
+    const d = devicePixelRatio || 1, k = Math.min(Math.max(d, this.c.target ? 2 : 1), 2.5); /* une cible est vue de plus près à l'arrivée : son fond reste net */ this.dpr = Math.min(d, 2);
     this.bg.width = w * k; this.bg.height = h * k; this.fg.width = w * this.dpr; this.fg.height = h * this.dpr;
     paintStatic(this.bg.getContext('2d')!, this.c, this.v, k); document.documentElement.style.setProperty('--edge', palOf(this.c).bg); document.documentElement.classList.add('course');
+  }
+
+  // ------------------------------------------------------------ arrivée du tie-break
+  /** Vue normale du terrain, et les bords de l'écran laissés libres. */ private repos!: { v: View; top: number; bas: number };
+  /** Une fois le tie-break fini, et seulement là, la vue s'approche de la cible pour montrer qui est le plus proche. */
+  private cam: { t: number; l: { s: number; d: number; x: number; y: number; at: number; on?: boolean; /** étiquette, en pixels depuis la balle */ ex: number; ey: number; w: number }[]; win: number; gagne: number; fini?: boolean; z: number; tx: number; ty: number } | null = null;
+  /** Lance l'arrivée. Renvoie l'instant où le gagnant est connu et la fin, en ms, ou null s'il n'y a rien à mesurer. */
+  arrivee(r: RoundRes): { gagne: number; fin: number } | null {
+    const m = this.m, l = r.order.filter((o) => o.d! < IN_WATER && m?.balls[o.s]); if (!m || !this.c.target || CALM.matches || document.hidden || !l.length) return null;
+    const { pas, gagne, fin } = arrivee(l.length); this.aim = null; this.shut();
+    this.cam = { t: clk.now(), win: r.win, gagne, z: 1, tx: 0, ty: 0, l: l.map((o, i) => ({ s: o.s, d: o.d!, x: m.balls[o.s].x, y: m.balls[o.s].y, ex: 0, ey: 0, w: 0, at: 1150 + (l.length - 1 - i) * pas + (i || l.length < 2 ? 0 : 320) })) }; this.cadre(); return { gagne, fin };
+  }
+  /** La cible et le gagnant toujours dans le cadre, puis le deuxième et ma balle s'ils tiennent sans trop reculer. */
+  private cadre() {
+    const q = this.cam!, { v, top, bas } = this.repos, [tx, ty] = this.c.target!, must = q.l.filter((o) => this.m!.slots[o.s].team === q.win), more = [q.l[0], q.l[1], q.l.find((o) => o.s === this.me)].filter((o) => o && !must.includes(o)) as typeof q.l, H1 = bas - top - 150, W1 = v.w - 90;
+    const box = (l: typeof q.l) => { const X = [tx, ...l.map((o) => o.x)], Y = [ty, ...l.map((o) => o.y)], x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y); return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(2.3, W1 / (v.s * (x1 - x0 + 60)), H1 / (v.s * (y1 - y0 + 60))) }; };
+    let pris = must, b = box(must); for (const o of more) { const n = box([...pris, o]); if (n.z >= 1.5) { pris = [...pris, o]; b = n; } } const z = Math.max(1, b.z), cl = (t: number, L: number) => Math.min(0, Math.max(L * (1 - z), t));
+    q.z = z; q.tx = cl(v.w / 2 - (v.ox + v.s * b.x) * z, v.w); q.ty = cl((top + 70 + bas) / 2 - (v.oy + v.s * b.y) * z, v.h); this.etiquettes();
+  }
+  /** Place chaque étiquette au plus près de sa balle, sans cacher une balle, la couronne ni une autre étiquette. */
+  private etiquettes() {
+    const q = this.cam!, { v, top, bas } = this.repos, s = v.s * q.z, B = q.l.map((o) => [v.ox * q.z + q.tx + o.x * s, v.oy * q.z + q.ty + o.y * s, ((this.gh[o.s]?.r ?? BALL_R) + 4) * s]), roi = q.l.findIndex((o) => this.m!.slots[o.s].team === q.win), g = this.g;
+    const pris = B.map(([x, y, r]) => [x - r, y - r, x + r, y + r]); if (roi >= 0) { const [x, y, r] = B[roi]; pris.push([x - 21, y - r - 32, x + 21, y - r]); } const libres = pris.length;
+    for (const k of [roi, ...q.l.map((_, i) => i).filter((i) => i !== roi)]) {
+      const o = q.l[k]; if (!o) continue; const [x, y, r] = B[k]; g.font = '850 13.5px Nunito Variable, sans-serif'; const a = g.measureText(o.s === this.me ? 'Toi' : this.m!.slots[o.s].name).width; g.font = 'italic 900 17px Kanit, sans-serif'; o.w = Math.max(a, g.measureText(cm(o.d)).width) / 2 + 9; let best = Infinity;
+      for (let n = 0; n < 16; n++) for (let d = 0; d < 170; d += 12) {
+        const A = Math.PI / 2 + (n * Math.PI) / 8, c = Math.cos(A), f = Math.sin(A), R = r + 5 + d + Math.min(Math.abs(c) < 0.01 ? 1e9 : o.w / Math.abs(c), Math.abs(f) < 0.01 ? 1e9 : 22 / Math.abs(f)), X = x + c * R, Y = y + f * R, e = [X - o.w - 3, Y - 25, X + o.w + 3, Y + 25]; if (e[0] < 6 || e[2] > v.w - 6 || e[1] < top + 92 || e[3] > bas - 6) { if (x > 0 && x < v.w && y > top + 92 && y < bas) continue; }
+        const cost = d + n * 0.2 + pris.reduce((t, p, i) => t + Math.max(0, Math.min(e[2], p[2]) - Math.max(e[0], p[0])) * Math.max(0, Math.min(e[3], p[3]) - Math.max(e[1], p[1])) * (i < libres ? 1 : 2), 0); if (cost < best) { best = cost; o.ex = X - x; o.ey = Y - y; }
+      }
+      pris.push([x + o.ex - o.w, y + o.ey - 22, x + o.ex + o.w, y + o.ey + 22]);
+    }
+  }
+  private filme() {
+    const q = this.cam; if (!q) return; const u = Math.max(0, Math.min(1, (clk.now() - q.t - 220) / 850)), e = u * u * (3 - 2 * u), z = 1 + (q.z - 1) * e, tx = q.tx * e, ty = q.ty * e, { v, top, bas } = this.repos, s = v.s * z, ox = v.ox * z + tx, oy = v.oy * z + ty;
+    this.v = { ...v, s, ox, oy }; this.see = [-ox / s, (top - oy) / s, (v.w - ox) / s, (bas - oy) / s]; this.bg.style.transformOrigin = '0 0'; this.bg.style.transform = `matrix(${z},0,0,${z},${tx},${ty})`;
+  }
+  /** Retour à la vue normale. */
+  private large() { if (!this.cam) return; this.cam = null; this.bg.style.transform = ''; this.bg.style.transformOrigin = ''; const { v, top, bas } = this.repos, s = v.s; this.v = v; this.see = [-v.ox / s, (top - v.oy) / s, (v.w - v.ox) / s, (bas - v.oy) / s]; }
+  /** Sous les balles : les rayons du gagnant et les traits jusqu'au centre. */
+  private mesures(g: CanvasRenderingContext2D) {
+    const q = this.cam; if (!q) return; const t = clk.now() - q.t, [tx, ty] = this.c.target!, px = 1 / this.v.s, W = t - q.gagne, gagnants = q.l.filter((o) => this.m!.slots[o.s].team === q.win);
+    if (W > 0) for (const o of gagnants) {
+      const k = Math.min(1, W / 380), R = 74 * px * k; g.save(); g.translate(o.x, o.y); const f = g.createRadialGradient(0, 0, 4 * px, 0, 0, R + 0.01); f.addColorStop(0, 'rgba(255,226,120,.95)'); f.addColorStop(0.45, 'rgba(255,196,60,.5)'); f.addColorStop(1, 'rgba(255,196,60,0)'); g.fillStyle = f; g.rotate(W / 2600);
+      for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(R, -R * 0.13); g.lineTo(R, R * 0.13); g.fill(); } g.restore();
+    }
+    g.save(); g.lineCap = 'round'; for (const o of q.l) {
+      const u = Math.min(1, (t - o.at) / 350); if (u <= 0) continue; if (!o.on) { o.on = true; sfx('drop', 0.5); buzz(8); } const e = 1 - (1 - u) ** 3, or = W > 0 && gagnants.includes(o), x = tx + (o.x - tx) * e, y = ty + (o.y - ty) * e;
+      g.globalAlpha = W > 0 && !or ? 0.5 : 1; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.strokeStyle = '#12224f'; g.lineWidth = 7 * px; g.stroke(); g.strokeStyle = or ? '#ffd23f' : TEAM[this.m!.slots[o.s].team]; g.lineWidth = 4 * px; g.stroke();
+    }
+    if (W > 0) for (let k = 0; k < 2; k++) { const u = (W - k * 190) / 620; if (u > 0 && u < 1) for (const o of gagnants) { g.globalAlpha = 1 - u; g.strokeStyle = k ? '#ffd23f' : '#fff'; g.lineWidth = (1 - u) * 7 * px; g.beginPath(); g.arc(o.x, o.y, (14 + 90 * u) * px, 0, 7); g.stroke(); } } g.restore();
+  }
+  /** Au-dessus des balles : pseudos, distances qui défilent, et la couronne. */
+  private verdict(g: CanvasRenderingContext2D) {
+    const q = this.cam; if (!q) return; const m = this.m!, t = clk.now() - q.t, px = 1 / this.v.s, W = t - q.gagne;
+    if (W > 0 && !q.fini) { q.fini = true; const moi = m.slots[this.me]?.team === q.win; sfx(moi || this.me < 0 ? 'level' : 'coin'); buzz(moi ? 45 : 15); for (const o of q.l) if (m.slots[o.s].team === q.win) this.scene.burst(o.x, o.y, 34, ['#ffd23f', '#fff6cf', '#ffffff', TEAM[q.win]], 230 * px * 1.6, 5 * px, 1.1, 120 * px); }
+    for (const o of q.l) {
+      const u = Math.min(1, (t - o.at) / 350); if (u <= 0) continue; const or = W > 0 && m.slots[o.s].team === q.win, pop = or ? 1 + 0.2 * Math.max(0, 1 - W / 260) : 0.6 + 0.4 * u, z = px * pop, a = o.s === this.me ? 'Toi' : m.slots[o.s].name, b = cm(o.d * (1 - (1 - u) ** 3)), r = (this.gh[o.s]?.r ?? BALL_R) + 2, w = o.w, x = o.x + o.ex * px, y = o.y + o.ey * px;
+      if (Math.hypot(o.ex, o.ey) > r / px + w + 14) { g.globalAlpha = 0.9 * u; g.strokeStyle = or ? '#ffd23f' : '#fff'; g.lineWidth = 2 * px; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; }
+      g.save(); g.translate(x, y); g.scale(z, z); g.globalAlpha = W > 0 && !or ? 0.85 : 1; g.textAlign = 'center'; g.fillStyle = or ? '#7a4300' : '#fff'; g.beginPath(); g.roundRect(-w - 2, -22, w * 2 + 4, 44, 12); g.fill(); g.fillStyle = or ? '#ffd23f' : TEAM[m.slots[o.s].team]; g.beginPath(); g.roundRect(-w, -20, w * 2, 40, 10); g.fill();
+      g.fillStyle = or ? '#4a2600' : '#fff'; g.font = '850 13.5px Nunito Variable, sans-serif'; g.fillText(a, 0, -5); g.font = 'italic 900 17px Kanit, sans-serif'; g.fillText(b, 0, 13); g.restore();
+      // La couronne tombe sur sa balle et rebondit une fois.
+      if (or && o === q.l.find((k) => m.slots[k.s].team === q.win)) { const c = Math.max(0, W - 120) / 420, h = c < 0.6 ? 60 * (1 - (c / 0.6) ** 2) : c < 1 ? 9 * Math.sin(((c - 0.6) / 0.4) * Math.PI) : 0; if (W > 120) { g.save(); g.translate(o.x, o.y - r - (1 + h) * px); g.scale(px * 0.92, px * 0.92); g.rotate(Math.sin(W / 420) * 0.07); g.lineJoin = 'round'; g.beginPath(); g.moveTo(-17, 0); g.lineTo(-20, -21); g.lineTo(-9, -12); g.lineTo(0, -27); g.lineTo(9, -12); g.lineTo(20, -21); g.lineTo(17, 0); g.closePath(); g.lineWidth = 5; g.strokeStyle = '#12224f'; g.stroke(); g.fillStyle = '#ffd23f'; g.fill(); g.fillStyle = '#f39a17'; g.fillRect(-16.5, -5, 33, 5); g.fillStyle = '#fff'; for (const [X, Y] of [[-20, -21], [0, -27], [20, -21]]) { g.beginPath(); g.arc(X, Y, 3, 0, 7); g.fill(); } g.restore(); } }
+    }
   }
 
   // ------------------------------------------------------------ messages du serveur
@@ -130,7 +194,7 @@ export class Game {
     // Un autre est en train de placer sa balle : une remise à jour ne la fait pas disparaître.
     if (same && old) m.balls.forEach((b, i) => { const o = old.balls[i] as Ball; if (i !== mine && b.place && o?.place && o.set) Object.assign(b, { x: o.x, y: o.y, set: true }); });
     this.m = m; this.uid = uid; this.me = mine; if (!keep) this.aim = null; this.far = this.bot = null; this.tune();
-    if (!same) { this.shut(); this.zones.clear(); if (old?.id !== m.id) this.log = []; this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; this.hops = []; }
+    if (!same) { this.large(); this.shut(); this.zones.clear(); if (old?.id !== m.id) this.log = []; this.armed.clear(); this.begun = false; this.scene.parts = []; this.marks = []; this.fins = []; this.hops = []; }
     const was = this.play, seg = m.balls.find((b) => b.seg)?.seg; // dernier tir : s'il était déjà à l'écran, il reprend là où il en était
     const again = !!same && !!was && !!seg && was.seg.shot.tick === seg.shot.tick && was.seg.x === seg.x && was.seg.y === seg.y; if (same && was && !again) this.flush(was);
     this.show(m.courses[m.round]); document.body.classList.add('playing'); this.hud.hidden = false; this.sent = false;
@@ -276,7 +340,7 @@ export class Game {
   }
   /** Mes amis voient ma balle bouger pendant que je la place. */
   private sharePlace(now = false) { const m = this.m!, b = m.balls[this.me], t = performance.now(); this.owe = false; if (!now && t - this.sentAim.t < 125) { this.owe = true; return; } if (!m.turn || !this.crowd()) return; this.sentAim.t = t; net.aim(this.me, [b.x, b.y, -1]); }
-  close() { this.hush(); net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
+  close() { this.large(); this.hush(); net.live(null); $('#hurry').hidden = true; this.far = this.bot = null; this.m = null; this.aim = null; document.body.classList.remove('playing'); document.documentElement.classList.remove('course'); this.hud.hidden = true; rolling('grass', 0); }
 
   // ------------------------------------------------------------ visée
   private mine() { const m = this.m; if (!m || this.me < 0 || this.overlay || (m.phase as string) === 'between' || m.phase === 'done') return false; const b = m.balls[this.me], t = this.tick(); return b.fin === null && !this.sent && this.still && !this.shoved(this.me) && (m.turn ? m.turn.i === this.me && t >= m.turn.at - 1 : t >= b.rest - 1); }
@@ -364,7 +428,7 @@ export class Game {
   /** Le terrain encaisse : quelques pixels de recul dans le sens du choc, seulement s'il est fort. */
   private push(x: number, y: number, p: number) { if (CALM.matches || p < 0.4) return; const k = (p - 0.3) * 5; this.jolt = [this.jolt[0] * 0.5 + x * k, this.jolt[1] * 0.5 + y * k]; }
   private shake(dt: number) {
-    const j = this.jolt; if (!j[0] && !j[1]) return; const k = Math.exp(-dt * 17); j[0] *= k; j[1] *= k; if (Math.abs(j[0]) + Math.abs(j[1]) < 0.12) j[0] = j[1] = 0;
+    const j = this.jolt; if (this.cam) { j[0] = j[1] = 0; this.fg.style.transform = ''; return; } if (!j[0] && !j[1]) return; const k = Math.exp(-dt * 17); j[0] *= k; j[1] *= k; if (Math.abs(j[0]) + Math.abs(j[1]) < 0.12) j[0] = j[1] = 0;
     const t = j[0] || j[1] ? `translate3d(${j[0].toFixed(2)}px,${j[1].toFixed(2)}px,0)` : ''; this.fg.style.transform = this.bg.style.transform = t;
   }
   /** Éclair de départ : une traînée claire étirée derrière la balle, qui s'éteint en un clin d'œil. */
@@ -378,7 +442,7 @@ export class Game {
   // ------------------------------------------------------------ boucle d'affichage
   private frame(t: number) {
     requestAnimationFrame((n) => this.frame(n)); const real = Math.min(0.05, (t - this.last) / 1000 || 0.016), dt = real * clk.speed(), d = ((t - this.last) / 1000) * HZ * clk.speed(); /* temps vraiment écoulé, en ticks : une image en retard ne ralentit ni n'accélère la balle */ this.last = t; if (document.hidden) return; this.fps += (1 / real - this.fps) * 0.05; this.beat?.();
-    const g = this.g, v = this.v, time = clk.now() / 1000, k = this.dpr; this.tags.length = 0; let tick = this.tick(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
+    this.filme(); const g = this.g, v = this.v, time = clk.now() / 1000, k = this.dpr; this.tags.length = 0; let tick = this.tick(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.fg.width, this.fg.height); g.setTransform(v.s * k, 0, 0, v.s * k, v.ox * k, v.oy * k);
     const m = this.m; this.shake(dt); if (!m) return; const p = this.play, now = tick;
     if (p) {
       const was = p.view;
@@ -404,11 +468,11 @@ export class Game {
     items.sort((a, b) => Number(a.i === this.me) - Number(b.i === this.me));
     this.rings = this.rings.filter((r) => { const u = (clk.now() - r.t) / 260; if (u >= 1) return false; g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = '#fff'; g.lineWidth = 3 * (1 - u) + 0.6; g.beginPath(); g.arc(r.x, r.y, 5 + u * (12 + 22 * r.p), 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
     this.hops = this.hops.filter((h) => { const u = (clk.now() - h.t) / 1000; if (u < 0 || u >= bounceLasts(ballOf(h.id))) return false; return drawBounce(g, ballOf(h.id), h.x, h.y, BALL_R, u, h.s, h.p); }); g.globalAlpha = 1;
-    this.powers(g, items, time, dt); this.streak(g); for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, clk.now() / 1000); // sous toutes les balles
+    this.mesures(g); this.powers(g, items, time, dt); this.streak(g); for (const o of items) drawTrail(g, ballOf(m.slots[o.i].ball), o.q.path, BALL_R, clk.now() / 1000); // sous toutes les balles
     this.scene.sky(g, time, this.see);
     for (const o of items) if (o.vis) this.drawOne(g, o, time);
     this.above(g, items, time); if (this.elim) this.skull(g);
-    this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (clk.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s, (f.y - this.see[1]) / HOLE_R); return true; }); this.names(g, items, dt); this.scene.particles(g, dt);
+    this.scene.over(g, tick, time, near || !!this.aim); this.fins = this.fins.filter((f) => { const b = ballOf(f.id), u = (clk.now() - f.t) / 1000; if (u >= lasts(b)) return false; drawFinish(g, b, f.x, f.y, HOLE_R, u, f.s, (f.y - this.see[1]) / HOLE_R); return true; }); if (!this.cam) this.names(g, items, dt); this.scene.particles(g, dt); this.verdict(g);
     this.effects(g, items); if (this.spot) this.target(g, time);
     this.aims(g, dt); // en dernier : la visée passe au-dessus du terrain, des obstacles et des balles
     for (const o of items) if (o.q.say && clk.now() - o.q.say.t < 2600) this.bubble(g, o.x, o.y - 27, o.q.say.text, TEAM[m.slots[o.i].team]);
@@ -677,16 +741,16 @@ export class Game {
   }
   /** La balle est-elle visiblement dans le trou ? On n'annonce rien avant que le joueur l'ait vu. */
   /** Tie-break : les distances ne s'affichent qu'une fois la cible touchée par quelqu'un, ou après le tout dernier tir. */
-  private gauged(i: number) { const m = this.m!, b = m.balls[i]; return !!this.c.target && !!b.prev && !b.out && this.still && (this.decisive() || (!!m.turn && m.turn.i < 0)); }
+  private gauged(i: number) { const m = this.m!, b = m.balls[i]; return !this.cam && !!this.c.target && !!b.prev && !b.out && this.still && (this.decisive() || (!!m.turn && m.turn.i < 0)); }
   /** Une balle est rentrée, ou au tie-break posée sur la cible : chacun joue son dernier tir. */
   private decisive() { const m = this.m!; if (podium(m) && !m.tb) return !!m.turn && stake(m, m.turn.i) === 1; return m.balls.some((b) => (m.tb ? this.still && scored(this.c, b) : b.fin !== null)); }
   private holed(i: number) { const b = this.m!.balls[i], p = this.play; return b.fin !== null && (!p || !this.gh[i].tr || p.view >= b.fin); }
   /** Tableau de marque : une ligne par joueur (par équipe en 2v2) avec tirs et manches gagnées. Le chrono du tour est dans la ligne de celui qui joue. */
   drawHud() {
     const m = this.m; if (!m) return; const t = m.turn, now = t && m.phase === 'play' && this.still ? t.i : t && !this.still ? this.play!.s : -1, me = m.slots[this.me], mb = m.balls[this.me];
-    const face = (i: number) => { const s = m.slots[i]; return `<button class="face${s.left || s.away ? ' off' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}${s.uid ? '' : `<i class="vb">${icon('bot')}</i>`}</button>`; };
+    const face = (i: number) => { const s = m.slots[i]; /* une flèche désigne le portrait de qui joue */ return `<button class="face${s.left || s.away ? ' off' : ''}${i === now ? ' joue' : ''}" data-a="card:slot:${i}" aria-label="Profil de ${esc(s.name)}">${pic(s, TEAM[s.team])}${s.uid ? '' : `<i class="vb">${icon('bot')}</i>`}</button>`; };
     const hexes = (s: Slot, i: number) => (m.tb ? '' : `<span class="hx">${s.powers.map((p, k) => hex(p, { libre: '', prepa: 'pre', active: 'act', finie: 'off' }[this.etat(i, k)])).join('')}</span>`);
-    const line = (l: number[]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = (!!m.tb && !m.tb.includes(s.team)) || !!m.gone?.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}" data-a="card:slot:${i}" role="button" aria-label="Classement et statistiques de ${esc(s.name)}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${turn ? '<em class="tm num" aria-label="Secondes restantes"></em>' : ''}${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small>${m.sem === 'survie' ? '' : `<strong>${m.wins[s.team]}</strong>`}</div>`; };
+    const line = (l: number[], k: number, all: number[][]) => { const i = l.includes(now) ? now : l.includes(this.me) ? this.me : l[0], s = m.slots[i], on = l.includes(now), out = (!!m.tb && !m.tb.includes(s.team)) || !!m.gone?.includes(s.team), turn = on && !!t && this.still && m.phase === 'play'; return `<div class="sr${on ? ' now' : ''}${k >= all.length / 2 ? ' bas' : ''}${out ? ' out' : ''}${i === this.me ? ' me' : ''}" data-a="card:slot:${i}" role="button" aria-label="Classement et statistiques de ${esc(s.name)}"${turn ? ' id="turn"' : ''} style="--c:${TEAM[s.team]}"><i></i>${l.map(face).join('')}<b>${esc(s.name)}</b>${turn ? '<em class="tm num" aria-label="Secondes restantes"></em>' : ''}${m.mode === 'ffa' ? '' : hexes(s, i)}<small class="${this.holed(i) ? 'fin' : ''}" title="Tirs">${out ? '' : m.balls[i].shots}</small>${m.sem === 'survie' ? '' : `<strong>${m.wins[s.team]}</strong>`}</div>`; };
     const idx = m.slots.map((_, i) => i), rows = TEAMS[m.mode] ? [0, 1].map((k) => idx.filter((i) => m.slots[i].team === k)) : idx.map((i) => [i]), eyes = m.eyes ? `<span class="eyes">${icon('eye')}${m.eyes}</span>` : '';
     const last = !!t && t.i >= 0 && m.phase === 'play' && this.decisive(), cap = this.local ? 'Tutoriel' : m.film ? 'Replay' : this.me < 0 ? 'Tu observes' : last ? (t.i === this.me ? 'Dernière chance !' : 'Dernier tir') : t && t.i >= 0 && m.phase === 'play' && stake(m, t.i) ? `Pour la ${stake(m, t.i)}e place` : m.sem ? (m.sem === 'survie' && m.tb ? 'Finale' : SEM.get(m.sem)!.name) : m.tb ? 'Tie-break' : !t ? this.c.name : m.kind === 'ranked' ? (m.mode === 'ffa' ? 'Chacun pour soi' : 'Vrais joueurs') : m.kind === 'tour' ? 'Tournoi' : m.kind === 'training' ? 'Entraînement' : m.comp ? 'Classé' : 'Entre amis';
     // Trois repères, jamais plus : couleur du gagnant, gris barré pour une manche nulle, contour clair pour la manche en cours.

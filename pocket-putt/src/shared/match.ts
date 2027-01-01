@@ -58,7 +58,9 @@ export interface BallState { x: number; y: number; /** élan, si un obstacle mob
 export interface Rank { s: number; t: number | null; pts: number; shots: number; pen: number; /** départage : distance au centre */ d?: number }
 /** Un atout utilisé : une carte de moins, pour le match et pour la réserve. */ const spend = (b: BallState, k: number) => { b.uses[k]--; b.used++; if (b.left) b.left[k]--; };
 /** Distances de tie-break sans mesure possible. */ export const NOT_PLAYED = 1e4, IN_WATER = 9e3;
-/** Temps laissé pour lire les distances d'un tie-break, avant l'Elo, les récompenses et l'écran de fin. */ export const VERDICT = 4600;
+/** Ralenti d'arrivée du tie-break, en ms : la vue s'approche, les distances apparaissent une par une de la plus loin à la plus proche, puis le gagnant est fêté. `n` : balles à mesurer. */
+export const arrivee = (n: number) => { const pas = Math.min(420, 1250 / n), gagne = 1150 + (n - 1) * pas + (n > 1 ? 320 : 0) + 350; return { pas, gagne, fin: gagne + 1750 }; };
+/** Temps laissé pour ce ralenti puis pour lire les distances, avant l'Elo, les récompenses et l'écran de fin. */ const VERDICT = (r: RoundRes) => arrivee(Math.max(1, r.order.length)).fin + 2900;
 export interface RoundRes { course: string; order: Rank[]; teams: number[]; /** équipe gagnante, -1 si égalité */ win: number; tie?: boolean; /** départage de cette manche, et non de la rencontre */ dec?: boolean; /** Survie : camp éliminé à la fin de cette manche */ out?: number }
 /** À qui de jouer : `i` = numéro du joueur (-1 = manche finie), à partir du tick `at`, au plus tard au tick `end`. */
 export interface Turn { i: number; at: number; end: number }
@@ -579,7 +581,7 @@ export class Runner {
     return m.wins.map((_, k) => l.indexOf(k));
   }
   private close(res: RoundRes, now: number) {
-    const m = this.m; m.phase = 'between'; m.until = now + (m.winner >= 0 ? (res.tie ? VERDICT : 1700) : BETWEEN);
+    const m = this.m; m.phase = 'between'; m.until = now + (res.tie ? VERDICT(res) : m.winner >= 0 ? 1700 : BETWEEN);
     this.emit({ t: 'round', res, wins: m.wins, winner: m.winner, until: m.until, tb: m.tb });
   }
 }

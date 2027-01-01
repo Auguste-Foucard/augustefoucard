@@ -25,6 +25,7 @@ import { CHEST_TINT, chestPic, closeChest, openChest, openLoot, showBall, type I
 import { framed } from './prestige.ts';
 import { closeCrop, face, pickPhoto, savePhoto } from './photo.ts';
 import { Recherche, type Fiche, type Plan } from './recherche.ts';
+import { ceremonie, passer, suite } from './ceremonie.ts';
 import { Replay, type Show } from './replay.ts';
 import { Tuto } from './tuto.ts';
 import type { FilmCard } from '../shared/film.ts';
@@ -641,6 +642,8 @@ function board(q: Any) {
   result(`${r.tie ? 'tb ' : ''}mid ${solo || won || even || me < 0 ? 'win' : 'lose'}`, head, `${podium(m) && round ? ladder(r.order.map((o: Any, i: number) => ({ x: m.slots[o.s], at: spots(r)[i], info: line(m.slots[o.s]), end: m.wins[m.slots[o.s].team] ? pl(m.wins[m.slots[o.s].team], 'manche') : '' })), team ?? -1) : `<div class="cards c${teams.length}">${teams.map((t) => sideCard(m.slots.filter((x: Any) => x.team === t), solo ? '' : r.tie ? cm(r.teams[t]) : m.wins[t], line, { mine: t === team && !solo, hit: t === r.win })).join('')}</div>`}${even && !solo && !r.tie ? `<p class="note">${m.mode === 'duo' || m.mode === 'trio' ? 'Autant de tirs pour la meilleure balle de chaque équipe' : podium(m) ? 'Égalité en tête' : 'Même nombre de tirs'} : aucun point.</p>` : ''}${next ? `<p class="note">${Math.max(...m.wins)} – ${Math.max(...m.wins)} : le tie-break décide de la rencontre.</p>` : ''}`);
   if (q.winner < 0) sfx(won ? 'coin' : 'click');
 }
+/** Au tie-break, le gagnant annoncé pendant que la vue est sur la cible. */
+function plusProche(r: Any) { const m = game.m!, l = m.slots.filter((s: Any) => s.team === r.win); const nom = l.length === 1 && l[0].uid === S.me?.id ? 'C’est toi !' : sideName(m, r.win); over(`<div class="vdt"><small>${l.length > 1 ? 'Meilleure moyenne' : 'Le plus proche'}</small><b style="--n:${nom.length}">${esc(nom)}</b></div>`); }
 const sideName = (m: Any, t: number) => m.slots.filter((s: Any) => s.team === t).map((s: Any) => s.name).join(', ').replace(/, ([^,]*)$/, ' et $1');
 const NTH = ['1er', '2e', '3e', '4e'];
 const rang = (r: Any, me: number) => { const l = spots(r as never), at = l[r.order.findIndex((o: Any) => o.s === me)]; return NTH[at] + (l.filter((x) => x === at).length > 1 ? ' à égalité' : ' de la manche'); };
@@ -750,7 +753,7 @@ const receive = (m: Any) => {
     case 'friends': S.fr = m; S.seek?.r?.inviter(aInviter()); notif.badge(unread()); if (S.go) { const g = S.go; S.go = ''; reach(g); } render(); chatRefresh(); break; case 'dm': onDm(m); break;
     case 'events': applyEvents(m.events); render(); break;
     case 'friendOn': sfx('friend'); toast('', false, `${face(m.who, '', 'sm')}<span><b>${esc(m.who.name)}</b> vient de se connecter</span>${game.m || S.room ? '' : `<button class="btn sm sun" data-a="playwith:${m.who.uid}:duo"><span>Jouer</span></button>`}`, 5000); break;
-    case 'room': { const was = S.room; S.room = m.room; if (m.room) document.querySelector(`#toasts [data-a="accept:${m.room.code}"]`)?.closest('.toast')?.remove(); if (!m.room && was && ['ropts', 'invite'].includes(S.sheet?.k)) S.sheet = null; if (m.room && m.room.code !== was?.code) S.sheet = null; if (!m.room || m.room.code !== was?.code || m.room.match) S.aside = false; else if (S.aside && !inTour(m.room.tour) && !m.room.seats.some((s: Any) => s && s.uid !== S.me?.id)) { S.room = null; void ask('leave'); } if (S.seek && m.room?.tour && !m.room.tour.done) void drawTour(m.room.tour); else { if (S.seek?.r && m.room && !S.seek.draw) { const p = planOf(S.seek.mode); if (p && p.k === S.seek.r.p.k) S.seek.r.amis(p.moi); S.seek.r.inviter(aInviter()); } render(); } if (!m.room) tellNews(); break; }
+    case 'room': { const was = S.room; S.room = m.room; if (m.room?.tour) { if (S.prize?.tour?.id === m.room.tour.id) S.prize.tour = m.room.tour; suite(m.room.tour); } if (m.room) document.querySelector(`#toasts [data-a="accept:${m.room.code}"]`)?.closest('.toast')?.remove(); if (!m.room && was && ['ropts', 'invite'].includes(S.sheet?.k)) S.sheet = null; if (m.room && m.room.code !== was?.code) S.sheet = null; if (!m.room || m.room.code !== was?.code || m.room.match) S.aside = false; else if (S.aside && !inTour(m.room.tour) && !m.room.seats.some((s: Any) => s && s.uid !== S.me?.id)) { S.room = null; void ask('leave'); } if (S.seek && m.room?.tour && !m.room.tour.done) void drawTour(m.room.tour); else { if (S.seek?.r && m.room && !S.seek.draw) { const p = planOf(S.seek.mode); if (p && p.k === S.seek.r.p.k) S.seek.r.amis(p.moi); S.seek.r.inviter(aInviter()); } render(); } if (!m.room) tellNews(); break; }
     case 'queue':
       S.queue = m.on; if (m.on) S.seek?.r?.file(m.on.l ?? [], m.on.o ?? 0); if (m.on && !S.seek && (!game.m || game.m.phase === 'done')) { game.close(); seek(m.on.mode === 'sem' ? 'duel' : m.on.mode === 'sem4' ? 'ffa' : m.on.mode, m.on.mode === 'sem4' ? semOf(net.now()).id : undefined); } // toute l'équipe voit la recherche lancée par l'hôte
       else if (!m.on && S.seek) { const k = S.seek; setTimeout(() => { if (S.seek === k && !k.draw && !game.m && !S.queue) endSeek(); }, 1500); } render(); break;
@@ -761,9 +764,9 @@ const receive = (m: Any) => {
     case 'skip': game.onSkip(m); break; case 'world': game.onWorld(m); break; case 'placed': game.onPlaced(m); break;
     case 'shot': game.onShot(m); break; case 'ball': game.onBall(m); break; case 'cast': game.onCast(m); break; case 'slot': game.onSlot(m); break; case 'say': game.onSay(m); break; case 'talk': onTalk(m as never); break;
     case 'aim': game.onBotAim(m); break; case 'live': game.onLive(m); break;
-    case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); if (m.res.out !== undefined && !game.m.gone?.includes(m.res.out)) game.m.gone = [...(game.m.gone ?? []), m.res.out]; game.m.winner = m.winner; game.m.tb = m.tb; { const id = game.m.id, show = () => { if (game.m?.id !== id || game.m.phase !== 'between' || !(m.winner < 0 || m.res.tie)) return; if (game.quiet) board(m); else setTimeout(show, 60); }; setTimeout(show, m.res.tie ? 1600 : 500); } } break;
+    case 'round': if (game.m) { game.m.phase = 'between'; game.m.wins = m.wins; game.m.results.push(m.res); if (m.res.out !== undefined && !game.m.gone?.includes(m.res.out)) game.m.gone = [...(game.m.gone ?? []), m.res.out]; game.m.winner = m.winner; game.m.tb = m.tb; { const id = game.m.id, show = () => { if (game.m?.id !== id || game.m.phase !== 'between' || !(m.winner < 0 || m.res.tie)) return; if (!game.quiet) return void setTimeout(show, 60); const vu = m.res.tie && game.arrivee(m.res); if (!vu) return board(m); const ici = (f: () => void) => () => { if (game.m?.id === id && game.m.phase === 'between') f(); }; setTimeout(ici(() => plusProche(m.res)), vu.gagne); setTimeout(ici(() => board(m)), vu.fin); }; setTimeout(show, m.res.tie ? 350 : 500); } } break;
     case 'end': if (game.m) game.m.phase = 'done'; S.sheet = null; $('#qs')?.remove(); endTalk(); endBoard(m); break;
-    case 'prize': S.prize = m; if (!$('.board')) showPrize(); break; // d'abord l'animation du classement, puis le prix
+    case 'prize': S.prize = { ...m, tour: S.room?.tour }; if (!$('.board')) showPrize(); break; // d'abord l'animation du classement, puis le prix
     case 'void': if (game.m?.id !== m.mid) break; S.seek = null; S.sheet = null; toMenu(); toast(`${esc(m.by)} a annulé avant le début. Aucun point perdu.`); break;
     case 'toast': toast(m.msg); break;
     case 'invite': if ($(`#toasts [data-a="accept:${m.code}"]`) || S.room?.code === m.code) break; toast('', false, `${face(m.from, '', 'sm')}<span>${esc(m.from.name)} ${m.rematch ? 'veut sa revanche' : 't’invite'} (${m.team ? `${m.mode === 'trio' ? '3v3' : '2v2'} en équipe` : m.lig ? 'Ligue 2v2' : MODE[m.mode]})</span><button class="btn sm sun" data-a="accept:${m.code}"><span>Rejoindre</span></button>`); buzz(30); break;
@@ -775,8 +778,11 @@ net.denied = () => { closeChat(); notif.badge(0, true); S.me = null; S.auth = fa
 async function loadProfile() { const d = await net.ask('profile'); if (!d.error) { S.prof = d; if (S.tab === 'profile') render(); } }
 /** Prix d'un tournoi. La balle du vainqueur se dévoile d'abord, le reste s'affiche ensuite. */
 function showPrize() {
-  const m = S.prize; if (!m) return; S.prize = null; S.sheet = { k: 'gains', title: m.lig ? (m.place === 1 ? 'Ligue gagnée !' : `${m.place}e de la Ligue`) : m.place === 1 ? 'Tournoi gagné !' : m.place === 2 ? 'Finaliste' : 'Fin du parcours', g: m.gains }; render(true); if (m.place !== 1) return; sfx('level');
-  const w = m.gains.ball, q = w && BALL.get(w.id); if (q) showBall(q.id, `${rarBadge(q.rar)}<h2>${q.name}</h2><p class="new">${w.isNew ? 'Elle rejoint ta collection' : 'Tu l’as déjà'}</p>${w.shards ? `<div class="gain"><span>${art('shard')}+${w.shards}</span></div>` : ''}<div class="row">${btn('unbox', 'Continuer', 'sun')}</div>`);
+  const m = S.prize; if (!m) return; S.prize = null; if (m.tour) return ceremonie(m.tour, m.place, gainsHtml(m.gains), S.me, touch('Touche l’écran pour continuer'), () => sacre(m)); S.sheet = { k: 'gains', title: m.place === 1 ? 'Tournoi gagné !' : `${m.place}e`, g: m.gains }; render(true); sacre(m);
+}
+/** La balle gagnée avec le trophée. */
+function sacre(m: Any) {
+  const w = m.place === 1 && m.gains.ball, q = w && BALL.get(w.id); if (q) showBall(q.id, `${rarBadge(q.rar)}<h2>${q.name}</h2><p class="new">${w.isNew ? 'Elle rejoint ta collection' : 'Tu l’as déjà'}</p>${w.shards ? `<div class="gain"><span>${art('shard')}+${w.shards}</span></div>` : ''}<div class="row">${btn('unbox', 'Continuer', 'sun')}</div>`);
 }
 async function loadLadder() { render(); const d = await net.ask('ladder'); if (!d.error) { S.rows = d; render(); } }
 /** Le classement ouvert suit les matchs des autres joueurs. */
@@ -857,7 +863,7 @@ const act: Record<string, (a: string, b: string) => unknown> = {
   }, async befriend(a) { const r = await ask('addFriend', { uid: a }); if (r) { toast(r.done ? `${r.name} est maintenant ton ami.` : `Demande envoyée à ${r.name}.`); if (S.sheet?.k === 'card') { S.sheet.d.rel = r.done ? 'ok' : 'wait'; render(true); } } },
   pret() { const e = $('#gob'); if (e) e.textContent = 'On attend les autres…'; net.send('go'); }, chat() { if (talkOpen()) closeTalk(); else openTalk(); }, tkclose() { closeTalk(); }, tkopt(a) { toggle(a as 'peek' | 'eyes'); }, say(a) { quick(Number(a)); }, pause() { if (reel?.on) return endReel(); S.sheet = S.sheet?.k === 'menu' ? null : { k: 'menu' }; render(true); }, askquit() { if (game.m?.phase === 'done') { S.sheet = null; return toMenu(); } if (game.me < 0) return act.unwatch('', ''); S.sheet = { k: 'quit' }; render(true); }, quit() { S.sheet = null; net.send('quit'); if (!S.room || S.room.mode !== 'tour') net.send('leave'); toMenu(); },
   /** Fin de partie : retour au menu principal. Une équipe ou un salon à plusieurs reste ouvert, à portée de main ; à deux, la revanche se propose depuis la liste d'amis. */
-  menu() { stopFx(); if (S.room) { const n = S.room.seats.filter((s: Any) => s).length; if (n > 2 || (n > 1 && S.room.opts.comp)) S.aside = true; else { S.room = null; void ask('leave'); } } S.tab = 'play'; toMenu(); showPrize(); tellNews(); tellSem(true); tellPush(); }, toroom() { stopFx(); S.aside = false; toMenu(); showPrize(); },
+  cer() { passer(); }, menu() { stopFx(); if (S.room) { const n = S.room.seats.filter((s: Any) => s).length; if (n > 2 || (n > 1 && S.room.opts.comp)) S.aside = true; else { S.room = null; void ask('leave'); } } S.tab = 'play'; toMenu(); showPrize(); tellNews(); tellSem(true); tellPush(); }, toroom() { stopFx(); S.aside = false; toMenu(); showPrize(); },
   tourgo() { net.send('tourgo'); S.room.tour.go = [...(S.room.tour.go ?? []), S.me.id]; render(true); },
   dm(a) { closeTalk(); openChat(a); if (S.sheet) { S.sheet = null; render(true); } }, dmclose() { closeChat(); }, news(a) { S.sheet = { k: 'news', all: a === 'all' }; render(true); },
 };
