@@ -5,7 +5,7 @@ const sql = postgres(`postgres://postgres@127.0.0.1:5544/b${new URL(process.env.
 const give = async (p, o) => { const id = await p.state(() => __ppl.S.me.id), me = await p.state(() => __ppl.S.me.p), d = { ...me, ...o }; await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; const n = Number((await tx`select seq from ppl.state where id = 1`)[0].seq) + 1; await tx`insert into ppl.log(seq, data) values(${n}, ${tx.json([['UPDATE users SET data=? WHERE id=?', [JSON.stringify(d), id]]])})`; await tx`update ppl.state set seq = ${n} where id = 1`; }); };
 try {
   await give(A, { chests: [0, 1, 2, 3, 4, 5, 5, 5], gems: 9000, coins: 50, pity: [0, 78], news: NOTES[0].v }); await A.page.reload(); await A.wait(() => !!__ppl.S.me && __ppl.net.up && __ppl.S.me.p.gems === 9000);
-  await A.a('tab:coll'); await A.a('odds'); await A.page.waitForSelector('.odd'); const odds = await A.page.textContent('.sheet'); for (const w of pr.CHESTS[0].w) assert.ok(odds.includes(String(w).replace('.', ',') + ' %'), String(w)); assert.equal(await A.page.locator('.odd li').count(), 66); await A.shot('c1-chances'); await A.tap('.x');
+  await A.a('tab:coll'); await A.a('odds'); await A.page.waitForSelector('.odd'); const odds = await A.page.textContent('.sheet'); for (const w of pr.CHESTS[0].w) assert.ok(odds.includes(String(w).replace('.', ',') + ' %'), String(w)); assert.equal(await A.page.locator('.odd li').count(), 72); await A.shot('c1-chances'); await A.tap('.x');
   // chaque coffre : pièces, deux cartes, un titre s'il y en a un, la balle en dernier
   const sum = () => A.state(() => { const p = __ppl.S.me.p; return [Object.values(p.balls).length + p.shards, p.titles.length, p.chests.length]; });
   for (let i = 0; i < 8; i++) {
