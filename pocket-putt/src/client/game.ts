@@ -170,7 +170,7 @@ export class Game {
   private show2(v: CardView) { this.spot = null; this.card = { ...v, more: this.log.length > 0 && !v.list }; paintDock(this.card, this.away(Math.max(0, this.me))); }
   /** Pourquoi cette carte ne peut pas être activée maintenant ; vide si elle peut. */
   private bar(k: number): string {
-    const m = this.m!, id = m.slots[this.me].powers[k], b = m.balls[this.me], q = POWERS[id]; if (m.tb) return 'Pas de carte au tie-break.'; if (b.uses[k] <= 0) return 'Déjà utilisée pour cette manche.'; if (b.fin !== null) return 'Ta balle est rentrée.'; if (q.vs && !m.turn) return 'Cette carte ne sert que face à d’autres balles.';
+    const m = this.m!, id = m.slots[this.me].powers[k], b = m.balls[this.me], q = POWERS[id]; if (m.tb) return 'Pas de carte au tie-break.'; if (b.uses[k] <= 0) return 'Déjà utilisée dans ce match.'; if (b.fin !== null) return 'Ta balle est rentrée.'; if (q.vs && !m.turn) return 'Cette carte ne sert que face à d’autres balles.';
     if (q.not && (q.not === 'colosse' ? b.fx?.col : [...this.armed].some((j) => m.slots[this.me].powers[j] === q.not))) return `Pas en même temps que ${POWERS[q.not].name}.`;
     if (q.when === 'now' && !this.mine()) return 'À activer à ton tour.'; return (id === 'colosse' || id === 'portail') && (b.place || b.out) ? 'Tire d’abord une fois.' : '';
   }
@@ -414,7 +414,9 @@ export class Game {
     if (!l.length) delete q.sit;
   }
   private ko(x: number, y: number, i: number) { this.elim = { x, y, t: clk.now(), c: TEAM[this.m!.slots[i].team] }; sfx('mort'); buzz(60); this.scene.burst(x, y, 30, ['#ff3b30', '#ffb02e', '#2b2a33'], 210, 4.5, 0.9, 60); if (i === this.me) this.flash('Éliminé !'); }
-  private dies(p: Play, i: number) { return doomed(this.m!, p.s, p.r).includes(i); }
+  private dies(p: Play, i: number) { return doomed(this.m!, p.s, p.r, (k) => this.safe(p, k)).includes(i); }
+  /** Sous Bouclier au moment de ce tir : au tour suivant, il a pu s'éteindre. */
+  private safe(p: Play, k: number) { return !!((p.seg.o?.find((z) => z[0] === k)?.[3] ?? 0) & 64); }
   private advance(q: Ghost, i: number, dt: number) {
     if (q.sit) this.seat(q, i); if (q.sit) { const b = (q as Ghost & { base?: number[] }).base, s = !!q.seen; if (!s || !b) return { x: q.x, y: q.y, vis: false }; }
     const m = this.m!, b = m.balls[i], p = this.play, t = q.tr, mine = m.turn?.i === i && this.still && m.phase === 'play' && this.tick() >= m.turn.at - 6; let x = b.x, y = b.y; if (q.sit) [x, y] = (q as Ghost & { base?: number[] }).base as [number, number]; const there = b.place ? !!(b as Ball).set : true; let vis = b.fin === null && there && (!b.out || mine);
@@ -429,7 +431,7 @@ export class Game {
         } else if (t.water) { vis = p.view >= p.r.end - 12; if (vis) { x = t.x; y = t.y; } } }
       // Il a pris la place d'une balle sous Bouclier : c'est lui qui est éliminé, une fois les balles arrêtées.
       const lost = p.view >= p.r.end - 12 && !t.water && !t.holed && !t.killed && this.dies(p, i);
-      if (lost) { vis = false; if (!q.puff) { q.puff = true; for (const o of p.r.others) { const z = m.balls[o.k]; if (!o.water || !z.fx?.gar || m.slots[o.k].team === m.slots[i].team || Math.hypot(o.x - x, o.y - y) >= 2 * BALL_R) continue; this.announce(o.k, ['bouclier']); if (o.k === this.me) this.flash('Protégé !'); this.rings.push({ x: o.x, y: o.y, t: clk.now(), p: 1.1 }); } sfx('contre'); this.ko(x, y, i); } }
+      if (lost) { vis = false; if (!q.puff) { q.puff = true; for (const o of p.r.others) { if (!o.water || !this.safe(p, o.k) || m.slots[o.k].team === m.slots[i].team || Math.hypot(o.x - x, o.y - y) >= 2 * BALL_R) continue; this.announce(o.k, ['bouclier']); if (o.k === this.me) this.flash('Protégé !'); this.rings.push({ x: o.x, y: o.y, t: clk.now(), p: 1.1 }); } sfx('contre'); this.ko(x, y, i); } }
       if (q.touch) { [x, y] = q.touch; q.touch = undefined; }
       if (end && (t.killed || lost)) { x = b.x; y = b.y; vis = mine && there; } else if (end && t.water) { x = b.x; y = b.y; if (b.out || !there) vis = mine && there; } else if (end && p.bad && b.fin === null) { x = b.x; y = b.y; } // le serveur a toujours raison
     }
@@ -570,7 +572,7 @@ export class Game {
   private active(i: number): { id: PowerId; left: string }[] {
     const m = this.m!, p = this.play, b = m.balls[i], run = p && !this.still, o = run ? p.seg.o?.find((z) => z[0] === i)?.[3] ?? 0 : 0, gone = (k: string) => !!run && p.r.events.some((e) => e.k === k && e.b === i && e.t <= p.view), out: { id: PowerId; left: string }[] = [], on = !!run && p.s !== i, turns = (n?: number) => (n && n > 1 ? `Encore ${n} tirs.` : 'Jusqu’à la fin de ce tir.');
     if (b.fin !== null && !run) return out; const add = (id: PowerId, left: string, v: unknown) => { if (v) out.push({ id, left }); };
-    add('invincible', 'Jusqu’à la fin de la manche.', b.inv); add('ancrage', 'Jusqu’à son prochain tir.', this.moored(i)); add('repulsion', 'Jusqu’à son prochain tir.', this.fielded(i)); add('colosse', turns(b.fx?.col), on ? o & 8 : run ? p.seg.shot.mods & MODS.big : b.fx?.col); add('miroir', turns(b.fx?.mir), (on ? o & 16 : b.fx?.mir) && !gone('miroir')); add('contresort', 'Jusqu’au prochain pouvoir adverse.', (on ? o & 32 : b.fx?.ctr) && !gone('contre')); add('confusion', 'Pour son prochain tir.', b.daze); add('bouclier', 'Jusqu’à la fin de la manche.', b.fx?.gar);
+    add('invincible', 'Jusqu’à la fin de la manche.', b.inv); add('ancrage', 'Jusqu’à son prochain tir.', this.moored(i)); add('repulsion', 'Jusqu’à son prochain tir.', this.fielded(i)); add('colosse', turns(b.fx?.col), on ? o & 8 : run ? p.seg.shot.mods & MODS.big : b.fx?.col); add('miroir', turns(b.fx?.mir), (on ? o & 16 : b.fx?.mir) && !gone('miroir')); add('contresort', 'Jusqu’au prochain pouvoir adverse.', (on ? o & 32 : b.fx?.ctr) && !gone('contre')); add('confusion', 'Pour son prochain tir.', b.daze); add('bouclier', 'Jusqu’à son prochain tour.', on ? o & 64 : b.fx?.gar);
     const w = this.mods(i); if (w) for (const id of m.slots[i].powers) if (POWERS[id].when === 'next' && w & POWERS[id].mod && !out.some((e) => e.id === id)) add(id, 'Pour ce tir.', true); return out;
   }
   /** Petites pastilles des effets actifs, à côté de chaque balle. Les toucher explique l'effet. */

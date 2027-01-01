@@ -6,6 +6,9 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.9', date: '2027-01-01', title: 'Une carte, une fois par match',
+    play: [['wswap', 'Chaque carte ne sert plus qu’une seule fois par match, au lieu d’une fois par manche. C’est pareil pour tout le monde, bots compris. Choisis bien ton moment !'], ['clock', 'Bouclier te protège maintenant jusqu’à ton prochain tour, et plus jusqu’à la fin de la manche.']],
+    fix: [['check', 'La mission « Utilise 4 pouvoirs » compte maintenant les cartes jouées dans toutes les manches, et plus seulement dans la dernière.']] },
   { v: '6.8', date: '2027-01-01', title: 'Bouclier contre Assassin',
     play: [['check', 'Bouclier arrête aussi Assassin : ta balle est poussée comme par un choc normal, mais elle n’est plus éliminée. La protection tient jusqu’à la fin de la manche.']] },
   { v: '6.7', date: '2027-01-01', title: 'Le Bouclier te protège',

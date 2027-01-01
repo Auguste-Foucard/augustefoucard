@@ -21,7 +21,7 @@ test('tous les modes, entre bots : jugement collectif, même nombre de tirs pour
     const m = run(mk(mode, Array.from({ length: 2 * k }, (_, i) => slot(Math.floor(i / k), (i * 2 + n) % 5)), ROUNDS)); assert.equal(m.phase, 'done'); assert.ok(m.results.length >= 2);
     for (const r of m.results) {
       const inn = r.order.filter((o) => o.t !== null), min = Math.min(...inn.map((o) => o.shots), MAX_SHOTS); for (const o of r.order) assert.ok(o.t !== null || o.shots >= min || (k > 1 && r.win < 0), 'chacun a eu ses essais, sauf manche arrêtée à égalité');
-      const ins = (t: number) => inn.filter((o) => m.slots[o.s].team === t).length; if (r.win < 0) assert.ok(k > 1 ? ins(0) > 0 && ins(1) > 0 : ins(0) === ins(1) && r.teams[0] === r.teams[1], 'manche nulle'); else if (k > 1) assert.ok(!(ins(0) && ins(1)), 'une balle rentrée de chaque côté : jamais de vainqueur'); if (r.win >= 0) assert.ok(ins(r.win) >= ins(1 - r.win), 'l’équipe qui rentre le plus de balles gagne'); for (const t of [0, 1]) assert.equal(r.teams[t], r.order.filter((o) => m.slots[o.s].team === t).reduce((a, o) => a + o.shots, 0));
+      const ins = (t: number) => inn.filter((o) => m.slots[o.s].team === t).length; if (r.win < 0) assert.ok(k > 1 ? ins(0) > 0 && ins(1) > 0 : ins(0) === ins(1) && r.teams[0] === r.teams[1], 'manche nulle'); else if (k > 1) if (ins(0) && ins(1)) { const top = (t: number) => Math.min(...inn.filter((o) => m.slots[o.s].team === t).map((o) => o.shots)); assert.ok(top(r.win) < top(1 - r.win), 'rentrées des deux côtés : gagne celle qui l’a fait en moins de coups'); } if (r.win >= 0) assert.ok(ins(r.win) > 0 || ins(1 - r.win) === 0, 'le vainqueur a rentré une balle'); for (const t of [0, 1]) assert.equal(r.teams[t], r.order.filter((o) => m.slots[o.s].team === t).reduce((a, o) => a + o.shots, 0));
     }
   }
 });
@@ -132,14 +132,14 @@ test('mode Mort : poussée dans l’eau, une balle revient à sa place et garde 
   }
   console.log('poussées à l’eau : revenues', home, 'place prise', dead, 'équipier', mates); assert.ok(home > 3 && dead > 3 && mates > 3, [home, dead, mates].join());
 });
-test('Bouclier : celui qui te pousse à l’eau et prend ta place est éliminé, toi tu restes, et il ne peut plus te tuer de la manche', () => {
+test('Bouclier : celui qui te pousse à l’eau et prend ta place est éliminé, toi tu restes ; il s’éteint à ton prochain tour', () => {
   let n = 0, spared = 0; const near = (m: Match) => Math.hypot(m.balls[0].x - 78, m.balls[0].y - 290) < 2 * BALL_R;
   for (let y = 277; y <= 303; y += 2) for (const dx of [140, 200, 260, 420, 700]) {
     const plain = face('duel', true, 1, dx, y); if (!plain.b.place) { const z = face('duel', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }); assert.deepEqual([z.b.x, z.b.y, z.m.balls[0].x, z.m.balls[0].y, !!z.m.balls[0].place], [plain.b.x, plain.b.y, plain.m.balls[0].x, plain.m.balls[0].y, false]); continue; }
     n++; const { m, r, at, b } = face('duel', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }), a = m.balls[0];
-    assert.ok(!b.out && !b.place); assert.deepEqual([b.x, b.y], [78, 290]); assert.ok(a.out && a.place && !near(m)); assert.ok(teeOk(r.course, a.x, a.y)); assert.equal(a.shots, 2, 'ses tirs restent comptés'); assert.equal(b.shots, 1); assert.equal(b.fx?.gar, 1, 'il tient toute la manche');
-    // Le même recommence : encore lui. Puis il rejoue normalement, de la zone de départ.
-    Object.assign(a, { x: 50, y, out: undefined, place: undefined }); const t = Math.max(m.turn!.at, a.rest, b.rest); m.turn = { i: 0, at: t, end: t + TURN }; assert.equal(r.shoot(0, dx, 0, t, [], at(t)), null); assert.ok(a.place && !b.place); m.turn = { i: 0, at: a.rest, end: a.rest + TURN }; assert.equal(r.shoot(0, 0, -60, a.rest, [], at(a.rest), [Math.round(a.x), Math.round(a.y)]), null); assert.ok(!a.place && !a.out);
+    assert.ok(!b.out && !b.place); assert.deepEqual([b.x, b.y], [78, 290]); assert.ok(a.out && a.place && !near(m)); assert.ok(teeOk(r.course, a.x, a.y)); assert.equal(a.shots, 2, 'ses tirs restent comptés'); assert.equal(b.shots, 1); assert.equal(m.turn!.i, 1); assert.equal(b.fx?.gar, undefined, 'éteint dès son tour');
+    // Sans le Bouclier, le même tir élimine. Puis, éliminé, on rejoue normalement de la zone de départ.
+    Object.assign(a, { x: 50, y, out: undefined, place: undefined }); const t = Math.max(m.turn!.at, a.rest, b.rest); m.turn = { i: 0, at: t, end: t + TURN }; assert.equal(r.shoot(0, dx, 0, t, [], at(t)), null); assert.ok(!a.place && b.place); a.place = a.out = true; m.turn = { i: 0, at: a.rest, end: a.rest + TURN }; assert.equal(r.shoot(0, 0, -60, a.rest, [], at(a.rest), [r.course.start[0] + 40, r.course.start[1]]), null); assert.ok(!a.place && !a.out);
     const i = face('duel', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; m.balls[0].inv = 1; }); assert.ok(!i.m.balls[0].place && !i.b.place, 'Invincible : aucun des deux'); assert.deepEqual([i.b.x, i.b.y], [50, 460]); spared++;
     const q = face('duo', true, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }); assert.ok(!q.b.place && !q.m.balls[0].place, 'un équipier n’est jamais éliminé');
     const off = face('duel', false, 1, dx, y, (m) => { m.balls[1].fx = { gar: 1 }; }); assert.ok(!off.b.place && !off.m.balls[0].place, 'mode Mort coupé');
@@ -359,6 +359,14 @@ test('cartes limitées : une utilisation en dépense une, la réserve suit d’u
   const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.slots[0].powers = ['impulsion', 'huile']; m.slots[0].have = [1, 0]; const { r, at } = human(m); m.courses[0] = 'chenes'; assert.deepEqual(m.balls[0].uses, [1, 0]);
   assert.equal(r.shoot(0, 0, -300, 120, [0, 1], at(120)), null); assert.equal(m.balls[0].seg!.shot.mods, 1, 'une carte épuisée ne fait rien'); assert.deepEqual(m.balls[0].left, [0, 0]);
   r.startRound(1e6, 1); assert.deepEqual(m.balls[0].uses, [0, 0]); assert.deepEqual(m.slots[0].have, [1, 0]); assert.equal(m.balls[1].left, undefined);
+});
+test('une carte jouée l’est pour tout le match ; une carte gardée reste jouable à la manche suivante', () => {
+  for (const have of [undefined, [5, 5]]) { const m = mk('duel', [slot(0, 0, 'u'), slot(1, 0, 'v')]); m.slots[0].powers = ['impulsion', 'huile']; if (have) m.slots[0].have = have; const { r, at } = human(m); m.courses[0] = 'chenes'; assert.deepEqual(m.balls[0].uses, [1, 1]);
+    assert.equal(r.shoot(0, 0, -300, 120, [0], at(120)), null); assert.deepEqual(m.balls[0].uses, [0, 1]); r.startRound(1e6, 1); assert.deepEqual(m.balls[0].uses, [0, 1]); assert.deepEqual(m.balls[1].uses, [1, 1]); if (have) assert.deepEqual(m.balls[0].left, [4, 5]);
+    assert.equal(m.balls[0].used, 1, 'comptée pour le match'); m.courses[1] = 'chenes'; m.turn!.i = 0; m.phase = 'play'; delete m.balls[0].place; assert.equal(r.shoot(0, 0, -300, 120, [0, 1], m.t0 + 1000), null); assert.equal(m.balls[0].seg!.shot.mods, 64, 'seule la carte gardée compte'); assert.equal(m.balls[0].used, 2); r.startRound(2e6, 2); assert.deepEqual(m.balls[0].uses, [0, 0]); assert.equal(m.balls[0].used, 2); r.startRound(3e6, 0); assert.deepEqual([m.balls[0].uses, m.balls[0].used], [[1, 1], 0], 'nouveau match'); }
+});
+test('bots : jamais deux fois la même carte dans un match, sur toutes les manches', () => {
+  let n = 0; for (let k = 0; k < 14; k++) { const m = mk('duel', [slot(0, 2), slot(1, 2)], 3); const q = playOut(m, Math.random); while (!q.next().done); for (const s of [0, 1]) for (const id of m.slots[s].powers) { const u = m.film!.filter((t) => t[1] === s && t[7] & POWERS[id].mod).length; assert.ok(u <= 1, `${id} ${u}`); n += u; } } assert.ok(n > 0, String(n));
 });
 test('2v2 et 3v3 : deux balles d’une équipe puis une réponse adverse, la manche s’arrête à égalité', () => {
   for (const [mode, per] of [['duo', 2], ['trio', 3]] as [Mode, number][]) {

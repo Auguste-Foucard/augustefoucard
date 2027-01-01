@@ -47,16 +47,16 @@ export const mark = (k: number, q: Pick<BallState, 'x' | 'y' | 'vx' | 'vy' | 're
 export const worldOf = (m: Pick<Match, 'balls' | 'slots' | 'turn' | 'tb' | 'w'>, c: Course): World => new World(compile(c), aside(m.slots, { x: 0, y: 0, shot: { tick: 0, dx: 0, dy: 0, mods: 0 }, o: m.balls.flatMap((q, k): Mark[] => (q.out || q.place || q.fin !== null ? [] : [mark(k, q)])) }), m.w ?? 0, !!m.tb);
 /** Message de la partie, lu par ses joueurs et ses spectateurs. `team` : équipe du joueur, absente pour un spectateur. */
 export interface Talk { id: number; uid: string; name: string; team?: number; ts: number; txt: string }
-export interface Fx { col?: number; mir?: number; ctr?: 1; /** Bouclier : jusqu'à la fin de la manche */ gar?: 1 }
+export interface Fx { col?: number; mir?: number; ctr?: 1; /** Bouclier : jusqu'au prochain tour de son joueur */ gar?: 1 }
 /** Éliminés par un tir, mode Mort : une balle poussée à l'eau dont un adversaire a pris la place. Sous Bouclier, c'est celui qui a pris la place. Une balle invincible ne l'est jamais. */
-export const doomed = (m: Pick<Match, 'mort' | 'balls' | 'slots'>, i: number, r: SimResult): number[] => {
-  const out = new Set<number>(); if (m.mort) for (const q of r.others) { const o = m.balls[q.k]; if (q.holed || q.killed || o.inv) continue; const l = takers(r, q, i, (k) => m.slots[k].team !== m.slots[q.k].team); if (!l.length) continue; if (!o.fx?.gar) out.add(q.k); else for (const k of l) if (!m.balls[k].inv) out.add(k); } return [...out];
+export const doomed = (m: Pick<Match, 'mort' | 'balls' | 'slots'>, i: number, r: SimResult, safe = (k: number) => !!m.balls[k].fx?.gar): number[] => {
+  const out = new Set<number>(); if (m.mort) for (const q of r.others) { const o = m.balls[q.k]; if (q.holed || q.killed || o.inv) continue; const l = takers(r, q, i, (k) => m.slots[k].team !== m.slots[q.k].team); if (!l.length) continue; if (!safe(q.k)) out.add(q.k); else for (const k of l) if (!m.balls[k].inv) out.add(k); } return [...out];
 };
 /** Rayon de cette balle posée. */
 export const radius = (b: Pick<BallState, 'fx'>) => (b.fx?.col ? TUNE.big.r : BALL_R);
 export interface BallState { x: number; y: number; /** élan, si un obstacle mobile la poussait à l'instant `w` de la partie */ vx?: number; vy?: number; rest: number; shots: number; pen: number; fin: number | null; uses: number[]; /** cartes restantes en réserve, d'une manche à l'autre */ left?: number[]; /** ancrée : immobile jusqu'à son prochain tir */ anc?: number; /** tirs de suite tombés à l'eau du même endroit */ wetn?: number; /** champ de Répulsion actif, jusqu'à son prochain tir */ rep?: 1; /** Invincible, jusqu'à la fin de la manche */ inv?: 1; /** pouvoirs posés sur elle : tirs restants de Colosse et de Miroir ; Contre-sort tient jusqu'à ce qu'il serve */ fx?: Fx; /** sous Confusion : son prochain tir part de travers */ daze?: 1; /** dernier endroit au sec, quand elle flotte */ land?: [number, number]; prev: [number, number] | null; seg: Seg | null; bounces: number; used: number; /** à poser dans la zone de départ avant de tirer */ place?: boolean; /** pas sur le terrain : au départ, ou après une élimination */ out?: boolean; /** tours passés sans jouer */ idle?: number; /** tie-break : distance au centre de l'endroit où elle est tombée à l'eau */ wet?: number }
 export interface Rank { s: number; t: number | null; pts: number; shots: number; pen: number; /** départage : distance au centre */ d?: number }
-/** Un atout utilisé : une carte de moins, pour la manche et pour la réserve. */ const spend = (b: BallState, k: number) => { b.uses[k]--; b.used++; if (b.left) b.left[k]--; };
+/** Un atout utilisé : une carte de moins, pour le match et pour la réserve. */ const spend = (b: BallState, k: number) => { b.uses[k]--; b.used++; if (b.left) b.left[k]--; };
 /** Distances de tie-break sans mesure possible. */ export const NOT_PLAYED = 1e4, IN_WATER = 9e3;
 /** Temps laissé pour lire les distances d'un tie-break, avant l'Elo, les récompenses et l'écran de fin. */ export const VERDICT = 4600;
 export interface RoundRes { course: string; order: Rank[]; teams: number[]; /** équipe gagnante, -1 si égalité */ win: number; tie?: boolean; /** départage de cette manche, et non de la rencontre */ dec?: boolean; /** Survie : camp éliminé à la fin de cette manche */ out?: number }
@@ -151,7 +151,7 @@ export class Runner {
   startRound(now: number, round: number) {
     const m = this.m; m.round = round; m.phase = 'count'; m.t0 = now + (!this.turns ? COUNTDOWN : round ? READY : INTRO); m.until = m.t0;
     const c = this.course;
-    m.balls = m.slots.map((s, i) => { const left = m.balls[i]?.left ?? s.have; return { x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: s.powers.map((p, k) => Math.min(POWERS[p].uses, left?.[k] ?? 9)), ...(left ? { left: [...left] } : {}), prev: null, seg: null, bounces: 0, used: 0, place: true, ...(this.turns ? { out: true } : {}) }; });
+    m.balls = m.slots.map((s, i) => { const left = m.balls[i]?.left ?? s.have, was = round ? m.balls[i]?.uses : undefined; /* une carte jouée l'est pour tout le match, pas seulement pour la manche */ return { x: c.start[0], y: c.start[1], rest: 0, shots: 0, pen: 0, fin: null, uses: s.powers.map((p, k) => Math.min(was?.[k] ?? POWERS[p].uses, left?.[k] ?? 9)), ...(left ? { left: [...left] } : {}), prev: null, seg: null, bounces: 0, used: round ? m.balls[i]?.used ?? 0 : 0, place: true, ...(this.turns ? { out: true } : {}) }; });
     if (m.sem === 'chaos') { const h = hands(m.slots.length, this.rnd); m.slots.forEach((s, i) => { s.powers = h[i]; m.balls[i].uses = h[i].map(() => 1); }); }
     if (m.sem === 'precision') m.tb = m.wins.map((_, k) => k);
     m.w = 0; delete m.areas; delete m.und; this.forget();
@@ -197,7 +197,7 @@ export class Runner {
   private pass(i: number, at: number) {
     this.fade(); const m = this.m, o = this.order(), cap = this.cap(), p = o.indexOf(i); let n = -1;
     if (!this.even()) for (let k = 1; k <= o.length && n < 0; k++) { const q = o[(p + k) % o.length], b = m.balls[q]; if (b.fin === null && b.shots < cap) n = q; }
-    m.turn = { i: n, at, end: n < 0 ? at : at + (m.balls[n].idle ? TURN_IDLE : m.balls[n].place ? TURN + PLACING : TURN) }; if (n >= 0) m.turn.end += this.settles(n, at); if (n >= 0) m.balls[n].rest = at; this.forget();
+    m.turn = { i: n, at, end: n < 0 ? at : at + (m.balls[n].idle ? TURN_IDLE : m.balls[n].place ? TURN + PLACING : TURN) }; if (n >= 0) m.turn.end += this.settles(n, at); if (n >= 0) { const b = m.balls[n]; b.rest = at; if (b.fx?.gar) { const f = { ...b.fx }; delete f.gar; this.dress(b, f); } } this.forget();
   }
   // ------------------------------------------------------------ obstacles mobiles
   /** Copie du terrain, avancée jusqu'à ce tick. */
