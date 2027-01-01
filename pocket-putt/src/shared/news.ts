@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.3', date: '2027-01-01', title: 'Conditions de vente',
+    fix: [['gem', 'Les conditions de vente complètes s’affichent dès que la boutique de diamants est ouverte.']] },
   { v: '6.2', date: '2027-01-01', title: 'Les cadres chez tes amis',
     play: [['friends', 'Les cadres de prestige apparaissent aussi dans ta liste d’amis et dans les demandes d’ami.']] },
   { v: '6.1', date: '2027-01-01', title: 'Ton profil en un geste',

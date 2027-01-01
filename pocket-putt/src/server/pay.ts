@@ -21,7 +21,8 @@ export async function signed(raw, header, secret, now = Date.now()) {
 /** Une commande payée correspond-elle exactement à ce qui a été commandé ? */
 export const fits = (s, row) => s.payment_status === 'paid' && s.mode === 'payment' && s.currency === 'eur' && s.amount_total === row.cents && s.livemode === row.live && s.client_reference_id === row.uid && s.metadata?.pack === row.pack;
 
-const whole = (v) => { try { const s = JSON.parse(v); return ['name', 'status', 'siret', 'address', 'mail', 'tel', 'vat'].every((k) => s[k]) && ['name', 'address', 'url'].every((k) => s.med?.[k]); } catch { return false; } };
+/** Identité du vendeur complète. Le médiateur s'affiche dès qu'il est renseigné ; l'éditeur a choisi d'ouvrir avant de l'avoir. */
+const whole = (v) => { try { const s = JSON.parse(v); return ['name', 'status', 'siret', 'address', 'mail', 'tel', 'vat'].every((k) => s[k]); } catch { return false; } };
 export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', page }) {
   const keyOf = (live) => { const k = (env(live ? 'STRIPE_KEY' : 'STRIPE_KEY_TEST') ?? '').trim(); return (live ? /^[sr]k_live_/ : /^[sr]k_test_/).test(k) ? k : ''; };
   const call = async (live, method, path, body, idem) => {
@@ -59,7 +60,7 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
   });
   /** Remboursement ou litige : reprend les diamants, dans la limite du solde ; le reste est noté et suspend les achats du compte. */
   const settle = (pi, change) => locked(async (l, _c, tx) => {
-    const row = pi && (await tx`select * from ppl.pay where pi = ${pi} for update`)[0]; if (!row) return { done: 'inconnue' }; const n = change(row), want = Math.max(n.ref, n.st === 'disputed' || n.st === 'lost' ? row.gems : 0); let { back, due } = row;
+    const row = pi && (await tx`select * from ppl.pay where pi = ${pi} for update`)[0]; if (!row) { console.error('paiement sans commande connue', pi); return { done: 'inconnue' }; } const n = change(row), want = Math.max(n.ref, n.st === 'disputed' || n.st === 'lost' ? row.gems : 0); let { back, due } = row;
     if (want > back + due) { const k = l.uncredit(row.uid, row.id, want - back - due); due += want - back - due - k; back += k; } else if (want < back + due) { let d = back + due - want; const q = Math.min(due, d); due -= q; d -= q; if (d) { l.recredit(row.uid, row.id, d); back -= d; } }
     await tx`update ppl.pay set st = ${n.st}, ref = ${n.ref}, back = ${back}, due = ${due} where id = ${row.id}`; return { done: n.st };
   });
@@ -96,7 +97,7 @@ export function shop({ pg, locked, env, home, api = 'https://api.stripe.com', pa
   }
   return {
     /** Mentions légales. Adresse, téléphone et SIRET ne sortent du serveur que si la vente réelle est ouverte : la loi les exige alors. */
-    async legal() { const c = Object.fromEntries((await pg`select k, v from ppl.conf where k in ('SHOP', 'SELLER')`).map((r) => [r.k, r.v])), v = c.SELLER && JSON.parse(c.SELLER), open = c.SHOP === 'live' && whole(c.SELLER); return v ? { seller: open ? v : { name: v.name, mail: v.mail, vat: v.vat } } : { error: 'Mentions légales indisponibles. Réessaie plus tard.' }; },
+    async legal() { const c = Object.fromEntries((await pg`select k, v from ppl.conf where k in ('SHOP', 'SELLER')`).map((r) => [r.k, r.v])), v = c.SELLER && JSON.parse(c.SELLER), open = c.SHOP === 'live' && keyOf(true) && whole(c.SELLER); return v ? { seller: open ? v : { name: v.name, mail: v.mail, vat: v.vat } } : { error: 'Mentions légales indisponibles. Réessaie plus tard.' }; },
     async state(uid) { await catchUp(uid); const m = await modeOf(uid); return { on: !!m, test: m === 'test', had: (await pg`select exists(select 1 from ppl.pay where uid = ${uid} and paid is not null) as x`)[0].x, wait: (await pg`select count(*)::int as n from ppl.pay where uid = ${uid} and st = 'open' and at > now() - interval '1 hour'`)[0].n }; },
     renounce,
     /** Achats payés du joueur, avec ce qui a été renoncé. */
