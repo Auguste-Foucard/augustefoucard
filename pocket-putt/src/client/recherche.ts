@@ -42,9 +42,9 @@ export class Recherche {
   private vide(i: number) { return `<div class="pl" data-i="${i}">${this.p.k === 'tour' ? '<span class="wt"><i></i><i></i><i></i></span>' : LIBRE}</div>`; }
   html(quit: string): string {
     const { k, n, nom } = this.p, l = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => this.vide(a + i)).join('');
-    const body = k === 'ffa' ? `<div class="g4">${l(0, 4)}</div>` : k === 'tour' ? `<div class="tb n${n}${this.p.team > 1 ? ' d2' : ''}">${traits(n)}<div class="cp">${art('cup')}</div>${l(0, n)}</div><div class="ivs"></div>`
+    const body = k === 'ffa' ? `<div class="g4">${l(0, 4)}</div>` : k === 'tour' ? `<div class="arb n${n}${this.p.team > 1 ? ' d2' : ''}">${traits(n)}<div class="cp">${art('cup')}</div>${l(0, n)}</div><div class="ivs"></div>`
       : `<div class="eq foe"><h3>Adversaires</h3><div>${l(n, 2 * n)}</div></div><div class="vs">VS</div><div class="eq mine"><h3>Ton équipe</h3><div>${l(0, n)}</div></div>`;
-    return `<div class="hunt h-${k} j${n}">${quit}<h1>${esc(nom)}</h1><div class="inf"><span id="qn" class="num"></span>${this.p.reste ? `<span class="clk">${art('clock')}<small>Inscriptions</small><b class="num"></b></span>` : ''}</div>${body}</div>`;
+    return `<div class="hunt h-${k} j${n}">${quit}<h1>${esc(nom)}</h1><div class="hif"><span id="qn" class="num"></span>${this.p.reste ? `<span class="clk">${art('clock')}<small>Inscriptions</small><b class="num"></b></span>` : ''}</div>${body}</div>`;
   }
   mount(root: HTMLElement) {
     this.root = root; this.seats = Array(this.places).fill(null); if (this.p.k === 'tour') this.seats.forEach((_, i) => this.pose(i, i));
@@ -58,7 +58,7 @@ export class Recherche {
   private met(i: number, l: Fiche[], calme = false) { const e = this.el(i); this.seats[i] = l; e.innerHTML = this.p.k === 'tour' ? ligne(l, this.p.team) : carte(l[0]); e.classList.add('in'); e.classList.toggle('moi', !!this.p.moi[0][0].uid && l.some((f) => f.uid === this.p.moi[0][0].uid)); e.classList.toggle('calme', calme); fit(e); if (!calme) sfx('drop', 0.3); }
   private ote(i: number) { const e = this.el(i); this.seats[i] = null; e.className = 'pl'; e.outerHTML = this.vide(i); if (this.p.k === 'tour') this.pose(i, i); }
   private compte(n: number) { const e = this.root?.querySelector('#qn'); if (e) e.innerHTML = `<b>${n}</b>/${this.total} ${this.p.k === 'ffa' || this.p.k === 'eq' ? 'joueurs' : 'inscrits'}`; }
-  private dit(t: string) { const e = this.root?.querySelector('.inf'); if (e) e.innerHTML = `<span class="dit">${esc(t)}</span>`; }
+  private dit(t: string) { const e = this.root?.querySelector('.hif'); if (e) e.innerHTML = `<span class="dit">${esc(t)}</span>`; }
   private autres: Fiche[][] = [];
   /** Un ami invité vient d'entrer dans mon salon, ou d'en sortir. */
   amis(moi: Fiche[][]) { if (!this.root?.isConnected || this.fixe) return; const n = this.p.moi.flat().length; this.p.moi = moi; if (this.p.k === 'lig' || this.p.k === 'eq') { for (let i = 1; i < this.p.n; i++) { const f = moi[0][i], s = this.seats[i]; if (f && !(s && same(s, [f]))) this.met(i, [f]); else if (!f && s) this.ote(i); } } if (n !== moi.flat().length || this.p.k === 'tour') this.file(this.autres, this.autres.flat().length); }
@@ -95,7 +95,7 @@ export class Recherche {
     const p = t.stages[0].find((q) => [q.a, q.b].some((e) => t.entries[e].uids.includes(moi))); if (!p) return; const a = t.entries[p.a].uids.includes(moi) ? p.a : p.b, b = a === p.a ? p.b : p.a;
     for (const e of [a, b]) this.el(de[e]).classList.add('duo'); this.root.classList.add('vu'); sfx('friend'); await nap(750); if (!ici()) return;
     this.dit(t.entries[b].l.length > 1 ? 'Vos premiers adversaires' : 'Ton premier adversaire'); const q = (e: number, c: string) => `<div class="eq ${c}"><div>${t.entries[e].l.map((f) => `<div class="pl in">${carte(f)}</div>`).join('')}</div></div>`;
-    this.root.querySelector('.tb')!.outerHTML = `<div class="adv">${q(b, 'foe')}<div class="vs">VS</div>${q(a, 'mine')}</div>`; fit(this.root); await nap(2100);
+    this.root.querySelector('.arb')!.outerHTML = `<div class="adv">${q(b, 'foe')}<div class="vs">VS</div>${q(a, 'mine')}</div>`; fit(this.root); await nap(2100);
   }
   /** Ligue : l'équipier, puis les deux adversaires de la première journée. */
   async journee(t: { entries: { uids: string[]; l: Fiche[] }[]; stages: { a: number; b: number }[][] }): Promise<void> {
