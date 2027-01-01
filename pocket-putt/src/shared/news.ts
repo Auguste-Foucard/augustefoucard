@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.2', date: '2027-01-01', title: 'Tes titres, bien rangés',
+    play: [['user', 'Dans « Ton apparence », tes titres sont rangés par rareté : plus besoin de faire défiler toute la liste. Ta photo et ton titre restent visibles en haut pendant que tu choisis.']] },
   { v: '7.1', date: '2027-01-01', title: 'Des parties moins expédiées',
     play: [['flag', 'Après un terrain qui peut se finir en un seul tir, le suivant en demande toujours plus. Les matchs arrivent moins vite au tie-break.']] },
   { v: '7.0', date: '2027-01-01', title: 'L’événement de la semaine se voit mieux',
