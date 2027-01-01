@@ -68,7 +68,7 @@ function locked(work) {
           if (!store) { const s = (await tx`select seq, data from ppl.snaps order by seq desc limit 1`)[0], from = s ? Number(s.seq) : 0; store = new Store(s?.data); for (const e of await tx`select data from ppl.log where seq > ${from} order by seq`) for (const [q, a] of e.data) store.run(q, a); }
           hot = null; store.writes = []; const ctx = ctxOf(store, conns, st.mem); league = new EdgeLeague(ctx, conf); await ctx.wait;
         }
-        hot = null; league.outbox = []; const res = await work(league, conns, tx); league.release(); const mem = league.mem(), all = league.ctx.conns, next = seq + 1;
+        hot = null; league.outbox = []; const res = await work(league, conns, tx); for (const r of league.plaintes.splice(0)) await tx`insert into ppl.reports ${tx(r)}`; league.release(); const mem = league.mem(), all = league.ctx.conns, next = seq + 1;
         await tx`insert into ppl.log(seq, data) values(${next}, ${tx.json(store.writes)})`; store.writes = [];
         const wake = Number.isFinite(league.at) ? Math.round(league.at) : null; await tx`update ppl.state set seq = ${next}, mem = ${tx.json(mem)}, wake = ${wake} where id = 1`;
         if (next % SNAP === 0) { await tx`insert into ppl.snaps(seq, data) values(${next}, ${store.snapshot()})`; await tx`delete from ppl.snaps s where s.seq not in (select seq from ppl.snaps order by seq desc limit 3) and s.seq not in (select max(seq) from ppl.snaps where at > now() - interval '14 days' group by at::date)`; await tx`delete from ppl.log where seq <= (select min(seq) from (select seq from ppl.snaps order by seq desc limit 2) x) and (select count(*) from ppl.snaps) > 1`; }

@@ -17,8 +17,8 @@ export function lastSeen(on: number | undefined, now = net.now()): string {
   const a = new Date(now), b = new Date(on), d = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime() - new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime()) / 864e5), h = Math.floor(min / 60);
   if (d < 1 || h < 6) return `En ligne il y a ${h} h`; if (d === 1) return 'En ligne hier'; if (d < 30) return `En ligne il y a ${d} jours`; const m = Math.floor(d / 30); return m < 12 ? `En ligne il y a ${m} mois` : 'En ligne il y a plus d’un an';
 }
-const LABEL: Record<string, string> = { free: 'En ligne', play: 'En partie', room: 'Dans un salon' };
-export const statusText = (f: { st: string; on?: number }) => LABEL[f.st] ?? lastSeen(f.on);
+const LABEL: Record<string, string> = { free: 'Disponible', play: 'En partie', room: 'Dans un salon' };
+export const statusText = (f: { st: string; on?: number; tr?: number }) => f.st === 'play' && f.tr ? (f.tr > 1 ? 'En Ligue' : 'En tournoi') : LABEL[f.st] ?? lastSeen(f.on);
 /** Pastille et texte. `data-on` : le texte vieillit tout seul, sans rien redemander au serveur. */
 export const status = (f: Record<string, any>) => `<small class="stx ${f.st}"><i class="st ${f.st}"></i><span${f.st === 'off' && f.on ? ` data-on="${f.on}"` : ''}>${statusText(f as { st: string; on?: number })}</span></small>`;
 setInterval(() => { for (const e of document.querySelectorAll<HTMLElement>('[data-on]')) { const t = lastSeen(Number(e.dataset.on)); if (e.textContent !== t) e.textContent = t; } }, 5000);

@@ -42,6 +42,9 @@ export const MIGRATIONS = [
   `CREATE TABLE trades(id TEXT PRIMARY KEY, uid TEXT NOT NULL, k TEXT, gems INTEGER, coins INTEGER, cents INTEGER, ts INTEGER, seen INTEGER); CREATE INDEX tr_u ON trades(uid,ts);`,
   // Saisons : la place mondiale de chacun, relevée une seule fois au moment où la saison se termine.
   `CREATE TABLE sfin(uid TEXT, n INTEGER, place INTEGER, tot INTEGER, PRIMARY KEY(uid,n));`,
+  // Vie sociale : joueurs bloqués (`a` a bloqué `b`) et signalements. `ctx` : derniers messages du joueur signalé dans la partie en cours.
+  `CREATE TABLE blocks(a TEXT, b TEXT, ts INTEGER, PRIMARY KEY(a,b)); CREATE INDEX bl_b ON blocks(b);
+   CREATE TABLE reports(a TEXT, b TEXT, why TEXT, ctx TEXT, ts INTEGER, PRIMARY KEY(a,b,ts));`,
 ];
 export function migrate(sql: SqlStorage) {
   sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER)');

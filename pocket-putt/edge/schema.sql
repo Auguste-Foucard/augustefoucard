@@ -13,3 +13,6 @@ create table if not exists ppl.pay (id text primary key, uid text not null, pack
 alter table ppl.pay add column if not exists wd jsonb;
 create index if not exists pay_uid on ppl.pay(uid, at); alter table ppl.pay enable row level security;
 alter table ppl.conf enable row level security; alter table ppl.state enable row level security; alter table ppl.log enable row level security; alter table ppl.snaps enable row level security; alter table ppl.conns enable row level security;
+-- Signalements de joueurs : `a` signale `b` (pseudos dans `an` et `bn`), `ctx` : derniers messages du joueur signalé.
+create table if not exists ppl.reports (id bigint generated always as identity primary key, at timestamptz not null default now(), a text not null, an text not null, b text not null, bn text not null, why text not null, ctx text not null default '');
+alter table ppl.reports enable row level security;

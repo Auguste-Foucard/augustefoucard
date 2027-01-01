@@ -8,6 +8,7 @@ import { emblem } from './emblem.ts';
 import { TEAM } from './game.ts';
 import { icon } from './icons.ts';
 import { face } from './photo.ts';
+import { qui } from './qui.ts';
 import { framed } from './prestige.ts';
 import { fit, titre } from './titre.ts';
 import { LIG_PLAN } from '../shared/ligue.ts';
@@ -20,9 +21,9 @@ export interface Plan { /** chacun pour soi, tournoi, Ligue, équipes */ k: 'ffa
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!), nap = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 export const bot = (f: Fiche) => (f.uid ? '' : `<i class="vb" title="Joueur virtuel" aria-label="Joueur virtuel">${icon('bot')}</i>`), pts = (n: number) => n.toLocaleString('fr-FR');
 /** Joueur en entier : portrait, pseudo, titre, emblème et points. */
-const carte = (f: Fiche) => `<span class="fw">${framed(f.pres, face(f, '#fff'))}${bot(f)}</span><b>${esc(f.name)}</b>${titre(f.title)}${f.gr === undefined ? '' : `<span class="pp">${emblem(tierOf(f.gr))}<span class="cr num">${pts(f.gr)}</span></span>`}`;
+const carte = (f: Fiche) => `<span class="fw">${framed(f.pres, face(f, '#fff'))}${bot(f)}</span>${qui(f)}${titre(f.title)}${f.gr === undefined ? '' : `<span class="pp">${emblem(tierOf(f.gr))}<span class="cr num">${pts(f.gr)}</span></span>`}`;
 /** Ligne du tableau : portraits, pseudos et points. */
-const ligne = (l: Fiche[], n: number) => `<span class="tqs">${l.map((f) => `<span class="tq">${face({ ...f, pres: undefined }, '#fff')}${bot(f)}</span>`).join('')}${l.length < n ? `<span class="tq"><span class="av">${icon('user')}</span></span>` : ''}</span><span class="nm">${l.map((f) => `<b>${esc(f.name)}</b>`).join('')}${n === 1 && l[0].gr !== undefined ? `<em class="num">${pts(l[0].gr)}</em>` : ''}</span>`;
+const ligne = (l: Fiche[], n: number) => `<span class="tqs">${l.map((f) => `<span class="tq">${face({ ...f, pres: undefined }, '#fff')}${bot(f)}</span>`).join('')}${l.length < n ? `<span class="tq"><span class="av">${icon('user')}</span></span>` : ''}</span><span class="nm">${l.map((f) => qui(f)).join('')}${n === 1 && l[0].gr !== undefined ? `<em class="num">${pts(l[0].gr)}</em>` : ''}</span>`;
 const LIBRE = `<span class="rad"><span class="av">${icon('user')}</span></span>`, same = (a: Fiche[], b: Fiche[]) => a.some((x) => x.uid && b.some((y) => y.uid === x.uid));
 /** Le tableau à élimination directe, des deux côtés du trophée. */
 function traits(n: number): string {

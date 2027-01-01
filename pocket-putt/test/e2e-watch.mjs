@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { chromium, log, player, sleep, uniq } from './e2e-lib.mjs';
 const b = await chromium.launch(), A = await player(b, uniq('Ada')), B = await player(b, uniq('Bob')), C = await player(b, uniq('Cleo')); await Promise.all([A, B, C].map((p) => p.signup()));
 const id = (p) => p.state(() => __ppl.S.me.id), ia = await id(A), ib = await id(B), amis = async (p, q) => { await p.state((c) => __ppl.net.ask('addFriend', { code: c }), await q.state(() => __ppl.S.me.code)); await q.state((u) => __ppl.net.ask('answer', { uid: u, ok: true }), await id(p)); };
-assert.match(await C.state((u) => __ppl.net.ask('watch', { uid: u }).then((r) => r.error), ia), /amis/, 'réservé aux amis'); await amis(C, A);
+await A.state(() => __ppl.net.ask('priv', { k: 'w', v: true })); assert.match(await C.state((u) => __ppl.net.ask('watch', { uid: u }).then((r) => r.error), ia), /amis/, 'réservé aux amis'); await amis(C, A);
 // --- clavier : l'écran visible rétrécit, tout doit tenir dedans
 await C.a('tab:friends'); await C.page.waitForSelector('#fc'); await C.shot('w1-amis'); assert.doesNotMatch(await C.page.textContent('#ui'), /clubs/); await C.tap('#fc');
 await C.state(() => { const v = visualViewport; Object.defineProperty(v, 'height', { configurable: true, get: () => 380 }); Object.defineProperty(v, 'offsetTop', { configurable: true, get: () => 60 }); v.dispatchEvent(new Event('resize')); }); await sleep(150); await C.shot('w2-clavier');
@@ -21,7 +21,7 @@ await sleep(300); assert.ok((await p.state(() => __pc)) > 5); assert.equal(await
 // Aucune action du spectateur ne touche la partie.
 const before = await pos(A); assert.equal(await C.state(() => document.querySelectorAll('.pw').length), 0); for (const [t, m] of [['shoot', { dx: 0, dy: -500, tick: 1e4, pw: [] }], ['place', { x: 180, y: 510 }], ['power', { slot: 0, tick: 1 }], ['go', {}], ['quit', {}]]) await C.state(([t, m]) => { __ppl.net.send(t, m); }, [t, m]); await C.drag(0, -400); await sleep(500); assert.deepEqual(await pos(A), before); assert.equal(await A.state(() => __ppl.game.m.phase), 'play');
 // Fiche joueur en touchant une photo.
-await C.a('card:slot:1'); await C.page.waitForSelector('#qs .mini .mt'); await C.shot('w6-fiche'); await C.a('befriend:' + (await C.state(() => __ppl.game.m.slots[1].uid))); await C.wait(() => /en attente/.test(document.querySelector('#qs').textContent)); await C.tap('#qs .x');
+await C.a('card:slot:1'); await C.page.waitForSelector('#fiche.mini .mt'); await C.shot('w6-fiche'); await C.a('befriend:' + (await C.state(() => __ppl.game.m.slots[1].uid))); await C.wait(() => /Demande d’ami envoyée/.test(document.querySelector('#fiche').textContent)); await C.tap('#fiche .x');
 // Coupure du spectateur : il retrouve la partie. Puis fin de partie observée.
 await C.state(() => __ppl.net.ws.close()); await C.wait(() => __ppl.net.up === false).catch(() => {}); await C.wait(() => __ppl.net.up && !!__ppl.game.m, null, 15000); await sleep(400); assert.deepEqual(await pos(C), await pos(A));
 await Promise.all([A.playMatch(), B.playMatch()]); await C.wait(() => /Victoire de/.test(document.querySelector('.board')?.textContent ?? '')); await C.shot('w7-fin'); await C.a('unwatch'); await C.wait(() => !__ppl.game.m); log('partie suivie jusqu’au bout');

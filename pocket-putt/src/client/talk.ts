@@ -8,14 +8,15 @@ import { sfx } from './audio.ts';
 import { art } from './art.ts';
 import { face } from './photo.ts';
 import { QUICK } from '../shared/data.ts';
+import { lien } from './qui.ts';
 import type { Talk } from '../shared/match.ts';
 type Msg = Talk & { /** envoi en cours ou refusé */ st?: 'wait' | 'fail' };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-export interface Host { me(): { id: string; name: string } | null; /** couleur d'une équipe */ color(team: number): string; full(): number; /** bas du tableau de marque */ hud(): number; /** mon équipe, ou -1 si j'observe */ team(): number; /** messages privés non lus ; `null` : pas d'accès d'ici */ dms(): number | null; changed(): void }
+export interface Host { me(): { id: string; name: string } | null; /** couleur d'une équipe */ color(team: number): string; full(): number; /** bas du tableau de marque */ hud(): number; /** mon équipe, ou -1 si j'observe */ team(): number; /** joueur bloqué : je ne lis plus ce qu'il écrit */ bloque(uid: string): boolean; /** messages privés non lus ; `null` : pas d'accès d'ici */ dms(): number | null; changed(): void }
 /** Choix gardés sur l'appareil : aperçus pendant le jeu, messages des spectateurs. */
 const opt = Object.assign({ peek: true, eyes: true }, JSON.parse(localStorage.getItem('ppl.talk') ?? '{}') as object);
 let H: Host, box: HTMLElement, list: HTMLElement, field: HTMLInputElement, peeks: HTMLElement, heads: HTMLElement, pills: HTMLElement, mid = '', l: Msg[] = [], seen = 0, tmp = -1, kbWait = 0, kbH = 0, tries = 0, low = true;
-const mine = (m: Msg) => m.uid === H.me()?.id, shown = () => l.filter((m) => opt.eyes || m.team !== undefined || mine(m));
+const mine = (m: Msg) => m.uid === H.me()?.id, shown = () => l.filter((m) => !H.bloque(m.uid) && (opt.eyes || m.team !== undefined || mine(m)));
 export const isOpen = () => !!box && !box.hidden;
 export const fresh = () => (box ? shown().filter((m) => m.id > seen && !mine(m)).length : 0);
 
@@ -65,7 +66,7 @@ function balloon(m: Msg, sound = true) {
 function hush() { pills.innerHTML = ''; for (const p of heads.querySelectorAll('p')) p.remove(); }
 /** Aperçu discret pendant le jeu : il ne prend jamais le doigt et s'efface seul. */
 function peek(m: Msg) { sfx('say', 0.5, 0.6); const e = document.createElement('p'); e.innerHTML = `${who(m)} ${esc(m.txt)}`; while (pills.children.length > 1) pills.firstChild!.remove(); pills.append(e); setTimeout(() => e.remove(), 4500); }
-const who = (m: Msg) => `<b${m.team === undefined ? ' class="ey"' : ` style="--c:${H.color(m.team)}"`}>${m.team === undefined ? icon('eye') : ''}${esc(m.name)}</b>`;
+const who = (m: Msg) => `<b${lien(m)}${m.team === undefined ? ' class="ey"' : ` style="--c:${H.color(m.team)}"`}>${m.team === undefined ? icon('eye') : ''}${esc(m.name)}</b>`;
 async function send(txt: string) {
   const me = H.me(); if (!me) return; const t = H.team(), id = mid, m: Msg = { id: tmp--, uid: me.id, name: me.name, ...(t < 0 ? {} : { team: t }), ts: net.now(), txt, st: 'wait' }; l.push(m); low = true; draw();
   const r = await net.ask('talk', { txt }); if (id !== mid || !l.includes(m)) return; if (r.error) { l = l.filter((x) => x !== m); if (!field.value) field.value = txt; draw(); list.insertAdjacentHTML('beforeend', `<p class="err" role="alert">${esc(r.error)}</p>`); list.scrollTop = 1e7; } else { if (l.some((x) => x.id === r.sent)) l = l.filter((x) => x !== m); else { m.id = r.sent; delete m.st; } draw(); }

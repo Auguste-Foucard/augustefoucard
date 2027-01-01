@@ -6,6 +6,7 @@ import { art } from './art.ts';
 import { buzz, sfx } from './audio.ts';
 import { celebrate, stopFx } from './fx.ts';
 import { face } from './photo.ts';
+import { equipe } from './qui.ts';
 import { framed } from './prestige.ts';
 import { bot, type Fiche } from './recherche.ts';
 import { ligTable, type LigPair } from '../shared/ligue.ts';
@@ -14,7 +15,7 @@ interface Entree { name: string; uids: string[]; r: number; l: Fiche[] }
 interface Vue { id: string; lig?: boolean; done: boolean; entries: Entree[]; stages: LigPair[][] }
 interface Rang { /** place : 1, 2, 3, 5, 9 */ at: number; l: Entree[]; /** places encore en jeu */ reste: number; pts?: number }
 
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!), nap = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)), calm = matchMedia('(prefers-reduced-motion:reduce)');
+const nap = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)), calm = matchMedia('(prefers-reduced-motion:reduce)');
 const nth = (n: number) => (n === 1 ? '1<sup>er</sup>' : `${n}<sup>e</sup>`);
 
 /** Le classement, d'après les matchs joués ; ma place est celle donnée par le serveur avec mes gains. */
@@ -29,7 +30,7 @@ export function rangs(t: Vue, moi: string, place: number): Rang[] {
 }
 
 let open: { t: Vue; moi: string; place: number; root: HTMLElement; fin: () => void; /** tout est affiché */ vu?: boolean; /** le joueur n'attend pas la fin */ vite?: boolean } | null = null;
-const puce = (e: Entree, seul: boolean, moi: string) => `<span class="ce${e.uids.includes(moi) ? ' moi' : ''}"><span class="cf">${e.l.map((f) => `<u>${face({ ...f, pres: undefined }, '#fff')}${bot(f)}</u>`).join('')}</span>${seul ? `<b>${esc(e.uids.includes(moi) && e.l.length < 2 ? 'Toi' : e.name)}</b>` : ''}</span>`;
+const puce = (e: Entree, seul: boolean, moi: string) => `<span class="ce${e.uids.includes(moi) ? ' moi' : ''}"><span class="cf">${e.l.map((f) => `<u>${face({ ...f, pres: undefined }, '#fff')}${bot(f)}</u>`).join('')}</span>${seul ? `<b>${e.uids.includes(moi) && e.l.length < 2 ? 'Toi' : equipe(e)}</b>` : ''}</span>`;
 const dedans = (r: Rang, moi: string) => `<strong>${nth(r.at)}</strong><div>${r.l.map((e) => puce(e, r.l.length + r.reste < 3, moi)).join('')}${'<i class="jeu"></i>'.repeat(r.reste)}</div>${r.pts === undefined ? (r.reste ? '<em>en jeu</em>' : '') : `<em class="num">${r.pts} pt${r.pts > 1 ? 's' : ''}</em>`}`;
 
 /** Un match du tableau vient de finir pendant que l'écran est ouvert : sa place se remplit. */
