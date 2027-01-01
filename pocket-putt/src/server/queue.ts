@@ -5,10 +5,12 @@
  */
 export type QMode = 'duel' | 'duo' | 'trio' | 'ffa' | 'tour' | 'tour2' | 'lig' | 'sem' | 'sem4';
 /** Un joueur seul, une équipe, ou tout un salon de tournoi. */
-export interface QEntry { mode: QMode; uids: string[]; ts: number; room: string | null; /** parcours d'événement demandé */ ev?: { course: string | null }; /** tournoi : taille voulue */ size?: number; /** tournoi à deux : équipes déjà complètes */ duos?: number; /** autres joueurs déjà trouvés, tel qu'affiché */ o?: number }
+export interface QEntry { mode: QMode; uids: string[]; ts: number; room: string | null; /** parcours d'événement demandé */ ev?: { course: string | null }; /** tournoi : taille voulue */ size?: number; /** tournoi à deux : équipes déjà complètes */ duos?: number; /** autres joueurs déjà trouvés, tel qu'affiché */ o?: number; /** qui ils sont, groupés par équipe */ l?: string[][]; /** tournoi : amis connectés qu'on vient d'inviter, et jusqu'à quand leur garder la place */ inv?: string[]; hold?: number }
 export const QMODES: QMode[] = ['duel', 'duo', 'trio', 'ffa', 'tour', 'tour2', 'lig', 'sem', 'sem4'];
 /** Temps de recherche avant les adversaires virtuels : 3 s si un autre joueur est libre ; 2,5 s s'ils sont tous en partie ou s'il n'y a personne. */
 export const SEARCH = 3000, ALONE = 2500 / 3000, EMPTY = 2500 / 3000;
+/** Tournoi : le temps d'inviter un ami connecté, puis celui de lui laisser répondre, sans jamais dépasser une minute de recherche. */
+export const AMIS = 2, HOLD = 16000, HOLD_MAX = 60000;
 /** Écart de classement accepté après `ms` de recherche ; sans limite au bout de deux secondes : un vrai joueur, même éloigné, vaut mieux qu'un virtuel. */
 export const reach = (ms: number) => (ms >= 2000 ? Infinity : 150 + ms * 0.4);
 const TEAMSIZE: Partial<Record<QMode, number>> = { duel: 1, duo: 2, trio: 3, sem: 1 }, four = (m: QMode) => m === 'ffa' || m === 'sem4', isTour = (m: QMode) => m === 'tour' || m === 'tour2' || m === 'lig';

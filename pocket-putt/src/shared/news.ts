@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.8', date: '2027-01-01', title: 'À chaque mode son entrée',
+    play: [['ffa', 'Chacun pour soi : quatre places se remplissent une à une, avec le portrait, le titre et les points de chaque joueur.'], ['cup', 'Tournoi : les inscrits apparaissent dans un vrai tableau de 8 ou 16 places autour du trophée, puis tirage au sort et présentation de ton premier adversaire.'], ['friends', 'Pendant la recherche d’un tournoi, tu peux inviter tes amis connectés. Le tournoi les attend quelques secondes.'], ['duo', 'Ligue 2v2 : ton équipe d’un côté, tes adversaires de l’autre, avec le temps restant pour s’inscrire. Entre les matchs, tes trois journées et ta place s’affichent en haut du classement.'], ['trio', 'Les 2v2 et 3v3 montrent aussi les deux équipes pendant la recherche.']] },
   { v: '7.7', date: '2027-01-01', title: 'Des tirs parfaitement fluides',
     play: [['duel', 'Cinq terrains de tie-break ont des murs en plus et demandent presque toujours au moins deux tirs, même aux meilleurs. Les autres ne changent pas.'], ['clock', 'Le serveur et le jeu démarrent beaucoup plus vite.']],
     fix: [['target', 'Ta balle ne freine plus puis ne réaccélère plus en plein tir. Elle garde sa vraie vitesse du départ à l’arrêt, même avec une connexion lente, sur tous les terrains et dans tous les modes. Force, Précision et frottements n’ont pas changé.']] },
