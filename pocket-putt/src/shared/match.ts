@@ -6,7 +6,7 @@
  *    Même nombre de tirs : manche nulle, aucun point. À égalité après deux manches, la troisième et dernière est un tie-break : un tir chacun sur la cible.
  */
 import { baseId, course, COURSES, TARGETS } from './courses.ts'; import { TARGET_R } from './course.ts';
-import { lengthOf } from './pars.ts';
+import { aceable, lengthOf } from './pars.ts';
 import { inPoly, sizeOf, type Course } from './course.ts';
 import { dazed, BALL_R, compile, flowAt, HZ, room, SPIN, TUNE, type Act, type Area, segDist2, takers, simulate, grain, spread, surfaceAt, MODS, World, type Other, type Params, type Shot, type SimResult } from './physics.ts';
 import { teeClamp, teeOk, teesOf } from './tee.ts';
@@ -99,15 +99,15 @@ export function vaste(id: string): boolean {
 export const MIX = [30, 50, 14, 6];
 /** Sur deux manches, un seul long voyage. Pour garder les parts ci-dessus, la chance d'en tirer un tant qu'il n'y en a pas eu est relevée : q + (1 − q)q = 2 × 20 %. */
 const LONG = 1 - Math.sqrt(1 - (2 * (MIX[2] + MIX[3])) / 100);
-/** `crowd` : nombre de balles. À partir de cinq, seuls les terrains vastes sont tirés. */
+/** `crowd` : nombre de balles. À partir de cinq, seuls les terrains vastes sont tirés. Après un terrain faisable en un tir, le suivant ne l'est jamais : deux d'affilée mèneraient trop vite au tie-break. */
 export function pickCourses(n: number, first: string | null, rnd: Rng, ev?: EventPool | null, crowd = 2): string[] {
-  const out: string[] = first ? [first] : [], any = (l: string[]) => { const seen = out.map(baseId), free = l.filter((id) => !seen.includes(id)); return free[Math.floor(rnd() * free.length)]; };
+  const out: string[] = first ? [first] : [], vif = () => out.length > 0 && aceable(baseId(out.at(-1)!)), any = (l: string[]) => { const seen = out.map(baseId); let free = l.filter((id) => !seen.includes(id)); const slow = vif() ? free.filter((id) => !aceable(id)) : []; if (slow.length) free = slow; return free[Math.floor(rnd() * free.length)]; };
   const ranks: string[][] = [[], [], [], []]; for (const c of COURSES) if (!c.rest && (c.size || crowd < 5 || vaste(c.id))) ranks[lengthOf(c.id)].push(c.id);
   // Les grands terrains ne se décorent pas : les autres le sont un peu plus souvent, pour que la part voulue de parcours décorés soit tenue.
   const plain = ranks.reduce((a, l, k) => a + (MIX[k] / 100) * (l.filter((id) => !course(id).size).length / l.length), 0), dress = ev ? ev.mix[0] / (1 - ev.mix[1]) / plain : 0;
   while (out.length < n) {
     const r = rnd(); if (ev && (ev.only || r < ev.mix[1])) { out.push(any(ev.courses)); continue; }
-    const once = out.some((id) => lengthOf(baseId(id)) > 1), q = rnd(), long = once ? 0 : n > 1 ? LONG : (MIX[2] + MIX[3]) / 100, k = q < long ? (q < (long * MIX[3]) / (MIX[2] + MIX[3]) ? 3 : 2) : (q - long) / (1 - long) < MIX[0] / (MIX[0] + MIX[1]) ? 0 : 1, id = any(ranks[k]);
+    const once = out.some((id) => lengthOf(baseId(id)) > 1), q = rnd(), long = once ? 0 : n > 1 ? LONG : (MIX[2] + MIX[3]) / 100, k = q < long ? (q < (long * MIX[3]) / (MIX[2] + MIX[3]) ? 3 : 2) : (q - long) / (1 - long) < MIX[0] / (MIX[0] + MIX[1]) ? 0 : 1, id = any(k < 2 && vif() ? [...ranks[0], ...ranks[1]] : ranks[k]);
     out.push(id + (ev && !course(id).size && rnd() < dress ? '~' + ev.id : ''));
   }
   return out;

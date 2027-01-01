@@ -43,3 +43,10 @@ test('huile : les flèches sont ignorées, l’eau et les murs non', () => {
   assert.ok(S({ grounds: [{ s: 'water', rect: [0, 200, 360, 200] }] }, 'b', -1000, MODS.oil).water); assert.ok(S({ bars: [{ a: [0, 300], b: [360, 300] }] }, 'c', -1000, MODS.oil).y > 300);
 });
 test('scotch et huile : aucun parcours ne laisse une balle dans un mur ou hors du terrain', () => { const r = rng(3); for (const c of COURSES.filter((q) => q.grounds?.some((g) => g.s === 'tape'))) { let [x, y] = c.start; for (let i = 0; i < 300; i++) { const a = r() * 6.283, p = 0.2 + r() * 0.8, e = simulate(compile(c), x, y, { tick: i * HZ, dx: Math.trunc(Math.cos(a) * p * 1000), dy: Math.trunc(Math.sin(a) * p * 1000), mods: r() < 0.3 ? 64 : 0 }, NEW); assert.ok(inPoly(c.outline, e.x, e.y)); assert.ok(surfaceAt(c, e.x, e.y) !== 'water'); [x, y] = e.holed ? c.start : [e.x, e.y]; } } });
+test('jamais deux terrains faisables en un tir à la suite : partie normale, à six, avec l’événement, terrain choisi', async () => {
+  const { pickCourses } = await import('../src/shared/match.ts'), { aceable, lengthOf } = await import('../src/shared/pars.ts'), { baseId, hasCourse } = await import('../src/shared/courses.ts'), { poolAt } = await import('../src/shared/events.ts'), { MURS } = await import('../src/shared/semaine.ts'), noel = Date.UTC(2027, 0, 1, 12);
+  for (const [first, pool, crowd] of [[null, null, 2], [null, null, 6], [null, poolAt(noel, false), 2], [null, poolAt(noel, true), 2], [null, { id: 'murs', courses: MURS, mix: [0, 0], only: true }, 2], ['cuvette', null, 2]] as const) {
+    const k = [0, 0, 0, 0]; for (let i = 0; i < 3000; i++) { const l = pickCourses(3, first, Math.random, pool as never, crowd).map(baseId); assert.equal(new Set(l).size, 3); l.forEach((id, j) => { assert.ok(hasCourse(id)); k[lengthOf(id)]++; if (j) assert.ok(!(aceable(l[j - 1]) && aceable(id)), l.join(' ')); }); }
+    if (!first && !pool) assert.ok(k[0] / 9000 > 0.2 && k[1] / 9000 < 0.62, 'les proportions tiennent : ' + k);
+  }
+});

@@ -3,3 +3,6 @@ const PAR: Record<string, number> = { chenes: 2.3, dunes: 2.8, col: 2.5, archipe
 /** 0 : court, 1 : intermédiaire, 2 : long, 3 : expert. */
 export const lengthOf = (id: string) => { const p = PAR[id] ?? 3; return p < 2.5 ? 0 : p < 5 ? 1 : p < 7.5 ? 2 : 3; };
 export const parOf = (id: string) => PAR[id];
+/** Terrains qu'un très bon joueur (Force 113, Précision 106) rentre en un seul tir au moins une fois sur vingt, mesurés avec le moteur du jeu. À refaire si la physique ou un terrain change. */
+const ACE = new Set('arcade atoll autoroute balancier bobsleigh boucle boulevard carambole cascade chapelet chevrons coeur comete cone corniche courants crochet croisillon croissant croix cuvette cyclone diamant digue dome donjon dunes eclair embranchement entonnoir escalator escalier escargot etang evier flipper frein glissade herse kaleido l-fusee l-passerelles lac lacets lagune maelstrom manege maree miroirs oasis palet parabole passerelles patinoire pierrier pingpong plinko pont-du-diable potager propulseur rapide ravine ressorts ricochet sablier serpent slalom spirale stade tapis-roulants tilt toboggan tourbillon trefle tresse trois-anneaux trois-coups tunnel vague versant virage xcadeaux xforet xmarche xreveillon xvillage zigzag'.split(' '));
+export const aceable = (id: string) => ACE.has(id);

@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '7.1', date: '2027-01-01', title: 'Des parties moins expédiées',
+    play: [['flag', 'Après un terrain qui peut se finir en un seul tir, le suivant en demande toujours plus. Les matchs arrivent moins vite au tie-break.']] },
   { v: '7.0', date: '2027-01-01', title: 'L’événement de la semaine se voit mieux',
     play: [['news', 'Chaque lundi, une annonce te présente le nouvel événement, sa règle et ce qu’il y a à gagner. Elle s’affiche une seule fois par semaine.'], ['cup', 'Son bouton est maintenant doré sur l’accueil. Une pastille rouge y reste tant que tu n’as pas joué l’événement.'], ['user', 'Touche la photo d’un ami sur sa fiche pour ouvrir son profil. Son cadre de prestige s’y affiche aussi.']],
     fix: [['check', 'Sur l’accueil, le nom de ta balle ne passe plus sur le bouton « Changer ».']] },
