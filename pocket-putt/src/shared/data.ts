@@ -14,7 +14,7 @@ export const STAT_INFO: Record<Stat, { name: string; desc: string; /** valeur au
 /** Nombre d'améliorations par caractéristique. */
 export const MAX_STAT = 20;
 /** Plafonds du jeu, balle comprise. Aucune amélioration ni aucun bonus permanent ne les dépasse, pour personne. */
-export const CAP: StatLevels = { pow: 150, pre: 130 };
+export const CAP: StatLevels = { pow: 130, pre: 110 };
 export const statCost = (n: number) => Math.round((60 + 32 * n + 8 * n * n) / 10) * 10;
 /** Valeur d'une caractéristique après `n` améliorations. */
 export const statVal = (s: Stat, n: number) => Math.round(STAT_INFO[s].base + ((STAT_INFO[s].max - STAT_INFO[s].base) * Math.max(0, Math.min(MAX_STAT, n))) / MAX_STAT);

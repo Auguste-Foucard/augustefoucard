@@ -189,9 +189,9 @@ test('économie : 89 balles, montée de niveau', () => {
   assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 63, pre: 33 }); assert.equal(pr.upgradeStat(p, 'pow'), null); assert.deepEqual(statsOf(p.up, p.ball, 1), { pow: 66, pre: 33 }); p.coins = 0; assert.ok(pr.upgradeStat(p, 'pow'));
   assert.equal(pr.hydrate({ coins: 7 }).coins, 7);
 });
-test('Force plafonnée à 150, Précision à 130, pour toutes les balles, joueurs et adversaires', () => {
-  const max = { pow: MAX_STAT, pre: MAX_STAT }; let P = 0, Q = 0; for (const b of BALLS) for (let l = 1; l <= 5; l++) { const v = statsOf(max, b.id, l); assert.ok(v.pow <= 150 && v.pre <= 130, b.id); P = Math.max(P, v.pow); Q = Math.max(Q, v.pre); } assert.deepEqual([P, Q], [150, 130]); for (const q of RIVALS) { const v = statsOf(q.up, q.ball, q.blvl); assert.ok(v.pow <= 150 && v.pre <= 130); }
-  assert.deepEqual(params({ pow: 500, pre: 500 }), params({ pow: 150, pre: 130 }));
+test('Force plafonnée à 130, Précision à 110, pour toutes les balles, joueurs et adversaires', () => {
+  const max = { pow: MAX_STAT, pre: MAX_STAT }; let P = 0, Q = 0; for (const b of BALLS) for (let l = 1; l <= 5; l++) { const v = statsOf(max, b.id, l); assert.ok(v.pow <= 130 && v.pre <= 110, b.id); P = Math.max(P, v.pow); Q = Math.max(Q, v.pre); } assert.deepEqual([P, Q], [130, 110]); for (const q of RIVALS) { const v = statsOf(q.up, q.ball, q.blvl); assert.ok(v.pow <= 130 && v.pre <= 110); }
+  assert.deepEqual(params({ pow: 500, pre: 500 }), params({ pow: 130, pre: 110 }));
 });
 test('coffres : pièces, deux cartes, souvent une balle, garanties tenues', () => {
   const N = 6000, freq = pr.CHESTS.map((c, type) => {

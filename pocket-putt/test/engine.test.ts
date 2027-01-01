@@ -53,9 +53,9 @@ test('Force et Précision changent réellement le tir', () => {
   assert.ok(len(top) > 1.6 * len(base), 'le double de Force porte bien plus loin'); assert.equal(statVal('pow', 0), 60); assert.equal(statVal('pre', 0), 30); assert.equal(statVal('pow', 20), 120); assert.equal(statVal('pre', 20), 100);
   const deg = (P: typeof base, p: number) => (spread(P, p) * 180) / Math.PI; console.log('zone de tir ±°, 60/30 :', [0.2, 0.5, 1].map((p) => deg(base, p).toFixed(1)).join(' '), '; 120/100 :', [0.2, 0.5, 1].map((p) => deg(top, p).toFixed(1)).join(' '));
   // La Précision est un seuil : exact jusqu'à elle, puis de plus en plus ouvert, sans marche. La Force ne change que le maximum.
-  for (const [pow, pre] of [[60, 30], [108, 74], [100, 100], [150, 130]]) { const P = params({ pow, pre }), a = (n: number) => (spread(P, speedOf(n) / P.vmax) * 180) / Math.PI; assert.ok(Math.abs(P.vmax - speedOf(pow)) < 1e-9); console.log(`${pow}/${pre}`, [10, 30, 50, 74, 75, 85, 100, pow].filter((n) => n <= pow).map((n) => `${n} % ±${a(n).toFixed(2)}°`).join('  '));
+  for (const [pow, pre] of [[60, 30], [108, 74], [100, 100], [130, 110]]) { const P = params({ pow, pre }), a = (n: number) => (spread(P, speedOf(n) / P.vmax) * 180) / Math.PI; assert.ok(Math.abs(P.vmax - speedOf(pow)) < 1e-9); console.log(`${pow}/${pre}`, [10, 30, 50, 74, 75, 85, 100, pow].filter((n) => n <= pow).map((n) => `${n} % ±${a(n).toFixed(2)}°`).join('  '));
     for (let n = 1; n <= pow; n += 0.5) { if (n <= pre - 0.01) assert.equal(a(n), 0, `${pow}/${pre} à ${n} %`); else if (n > pre + 0.5) assert.ok(a(n) > a(n - 0.5)); assert.ok(a(n) - a(n - 0.5) < 0.35, 'jamais de marche'); }
-    const Q = params({ pow, pre: Math.min(130, pre + 16) }), R = params({ pow: Math.min(150, pow + 20), pre }); assert.equal(Q.vmax, P.vmax); assert.equal(R.sure, P.sure); for (const n of [30, pre, pow]) { const go = (Z: typeof P) => simulate(long, 180, 580, { tick: 0, dx: 0, dy: (-1000 * speedOf(n)) / Z.vmax, mods: 0 }, Z); assert.ok(Math.abs(go(P).y - go(R).y) < 0.01 && Math.abs(go(P).y - go(Q).y) < 0.01, 'même pourcentage, même tir'); } }
+    const Q = params({ pow, pre: Math.min(110, pre + 16) }), R = params({ pow: Math.min(130, pow + 20), pre }); assert.equal(Q.vmax, P.vmax); assert.equal(R.sure, P.sure); for (const n of [30, pre, pow]) { const go = (Z: typeof P) => simulate(long, 180, 580, { tick: 0, dx: 0, dy: (-1000 * speedOf(n)) / Z.vmax, mods: 0 }, Z); assert.ok(Math.abs(go(P).y - go(R).y) < 0.01 && Math.abs(go(P).y - go(Q).y) < 0.01, 'même pourcentage, même tir'); } }
   assert.ok(top.aim > base.aim);
 });
 
@@ -69,8 +69,8 @@ test('un trou : lente elle tombe, trop rapide elle passe', () => {
 const GRADES: [string, number][] = [1000, 1200, 1400, 1600, 1800, 2050, 2350].map((r) => [String(r), r]);
 test('dosage : le même tir à force égale avec toutes les balles, doux au début, puissant à la fin', () => {
   const c = { ...course('pre'), id: 'piste', outline: [[10, 10], [350, 10], [350, 590], [10, 590]] as [number, number][], bars: [], bumps: [], solids: [], grounds: [], forces: [], hole: [30, 30] as [number, number] }, cc = compile(c), at = (n: number, pow: number) => { const P = params({ pow, pre: 130 }); return 570 - simulate(cc, 180, 570, { tick: 0, dx: 0, dy: -Math.round((1000 * speedOf(n)) / P.vmax), mods: 0 }, P).y; };
-  for (const n of [10, 20, 30, 45, 60]) { const l = [60, 90, 120, 150].map((p) => at(n, p)); assert.ok(Math.max(...l) - Math.min(...l) < 3, `${n} % : ${l}`); }
-  assert.ok(at(10, 150) > 15 && at(10, 150) < 40); assert.ok(at(30, 150) > 110 && at(30, 150) < 180); assert.ok(at(60, 150) > 340 && at(60, 150) < 460);
+  for (const n of [10, 20, 30, 45, 60]) { const l = [60, 90, 120, 130].map((p) => at(n, p)); assert.ok(Math.max(...l) - Math.min(...l) < 3, `${n} % : ${l}`); }
+  assert.ok(at(10, 130) > 15 && at(10, 130) < 40); assert.ok(at(30, 130) > 110 && at(30, 130) < 180); assert.ok(at(60, 130) > 340 && at(60, 130) < 460);
   for (let n = 1; n < 150; n++) { assert.ok(speedOf(n + 1) > speedOf(n)); assert.ok(Math.abs(forceOf(speedOf(n)) - n) < 0.01); } assert.ok(speedOf(150) > 1.5 * speedOf(100));
 });
 test('les bots finissent tous les parcours, et chaque niveau fait mieux que le précédent', async () => {

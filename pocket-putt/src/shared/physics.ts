@@ -56,7 +56,7 @@ export interface Params { vmax: number; brake: number; bounce: number; resist: n
   keep?: number; firm?: number; dyn?: number; near?: number; port?: number; soft?: number; flex?: number }
 /**
  * Vitesse de départ (u/s) d'un tir à `n` % de force. Sur l'herbe, la distance suit à peu près la puissance 1,7 du pourcentage : 10 % effleure la balle, 30 % se dose sans crainte,
- * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 150 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
+ * 60 % couvre une bonne distance, et la pleine puissance arrive entre 100 et 130 %. Un même pourcentage donne le même tir avec toutes les balles : la Force ne fixe que le maximum.
  * C'est la seule conversion du jeu : la physique reçoit une vitesse et ne l'amplifie plus.
  */
 export const speedOf = (n: number) => 1.09 * n * (3.562 + 0.10462 * n - 0.0003745 * n * n);

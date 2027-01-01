@@ -57,7 +57,7 @@ test('Invincible : ni Assassin, ni poussée, ni pénalité d’eau, jusqu’à l
   b[0].inv = 1; g.r.startRound(1e6, 1); assert.equal(g.m.balls[0].inv, undefined, 'la manche suivante repart de zéro');
 });
 test('Confusion : le prochain tir de chaque adversaire s’ouvre, même tout doux, puis tout redevient normal', () => {
-  const pro = params({ pow: 150, pre: 130 }); assert.equal(spread(pro, 0.2), 0); assert.ok(spread(dazed(pro), 0.2) > 0.06 && spread(dazed(pro), 0.2) < 0.12); assert.ok(spread(dazed(pro), 1) > spread(pro, 1)); assert.equal(dazed(pro).vmax, pro.vmax);
+  const pro = params({ pow: 130, pre: 110 }); assert.equal(spread(pro, 0.2), 0); assert.ok(spread(dazed(pro), 0.2) > 0.06 && spread(dazed(pro), 0.2) < 0.12); assert.ok(spread(dazed(pro), 1) > spread(pro, 1)); assert.equal(dazed(pro).vmax, pro.vmax);
   const g = setup('duo', [slot(0, ['confusion']), slot(0, []), slot(1, []), slot(1, [])]), b = g.m.balls; g.put(0, 60, 540); g.put(1, 120, 540); g.put(2, 180, 480); g.put(3, 300, 300); g.turn(0); assert.equal(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), null); assert.deepEqual(b.map((x) => x.daze), [undefined, undefined, 1, 1]);
   b[0].uses[0] = 1; assert.ok(g.r.power(0, 0, 0, g.at(g.m.turn!.at)), 'pas deux fois sur les mêmes'); assert.equal(b[0].uses[0], 1);
   (g.r as unknown as { rnd: () => number }).rnd = () => 0.9; g.shoot(2, 0, -200); assert.ok(b[2].seg!.shot.dx !== 0, 'dévié'); assert.equal(b[2].daze, undefined); assert.equal(b[3].daze, 1); g.shoot(2, 0, -200); assert.equal(b[2].seg!.shot.dx, 0, 'le tir suivant est exact');

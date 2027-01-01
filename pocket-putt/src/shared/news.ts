@@ -6,6 +6,8 @@ export interface Note { v: string; /** AAAA-MM-JJ */ date: string; title: string
 /** Dessin (art.ts) et texte. */
 export type Line = [string, string];
 export const NOTES: Note[] = [
+  { v: '6.4', date: '2027-01-01', title: 'Nouveaux plafonds',
+    play: [['target', 'La Force s’arrête maintenant à 130 % et la Précision à 110 %, pour tout le monde, bots compris. Tes améliorations et tes balles restent à toi, et un même pourcentage donne toujours le même tir.']] },
   { v: '6.3', date: '2027-01-01', title: 'Conditions de vente',
     fix: [['gem', 'Les conditions de vente complètes s’affichent dès que la boutique de diamants est ouverte.']] },
   { v: '6.2', date: '2027-01-01', title: 'Les cadres chez tes amis',
