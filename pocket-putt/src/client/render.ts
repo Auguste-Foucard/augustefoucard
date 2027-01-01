@@ -415,7 +415,7 @@ function marksOn(g: Ctx, b: Ball, TX: number) {
   g.restore();
 }
 /**
- * Texture dépliée tirée du dessin en haute définition : même projection que la fiche en relief (vitrine.ts). Nulle tant que le dessin n'est pas arrivé.
+ * Texture dépliée tirée du dessin en haute définition : même projection que la fiche en relief. Nulle tant que le dessin n'est pas arrivé.
  * Les huit dernières suffisent : on ne regarde jamais plus de balles de près à la fois.
  */
 const fines = new Map<string, Uint8ClampedArray>();
