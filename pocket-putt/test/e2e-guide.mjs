@@ -1,0 +1,7 @@
+// Tutoriel demandé pour un joueur : à sa connexion, le tutoriel d'abord, ses diamants offerts seulement après. Une seule fois.
+import assert from 'node:assert/strict'; import { chromium, log, player, sleep, uniq } from './e2e-lib.mjs';
+const b = await chromium.launch(), A = await player(b, uniq('Fou')); await A.signup();
+await A.state(() => { const g = __ppl.net, on = g.on; window.vus = []; const ask = g.ask.bind(g); g.ask = (op, o) => { window.vus.push(op); return ask(op, o); }; g.on = (m) => { if (m.t === 'me' && !window.vus.includes('learnt')) { m.learn = 1; m.p.gems += 2000; m.p.tot.games = 9; m.bought = [{ id: 'don:x:2000', gems: 2000 }]; } on(m); }; g.on({ ...JSON.parse(JSON.stringify(__ppl.S.me)), t: 'me' }); });
+await A.page.waitForSelector('#tuto', { timeout: 6000 }); await sleep(1500); assert.equal(await A.page.locator('.pass:visible').count(), 0); assert.ok(!(await A.state(() => window.vus.includes('thanks')))); await A.shot('tuto');
+await A.state(() => { __ppl.act?.tutoend?.(); document.querySelector('#tuto .pass').click(); }); await A.wait(() => window.vus.includes('learnt')); await A.wait(() => __ppl.S.opening || window.vus.includes('thanks')); await sleep(2200); await A.shot('diamants'); assert.match(await A.page.locator('#recu').innerText(), /cadeau/); await A.page.locator('#recu').click(); await A.wait(() => window.vus.includes('thanks')); await sleep(2500); assert.equal(await A.page.locator('#tuto').count(), 0);
+assert.deepEqual(A.errors, []); await b.close(); log('fini');

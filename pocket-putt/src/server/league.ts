@@ -198,7 +198,7 @@ export class League extends DurableObject<Env> {
   prestige(uid: string): number { const u = this.user(uid), n = pr.checkPrestige(u.p, this.row(uid).peak); if (n) this.save(u); return n; }
   me(uid: string): Msg {
     const u = this.user(uid), now = Date.now(); this.prestige(uid); if (pr.refreshMissions(u.p, now)) this.save(u);
-    const s = pr.seasonOf(now), g = this.sql.exec('SELECT who,ball FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; return { t: 'me', v: VERSION, ...(!g ? {} : ballOf(g.ball as string).solo ? { royal: { who: g.who, to: u.name.charAt(0).toUpperCase() + u.name.slice(1) } } : { gift: g.who }), ...this.news(uid), id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
+    const s = pr.seasonOf(now), g = this.sql.exec('SELECT who,ball FROM gifts WHERE uid=? ORDER BY id LIMIT 1', uid).toArray()[0]; return { t: 'me', v: VERSION, ...(!g ? {} : ballOf(g.ball as string).solo ? { royal: { who: g.who, to: u.name.charAt(0).toUpperCase() + u.name.slice(1) } } : { gift: g.who }), ...this.news(uid), ...(u.p.odd.tuto ? { learn: 1 } : {}), id: uid, code: u.code, name: u.name, created: u.created, p: u.p, rank: this.row(uid), season: { n: s, end: pr.seasonEnd(s) }, loginReady: u.p.login.day !== pr.dayOf(now), now, ...(this.env.VAPID_PUB ? { vk: this.env.VAPID_PUB } : {}) };
   }
   // Boutique. Ces trois méthodes ne sont appelées que par pay.ts, une fois la commande vérifiée auprès de Stripe.
   trade(id: string, uid: string, k: Trade['k'], gems: number, coins = 0, cents = 0, seen = 1) { this.sql.exec('INSERT INTO trades VALUES(?,?,?,?,?,?,?,?)', id, uid, k, gems, coins, cents, Date.now(), seen); }
@@ -809,6 +809,8 @@ export class League extends DurableObject<Env> {
     /** Diamants contre pièces : le client désigne une offre, le serveur décide de tout le reste. */
     swap(uid, m) { const o = SWAPS.find((x) => x.gems === m.g), u = this.user(uid); if (!o) return 'Article inconnu.'; if (u.p.gems < o.gems) return `Il te manque ${o.gems - u.p.gems} diamants.`; u.p.gems -= o.gems; u.p.coins += o.coins; this.trade(auth.token().slice(0, 24), uid, 'swap', -o.gems, o.coins); this.save(u); this.send(uid, this.me(uid)); return { coins: o.coins, gems: o.gems }; },
     thanks(uid, m) { this.sql.exec("UPDATE trades SET seen=1 WHERE id=? AND uid=? AND k='buy'", String(m.of), uid); },
+    /** Tutoriel demandé pour ce joueur : vu, il ne se relance plus. */
+    learnt(uid) { const u = this.user(uid); if (u.p.odd.tuto) { delete u.p.odd.tuto; this.save(u); } },
     trades(uid) { return { list: this.sql.exec('SELECT k,gems,coins,cents,ts FROM trades WHERE uid=? ORDER BY ts DESC LIMIT 60', uid).toArray() }; },
     buy(uid, m) { const u = this.user(uid), e = pr.buy(u.p, String(m.k), String(m.v)); if (e) return e; this.save(u); this.send(uid, this.me(uid)); },
     login(uid, _m, now) { const u = this.user(uid), g = pr.claimLogin(u.p, now); if (!g) return 'Déjà récupéré aujourd’hui.'; this.save(u); this.send(uid, this.me(uid)); return { gains: g, streak: u.p.login.streak }; },

@@ -19,7 +19,7 @@ export interface Profile { /** dernière note de mise à jour lue */ news?: stri
   seasons: SeasonRow[]; /** meilleur rang de la saison en cours */ sp?: { n: number; peak: number };
   /** Apparence d'événement portée par-dessus la balle équipée ('' = aucune). */ skin: string; /** a commencé sa dernière partie : l'autre commencera la suivante */ led?: boolean;
   victory: string; victories: string[];
-  /** prestige : rang permanent, 0 à 13 */ pres: number;
+  /** prestige : rang permanent, 0 à 20 */ pres: number;
   ev: Record<string, { pts: number; m: Record<string, number>; got: string[] }>; /** événement de la semaine */ sem?: { w: number; pts: number; n: number; won: number; got: number };
 }
 /** Au plus tard un coffre sur trois contient une carte d'atout ; le tout premier en contient toujours une. */
@@ -279,10 +279,12 @@ export function checkAch(p: Profile, g: Gains, now: number) { for (const [id, a]
 // ------------------------------------------------------------ prestige
 /** Exploits de compétition. Avec le record de points, ils ouvrent les rangs de prestige. */
 export const FEATS: [name: string, ok: (t: Profile['tot']) => boolean][] = [['10 victoires', (t) => t.wins >= 10], ['5 victoires d’affilée', (t) => t.best >= 5], ['5 trous en un', (t) => t.hio >= 5], ['50 victoires', (t) => t.wins >= 50], ['Un tournoi gagné', (t) => t.tourWins >= 1], ['10 victoires d’affilée', (t) => t.best >= 10], ['25 trous en un', (t) => t.hio >= 25], ['250 victoires', (t) => t.wins >= 250], ['10 tournois gagnés', (t) => t.tourWins >= 10],
-  ['15 victoires d’affilée', (t) => t.best >= 15], ['500 victoires', (t) => t.wins >= 500], ['50 trous en un', (t) => t.hio >= 50], ['25 tournois gagnés', (t) => t.tourWins >= 25], ['1 000 victoires', (t) => t.wins >= 1000], ['100 trous en un', (t) => t.hio >= 100], ['20 victoires d’affilée', (t) => t.best >= 20]];
+  ['15 victoires d’affilée', (t) => t.best >= 15], ['500 victoires', (t) => t.wins >= 500], ['50 trous en un', (t) => t.hio >= 50], ['25 tournois gagnés', (t) => t.tourWins >= 25], ['1 000 victoires', (t) => t.wins >= 1000], ['100 trous en un', (t) => t.hio >= 100], ['20 victoires d’affilée', (t) => t.best >= 20],
+  ['1 500 victoires', (t) => t.wins >= 1500], ['200 trous en un', (t) => t.hio >= 200], ['50 tournois gagnés', (t) => t.tourWins >= 50], ['25 victoires d’affilée', (t) => t.best >= 25], ['2 500 victoires', (t) => t.wins >= 2500], ['300 trous en un', (t) => t.hio >= 300], ['100 tournois gagnés', (t) => t.tourWins >= 100]];
 /** Ce qu'il faut pour chaque rang : un record de points et un nombre d'exploits. */
 export const PRESTIGE = [{ elo: 1200, feats: 1 }, { elo: 1400, feats: 2 }, { elo: 1600, feats: 3 }, { elo: 1800, feats: 4 }, { elo: 2000, feats: 5 }, { elo: 2300, feats: 6 },
-  { elo: 2700, feats: 7 }, { elo: 3200, feats: 8 }, { elo: 4000, feats: 9 }, { elo: 5000, feats: 10 }, { elo: 6500, feats: 11 }, { elo: 8000, feats: 12 }, { elo: 10000, feats: 13 }];
+  { elo: 2700, feats: 7 }, { elo: 3200, feats: 8 }, { elo: 4000, feats: 9 }, { elo: 5000, feats: 10 }, { elo: 6500, feats: 11 }, { elo: 8000, feats: 12 }, { elo: 10000, feats: 13 },
+  { elo: 12000, feats: 14 }, { elo: 13500, feats: 15 }, { elo: 15000, feats: 16 }, { elo: 16000, feats: 17 }, { elo: 17500, feats: 18 }, { elo: 19000, feats: 19 }, { elo: 20000, feats: 20 }];
 export const featsOf = (p: Profile) => FEATS.filter(([, ok]) => ok(p.tot)).length;
 /** Met à jour le rang à partir du meilleur record : il monte, il ne redescend jamais. Rend le nouveau rang s'il vient de monter. */
 export function checkPrestige(p: Profile, peak: number): number { const f = featsOf(p); let n = 0; while (n < PRESTIGE.length && peak >= PRESTIGE[n].elo && f >= PRESTIGE[n].feats) n++; if (n <= (p.pres ?? 0)) return 0; p.pres = n; return n; }
@@ -294,8 +296,8 @@ export const LADDER = 'global';
 export interface LadderRow { rating: number; peak: number; w: number; l: number; streak: number; best: number }
 export const START_ELO = 1000, MIN_ELO = 100;
 export const freshRow = (): LadderRow => ({ rating: START_ELO, peak: START_ELO, w: 0, l: 0, streak: 0, best: 0 });
-/** Seuils auxquels l'emblème change d'apparence. Les paliers n'ont pas de nom : seuls comptent les points et l'emblème. */
-export const TIERS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2300, 2700, 3200, 4000, 5000, 6500, 8000, 10000];
+/** Seuils auxquels l'emblème change d'apparence. Au-delà du dernier, les points continuent de monter. */
+export const TIERS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2300, 2700, 3200, 4000, 5000, 6500, 8000, 10000, 12000, 13500, 15000, 16000, 17500, 19000, 20000];
 export function tierOf(rating: number) { let i = TIERS.length - 1; while (i > 0 && rating < TIERS[i]) i--; return i; }
 /** Palier actuel, points restants avant le suivant et avancée (0 à 1). */
 export function rankOf(rating: number) { const i = tierOf(rating), lo = TIERS[i], hi = TIERS[i + 1]; return hi === undefined ? { i, next: 0, at: 0, pct: 1 } : { i, next: hi - rating, at: hi, pct: (rating - lo) / (hi - lo) }; }

@@ -23,10 +23,10 @@ export function fly(k: Kind, x: number, y: number, n: number, hit: (part: number
   });
 }
 /** Des diamants sont versés : la pièce entière s'illumine, le trésor tombe, les diamants jaillissent et se comptent. Un toucher les envoie dans le compteur. */
-export function receive(gems: number, i: number, fmt: (n: number) => string): Promise<void> {
+export function receive(gems: number, i: number, fmt: (n: number) => string, don = false): Promise<void> {
   if (!sheet.src) sheet.src = __IMG__.tresor;
   const e = document.createElement('div'); e.id = 'recu'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', gems + ' diamants reçus');
-  e.innerHTML = `<canvas></canvas><div class="mil"><div class="ray"></div>${loot(i, 'chute')}</div><div class="bas"><h2><i class="px gems"></i><span class="num">+0</span></h2><p>Ils sont dans ta réserve.<br>Merci !</p><small>Touche pour continuer</small></div>`; document.body.append(e);
+  e.innerHTML = `<canvas></canvas><div class="mil"><div class="ray"></div>${loot(i, 'chute')}</div><div class="bas"><h2><i class="px gems"></i><span class="num">+0</span></h2><p>${don ? 'C’est cadeau !<br>Ils' : 'Ils'} sont dans ta réserve.${don ? '' : '<br>Merci !'}</p><small>Touche pour continuer</small></div>`; document.body.append(e);
   const c = e.querySelector('canvas')!, g = c.getContext('2d')!, out = e.querySelector('h2 span')!, k = Math.min(2, devicePixelRatio || 1); let w = 0, h = 0; const size = () => { w = e.clientWidth; h = e.clientHeight; c.width = w * k; c.height = h * k; }; size(); addEventListener('resize', size);
   const born = performance.now(), many = [46, 62, 80, 100, 130][i - 6] ?? 50, R = Math.random, step = calm.matches;
   type P = { x: number; y: number; vx: number; vy: number; s: number; a: number; va: number; t: number; star: boolean }; const ps: P[] = Array.from({ length: step ? 0 : many }, (_, j) => { const a = -Math.PI / 2 + (R() - 0.5) * 2.1, v = 420 + R() * 640; return { x: (R() - 0.5) * 90, y: -20 + R() * 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: 16 + R() * 26, a: R() * 6, va: (R() - 0.5) * 9, t: 0.52 + (j / many) * 0.85, star: j % 4 === 3 }; });
