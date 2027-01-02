@@ -18,8 +18,9 @@ await A.a('watch:' + ib); await A.wait(() => __ppl.game.m && __ppl.game.me === -
 await A.a('tourmenu'); await A.page.waitForSelector('.home'); await sleep(200); await A.shot('t4-menu-apres-defaite'); assert.equal(await A.page.locator('.aside').count(), 1); await A.a('toroom'); await A.page.waitForSelector('.bracket');
 // Fin du match de B, observée jusqu'au bout, puis tour suivant sur d'autres parcours.
 await A.a('watch:' + ib); await A.wait(() => !!__ppl.game.m); await B.playMatch(); const v = await B.state(() => document.querySelector('.board h1').textContent); await A.page.waitForSelector('[data-a=unwatch]'); await sleep(300); await A.shot('t5-fin-observee'); await A.a('unwatch'); await A.page.waitForSelector('.bracket'); log('B', v);
-await B.a('toroom'); await B.page.waitForSelector('.bracket');
-if (v === 'Victoire !') { await B.a('tourgo', 60000); await B.wait(() => !!__ppl.game.m); await B.ready(); const l = (await look(B)).l; assert.ok(!l.some((x) => la.l.includes(x)), 'autres parcours au tour suivant'); log('tour suivant', l.join(' ')); await B.state(() => { __ppl.net.send('quit'); }); }
+await sleep(950); await B.tap('.board b[data-u]'); await B.page.waitForSelector('.bracket'); // toucher un pseudo fait continuer
+
+if (v.startsWith('Victoire')) { await B.a('tourgo', 60000); await B.wait(() => !!__ppl.game.m); await B.ready(); const l = (await look(B)).l; assert.ok(!l.some((x) => la.l.includes(x)), 'autres parcours au tour suivant'); log('tour suivant', l.join(' ')); await B.state(() => { __ppl.net.send('quit'); }); }
 // A quitte pour de bon et peut jouer autre chose.
 await A.a('tourmenu'); await A.page.waitForSelector('.home'); await sleep(200); if (await A.page.locator('.aside').count()) await A.a('leave'); await A.wait(() => !__ppl.S.room); await A.a('jouer'); await A.wait(() => !!__ppl.game.m, null, 30000); log('nouvelle partie ok');
 for (const x of [A, B]) assert.deepEqual(x.errors, []); log('tournoi entre amis ok'); await b.close();

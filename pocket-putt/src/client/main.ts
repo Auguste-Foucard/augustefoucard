@@ -876,7 +876,7 @@ const act: Record<string, (a: string, b: string) => unknown> = {
 document.addEventListener('click', (e) => {
   unlock(); const t = e.target as HTMLElement, pw = t.closest<HTMLElement>('[data-pw]'); if (pw) { game.usePower(Number(pw.dataset.pw)); return; } const dk = t.closest<HTMLElement>('[data-d]'); if (dk) { game.dock(dk.dataset.d!); return; }
   const el = t.closest<HTMLElement>('[data-a]'), u = t.closest<HTMLElement>('[data-u]'); // un portrait ou un pseudo ouvre sa fiche, sauf s'il fait partie d'un bouton
-  if (u && !t.closest('button,.toast[data-a]') && !el?.dataset.a!.startsWith('card:')) { e.preventDefault(); sfx('click'); fiche.ouvrir(u.dataset.u!); return; }
+  if (u && !t.closest('button,.toast[data-a]') && !(t.closest('.board[data-a]') && !t.closest('.fw,.av')) /* écran de fin : seule la photo ouvre la fiche, le reste fait continuer */ && !el?.dataset.a!.startsWith('card:')) { e.preventDefault(); sfx('click'); fiche.ouvrir(u.dataset.u!); return; }
   if (!el || (el as HTMLButtonElement).disabled) return; if ((el.classList.contains('sheet') || el.id === 'fiche') && t.closest('[data-stop]')) return; const [k, ...r] = el.dataset.a!.split(':'); sfx('click'); (document.activeElement as HTMLElement | null)?.blur?.(); act[k]?.(r[0] ?? '', r.slice(1).join(':'));
 });
 document.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.dataset.vol) { (prefs as Any)[t.dataset.vol] = Number(t.value); savePrefs(); } }); document.addEventListener('change', (e) => { const v = (e.target as HTMLElement).dataset.vol; if (v) sfx(({ ball: 'shot', field: 'wall', ui: 'coin' } as Any)[v] ?? ''); });
